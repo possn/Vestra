@@ -12,10 +12,9 @@ def recovery_setup(bars, technical, relative, small=False):
     crosses=[i for i in range(n-30,n+1) if c[i]>ma(i) and c[i-1]<=ma(i-1)]
     if c[-1]<=m or slope<=0 or not crosses:
         return None
-    # Freeze resistance before the recent recovery; never move it up after rupture.
-    # Longest stable pre-recovery window, selected without future outcomes.
-    base=None
-    for span in (180,150,120,100,80):
+    # Evaluate every eligible base, not merely the longest preliminary match.
+    candidates=[]
+    for span in (240,220,200,180,150,120,100,80):
         if len(bars)<span+60:
             continue
         candidate=bars[-span-20:-20]
@@ -25,10 +24,16 @@ def recovery_setup(bars, technical, relative, small=False):
             continue
         if any(b["high"]>=high for b in bars[-20:]):
             continue
-        base=candidate
-        break
-    if base is None:
+        distance=100*(high/c[-1]-1)
+        peak=max(b["high"] for b in bars[:-span-20])
+        if not 0<distance<=(25 if small else 18) or 100*(1-low/peak)<15:
+            continue
+        candidates.append(candidate)
+    if not candidates:
         return None
+    # Rank only fully eligible windows; preserve longest-window preference
+    # until comparative prospective evidence supports a different policy.
+    base=candidates[0]
     pivot=max(b["high"] for b in base)
     floor=min(b["low"] for b in base)
     if pivot<=floor or any(b["high"]>=pivot for b in bars[-20:]):
