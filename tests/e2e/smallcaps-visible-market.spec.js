@@ -1,5 +1,11 @@
 const {test,expect}=require('@playwright/test');
 test('Small Caps is a compact pre-breakout lens with no inventory',async({page})=>{
+ const stamp=new Date().toISOString();
+ await page.route('**/data/prebreakout-signals.json',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({
+   schema:'vestra_prebreakout_v1',early_setup_policy_version:'initial_base_lineage_v2',generated_at:stamp,signals:[],
+   recovery_setup_rankings:{scope:'rolling_36h_last_observation',probability_calibrated:false,small_caps:[],mid_large_caps:[]}})}));
+ await page.route('**/data/breakout-lab-smallcap-ohlcv-research.json',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({
+   schema:'vestra_breakout_lab_smallcap_ohlcv_research_v1',generated_at:stamp,status:'observed_research_only_not_breakout_signals',signals:[]})}));
  await page.goto('/index.html');await page.waitForFunction(()=>typeof window.setView==='function');
  await page.evaluate(()=>window.setView('market'));
  const chip=page.locator('#viewMarket [data-vestra-lens="smallcap_breakout"]');
@@ -16,4 +22,5 @@ test('Small Caps is a compact pre-breakout lens with no inventory',async({page})
  // Leaving this research lens must restore canonical stock-index provenance.
  await page.locator('#marketPrimary .market-section:has(.ux454-opportunity-guide) [data-vestra-lens="all"]').click();
  await expect(age).not.toContainText('OHLCV');
+ await expect(page.locator('#marketPrimary .vestra-heartbeat-research')).toHaveCount(0);
 });
