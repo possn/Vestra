@@ -235,7 +235,7 @@ def emerging_base_shadow(clean, lineage, technical):
         "below_84_session_pivot": 0 < distance <= .08 and base[-1]["high"] <= pivot,
     }
     return {"status":"measured","checks":checks,"all_pass":all(checks.values()),
-            "base_window_sessions":84,"base_width_pct":round(base_width*100,3),
+            "base_window_sessions":84,"adjusted_pivot84":round(pivot,6),"adjusted_close84":round(values[-1],6),"pivot84_unbroken":bool(values[-1]<pivot and base[-1]["high"]<=pivot),"base_width_pct":round(base_width*100,3),
             "ma_gap_pct":round(gap*100,3),"distance_to_84_session_pivot_pct":round(distance*100,3),
             "research_only":True,"no_eligibility_or_score_effect":True,
             "relative_strength_not_verified":True}
