@@ -13,7 +13,22 @@ def recovery_setup(bars, technical, relative, small=False):
     if c[-1]<=m or slope<=0 or not crosses:
         return None
     # Freeze resistance before the recent recovery; never move it up after rupture.
-    base=bars[-100:-20]
+    # Longest stable pre-recovery window, selected without future outcomes.
+    base=None
+    for span in (180,150,120,100,80):
+        if len(bars)<span+60:
+            continue
+        candidate=bars[-span-20:-20]
+        high=max(b["high"] for b in candidate)
+        low=min(b["low"] for b in candidate)
+        if high<=low or high/low-1>(1 if small else .65):
+            continue
+        if any(b["high"]>=high for b in bars[-20:]):
+            continue
+        base=candidate
+        break
+    if base is None:
+        return None
     pivot=max(b["high"] for b in base)
     floor=min(b["low"] for b in base)
     if pivot<=floor or any(b["high"]>=pivot for b in bars[-20:]):
@@ -21,7 +36,7 @@ def recovery_setup(bars, technical, relative, small=False):
     distance=100*(pivot/c[-1]-1)
     if not 0<distance<=(25 if small else 18):
         return None
-    peak=max(b["high"] for b in bars[-220:-100])
+    peak=max(b["high"] for b in bars[:-len(base)-20])
     drawdown=100*(1-floor/peak)
     if drawdown<15:
         return None
@@ -61,7 +76,7 @@ def recovery_setup(bars, technical, relative, small=False):
             "components":{k:round(v*100,1) for k,(w,v) in parts.items()},
             "resistance":pivot,"distance_pct":round(distance,2),"ma150":round(m,6),
             "ma150_slope10_pct":round(slope,3),"ma150_previous_slope10_equivalent_pct":round(old_slope,3),
-            "sessions_since_cross":n-crosses[-1],"base_reference_sessions":80,
+            "sessions_since_cross":n-crosses[-1],"base_reference_sessions":len(base),
             "heartbeat_turns":turns,"prior_drawdown_pct":round(drawdown,2),
             "base_width_pct":round(width,2),"last_session":str(bars[-1]["date"]),
             "close":c[-1],"breakout_already_observed":False}
