@@ -1246,6 +1246,30 @@ def slot_quality_audit(telemetry:dict, coverage:dict)->dict:
             "interpretation":"observed_data_only_not_a_quality_or_edge_forecast"}
 
 
+def relative_strength_shadow(bars, benchmark):
+    """Matched daily sessions only; SPY comparison is not FX/sector adjusted."""
+    result = {"benchmark":"SPY","research_only":True,"currency_adjusted":False,
+              "sector_adjusted":False,"return20_relative_pct":None,"return60_relative_pct":None}
+    if not bars or not benchmark:
+        return result
+    for window in (20,60):
+        a,b = bars[-window-1:],benchmark[-window-1:]
+        if len(a)!=window+1 or len(b)!=window+1:
+            continue
+        if [r["date"] for r in a]!=[r["date"] for r in b]:
+            continue
+        try:
+            values = [float(r["close"]) for r in a+b]
+            if not all(math.isfinite(v) and v>0 for v in values):
+                continue
+            if any(x["date"]>=y["date"] for x,y in zip(a,a[1:])):
+                continue
+            result[f"return{window}_relative_pct"] = round(100*((values[window]/values[0])/(values[-1]/values[window+1])-1),4)
+        except (ValueError,TypeError,KeyError,OverflowError):
+            continue
+    return result
+
+
 def main():
     import yfinance as yf
     now=datetime.now(timezone.utc)
@@ -1308,6 +1332,12 @@ def main():
     recovery_rejected=0
     recovery_rejection_reasons={}
     shadow={"legacy_eligible":0,"strict_eligible":0,"legacy_only":0,"strict_only":0,"neither":0,"compared":0}
+    benchmark_bars=[]
+    try:
+        benchmark_frame,_=fetch_ohlcv_batch(yf,["SPY"])
+        benchmark_bars=completed_sessions(dataframe_bars(single_ticker_ohlcv_frame(benchmark_frame,"SPY")),now.date())
+    except (RuntimeError,ValueError,TypeError,KeyError):
+        pass
     batches=provider_calendar_batches(tickers)
     for group in batches:
         batch_attempted+=1
@@ -1394,6 +1424,7 @@ def main():
                     "swing_geometry_shadow":trace.get("swing_geometry_shadow"),
                     "geometry_phase_shadow":trace.get("geometry_phase_shadow"),
                     "technical_evidence_shadow":trace.get("technical_evidence_shadow"),
+                    "relative_strength_shadow":relative_strength_shadow(bars,benchmark_bars) if evaluable else None,
                     "ma_failed_checks":trace.get("moving_average_failed_checks",[]),
                     "no_future_outcome_at_capture":True})
                 gate_exclusions[first]=gate_exclusions.get(first,0)+1
