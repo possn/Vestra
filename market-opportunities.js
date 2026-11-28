@@ -907,8 +907,8 @@
     section.querySelector('.vestra-smallcaps-entry')?.remove();
   }
   function lensMeta(lens){
-    if(lens==='smallcap_breakout')return ['Small Caps · Pré-breakout','Setups técnicos observados em empresas de 100 M–2 mil M USD. Cobertura parcial e riscos a confirmar.'];
-    if(lens==='breakout')return ['Compressão · Pré-breakout','Compressão é apenas vigilância, não sinal iminente. Pré-breakout exige proximidade da resistência e volume a secar; breakout confirmado exige fecho e volume fortes.'];
+    if(lens==='smallcap_breakout')return ['Small Caps · Pré-breakout','Heartbeat e recuperação da MM150 em primeiro lugar. VCP clássico como complemento independente.'];
+    if(lens==='breakout')return ['Pré-breakout','Heartbeat e recuperação da MM150 em primeiro lugar. Compressão VCP clássica como complemento independente.'];
     if(lens==='low52')return ['Mínimos 52 semanas','Empresas até 5% acima do mínimo observado. A proximidade do mínimo não significa qualidade: verifica o risco indicado em cada empresa.'];
     if(lens==='emerging')return ['A começar','Setups ainda numa fase inicial: timing a melhorar, sem recuperação já madura.'];
     if(lens==='recovery')return ['Recuperação','Empresas com recuperação operacional ou de estimativas já confirmada.'];
@@ -972,17 +972,18 @@
       }
     }
     decorate(section);
-    // Recovery is a separate research sleeve; never replace classic candidates
-    // or their independent OHLCV provenance.
+    // Heartbeat is the primary pre-breakout ranking. Keep qualified classical
+    // candidates and their own provenance separate, with rejected research collapsed.
     section.querySelectorAll('.vestra-heartbeat-research').forEach(el=>el.remove());
     if((activeLens==='breakout'||activeLens==='smallcap_breakout')&&prebreakoutFeedStatus==='ready'&&recoveryRankings){
-      const key=activeLens==='smallcap_breakout'?'small_caps':'mid_large_caps';
-      const candidates=recoveryRankings[key].filter(x=>sec==='all'||universe.some(s=>t(s.ticker).toUpperCase()===x.ticker&&t(s.sector)===sec));
+      const source=activeLens==='smallcap_breakout'?recoveryRankings.small_caps:
+        [...recoveryRankings.small_caps,...recoveryRankings.mid_large_caps].sort((a,b)=>b.setup_score-a.setup_score||a.ticker.localeCompare(b.ticker));
+      const candidates=source.filter(x=>sec==='all'||universe.some(s=>t(s.ticker).toUpperCase()===x.ticker&&t(s.sector)===sec));
       const panel=document.createElement('div');
       panel.className='vestra-heartbeat-research';
       panel.innerHTML='<h4>Heartbeat · Recuperação estrutural</h4><div class="heartbeat-source">'+esc(prebreakoutProvenanceLabel())+'</div>'+'<div class="market-empty">Ranking técnico de observações recentes (até 36h). Score de configuração, não probabilidade calibrada. Risco fundamental por avaliar.</div>'+
-        (candidates.length?candidates.slice(0,12).map(x=>`<div class="market-row ux453-opp" data-market-ticker="${esc(x.ticker)}" tabindex="0"><div class="ux453-opp-body"><div class="market-row__title"><span class="market-row__ticker">${esc(x.ticker)}</span></div><div class="market-row__description">MM150 recuperada há ${esc(x.sessions_since_cross)} sessões · ${esc(x.distance_pct)}% abaixo da resistência</div><div class="ux453-thesis">Heartbeat: ${esc(x.heartbeat_turns)} oscilações · MM150 ascendente</div><div class="ux453-opportunity-type">Dados ${esc(x.last_session)} · Abrir dossier</div></div><div class="ux453-entry"><small>SETUP</small><strong>${esc(x.setup_score)}</strong><em>/100</em></div></div>`).join(''):'<div class="market-empty">Sem configurações elegíveis nas observações recentes e neste filtro. Não representa todo o universo.</div>');
-      list.insertAdjacentElement('afterend',panel);
+        (candidates.length?candidates.slice(0,25).map(x=>`<div class="market-row ux453-opp" data-market-ticker="${esc(x.ticker)}" tabindex="0"><div class="ux453-opp-body"><div class="market-row__title"><span class="market-row__ticker">${esc(x.ticker)}</span></div><div class="market-row__description">MM150 recuperada há ${esc(x.sessions_since_cross)} sessões · ${esc(x.distance_pct)}% abaixo da resistência</div><div class="ux453-thesis">Heartbeat: ${esc(x.heartbeat_turns)} oscilações · MM150 ascendente</div><div class="ux453-opportunity-type">Dados ${esc(x.last_session)} · Abrir dossier</div></div><div class="ux453-entry"><small>SETUP</small><strong>${esc(x.setup_score)}</strong><em>/100</em></div></div>`).join(''):'<div class="market-empty">Sem configurações elegíveis nas observações recentes e neste filtro. Não representa todo o universo.</div>');
+      list.insertAdjacentElement('beforebegin',panel);
     }
     if(activeLens==='smallcap_breakout'&&!rows.length){
       const coverage=smallcapCoveragePct!=null?' Cobertura OHLCV observada: '+smallcapCoveragePct.toFixed(1)+'%.':'';
@@ -1005,8 +1006,7 @@
         .filter(item=>!watch.some(existing=>existing.ticker===item.ticker))
         .map(item=>`<div class="market-row ux453-opp" data-market-ticker="${esc(item.ticker)}" tabindex="0"><div class="ux453-opp-body"><div class="market-row__title"><span class="market-row__ticker">${esc(item.ticker)}</span></div><div class="market-row__description">Três recuos ${item.leg_depths_pct.map(v=>v.toFixed(1)+'%').join(' → ')} · Base ${item.base_width_pct.toFixed(1)}%</div><div class="ux453-thesis">Contrações em movimentos de duração variável · ${item.distance_to_resistance_pct.toFixed(1)}% abaixo da resistência</div><div class="ux453-opportunity-type">Dados ${esc(item.last_session)} · Médias móveis, volume, histórico de breakouts e desempenho ainda não validados · Abrir dossier</div></div><div class="ux453-entry"><small>INVESTIGAÇÃO</small><strong>—</strong><em>Não confirmado</em></div></div>`).join('');
       list.innerHTML='<div class="market-empty">'+esc(message)+'</div>'+
-        (watchRows?'<div class="market-empty">Padrões incompletos para investigar — sem score, confirmação ou estimativa de valorização:</div>'+watchRows:'')+
-        (swingRows?'<div class="market-empty">Contrações por movimentos de preço · investigação experimental, não são sinais validados:</div>'+swingRows:'');
+        ((watchRows||swingRows)?'<details class="vestra-rejected-research"><summary>Investigação VCP · padrões não elegíveis</summary>'+watchRows+swingRows+'</details>':'');
     }
     else if(activeLens==='breakout'&&!rows.length){
       const message=prebreakoutEmptyCopy();
@@ -1023,8 +1023,7 @@
       const continuation=prebreakoutFeedStatus==='ready'?prebreakoutContinuationWatch:[];
       const continuationRows=continuation.map(item=>`<div class="market-row ux453-opp" data-market-ticker="${esc(item.ticker)}" tabindex="0"><div class="ux453-opp-body"><div class="market-row__title"><span class="market-row__ticker">${esc(item.ticker)}</span></div><div class="market-row__description">Fecho ajustado ${esc(item.adjusted_close.toFixed(2))} · ${esc(item.last_session)}</div><div class="ux453-thesis">Subida anterior observada: ${esc(item.trend_phase.prebase_impulse_pct.toFixed(1))}% · Consolidação após impulso, não pré-breakout inicial</div><div class="ux453-opportunity-type">Movimento já desenvolvido · Sem score de entrada antecipada · Abrir dossier</div></div><div class="ux453-entry"><small>CONTINUAÇÃO</small><strong>—</strong><em>Não confirmado</em></div></div>`).join('');
       list.innerHTML='<div class="market-empty">'+esc(message)+'</div>'+
-        (watchRows?'<div class="market-empty">Padrões parciais observados no último lote · sem score ou projeção de valorização:</div>'+watchRows:'')+
-        (continuationRows?'<div class="market-empty">Consolidações após subida expressiva · não são pré-breakouts iniciais:</div>'+continuationRows:'');
+        ((watchRows||continuationRows)?'<details class="vestra-rejected-research"><summary>Investigação VCP · padrões não elegíveis</summary>'+watchRows+continuationRows+'</details>':'');
       renderPrebreakoutHistory(section);
     }else renderPrebreakoutHistory(section);
     return rows;
