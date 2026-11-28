@@ -406,6 +406,8 @@ def scan_bars(ticker: str, bars: list[dict], today: date|None=None, *, strict_qu
                                   "w3_pct":round(w3*100,3),
                                   "all_contraction_windows_nonflat":bool(w1>0 and w2>0 and w3>0),
                                   "research_only_not_eligibility":True}
+    if audit is not None:
+        audit["recovery_validated_bars"]=clean
     end=len(clean)-1
     values=[b["close"] for b in clean]
     m50=sma(values,end,50);m150=sma(values,end,150);m200=sma(values,end,200)
@@ -1271,10 +1273,13 @@ def relative_strength_shadow(bars, benchmark):
 
 
 def main():
+    from prebreakout_recovery_setup import recovery_setup
     import yfinance as yf
     now=datetime.now(timezone.utc)
     index_bytes=INDEX.read_bytes()
     stocks=json.loads(index_bytes).get("stocks",[])
+    caps={str(s.get("ticker") or "").strip().upper():s.get("market_cap") for s in stocks}
+    recovery_rankings={"small_caps":[],"mid_large_caps":[]}
     watch=watched_tickers(now)
     try:
         previous=json.loads(OUTPUT.read_text(encoding="utf-8"))
@@ -1405,6 +1410,22 @@ def main():
                 trace={}
                 signal=scan_bars(ticker,bars,now.date(),liquidity_floor=0,audit=trace)
                 first=trace.get('first_rejection','unresolved')
+                validated=trace.pop("recovery_validated_bars",None)
+                cap=caps.get(ticker)
+                if evaluable and validated and type(cap) in (int,float) and math.isfinite(cap):
+                    small=cap<2_000_000_000
+                    setup=recovery_setup(validated,trace.get("technical_evidence_shadow",{}),
+                                         relative_strength_shadow(bars,benchmark_bars),small)
+                    if setup:
+                        volumes=[b.get("volume") for b in validated[-20:]]
+                        if all(type(v) in (int,float) and math.isfinite(v) and v>0 for v in volumes):
+                            turnover=sum(v*b["close"] for v,b in zip(volumes,validated[-20:]))/20
+                            currency=safe_quote_currency(yf,ticker)
+                            usd=verified_usd_liquidity(turnover,currency,fx,now.date())
+                            if usd is not None and usd >= (1_000_000 if small else 5_000_000):
+                                recovery_rankings["small_caps" if small else "mid_large_caps"].append(
+                                    {**setup,"ticker":ticker,"market_cap_index":cap,"usd_turnover20":round(usd,2),
+                                     "verified_at":now.isoformat(),"risk_gate":"unknown"})
                 # Archive negative controls as well as positive signals. A
                 # rejected pattern with valid prices is still a real observed
                 # opportunity to test subsequent false negatives. No score or
@@ -1614,6 +1635,9 @@ def main():
                  "unknown":sum(v["status"]=="unknown" for v in earnings_risks.values()),
                  "near_term":sum(v["status"]=="near_term" for v in earnings_risks.values()),
                  "dated_beyond_buffer":sum(v["status"]=="dated_beyond_buffer" for v in earnings_risks.values())},
+             "recovery_setup_rankings":{"scope":"current_slot_only","capitalization_boundary_index_units":2_000_000_000,
+                 "minimum_universe_cap_index_units":500_000_000,"probability_calibrated":False,
+                 **{k:sorted(v,key=lambda x:(-x["setup_score"],x["ticker"]))[:50] for k,v in recovery_rankings.items()}},
              "signals":published}
     OUTPUT.write_text(json.dumps(payload,ensure_ascii=False,separators=(",",":"))+"\n",encoding="utf-8")
     print(json.dumps({k:v for k,v in payload.items() if k!="signals"}))

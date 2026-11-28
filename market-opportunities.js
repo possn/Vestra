@@ -91,6 +91,7 @@
       console.warn('[Vestra] Small Caps OHLCV unavailable',error);
     }
   }
+  let recoveryRankings=null;
   let prebreakoutFeed=new Map();
   let prebreakoutFeedAuthoritative=false;
   let prebreakoutFeedStatus='loading';
@@ -164,6 +165,7 @@
   async function loadPrebreakoutFeed(){
     // During publication checks, never present locally inferred setups as current signals.
     prebreakoutFeedAuthoritative=true;
+    recoveryRankings=null;
     prebreakoutFeedStatus='loading';
     prebreakoutFeedGeneratedAt=null;
     prebreakoutSlotEvidence=null;
@@ -183,7 +185,7 @@
         prebreakoutContinuationWatch=[];
         prebreakoutFeedGeneratedAt=payload.generated_at;
         prebreakoutFeedStatus='old_policy';
-        if(activeLens==='breakout')opportunities();
+        if(activeLens==='breakout'||activeLens==='smallcap_breakout')opportunities();
         return;
       }
       // Fail closed on impossible producer coverage, including already-published
@@ -213,7 +215,7 @@
         prebreakoutResearchWatch=[];
         prebreakoutContinuationWatch=[];
         prebreakoutFeedStatus='outdated';
-        if(activeLens==='breakout')opportunities();
+        if(activeLens==='breakout'||activeLens==='smallcap_breakout')opportunities();
         return;
       }
       const attempted=n(payload?.scan_slot_telemetry?.rows_attempted);
@@ -233,17 +235,31 @@
         if(Number.isFinite(Number(item.breakoutExtensionPct))&&Number(item.breakoutExtensionPct)>0)continue;
         rows.set(t(item.ticker).toUpperCase(),item);
       }
+      const recovery=payload.recovery_setup_rankings;
+      if(recovery?.scope==='current_slot_only'&&recovery.probability_calibrated===false){
+        recoveryRankings={};
+        for(const key of ['small_caps','mid_large_caps']){
+          recoveryRankings[key]=(Array.isArray(recovery[key])?recovery[key]:[]).filter(x=>
+            typeof x.ticker==='string'&&x.breakout_already_observed===false&&x.probability===null&&
+            x.score_kind==='heuristic_not_calibrated'&&typeof x.setup_score==='number'&&
+            x.setup_score>=0&&x.setup_score<=100&&x.evidence_weight_pct>=85&&
+            x.close>x.ma150&&x.resistance>x.close&&x.ma150_slope10_pct>0&&
+            x.sessions_since_cross>=0&&x.sessions_since_cross<=30&&
+            Date.parse(x.verified_at)===generated&&
+            Date.now()-Date.parse(x.last_session+'T23:59:59Z')<=7*86400000);
+        }
+      }
       prebreakoutFeed=rows;
       prebreakoutResearchWatch=researchWatchRows(payload).filter(r=>!rows.has(t(r.ticker).toUpperCase()));
       prebreakoutContinuationWatch=continuationWatchRows(payload).filter(r=>!rows.has(t(r.ticker).toUpperCase()));
       prebreakoutFeedStatus='ready';
-      if(activeLens==='breakout')opportunities();
+      if(activeLens==='breakout'||activeLens==='smallcap_breakout')opportunities();
     }catch(error){
       prebreakoutFeed=new Map();
       prebreakoutResearchWatch=[];
       prebreakoutContinuationWatch=[];
       prebreakoutFeedStatus='unavailable';
-      if(activeLens==='breakout')opportunities();
+      if(activeLens==='breakout'||activeLens==='smallcap_breakout')opportunities();
       console.warn('[Vestra] pre-breakout feed unavailable',error);
     }
   }
@@ -254,11 +270,11 @@
   async function loadPrebreakoutObservations(){
     try{
       const response=await fetch('data/prebreakout-observations.json',{cache:'no-store'});
-      if(!response.ok){prebreakoutHistoryStatus='unavailable';if(activeLens==='breakout')opportunities();return;}
+      if(!response.ok){prebreakoutHistoryStatus='unavailable';if(activeLens==='breakout'||activeLens==='smallcap_breakout')opportunities();return;}
       const data=await response.json();
       if(data?.schema!=='vestra_prebreakout_observations_v1'||data.historical_only!==true||!Array.isArray(data.observations))return;
       const generated=Date.parse(data.generated_at);
-      if(!Number.isFinite(generated)||(Date.now()-generated)/3600000>48||generated>Date.now()+3600000){prebreakoutHistoryStatus='outdated';if(activeLens==='breakout')opportunities();return;}
+      if(!Number.isFinite(generated)||(Date.now()-generated)/3600000>48||generated>Date.now()+3600000){prebreakoutHistoryStatus='outdated';if(activeLens==='breakout'||activeLens==='smallcap_breakout')opportunities();return;}
       prebreakoutObservations=data.observations.filter(o=>o?.current===false&&
         ['compressão','pré-breakout','confirmado'].includes(o.stage)&&
         /^[A-Z0-9.^-]{1,20}$/.test(t(o.ticker))&&
@@ -266,8 +282,8 @@
         (Date.now()-Date.parse(o.observed_at))/86400000>=-1&&
         (Date.now()-Date.parse(o.observed_at))/86400000<=7).slice(0,30);
       prebreakoutHistoryStatus='ready';
-      if(activeLens==='breakout')opportunities();
-    }catch(error){prebreakoutHistoryStatus='unavailable';if(activeLens==='breakout')opportunities();console.warn('[Vestra] historical prebreakout observations unavailable',error);}
+      if(activeLens==='breakout'||activeLens==='smallcap_breakout')opportunities();
+    }catch(error){prebreakoutHistoryStatus='unavailable';if(activeLens==='breakout'||activeLens==='smallcap_breakout')opportunities();console.warn('[Vestra] historical prebreakout observations unavailable',error);}
   }
   function renderPrebreakoutHistory(section){
     let container=section.querySelector('.vestra-prebreakout-history');
@@ -955,6 +971,16 @@
       }
     }
     decorate(section);
+    if((activeLens==='breakout'||activeLens==='smallcap_breakout')&&prebreakoutFeedStatus==='ready'&&recoveryRankings){
+      const key=activeLens==='smallcap_breakout'?'small_caps':'mid_large_caps';
+      const candidates=recoveryRankings[key].filter(x=>sec==='all'||universe.some(s=>t(s.ticker).toUpperCase()===x.ticker&&t(s.sector)===sec));
+      const heading=section.querySelector('.market-section__head p');
+      if(heading)heading.textContent='Recuperação estrutural · Heartbeat e MM150 · antes da resistência';
+      if(age)age.textContent=prebreakoutProvenanceLabel();
+      list.innerHTML='<div class="market-empty">Ranking técnico do último lote observado. Score de configuração, não probabilidade calibrada. Risco fundamental por avaliar.</div>'+
+        (candidates.length?candidates.slice(0,12).map(x=>`<div class="market-row ux453-opp" data-market-ticker="${esc(x.ticker)}" tabindex="0"><div class="ux453-opp-body"><div class="market-row__title"><span class="market-row__ticker">${esc(x.ticker)}</span></div><div class="market-row__description">MM150 recuperada há ${esc(x.sessions_since_cross)} sessões · ${esc(x.distance_pct)}% abaixo da resistência</div><div class="ux453-thesis">Heartbeat: ${esc(x.heartbeat_turns)} oscilações · MM150 ascendente</div><div class="ux453-opportunity-type">Dados ${esc(x.last_session)} · Abrir dossier</div></div><div class="ux453-entry"><small>SETUP</small><strong>${esc(x.setup_score)}</strong><em>/100</em></div></div>`).join(''):'<div class="market-empty">Sem configurações elegíveis neste lote e filtro. Não representa todo o universo.</div>');
+      return candidates;
+    }
     if(activeLens==='smallcap_breakout'&&!rows.length){
       const coverage=smallcapCoveragePct!=null?' Cobertura OHLCV observada: '+smallcapCoveragePct.toFixed(1)+'%.':'';
       const message=smallcapFeedStatus==='loading'?'A verificar dados das Small Caps…'
