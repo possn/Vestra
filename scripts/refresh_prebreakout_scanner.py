@@ -1569,6 +1569,23 @@ def main():
     # be carried into a new model merely because their timestamps are fresh.
     for signal in published:
         signal["early_setup_policy_version"] = EARLY_SETUP_POLICY_VERSION
+    # Carry forward only recent, unattempted observations; any attempted
+    # ticker is removed unless it independently qualifies again.
+    attempted_names={row["ticker"] for row in research_rows}
+    prior_rankings=previous.get("recovery_setup_rankings",{})
+    for group,items in recovery_rankings.items():
+        for item in prior_rankings.get(group,[]):
+            try:
+                ticker=item["ticker"]
+                stamp=datetime.fromisoformat(item["verified_at"])
+                age=(now-stamp).total_seconds()/3600
+                if ticker in attempted_names or ticker not in caps or not 0<=age<=36:
+                    continue
+                if item.get("score_kind")!="heuristic_not_calibrated" or item.get("breakout_already_observed") is not False:
+                    continue
+                items.append(item)
+            except (KeyError,TypeError,ValueError):
+                continue
     payload={"schema":"vestra_prebreakout_v1","generated_at":now.isoformat(),
              "early_setup_policy_version":EARLY_SETUP_POLICY_VERSION,
              "attempted":len(tickers),"with_ohlcv":checked,"evaluable_ohlcv":len(set(successful)),"eligible_universe":eligible,"universe_provenance_audit":universe_provenance,"coverage_this_slot":round(checked/eligible,4) if eligible else None,"coverage_scope":"rotating_single_scan_slot_not_full_universe","daily_capacity_ceiling":daily_coverage_capacity(eligible),"rotation_plan_audit":rotation_plan,"slot_selection_audit":slot_selection_audit,"scan_unique_tickers":len(set(tickers)),"download_batches_planned":len(batches),"download_batch_size":15,"provider_batch_grouping":"quoted_suffix_calendar_proxy_not_verified_exchange","scan_slot_telemetry":slot_telemetry,"scan_quality_audit":scan_quality,"scan_anchor_duplicates":0,"new_signals":len(found),"retained_verified_signals":len(retained),"ranked_scope":"verified_recent_cross_slot_not_full_universe","coverage_audit_24h":{k:v for k,v in audit.items() if k!="observations"},"coverage_observations_24h":audit["observations"],"liquidity_currency_checked":currency_checked,"liquidity_currency_rejected":currency_rejected,"quality_model":"vcp_before_pivot_v3","scan_slot_utc":now.hour//6,
@@ -1635,7 +1652,7 @@ def main():
                  "unknown":sum(v["status"]=="unknown" for v in earnings_risks.values()),
                  "near_term":sum(v["status"]=="near_term" for v in earnings_risks.values()),
                  "dated_beyond_buffer":sum(v["status"]=="dated_beyond_buffer" for v in earnings_risks.values())},
-             "recovery_setup_rankings":{"scope":"current_slot_only","capitalization_boundary_index_units":2_000_000_000,
+             "recovery_setup_rankings":{"scope":"rolling_36h_last_observation","capitalization_boundary_index_units":2_000_000_000,
                  "minimum_universe_cap_index_units":500_000_000,"probability_calibrated":False,
                  **{k:sorted(v,key=lambda x:(-x["setup_score"],x["ticker"]))[:50] for k,v in recovery_rankings.items()}},
              "signals":published}
