@@ -57,7 +57,7 @@ class SmallCapInventoryTests(unittest.TestCase):
 
     def test_existing_market_scanner_keeps_its_cap_and_liquidity_gates(self):
         script=(ROOT/"scripts/refresh_prebreakout_scanner.py").read_text()
-        self.assertIn("cap<500_000_000",script)
+        self.assertIn("cap<300_000_000",script)
         self.assertIn("usd_turnover<5_000_000",script)
         html=(ROOT/"index.html").read_text()
         self.assertIn("<strong>Estratégias</strong>",html)
