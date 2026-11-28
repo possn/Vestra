@@ -142,7 +142,7 @@ def gather(archive:Path, downloader, now=None):
     results["negative_controls_forward"]=compare_negative_controls(archive,event_prices,per_group=16)
     results["independent_ma_geometry_forward"]=compare_ma_geometry(ma_geometry,event_prices)
     results["independent_ma_geometry_at_risk_forward"]=compare_ma_geometry(at_risk,v2_event_prices)
-    results["emerging_base_forward"]=compare_emerging(emerging,event_prices)
+    results["emerging_base_forward"]=compare_emerging(emerging,event_prices,prices['SPY'])
     results["price_metadata"]={"provider":"yahoo_finance","auto_adjust":True,
         "completed_before_utc_date":today.isoformat(),"benchmark":"SPY",
         "downloaded":len(prices),"complete_ohlcv":len(event_prices),"failed":failures,
