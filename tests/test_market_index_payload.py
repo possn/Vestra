@@ -95,21 +95,30 @@ class MarketIndexPayloadTests(unittest.TestCase):
         })
         self.assertIsNone(shards.portfolio_sector_row({"ticker": "UNKNOWN"}))
 
-    def test_full_history_is_not_copied_but_compact_52_week_bounds_are_kept(self):
+    def test_full_history_is_not_copied_but_validated_52_week_bounds_are_kept(self):
         row = shards.index_row({
             "ticker": "TEST",
-            "price_history_1y": [
-                {"close": 120.0},
-                {"close": 95.0},
-                {"close": 140.0},
-                {"close": 110.0},
-            ],
+            "price_history_1y": [{"close": 120.0}] * 250,
+            "fifty_two_week_low": 95.0,
+            "fifty_two_week_high": 140.0,
+            "low52_price_low": 120.0,
+            "low52_price_high": 120.0,
+            "low52_price_basis": "observed_daily_closes_minimum_200_sessions",
         })
         self.assertNotIn("price_history_1y", row)
         self.assertEqual(row["fifty_two_week_low"], 95.0)
         self.assertEqual(row["fifty_two_week_high"], 140.0)
-        self.assertEqual(row["low52_price_low"], 95.0)
-        self.assertEqual(row["low52_price_high"], 140.0)
+        self.assertEqual(row["low52_price_low"], 120.0)
+        self.assertEqual(row["low52_price_high"], 120.0)
+
+    def test_partial_history_cannot_create_annual_bounds(self):
+        row = shards.index_row({
+            "ticker": "TEST",
+            "price_history_1y": [{"close": 95.0}, {"close": 140.0}],
+        })
+        for key in ("price_history_1y", "fifty_two_week_low", "fifty_two_week_high",
+                    "low52_price_low", "low52_price_high"):
+            self.assertNotIn(key, row)
 
     def test_funds_keep_compact_aum_and_top10_concentration_without_holdings_list(self):
         row = shards.index_row({
