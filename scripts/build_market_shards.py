@@ -462,21 +462,11 @@ def index_row(row: dict, fund_history: dict | None = None, as_of: str = "") -> d
         if weights:
             out["fund_top10_weight_pct"] = round(sum(weights), 6)
 
-    # Preserve cheap 52-week range values even when the full history is omitted.
-    hist = row.get("price_history_1y") or []
-    closes = []
-    for item in hist:
-        try:
-            x = float(item.get("close") if isinstance(item, dict) else item)
-            if x > 0:
-                closes.append(x)
-        except (TypeError, ValueError):
-            pass
-    if closes:
-        out.setdefault("fifty_two_week_low", min(closes))
-        out.setdefault("fifty_two_week_high", max(closes))
-        out.setdefault("low52_price_low", min(closes))
-        out.setdefault("low52_price_high", max(closes))
+    # Canonical low52 extrema are emitted only by the validated overlay.
+    # Do not manufacture annual lows from partial/corrupt histories.
+    if not row.get("low52_price_basis"):
+        out.pop("low52_price_low", None)
+        out.pop("low52_price_high", None)
     if str(row.get("quote_type") or "").upper() in {"ETF", "MUTUALFUND", "FUND"}:
         out.update(fund_flow_metrics(row, fund_history or {}, as_of))
     return out
@@ -715,10 +705,26 @@ def main() -> None:
         if name.endswith(".json"):
             os.remove(os.path.join(SHARD_DIR, name))
 
+    # Compact diagnostics from the canonical full rows, not reconstructed
+    # from the stripped startup index. Preserve the first actual exclusion.
+    low52_audit = {"equity_rows":0,"status_counts":{},"insufficient_first_reason_counts":{}}
+    for _, row in rows:
+        if str(row.get("quote_type") or "").upper() != "EQUITY":
+            continue
+        low52_audit["equity_rows"] += 1
+        status = row.get("low52_status") or "unknown"
+        counts = low52_audit["status_counts"]
+        counts[status] = counts.get(status,0)+1
+        if status == "insufficient":
+            reasons = row.get("low52_reasons")
+            reason = reasons[0] if isinstance(reasons,list) and reasons and isinstance(reasons[0],str) else "unknown"
+            counts = low52_audit["insufficient_first_reason_counts"]
+            counts[reason] = counts.get(reason,0)+1
+
     index_payload = {
         "schema_version": schema_version,
         "generated_at": generated_at,
-        "data_quality": payload.get("data_quality", {}),
+        "data_quality": {**(payload.get("data_quality") or {}), "low52_evidence_audit": low52_audit},
         "universe_counts": payload.get("universe_counts", {}),
         "category_benchmarks": payload.get("category_benchmarks", {}),
         "stocks": index_rows,
