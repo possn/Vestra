@@ -20,6 +20,15 @@ class RecoveryTests(unittest.TestCase):
         bars=self.bars()
         bars[-1].update(close=100,high=101,low=99)
         self.assertIsNone(module.recovery_setup(bars,{},{}))
+    def test_sparse_turns_do_not_count_as_heartbeat(self):
+        bars=self.bars()
+        for i,b in enumerate(bars[-80:]):
+            x=70+i*.3
+            b.update(close=x,high=x+1,low=x-1)
+        technical={"atr14_to_prior46":.7,"volume9_to_prior40":.7,
+                   "chaikin_money_flow20":.15}
+        self.assertIsNone(module.recovery_setup(bars,technical,{},small=False))
+
     def test_missing_evidence_not_neutral(self):
         self.assertIsNone(module.recovery_setup(self.bars(),{},{}))
 
