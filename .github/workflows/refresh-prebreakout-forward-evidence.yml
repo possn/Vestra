@@ -14,6 +14,8 @@ on:
     branches: [main]
     paths:
       - 'scripts/refresh_prebreakout_forward_evidence.py'
+      - 'scripts/prebreakout_heartbeat_forward.py'
+      - 'tests/test_prebreakout_heartbeat_forward.py'
       - 'scripts/prebreakout_ma_geometry_forward.py'
       - 'tests/test_prebreakout_ma_geometry_forward.py'
       - 'tests/test_prebreakout_forward_publish_freshness.py'
@@ -44,6 +46,7 @@ jobs:
         run: pip install 'yfinance>=0.2.65' pandas
       - name: Test point-in-time evaluation
         run: |
+          python tests/test_prebreakout_heartbeat_forward.py
           python tests/test_prebreakout_forward_evaluation.py
           python tests/test_prebreakout_stage_evidence.py
           python tests/test_build_prebreakout_forward_cohorts.py
