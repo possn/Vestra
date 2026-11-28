@@ -1,6 +1,6 @@
 """Frozen classic/emerging four-arm prospective study, common local pivot."""
 from collections import Counter
-from datetime import datetime, timedelta
+from datetime import datetime, timezone
 import hashlib
 import json
 import math
@@ -77,12 +77,18 @@ def select(archive, per_group=32):
             if asof_activity_quality(row) != "verified_nonflat_price_and_volume_at_capture":
                 excluded["unverified_activity"] += 1
                 continue
+            pivot84 = shadow.get("adjusted_pivot84")
+            close84 = shadow.get("adjusted_close84")
+            valid84 = (type(pivot84) in (int,float) and math.isfinite(pivot84)
+                and type(close84) in (int,float) and math.isfinite(close84)
+                and abs(close84-close)<=0.00002 and pivot84>=pivot
+                and shadow.get("pivot84_unbroken") is True)
             classic = reason == "passed_structural_gates"
             emerging = shadow["all_pass"]
             group = "both" if classic and emerging else "classic_only" if classic else "emerging_only" if emerging else "neither"
             first[ticker] = {"ticker":ticker,"group":group,"observed_at":stamp.isoformat(),
                 "signal_session":session,"signalClose":close,"resistance":pivot,
-                "unbroken_at_capture":True,"activity_quality_at_capture":asof_activity_quality(row)}
+                "resistance84":pivot84 if valid84 else None,"unbroken_at_capture":True,"activity_quality_at_capture":asof_activity_quality(row)}
     groups = {g: [] for g in GROUPS}
     for case in sorted(first.values(), key=lambda c:(c["observed_at"],hashlib.sha256(("emerging-v1:"+c["ticker"]).encode()).hexdigest())):
         if len(groups[case["group"]]) < per_group:
@@ -100,7 +106,7 @@ def compare(selected, event_prices, benchmark=None):
     result["groups"] = dict(zip(GROUPS, (result["groups"][g] for g in MA_GROUPS)))
     result["schema"] = "vestra_prebreakout_emerging_forward_v1"
     result["common_local_pivot_not_84_session_breakout"] = True
-    from prebreakout_forward_events import breakout_event, reconcile_pivot
+    from prebreakout_forward_events import breakout_event
     from statistics import median
     benchmark = {r["date"]: r["close"] for r in (benchmark or [])}
     for group in GROUPS:
@@ -119,7 +125,7 @@ def compare(selected, event_prices, benchmark=None):
                     outcome = breakout_event(snap, case["ticker"], bars, horizon)
                     if not outcome.get("horizon_matured") or outcome["status"] not in ("confirmed","not_confirmed"):
                         continue
-                    cutoff = max(case["signal_session"], case["observed_at"][:10])
+                    cutoff = max(case["signal_session"], datetime.fromisoformat(case["observed_at"]).astimezone(timezone.utc).date().isoformat())
                     future = [r for r in bars if r["date"] > cutoff][:horizon]
                     if len(future) != horizon:
                         continue
@@ -154,4 +160,12 @@ def compare(selected, event_prices, benchmark=None):
                 "held_pivot_5_sessions":held,"failed_to_hold_pivot_5_sessions":failed,
                 "durability_pending_or_unknown":durability_unknown,
                 "return_basis":"first_post_publication_close_to_horizon_close"}
+    # Separate endpoint, same frozen membership; absent anchors abstain.
+    extended = dict(selected, groups={g:[dict(c, resistance=c["resistance84"])
+        for c in selected["groups"][g] if c.get("resistance84") is not None] for g in GROUPS})
+    mapped84 = dict(extended, groups=dict(zip(MA_GROUPS,(extended["groups"][g] for g in GROUPS))))
+    study84 = compare_ma(mapped84,event_prices)
+    result["pivot84_forward"] = {"groups":dict(zip(GROUPS,(study84["groups"][g] for g in MA_GROUPS))),
+        "missing_anchor_by_group":{g:len(selected["groups"][g])-len(extended["groups"][g]) for g in GROUPS},
+        "same_frozen_membership_no_reclassification":True,"research_only":True}
     return result
