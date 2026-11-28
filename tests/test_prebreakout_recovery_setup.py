@@ -16,6 +16,22 @@ class RecoveryTests(unittest.TestCase):
         return [{"date":str(date(2025,1,1)+timedelta(days=i)), "close":x,"high":x+1,"low":x-1} for i,x in enumerate(closes)]
     def test_insufficient_history(self):
         self.assertIsNone(module.recovery_setup([],{},{}))
+    def test_audit_does_not_change_result(self):
+        for small in (False,True):
+            bars=self.bars()
+            technical={"atr14_to_prior46":.7,"volume9_to_prior40":.7,"chaikin_money_flow20":.15}
+            audit={}
+            plain=module.recovery_setup(bars,technical,{},small)
+            traced=module.recovery_setup(bars,technical,{},small,audit=audit)
+            self.assertEqual(plain,traced)
+            self.assertIn("first_rejection",audit)
+            self.assertEqual(audit["first_rejection"] is None,traced is not None)
+
+    def test_audit_insufficient_history(self):
+        audit={}
+        self.assertIsNone(module.recovery_setup([],{}, {},audit=audit))
+        self.assertEqual(audit["first_rejection"],"insufficient_history")
+
     def test_already_broken_resistance(self):
         bars=self.bars()
         bars[-1].update(close=100,high=101,low=99)
