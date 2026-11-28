@@ -718,7 +718,7 @@ def eligible_universe_tickers(stocks: list[dict])->set[str]:
         ticker=str(stock.get("ticker") or "").strip().upper()
         qt=str(stock.get("quote_type") or "").upper()
         cap=stock.get("market_cap")
-        if ticker and qt not in ("ETF","FUND","MUTUALFUND","CRYPTO") and isinstance(cap,(int,float)) and math.isfinite(cap) and cap>=500_000_000:
+        if ticker and qt not in ("ETF","FUND","MUTUALFUND","CRYPTO") and isinstance(cap,(int,float)) and math.isfinite(cap) and cap>=300_000_000:
             tickers.add(ticker)
     return tickers
 
@@ -749,7 +749,7 @@ def candidates(stocks: list[dict], when: date, slot: int = 0, watch: list[str]|N
         ticker=str(s.get("ticker") or "").strip().upper()
         qt=str(s.get("quote_type") or "").upper()
         cap=s.get("market_cap")
-        if not ticker or qt in ("ETF","FUND","MUTUALFUND","CRYPTO") or not isinstance(cap,(int,float)) or not math.isfinite(cap) or cap<500_000_000:
+        if not ticker or qt in ("ETF","FUND","MUTUALFUND","CRYPTO") or not isinstance(cap,(int,float)) or not math.isfinite(cap) or cap<300_000_000:
             continue
         universe[ticker]=max(cap,universe.get(ticker,0))
     ordered=sorted(universe,key=lambda t:(-universe[t],t))
@@ -1636,7 +1636,7 @@ def main():
                  "near_term":sum(v["status"]=="near_term" for v in earnings_risks.values()),
                  "dated_beyond_buffer":sum(v["status"]=="dated_beyond_buffer" for v in earnings_risks.values())},
              "recovery_setup_rankings":{"scope":"current_slot_only","capitalization_boundary_index_units":2_000_000_000,
-                 "minimum_universe_cap_index_units":500_000_000,"probability_calibrated":False,
+                 "minimum_universe_cap_index_units":300_000_000,"probability_calibrated":False,
                  **{k:sorted(v,key=lambda x:(-x["setup_score"],x["ticker"]))[:50] for k,v in recovery_rankings.items()}},
              "signals":published}
     OUTPUT.write_text(json.dumps(payload,ensure_ascii=False,separators=(",",":"))+"\n",encoding="utf-8")
