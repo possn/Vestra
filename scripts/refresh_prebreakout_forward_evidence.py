@@ -16,6 +16,7 @@ from prebreakout_negative_controls_forward import archived_cases, compare as com
 from prebreakout_ma_geometry_forward import select as select_ma_geometry, compare as compare_ma_geometry
 
 from prebreakout_emerging_forward import select as select_emerging, compare as compare_emerging
+from prebreakout_heartbeat_forward import select as select_heartbeat, report as report_heartbeat
 
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -138,7 +139,27 @@ def gather(archive:Path, downloader, now=None):
         except Exception as exc:
             scoped_unknown[ticker]=type(exc).__name__
 
+    # Heartbeat resistance can be 260 sessions old; do not change the
+    # existing classic research download window or contaminate its results.
+    heartbeat=select_heartbeat(archive)
+    heartbeat_prices={}
+    heartbeat_failures={}
+    for case in heartbeat:
+        ticker=case["ticker"]
+        anchor=datetime.fromisoformat(case["initial"]["last_session"]).date()
+        try:
+            frame=downloader(ticker,start=(anchor-timedelta(days=430)).isoformat(),end=end,
+                auto_adjust=True,progress=False,threads=False,multi_level_index=False)
+            ohlcv=completed_ohlcv(frame,today)
+            if ohlcv is None:
+                heartbeat_failures[ticker]="incomplete_adjusted_ohlcv"
+            else:
+                heartbeat_prices[ticker]=ohlcv
+        except Exception as exc:
+            heartbeat_failures[ticker]=type(exc).__name__
     results=build(archive,prices,prices["SPY"],event_prices=event_prices)
+    results["heartbeat_forward"]=report_heartbeat(heartbeat,heartbeat_prices,prices["SPY"])
+    results["heartbeat_forward"]["download_failures"]=heartbeat_failures
     results["negative_controls_forward"]=compare_negative_controls(archive,event_prices,per_group=16)
     results["independent_ma_geometry_forward"]=compare_ma_geometry(ma_geometry,event_prices)
     results["independent_ma_geometry_at_risk_forward"]=compare_ma_geometry(at_risk,v2_event_prices)
