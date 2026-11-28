@@ -32,6 +32,25 @@ def quality_row(current_price=105.0):
 
 
 class Low52IntelligenceTests(unittest.TestCase):
+    def test_startup_index_does_not_invent_low52_extrema(self):
+        from scripts.build_market_shards import index_row
+        row=quality_row()
+        row["price_history_1y"]=[99.,101.]
+        row.update(assess(row))
+        result=index_row(row)
+        self.assertNotIn("low52_price_low",result)
+        self.assertNotIn("low52_price_high",result)
+        self.assertEqual(result["low52_status"],"insufficient")
+
+    def test_startup_index_preserves_validated_extrema(self):
+        from scripts.build_market_shards import index_row
+        row=quality_row()
+        row.update(assess(row))
+        result=index_row(row)
+        self.assertEqual(result["low52_price_low"],100.)
+        self.assertEqual(result["low52_price_high"],150.)
+        self.assertEqual(result["low52_price_basis"],row["low52_price_basis"])
+
     def test_observed_low_float_precision_never_publishes_negative_zero(self):
         row=quality_row(current_price=162.85)
         row["price_history_1y"]=[162.850006]*219+[233.949997]
