@@ -15,6 +15,7 @@ on:
     branches: [main]
     paths:
       - 'scripts/refresh_prebreakout_scanner.py'
+      - 'scripts/prebreakout_recovery_setup.py'
       - 'scripts/check_prebreakout_publication.py'
       - 'scripts/prebreakout_funnel_timeseries.py'
       - '.github/workflows/refresh-prebreakout-scanner.yml'
@@ -46,6 +47,7 @@ jobs:
         run: |
           python -m py_compile scripts/refresh_prebreakout_scanner.py
           python tests/test_refresh_prebreakout_scanner.py
+          python tests/test_prebreakout_recovery_setup.py
           python tests/test_opportunity_pit_ledger.py
           python tests/test_prebreakout_scanner_concurrency.py
           python tests/test_recover_prebreakout_independent.py
@@ -62,7 +64,12 @@ jobs:
         run: python scripts/audit_prebreakout_slots.py
       - name: Determine whether current UTC slot still needs a real scan
         id: scan_due
-        run: python scripts/check_prebreakout_scan_due.py
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            python scripts/check_prebreakout_scan_due.py --force-current-slot
+          else
+            python scripts/check_prebreakout_scan_due.py
+          fi
       - name: Scan bounded liquid universe
         if: steps.scan_due.outputs.scan == 'true'
         run: python scripts/refresh_prebreakout_scanner.py
