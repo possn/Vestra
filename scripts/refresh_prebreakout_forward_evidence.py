@@ -15,6 +15,8 @@ from build_prebreakout_forward_cohorts import cohorts, build, research_anchor_ca
 from prebreakout_negative_controls_forward import archived_cases, compare as compare_negative_controls
 from prebreakout_ma_geometry_forward import select as select_ma_geometry, compare as compare_ma_geometry
 
+from prebreakout_emerging_forward import select as select_emerging, compare as compare_emerging
+
 ROOT=Path(__file__).resolve().parents[1]
 
 def completed_bars(frame, today):
@@ -77,8 +79,10 @@ def gather(archive:Path, downloader, now=None):
     at_risk=select_ma_geometry(archive,per_group=32,at_risk_only=True)
     ma_geometry_tickers={case["ticker"] for group in ma_geometry["groups"].values() for case in group}
     at_risk_tickers={case["ticker"] for group in at_risk["groups"].values() for case in group}
+    emerging=select_emerging(archive)
+    emerging_tickers={case['ticker'] for group in emerging['groups'].values() for case in group}
     tickers=sorted(set(c["ticker"] for c in items)
-                   |set(c["ticker"] for c in research)|control_tickers|ma_geometry_tickers|at_risk_tickers|{"SPY"})
+                   |set(c["ticker"] for c in research)|control_tickers|ma_geometry_tickers|at_risk_tickers|emerging_tickers|{"SPY"})
     prices={}; event_prices={}; failures={}
     recovered_after_retry=[]
     for ticker in tickers:
@@ -138,6 +142,7 @@ def gather(archive:Path, downloader, now=None):
     results["negative_controls_forward"]=compare_negative_controls(archive,event_prices,per_group=16)
     results["independent_ma_geometry_forward"]=compare_ma_geometry(ma_geometry,event_prices)
     results["independent_ma_geometry_at_risk_forward"]=compare_ma_geometry(at_risk,v2_event_prices)
+    results["emerging_base_forward"]=compare_emerging(emerging,event_prices,prices['SPY'])
     results["price_metadata"]={"provider":"yahoo_finance","auto_adjust":True,
         "completed_before_utc_date":today.isoformat(),"benchmark":"SPY",
         "downloaded":len(prices),"complete_ohlcv":len(event_prices),"failed":failures,
