@@ -86,8 +86,14 @@ def select(archive, per_group=32):
             classic = reason == "passed_structural_gates"
             emerging = shadow["all_pass"]
             group = "both" if classic and emerging else "classic_only" if classic else "emerging_only" if emerging else "neither"
+            rs = row.get("relative_strength_shadow")
+            rs20 = rs60 = None
+            if isinstance(rs,dict) and rs.get("benchmark")=="SPY" and rs.get("research_only") is True:
+                rs20,rs60 = (rs.get(k) for k in ("return20_relative_pct","return60_relative_pct"))
+            rs_valid = all(type(v) in (int,float) and math.isfinite(v) for v in (rs20,rs60))
             first[ticker] = {"ticker":ticker,"group":group,"observed_at":stamp.isoformat(),
                 "signal_session":session,"signalClose":close,"resistance":pivot,
+                "relative_strength_group":("positive_both" if rs20>0 and rs60>0 else "other_measured") if rs_valid else "unknown",
                 "resistance84":pivot84 if valid84 else None,"unbroken_at_capture":True,"activity_quality_at_capture":asof_activity_quality(row)}
     groups = {g: [] for g in GROUPS}
     for case in sorted(first.values(), key=lambda c:(c["observed_at"],hashlib.sha256(("emerging-v1:"+c["ticker"]).encode()).hexdigest())):
@@ -160,6 +166,15 @@ def compare(selected, event_prices, benchmark=None):
                 "held_pivot_5_sessions":held,"failed_to_hold_pivot_5_sessions":failed,
                 "durability_pending_or_unknown":durability_unknown,
                 "return_basis":"first_post_publication_close_to_horizon_close"}
+    # Stratify existing frozen cohorts; never replace missing or failed cases.
+    result["relative_strength_stratification"] = {}
+    for label in ("positive_both","other_measured","unknown"):
+        subset = dict(selected, groups={g:[c for c in selected["groups"][g]
+            if c.get("relative_strength_group","unknown")==label] for g in GROUPS})
+        mapped_rs = dict(subset, groups=dict(zip(MA_GROUPS,(subset["groups"][g] for g in GROUPS))))
+        study = compare_ma(mapped_rs,event_prices)
+        result["relative_strength_stratification"][label] = dict(zip(GROUPS,(study["groups"][g] for g in MA_GROUPS)))
+    result["relative_strength_interpretation"] = "descriptive_unmatched_strata_not_incremental_causal_skill"
     # Separate endpoint, same frozen membership; absent anchors abstain.
     extended = dict(selected, groups={g:[dict(c, resistance=c["resistance84"])
         for c in selected["groups"][g] if c.get("resistance84") is not None] for g in GROUPS})
