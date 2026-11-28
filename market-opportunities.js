@@ -236,7 +236,7 @@
         rows.set(t(item.ticker).toUpperCase(),item);
       }
       const recovery=payload.recovery_setup_rankings;
-      if(recovery?.scope==='current_slot_only'&&recovery.probability_calibrated===false){
+      if(['current_slot_only','rolling_36h_last_observation'].includes(recovery?.scope)&&recovery.probability_calibrated===false){
         recoveryRankings={};
         for(const key of ['small_caps','mid_large_caps']){
           recoveryRankings[key]=(Array.isArray(recovery[key])?recovery[key]:[]).filter(x=>
@@ -245,7 +245,7 @@
             x.setup_score>=0&&x.setup_score<=100&&x.evidence_weight_pct>=85&&
             x.close>x.ma150&&x.resistance>x.close&&x.ma150_slope10_pct>0&&
             x.sessions_since_cross>=0&&x.sessions_since_cross<=30&&
-            Date.parse(x.verified_at)===generated&&
+            Date.parse(x.verified_at)<=generated&&generated-Date.parse(x.verified_at)<=36*3600000&&
             Date.now()-Date.parse(x.last_session+'T23:59:59Z')<=7*86400000);
         }
       }
@@ -977,8 +977,8 @@
       const heading=section.querySelector('.market-section__head p');
       if(heading)heading.textContent='Recuperação estrutural · Heartbeat e MM150 · antes da resistência';
       if(age)age.textContent=prebreakoutProvenanceLabel();
-      list.innerHTML='<div class="market-empty">Ranking técnico do último lote observado. Score de configuração, não probabilidade calibrada. Risco fundamental por avaliar.</div>'+
-        (candidates.length?candidates.slice(0,12).map(x=>`<div class="market-row ux453-opp" data-market-ticker="${esc(x.ticker)}" tabindex="0"><div class="ux453-opp-body"><div class="market-row__title"><span class="market-row__ticker">${esc(x.ticker)}</span></div><div class="market-row__description">MM150 recuperada há ${esc(x.sessions_since_cross)} sessões · ${esc(x.distance_pct)}% abaixo da resistência</div><div class="ux453-thesis">Heartbeat: ${esc(x.heartbeat_turns)} oscilações · MM150 ascendente</div><div class="ux453-opportunity-type">Dados ${esc(x.last_session)} · Abrir dossier</div></div><div class="ux453-entry"><small>SETUP</small><strong>${esc(x.setup_score)}</strong><em>/100</em></div></div>`).join(''):'<div class="market-empty">Sem configurações elegíveis neste lote e filtro. Não representa todo o universo.</div>');
+      list.innerHTML='<div class="market-empty">Ranking técnico de observações recentes (até 36h). Score de configuração, não probabilidade calibrada. Risco fundamental por avaliar.</div>'+
+        (candidates.length?candidates.slice(0,12).map(x=>`<div class="market-row ux453-opp" data-market-ticker="${esc(x.ticker)}" tabindex="0"><div class="ux453-opp-body"><div class="market-row__title"><span class="market-row__ticker">${esc(x.ticker)}</span></div><div class="market-row__description">MM150 recuperada há ${esc(x.sessions_since_cross)} sessões · ${esc(x.distance_pct)}% abaixo da resistência</div><div class="ux453-thesis">Heartbeat: ${esc(x.heartbeat_turns)} oscilações · MM150 ascendente</div><div class="ux453-opportunity-type">Dados ${esc(x.last_session)} · Abrir dossier</div></div><div class="ux453-entry"><small>SETUP</small><strong>${esc(x.setup_score)}</strong><em>/100</em></div></div>`).join(''):'<div class="market-empty">Sem configurações elegíveis nas observações recentes e neste filtro. Não representa todo o universo.</div>');
       return candidates;
     }
     if(activeLens==='smallcap_breakout'&&!rows.length){
