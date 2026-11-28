@@ -1,0 +1,120 @@
+"""Frozen Heartbeat observational cohorts; never a calibrated probability."""
+from datetime import datetime, date, timezone
+from pathlib import Path
+import json
+import math
+from prebreakout_forward_events import breakout_event
+
+BASELINE="2026-11-28-slot3.json"
+HORIZONS=(5,10,20,60)
+
+def width_stratum(width):
+    return "<=30" if width<=30 else "30-50" if width<=50 else "50-70" if width<=70 else ">70"
+
+def select(archive:Path):
+    """First published observation per ticker, deliberately conservative until
+    a stable base identity exists. Rolling repeats are not independent trials."""
+    selected={}
+    for path in sorted(archive.glob("*/slots/*-slot*.json")):
+        if path.name<BASELINE:
+            continue
+        try:
+            data=json.loads(path.read_text(encoding="utf-8"))
+            stamp=datetime.fromisoformat(data["generated_at"]).astimezone(timezone.utc)
+            if data["schema"]!="vestra_prebreakout_v1" or path.name!=f"{stamp.date()}-slot{stamp.hour//6}.json":
+                continue
+            rankings=data["recovery_setup_rankings"]
+            if rankings["probability_calibrated"] is not False:
+                continue
+        except (OSError,KeyError,TypeError,ValueError):
+            continue
+        for group in ("small_caps","mid_large_caps"):
+            for row in rankings.get(group,[]):
+                try:
+                    ticker=row["ticker"]
+                    observed=date.fromisoformat(row["last_session"])
+                    verified=datetime.fromisoformat(row["verified_at"])
+                    if (not isinstance(ticker,str) or not ticker or ticker in selected
+                        or row["breakout_already_observed"] is not False
+                        or row["probability"] is not None or row["score_kind"]!="heuristic_not_calibrated"
+                        or observed>stamp.date() or not 0<row["close"]<row["resistance"]
+                        or not 0<row["base_width_pct"]<=100 or not 0<=row["setup_score"]<=100
+                        or not 0<row["base_reference_sessions"]<=240
+                        or not 0<=(stamp-verified).total_seconds()<=36*3600):
+                        continue
+                    selected[ticker]={"ticker":ticker,"group":group,"published_at":stamp.isoformat(),
+                        "snapshot":path.name,"width_stratum":width_stratum(row["base_width_pct"]),
+                        "initial":row}
+                except (KeyError,TypeError,ValueError,OverflowError):
+                    continue
+    return list(selected.values())
+
+def evaluate(case,bars,benchmark=None):
+    """Reconcile the actual frozen Heartbeat base, not the classical VCP pivot.
+    Observed asset sessions are not exchange-calendar verified."""
+    out={**case,"anchor_status":"missing_ohlcv","outcomes":{str(h):{"status":"unknown"} for h in HORIZONS}}
+    if not bars:
+        return out
+    row=case["initial"]
+    try:
+        days=[date.fromisoformat(b["date"]) for b in bars]
+        if any(a>=b for a,b in zip(days,days[1:])):
+            raise ValueError("unordered bars")
+        i=days.index(date.fromisoformat(row["last_session"]))
+        span=row["base_reference_sessions"]
+        if i+1<span+20:
+            out["anchor_status"]="missing_frozen_base_history"
+            return out
+        base=bars[i+1-span-20:i+1-20]
+        if (abs(float(bars[i]["close"])-row["close"])>0.00002
+            or abs(max(float(b["high"]) for b in base)-row["resistance"])>0.00002
+            or any(float(b["high"])>=row["resistance"] for b in bars[i+1-20:i+1])):
+            out["anchor_status"]="price_basis_or_resistance_conflict"
+            return out
+        out["anchor_status"]="reconciled"
+        cutoff=max(days[i],datetime.fromisoformat(case["published_at"]).date())
+        future=[b for b,d in zip(bars,days) if d>cutoff]
+        signal={"ticker":case["ticker"],"date":row["last_session"],"signalClose":row["close"],
+            "signalPriceBasis":"yahoo_auto_adjusted_asof_publication","resistance":row["resistance"]}
+        snapshot={"schema":"vestra_prebreakout_v1","generated_at":case["published_at"],"signals":[signal]}
+        bm={b["date"]:b["close"] for b in (benchmark or [])}
+        for h in HORIZONS:
+            event=breakout_event(snapshot,case["ticker"],bars,h)
+            result={"status":"pending","breakout":event,"return_pct":None,"mfe_pct":None,
+                "mae_pct":None,"drawdown_pct":None,"spy_relative_local_currency_pct":None,
+                "false_breakout_5_sessions":None}
+            durability=event.get("durability",{}).get("5",{})
+            if durability.get("status")=="observed":
+                result["false_breakout_5_sessions"]=not durability["held_pivot"]
+            if len(future)>=h+1 and event["status"] in ("confirmed","not_confirmed"):
+                entry=future[0]; window=future[1:h+1]; p=float(entry["close"])
+                values=[float(b[k]) for b in window for k in ("close","high","low")]
+                if not all(math.isfinite(v) and v>0 for v in values+[p]):
+                    raise ValueError("invalid forward prices")
+                peak=p; dd=0
+                for b in window:
+                    close=float(b["close"]);peak=max(peak,close);dd=min(dd,close/peak-1)
+                ret=float(window[-1]["close"])/p-1
+                result.update(status="observed_sessions_unverified_calendar",entry_session=entry["date"],
+                    exit_session=window[-1]["date"],return_pct=round(100*ret,4),
+                    mfe_pct=round(100*(max(float(b["high"]) for b in window)/p-1),4),
+                    mae_pct=round(100*(min(float(b["low"]) for b in window)/p-1),4),
+                    drawdown_pct=round(100*dd,4))
+                if entry["date"] in bm and window[-1]["date"] in bm:
+                    result["spy_relative_local_currency_pct"]=round(100*(ret-(bm[window[-1]["date"]]/bm[entry["date"]]-1)),4)
+            elif event["status"] not in ("pending","confirmed","not_confirmed"):
+                result["status"]="unverifiable"
+            out["outcomes"][str(h)]=result
+    except (KeyError,TypeError,ValueError,OverflowError,ZeroDivisionError):
+        out["anchor_status"]="invalid_or_missing_history"
+        out["outcomes"]={str(h):{"status":"unknown"} for h in HORIZONS}
+    return out
+
+def report(cases,prices,benchmark):
+    records=[evaluate(c,prices.get(c["ticker"]),benchmark) for c in cases]
+    widths={k:sum(c["width_stratum"]==k for c in cases) for k in ("<=30","30-50","50-70",">70")}
+    return {"baseline":BASELINE,"cohort_policy":"first_publication_per_ticker_no_repeat_until_base_identity",
+        "probability_calibrated":False,"exchange_calendar_verified":False,
+        "benchmark_note":"SPY price return comparison in local currency; not currency-adjusted or sector-relative",
+        "cohort_count":len(cases),"width_counts":widths,"records":records,
+        "observed_by_horizon":{str(h):sum(r["outcomes"][str(h)]["status"]=="observed_sessions_unverified_calendar" for r in records) for h in HORIZONS}}
