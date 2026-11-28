@@ -997,9 +997,19 @@ def verified_standalone_recovery(batch_bars, standalone_bars, today, audit=None)
     return standalone_bars
 
 
-def evaluable_recheck(bars, today):
+def recovery_history(bars, today, fallback):
+    """Extend only the Heartbeat history; never repair invalid older bars."""
+    extended=bars[-320:]
+    if len(extended)<=252 or not evaluable_recheck(extended,today,window=320):
+        return fallback
+    return [{**b,"close":float(b["close"]),"high":float(b["high"]),
+             "low":float(b["low"]),"volume":float(b["volume"])}
+            for b in extended]
+
+
+def evaluable_recheck(bars, today, *, window=252):
     """Only a complete, fresh, ordered OHLCV series can invalidate a prior setup."""
-    bars=bars[-252:]
+    bars=bars[-window:]
     if len(bars)<220:
         return False
     previous=None
@@ -1411,6 +1421,8 @@ def main():
                 signal=scan_bars(ticker,bars,now.date(),liquidity_floor=0,audit=trace)
                 first=trace.get('first_rejection','unresolved')
                 validated=trace.pop("recovery_validated_bars",None)
+                if validated and evaluable:
+                    validated=recovery_history(bars,now.date(),validated)
                 cap=caps.get(ticker)
                 if evaluable and validated and type(cap) in (int,float) and math.isfinite(cap):
                     small=cap<2_000_000_000
