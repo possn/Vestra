@@ -46,6 +46,17 @@ class DueContract(unittest.TestCase):
             done.write_text('{}')
             self.assertFalse(mod.should_scan(self.at(3,day=17),archive))
 
+    def test_force_current_slot_allows_code_change_but_never_overwrites(self):
+        with tempfile.TemporaryDirectory() as directory:
+            archive=Path(directory)
+            saturday=self.at(19,44,day=17)
+            self.assertFalse(mod.should_scan(saturday,archive))
+            self.assertTrue(mod.should_scan(saturday,archive,force_current_slot=True))
+            path=archive/"2026"/"slots"/"2026-10-17-slot3.json"
+            path.parent.mkdir(parents=True)
+            path.write_text("{}")
+            self.assertFalse(mod.should_scan(saturday,archive,force_current_slot=True))
+
     def test_naive_clock_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaises(ValueError):
