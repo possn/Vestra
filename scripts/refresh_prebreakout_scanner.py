@@ -1290,6 +1290,10 @@ def main():
     stocks=json.loads(index_bytes).get("stocks",[])
     caps={str(s.get("ticker") or "").strip().upper():s.get("market_cap") for s in stocks}
     recovery_rankings={"small_caps":[],"mid_large_caps":[]}
+    recovery_funnel={k:{"observed":0,"accepted":0,"first_rejection_counts":{},"window_rejection_counts":{}} for k in ("small_caps","mid_large_caps","unknown_cap")}
+    def count_recovery(bucket,field,key,n=1):
+        counts=bucket[field]
+        counts[key]=counts.get(key,0)+n
     watch=watched_tickers(now)
     try:
         previous=json.loads(OUTPUT.read_text(encoding="utf-8"))
@@ -1424,20 +1428,36 @@ def main():
                 if validated and evaluable:
                     validated=recovery_history(bars,now.date(),validated)
                 cap=caps.get(ticker)
-                if evaluable and validated and type(cap) in (int,float) and math.isfinite(cap):
-                    small=cap<2_000_000_000
+                cap_known=type(cap) in (int,float) and math.isfinite(cap)
+                small=cap_known and cap<2_000_000_000
+                group=("small_caps" if small else "mid_large_caps") if cap_known else "unknown_cap"
+                bucket=recovery_funnel[group]
+                bucket["observed"]+=1
+                recovery_audit={}
+                recovery_reason="missing_cap" if not cap_known else "ohlcv_not_evaluable" if not evaluable else "missing_validated_history"
+                if evaluable and validated and cap_known:
                     setup=recovery_setup(validated,trace.get("technical_evidence_shadow",{}),
-                                         relative_strength_shadow(bars,benchmark_bars),small)
+                                         relative_strength_shadow(bars,benchmark_bars),small,audit=recovery_audit)
+                    recovery_reason=recovery_audit.get("first_rejection") or "unclassified_rejection"
+                    for reason,n in recovery_audit.get("window_rejections",{}).items():
+                        count_recovery(bucket,"window_rejection_counts",reason,n)
                     if setup:
+                        recovery_reason="missing_or_invalid_volume"
                         volumes=[b.get("volume") for b in validated[-20:]]
                         if all(type(v) in (int,float) and math.isfinite(v) and v>0 for v in volumes):
                             turnover=sum(v*b["close"] for v,b in zip(volumes,validated[-20:]))/20
                             currency=safe_quote_currency(yf,ticker)
                             usd=verified_usd_liquidity(turnover,currency,fx,now.date())
+                            recovery_reason="unverified_usd_liquidity" if usd is None else "liquidity_below_floor"
                             if usd is not None and usd >= (1_000_000 if small else 5_000_000):
-                                recovery_rankings["small_caps" if small else "mid_large_caps"].append(
+                                recovery_rankings[group].append(
                                     {**setup,"ticker":ticker,"market_cap_index":cap,"usd_turnover20":round(usd,2),
                                      "verified_at":now.isoformat(),"risk_gate":"unknown"})
+                                recovery_reason=None
+                if recovery_reason is None:
+                    bucket["accepted"]+=1
+                else:
+                    count_recovery(bucket,"first_rejection_counts",recovery_reason)
                 # Archive negative controls as well as positive signals. A
                 # rejected pattern with valid prices is still a real observed
                 # opportunity to test subsequent false negatives. No score or
@@ -1664,6 +1684,7 @@ def main():
                  "unknown":sum(v["status"]=="unknown" for v in earnings_risks.values()),
                  "near_term":sum(v["status"]=="near_term" for v in earnings_risks.values()),
                  "dated_beyond_buffer":sum(v["status"]=="dated_beyond_buffer" for v in earnings_risks.values())},
+             "recovery_gate_funnel":{"scope":"current_observed_slot_only","method":"first_rejection_per_ticker_window_counts_not_unique_tickers","not_predictive_validation":True,"by_cap_group":recovery_funnel},
              "recovery_setup_rankings":{"scope":"rolling_36h_last_observation","capitalization_boundary_index_units":2_000_000_000,
                  "minimum_universe_cap_index_units":300_000_000,"probability_calibrated":False,
                  **{k:sorted(v,key=lambda x:(-x["setup_score"],x["ticker"]))[:50] for k,v in recovery_rankings.items()}},
