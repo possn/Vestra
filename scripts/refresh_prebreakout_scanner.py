@@ -5,7 +5,6 @@ import json
 import hashlib
 import math
 import time
-from prebreakout_recovery_setup import recovery_setup
 from datetime import datetime, timezone, date
 from pathlib import Path
 
@@ -1274,6 +1273,7 @@ def relative_strength_shadow(bars, benchmark):
 
 
 def main():
+    from prebreakout_recovery_setup import recovery_setup
     import yfinance as yf
     now=datetime.now(timezone.utc)
     index_bytes=INDEX.read_bytes()
