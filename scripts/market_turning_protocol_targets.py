@@ -35,7 +35,7 @@ def outcome(closes, i, target):
     return hit
 
 def evaluate_protocol(raw, observations=None):
-    histories = {k: series(raw,k) for k in ("SPY", "^VIX", "^VVIX", "^COR1M", "^VIX3M", "HYG", "LQD")}
+    histories = {k: series(raw,k) for k in ("SPY", "^VIX", "^VVIX", "^COR1M", "^VIX3M", "HYG", "LQD", "RSP", "IWM")}
     spy = histories["SPY"]
     closes = [row["close"] for row in spy]
     if observations is None:
@@ -156,7 +156,38 @@ def evaluate_protocol(raw, observations=None):
                 dynamic_pairs.append((predict(dynamic_model,r["features"],dynamic_keys),y))
                 dynamic_years.append(int(r["date"][:4]))
                 dynamic_blocks.append(episodes[i])
+        participation = {}
+        for name, extra in (("equal_weight", ("rsp_spy_relative_20_pct",)),
+                            ("small_caps", ("iwm_spy_relative_20_pct",)),
+                            ("joint", ("rsp_spy_relative_20_pct","iwm_spy_relative_20_pct"))):
+            expanded = keys + extra
+            complete = [r for r in samples if all(r["features"].get(k) is not None for k in extra)]
+            control_pairs, added_pairs, paired_years, paired_blocks = [], [], [], []
+            last_anchor = -1000
+            for start in range(1133,len(closes)-horizon,252):
+                train = [r for r in complete if r["index"] < start-horizon-20]
+                if len(train)<150:
+                    continue
+                control, added = fit(train,keys), fit(train,expanded)
+                if control is None or added is None:
+                    continue
+                for row in complete:
+                    i = row["index"]
+                    if not start<=i<start+252 or i-last_anchor<horizon:
+                        continue
+                    last_anchor=i
+                    y=row["label"]
+                    control_pairs.append((predict(control,row["features"],keys),y))
+                    added_pairs.append((predict(added,row["features"],expanded),y))
+                    paired_years.append(int(row["date"][:4]))
+                    paired_blocks.append(episodes[i])
+            participation[name] = {"features":list(extra),"complete_samples":len(complete),
+                "control":metrics(control_pairs),"augmented":metrics(added_pairs),
+                "paired_episode_ci":episode_block_skill_ci(added_pairs,control_pairs,paired_blocks),
+                "paired_year_ci":year_block_brier_skill_ci(added_pairs,control_pairs,paired_years),
+                "live_vote_authorized":False}
         result[target] = {"horizon_sessions":horizon,"eligible_sessions":len(episodes),
+            "participation_proxy_experiments":participation,
             "episode_weighting_experiment":{
                 "control":metrics(weighted_control),"episode_weighted":metrics(weighted),
                 "paired_episode_ci":episode_block_skill_ci(weighted,weighted_control,weighted_blocks),
