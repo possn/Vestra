@@ -462,6 +462,15 @@ def index_row(row: dict, fund_history: dict | None = None, as_of: str = "") -> d
         if weights:
             out["fund_top10_weight_pct"] = round(sum(weights), 6)
 
+    # Preserve explicit provider extrema, never synthesize them from closes.
+    provider_low = _finite_number(row.get("fifty_two_week_low"))
+    provider_high = _finite_number(row.get("fifty_two_week_high"))
+    if (not isinstance(row.get("fifty_two_week_low"), bool)
+            and not isinstance(row.get("fifty_two_week_high"), bool)
+            and provider_low is not None and provider_high is not None
+            and 0 < provider_low <= provider_high):
+        out["fifty_two_week_low"] = provider_low
+        out["fifty_two_week_high"] = provider_high
     # Canonical low52 extrema are emitted only by the validated overlay.
     # Do not manufacture annual lows from partial/corrupt histories.
     if not row.get("low52_price_basis"):
