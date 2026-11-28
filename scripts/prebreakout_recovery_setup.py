@@ -61,6 +61,8 @@ def recovery_setup(bars, technical, relative, small=False):
             extreme=min(extreme,x)
             if x>=extreme*(1+threshold):
                 turns+=1; direction=1; extreme=x
+    if turns < 3:
+        return None
     def clip(x): return max(0,min(1,x))
     parts={"heartbeat":(20,clip(turns/5)),
            "ma150_recovery":(25,.5*clip(slope/.8)+.5*clip((slope-old_slope)/1.2)),
