@@ -943,6 +943,7 @@
     section.classList.toggle('vestra-breakout-contrast',activeLens==='breakout'||activeLens==='smallcap_breakout');
     const list=section.querySelector('.market-list');if(!list)return[];
     if(!universe.length&&activeLens!=='smallcap_breakout'){
+      section.querySelectorAll('.vestra-heartbeat-research').forEach(el=>el.remove());
       list.innerHTML='';
       list.dataset.ux453=`empty-universe:${activeLens}`;
       decorate(section);
@@ -971,15 +972,17 @@
       }
     }
     decorate(section);
+    // Recovery is a separate research sleeve; never replace classic candidates
+    // or their independent OHLCV provenance.
+    section.querySelectorAll('.vestra-heartbeat-research').forEach(el=>el.remove());
     if((activeLens==='breakout'||activeLens==='smallcap_breakout')&&prebreakoutFeedStatus==='ready'&&recoveryRankings){
       const key=activeLens==='smallcap_breakout'?'small_caps':'mid_large_caps';
       const candidates=recoveryRankings[key].filter(x=>sec==='all'||universe.some(s=>t(s.ticker).toUpperCase()===x.ticker&&t(s.sector)===sec));
-      const heading=section.querySelector('.market-section__head p');
-      if(heading)heading.textContent='Recuperação estrutural · Heartbeat e MM150 · antes da resistência';
-      if(age)age.textContent=prebreakoutProvenanceLabel();
-      list.innerHTML='<div class="market-empty">Ranking técnico de observações recentes (até 36h). Score de configuração, não probabilidade calibrada. Risco fundamental por avaliar.</div>'+
+      const panel=document.createElement('div');
+      panel.className='vestra-heartbeat-research';
+      panel.innerHTML='<h4>Heartbeat · Recuperação estrutural</h4><div class="heartbeat-source">'+esc(prebreakoutProvenanceLabel())+'</div>'+'<div class="market-empty">Ranking técnico de observações recentes (até 36h). Score de configuração, não probabilidade calibrada. Risco fundamental por avaliar.</div>'+
         (candidates.length?candidates.slice(0,12).map(x=>`<div class="market-row ux453-opp" data-market-ticker="${esc(x.ticker)}" tabindex="0"><div class="ux453-opp-body"><div class="market-row__title"><span class="market-row__ticker">${esc(x.ticker)}</span></div><div class="market-row__description">MM150 recuperada há ${esc(x.sessions_since_cross)} sessões · ${esc(x.distance_pct)}% abaixo da resistência</div><div class="ux453-thesis">Heartbeat: ${esc(x.heartbeat_turns)} oscilações · MM150 ascendente</div><div class="ux453-opportunity-type">Dados ${esc(x.last_session)} · Abrir dossier</div></div><div class="ux453-entry"><small>SETUP</small><strong>${esc(x.setup_score)}</strong><em>/100</em></div></div>`).join(''):'<div class="market-empty">Sem configurações elegíveis nas observações recentes e neste filtro. Não representa todo o universo.</div>');
-      return candidates;
+      list.insertAdjacentElement('afterend',panel);
     }
     if(activeLens==='smallcap_breakout'&&!rows.length){
       const coverage=smallcapCoveragePct!=null?' Cobertura OHLCV observada: '+smallcapCoveragePct.toFixed(1)+'%.':'';

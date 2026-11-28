@@ -19,15 +19,28 @@ test('iPhone: verified independent small-cap setup appears in the existing oppor
       status:'observed_research_only_not_breakout_signals',
       signals:[signal]})
   }));
+  const heartbeat={ticker:stock.ticker,breakout_already_observed:false,probability:null,
+    score_kind:'heuristic_not_calibrated',setup_score:75,evidence_weight_pct:100,
+    close:10,ma150:9,resistance:11,ma150_slope10_pct:1,sessions_since_cross:5,
+    verified_at:stamp,last_session:date,heartbeat_turns:5,distance_pct:10};
+  await page.route('**/data/prebreakout-signals.json',route=>route.fulfill({
+    status:200,contentType:'application/json',body:JSON.stringify({
+      schema:'vestra_prebreakout_v1',early_setup_policy_version:'initial_base_lineage_v2',
+      generated_at:stamp,signals:[],recovery_setup_rankings:{scope:'rolling_36h_last_observation',
+      probability_calibrated:false,small_caps:[heartbeat],mid_large_caps:[]}})}));
   await page.goto('/index.html');
   await page.waitForFunction(()=>typeof window.setView==='function');
   await page.evaluate(()=>window.setView('market'));
   const chip=page.locator('#viewMarket [data-vestra-lens="smallcap_breakout"]');
   await expect(chip).toBeVisible({timeout:20000});
   await chip.click();
-  const rows=page.locator('#marketPrimary .market-row[data-market-ticker]');
+  const rows=page.locator('#marketPrimary .market-list .market-row[data-market-ticker]');
   await expect(rows).toHaveCount(1,{timeout:20000});
   await expect(rows.first()).toContainText(stock.ticker);
   await expect(rows.first()).toContainText('Spread/gap por validar');
+  const recovery=page.locator('#marketPrimary .vestra-heartbeat-research');
+  await expect(recovery).toContainText('Heartbeat');
+  await expect(recovery.locator('[data-market-ticker]')).toHaveCount(1);
+  await expect(recovery).toContainText(stock.ticker);
   await expect(page.locator('#viewMarket [data-market-mode="smallcaps"]')).toHaveCount(0);
 });
