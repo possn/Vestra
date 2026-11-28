@@ -1,6 +1,6 @@
 """Frozen classic/emerging four-arm prospective study, common local pivot."""
 from collections import Counter
-from datetime import datetime
+from datetime import datetime, timedelta
 import hashlib
 import json
 import math
@@ -92,7 +92,7 @@ def select(archive, per_group=32):
             "eligible_unique_first_observations":dict(Counter(c["group"] for c in first.values())),
             "per_group_budget":per_group,"common_pivot_sessions":40}
 
-def compare(selected, event_prices):
+def compare(selected, event_prices, benchmark=None):
     # Reuse the exact existing maturity and independently reconciled pivot evaluator.
     from prebreakout_ma_geometry_forward import GROUPS as MA_GROUPS
     mapped = dict(selected, groups=dict(zip(MA_GROUPS, (selected["groups"][g] for g in GROUPS))))
@@ -100,4 +100,58 @@ def compare(selected, event_prices):
     result["groups"] = dict(zip(GROUPS, (result["groups"][g] for g in MA_GROUPS)))
     result["schema"] = "vestra_prebreakout_emerging_forward_v1"
     result["common_local_pivot_not_84_session_breakout"] = True
+    from prebreakout_forward_events import breakout_event, reconcile_pivot
+    from statistics import median
+    benchmark = {r["date"]: r["close"] for r in (benchmark or [])}
+    for group in GROUPS:
+        for horizon in (5, 10, 20, 60):
+            returns, relative, drawdowns, times = [], [], [], []
+            held = failed = durability_unknown = 0
+            for case in selected["groups"][group]:
+                bars = (event_prices or {}).get(case["ticker"])
+                if not bars:
+                    continue
+                signal = {"ticker":case["ticker"], "date":case["signal_session"],
+                    "signalClose":case["signalClose"], "resistance":case["resistance"],
+                    "signalPriceBasis":"yahoo_auto_adjusted_asof_publication"}
+                snap = {"schema":"vestra_prebreakout_v1","generated_at":case["observed_at"],"signals":[signal]}
+                try:
+                    outcome = breakout_event(snap, case["ticker"], bars, horizon)
+                    if not outcome.get("horizon_matured") or outcome["status"] not in ("confirmed","not_confirmed"):
+                        continue
+                    cutoff = max(case["signal_session"], case["observed_at"][:10])
+                    future = [r for r in bars if r["date"] > cutoff][:horizon]
+                    if len(future) != horizon:
+                        continue
+                    # Use first post-publication close, not a potentially stale signal close.
+                    start, end = future[0], future[-1]
+                    ret = end["close"]/start["close"]-1
+                    returns.append(ret)
+                    peak = start["close"]
+                    dd = 0.0
+                    for bar in future:
+                        peak = max(peak, bar["close"])
+                        dd = min(dd, bar["close"]/peak-1)
+                    drawdowns.append(dd)
+                    if start["date"] in benchmark and end["date"] in benchmark:
+                        relative.append((1+ret)/(benchmark[end["date"]]/benchmark[start["date"]])-1)
+                    if outcome["status"] == "confirmed":
+                        times.append(outcome["observed_sessions"])
+                        d = outcome.get("durability",{}).get("5",{})
+                        if d.get("status") != "observed":
+                            durability_unknown += 1
+                        elif d.get("held_pivot") is True:
+                            held += 1
+                        else:
+                            failed += 1
+                except (KeyError, ValueError, TypeError, OverflowError, ZeroDivisionError):
+                    continue
+            cell = result["groups"][group]["by_horizon"][str(horizon)]
+            cell["outcomes"] = {"return_count":len(returns),"median_return":median(returns) if returns else None,
+                "relative_return_count":len(relative),"median_relative_to_spy":median(relative) if relative else None,
+                "median_max_close_drawdown":median(drawdowns) if drawdowns else None,
+                "median_sessions_to_confirmed_breakout":median(times) if times else None,
+                "held_pivot_5_sessions":held,"failed_to_hold_pivot_5_sessions":failed,
+                "durability_pending_or_unknown":durability_unknown,
+                "return_basis":"first_post_publication_close_to_horizon_close"}
     return result
