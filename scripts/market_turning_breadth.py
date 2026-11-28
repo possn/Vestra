@@ -2,15 +2,26 @@
 import math
 from datetime import date
 
-def breadth_features(rows, asof):
+def breadth_features(rows, asof, expected_sessions=None):
     """Input: independently sourced NYSE daily advances, declines, unchanged.
     No synthetic counts, no forward filling. Require ordered unique sessions.
     """
-    data = [r for r in rows if r["date"] <= asof]
     out = dict.fromkeys(("ad_net_20", "ad_ratio_10", "ad_thrust_10", "ad_oscillator_19_39"))
-    if not data or data[-1]["date"] != asof:
+    try:
+        if date.fromisoformat(asof).isoformat()!=asof:
+            return out
+        data = [r for r in rows if r["date"] <= asof]
+        days = [date.fromisoformat(r["date"]) for r in data]
+        if not data or data[-1]["date"] != asof:
+            return out
+        # Exchange calendar must be independently supplied; gaps cannot be inferred.
+        if expected_sessions is None:
+            return out
+        expected = [d for d in expected_sessions if data[0]["date"]<=d<=asof]
+        if expected != [r["date"] for r in data]:
+            return out
+    except (ValueError, TypeError, KeyError, AttributeError):
         return out
-    days = [date.fromisoformat(r["date"]) for r in data]
     if any(a >= b or (b-a).days > 7 for a,b in zip(days,days[1:])):
         return out
     ratios = []
@@ -34,16 +45,21 @@ def breadth_features(rows, asof):
         out["ad_ratio_10"] = sum(ratios[-10:])/10
     e = ema(ratios,10)
     if len(e)>=11:
-        out["ad_thrust_10"] = bool(min(e[-11:-1])<.40 and e[-1]>.615)
+        out["ad_thrust_10"] = bool(min(e[-11:-1])<.40 and e[-2]<=.615 and e[-1]>.615)
     fast,slow = ema(nets,19),ema(nets,39)
     if slow:
-        out["ad_oscillator_19_39"] = fast[-1]-slow[-1]
+        out["ad_oscillator_19_39"] = 1000*(fast[-1]-slow[-1])
     return out
 
 def relative_performance(asset, benchmark, asof, window):
     """Exact matching sessions, positive adjusted closes; no future bars."""
-    a = [r for r in asset if r["date"]<=asof][-window-1:]
-    b = [r for r in benchmark if r["date"]<=asof][-window-1:]
+    if type(window) is not int or window<1:
+        return None
+    try:
+        a = [r for r in asset if r["date"]<=asof][-window-1:]
+        b = [r for r in benchmark if r["date"]<=asof][-window-1:]
+    except (TypeError, KeyError, AttributeError):
+        return None
     if len(a)!=window+1 or len(b)!=window+1:
         return None
     days = [r["date"] for r in a]
