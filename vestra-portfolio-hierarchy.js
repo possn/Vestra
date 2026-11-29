@@ -71,7 +71,18 @@
     const swap=card('swap',c),scenario=card('scenario',c);if(!swap)return;
     // The canonical engine owns alternative selection. Never infer a financial
     // recommendation from rendered labels or rank by score delta alone.
-    swap.querySelectorAll('.ux455-swap-summary,.ux455-swap-tag').forEach(el=>el.remove());
+    swap.querySelectorAll('.ux455-swap-tag').forEach(el=>el.remove());
+    let panel=swap.querySelector('.ux455-swap-summary');
+    if(!panel){
+      panel=document.createElement('div');panel.className='ux455-swap-summary';
+      const head=swap.querySelector('.ux454-swap-head');
+      head?head.insertAdjacentElement('afterend',panel):swap.prepend(panel);
+    }
+    const signature='comparison-without-financial-ranking-v1';
+    if(panel.dataset.signature!==signature){
+      panel.dataset.signature=signature;
+      panel.innerHTML='<div><small>AVALIAÇÃO DA TROCA</small><strong>Simular antes de decidir</strong><span>Uma diferença de score não demonstra melhoria da carteira.</span></div><button type="button" data-ux455-simulate>Ver impacto</button>';
+    }
     const button=swap.querySelector('[data-ux454-open-swap]');
     if(button){if(button.textContent!=='Ver comparação')button.textContent='Ver comparação';button.dataset.ux455Simulate='1';}
     if(scenario)scenario.classList.add('ux455-scenario');
