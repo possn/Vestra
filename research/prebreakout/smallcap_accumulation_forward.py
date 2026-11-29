@@ -1,39 +1,50 @@
 """Experimental accumulation cohort; no production signal or probability."""
 from datetime import date, timedelta
 import math
+from collections import Counter
 from research.prebreakout.smallcap_watch_forward import _outcome, _finite_positive, HORIZONS
 
 POLICY="accumulation_v2"
 def _num(v):
     return type(v) in (int,float) and math.isfinite(v)
 
-def candidate(row, now):
-    if row.get("status")!="evaluable_ohlcv" or row.get("verified_prebreakout_setup"):
-        return False
+def candidate_rejection(row, now):
+    """First exclusion, preserving the v2 selection policy."""
+    if row.get("status")!="evaluable_ohlcv":
+        return "ohlcv_not_evaluable"
+    if row.get("verified_prebreakout_setup"):
+        return "already_classic_setup"
     e=row.get("technical_evidence_shadow") or {}
     g=row.get("technical_prebreakout_lineage") or {}
     a=row.get("technical_base_anchor") or {}
     turnover=row.get("average_dollar_volume_20_usd")
-    if not _num(turnover) or turnover<1_000_000 or row.get("currency")!="USD":
-        return False
+    if row.get("currency")!="USD" or not _num(turnover):
+        return "liquidity_or_currency_unknown"
+    if turnover<1_000_000:
+        return "liquidity_below_floor"
     try:
         age=(now.date()-date.fromisoformat(row["last_session"])).days
     except (KeyError,ValueError,TypeError):
-        return False
-    if not 0<age<=7 or a.get("session")!=row["last_session"]:
-        return False
-    if (g.get("unbroken_prebreakout_position") is not True
-            or type(g.get("prior_confirmed_breakouts_in_base")) is not int
-            or g["prior_confirmed_breakouts_in_base"]!=0):
-        return False
+        return "session_unknown"
+    if not 0<age<=7:
+        return "session_not_fresh_closed"
+    if a.get("session")!=row["last_session"]:
+        return "base_anchor_missing_or_mismatched"
+    if type(g.get("prior_confirmed_breakouts_in_base")) is not int:
+        return "in_base_lineage_unknown"
+    if g["prior_confirmed_breakouts_in_base"]!=0:
+        return "prior_breakout_in_base"
+    if g.get("unbroken_prebreakout_position") is not True:
+        return "unbroken_position_not_established"
     impulse=g.get("prebase_impulse_pct")
     if (g.get("prebase_volume_lineage_complete") is not True
             or type(g.get("prior_confirmed_breakouts_before_base")) is not int
-            or g["prior_confirmed_breakouts_before_base"]!=0
-            or not _num(impulse) or impulse>=25):
-        return False
-    # Independent accumulation hypothesis: no MA requirement, but no
-    # observed pivot crossing. Thresholds are exploratory, fixed at capture.
+            or not _num(impulse)):
+        return "prebase_lineage_unknown"
+    if g["prior_confirmed_breakouts_before_base"]!=0:
+        return "prior_breakout_before_base"
+    if impulse>=25:
+        return "prebase_impulse"
     atr=e.get("atr14_to_prior46")
     obv=e.get("normalized_obv_change20")
     cmf=e.get("chaikin_money_flow20")
@@ -42,10 +53,28 @@ def candidate(row, now):
     close=a.get("adjusted_close")
     pivot=a.get("adjusted_pivot_high")
     high=a.get("observed_last_high")
-    return (all(_num(v) for v in (atr,obv,cmf,rs,dist,close,pivot,high))
-            and 0<atr<.8 and 0<obv<=1 and 0<cmf<=1 and rs>0
-            and 0<dist<=8 and 0<close<pivot and close<=high<pivot
-            and abs(100*(pivot/close-1)-dist)<.002)
+    for name,value in (("atr",atr),("obv",obv),("cmf",cmf),("relative_strength",rs),
+                       ("distance",dist),("close",close),("pivot",pivot),("high",high)):
+        if not _num(value):
+            return name+"_unknown"
+    if not 0<atr<.8:
+        return "atr_compression"
+    if not 0<obv<=1:
+        return "obv_accumulation"
+    if not 0<cmf<=1:
+        return "cmf_accumulation"
+    if not rs>0:
+        return "relative_strength"
+    if not 0<dist<=8:
+        return "pivot_distance"
+    if not (0<close<pivot and close<=high<pivot):
+        return "pivot_already_touched_or_invalid"
+    if not abs(100*(pivot/close-1)-dist)<.002:
+        return "pivot_distance_inconsistent"
+    return None
+
+def candidate(row, now):
+    return candidate_rejection(row, now) is None
 
 def reconcile_accumulation(previous,current,fresh_histories,spy_history,now):
     prior=previous.get("accumulation_episodes",[]) if isinstance(previous,dict) else []
@@ -62,22 +91,32 @@ def reconcile_accumulation(previous,current,fresh_histories,spy_history,now):
                 and isinstance(row.get("outcomes"),dict)):
             episodes[row["episode_id"]]={**row,"outcomes":dict(row["outcomes"])}
     matched=[]
-    for row in current.get("observations",[]):
-        if not candidate(row,now):
+    first_rejections=Counter()
+    anchor_dispositions=Counter()
+    fresh_rows=current.get("observations",[])
+    for row in fresh_rows:
+        reason=candidate_rejection(row,now)
+        if reason is not None:
+            first_rejections[reason]+=1
             continue
+        first_rejections["passed"]+=1
         ticker=row["ticker"]
         day=row["last_session"]
         matched.append(ticker)
         history=fresh_histories.get(ticker)
         if not history or history[-1][0]!=day:
+            anchor_dispositions["fresh_history_missing"]+=1
             continue
         close=history[-1][1]
         spy=spy_history.get(day)
         a=row["technical_base_anchor"]
         if not _finite_positive(close) or not _finite_positive(spy) or abs(close/a["adjusted_close"]-1)>.001:
+            anchor_dispositions["anchor_or_benchmark_invalid"]+=1
             continue
         if any(e["ticker"]==ticker and e["anchor_session"]>=(now-timedelta(days=95)).date().isoformat() for e in episodes.values()):
+            anchor_dispositions["existing_episode"]+=1
             continue
+        anchor_dispositions["new_episode"]+=1
         key=f"{POLICY}:{ticker}:{day}"
         episodes[key]={"episode_id":key,"policy":POLICY,"ticker":ticker,
             "anchor_session":day,"captured_at":now.isoformat(),
@@ -96,6 +135,10 @@ def reconcile_accumulation(previous,current,fresh_histories,spy_history,now):
     ordered=sorted(episodes.values(),key=lambda e:(e["anchor_session"],e["ticker"]))[-400:]
     return {"accumulation_episodes":ordered,
             "accumulation_audit":{"policy":POLICY,"matched_tickers":sorted(set(matched)),
+            "fresh_rows_evaluated":len(fresh_rows),
+            "first_rejection_counts":dict(sorted(first_rejections.items())),
+            "anchor_disposition_counts":dict(sorted(anchor_dispositions.items())),
+            "funnel_scope":"fresh_observations_only_first_exclusion_not_independent_gate_rates",
             "episodes":len(ordered),"matured_by_horizon":{str(h):sum(str(h) in e["outcomes"] for e in ordered) for h in HORIZONS},
             "research_only_not_signal":True,"no_predictive_validation":True,
             "not_pit_corporate_action_verified":True,

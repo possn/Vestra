@@ -1,6 +1,6 @@
 import unittest
 from datetime import datetime, timedelta, timezone
-from research.prebreakout.smallcap_accumulation_forward import candidate, reconcile_accumulation
+from research.prebreakout.smallcap_accumulation_forward import candidate, candidate_rejection, reconcile_accumulation
 
 class AccumulationTests(unittest.TestCase):
     def setUp(self):
@@ -50,3 +50,17 @@ class AccumulationTests(unittest.TestCase):
     def test_no_new_anchor_from_retained_observation(self):
         result=reconcile_accumulation({},{"observations":[self.row]}, {},{"2026-11-26":200},self.now)
         self.assertEqual(result["accumulation_episodes"],[])
+
+    def test_fresh_funnel_and_anchor_conservation(self):
+        from copy import deepcopy
+        bad=deepcopy(self.row)
+        bad["ticker"]="DEF"
+        bad["technical_evidence_shadow"]["atr14_to_prior46"]=.9
+        self.assertEqual(candidate_rejection(bad,self.now),"atr_compression")
+        result=reconcile_accumulation({},{"observations":[self.row,bad,{"status":"provider_error"}]},
+                                      {},{},self.now)["accumulation_audit"]
+        self.assertEqual(result["fresh_rows_evaluated"],3)
+        self.assertEqual(result["first_rejection_counts"],
+                         {"passed":1,"atr_compression":1,"ohlcv_not_evaluable":1})
+        self.assertEqual(result["anchor_disposition_counts"],{"fresh_history_missing":1})
+        self.assertEqual(result["episodes"],0)
