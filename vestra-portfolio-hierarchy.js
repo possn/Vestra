@@ -73,7 +73,7 @@
     // recommendation from rendered labels or rank by score delta alone.
     swap.querySelectorAll('.ux455-swap-summary,.ux455-swap-tag').forEach(el=>el.remove());
     const button=swap.querySelector('[data-ux454-open-swap]');
-    if(button){button.textContent='Ver comparação';button.dataset.ux455Simulate='1';}
+    if(button){if(button.textContent!=='Ver comparação')button.textContent='Ver comparação';button.dataset.ux455Simulate='1';}
     if(scenario)scenario.classList.add('ux455-scenario');
   }
   function overlapCard(c){
