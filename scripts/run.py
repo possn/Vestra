@@ -516,6 +516,11 @@ def main():
     scored_symbols = {s.ticker for s in scored}
     for s in scored:
         row = dataclasses.asdict(s)
+        cap_raw = raw_by_ticker.get(s.ticker)
+        if cap_raw is not None:
+            for field in ("market_cap_source", "market_cap_reported_shares",
+                          "market_cap_reported_price", "market_cap_quote_currency"):
+                row[field] = getattr(cap_raw, field, None)
         if row.get("quote_type") == "ETF":
             etf_meta = ETF_UNIVERSE.get(s.ticker, {})
             if not row.get("sector"):
