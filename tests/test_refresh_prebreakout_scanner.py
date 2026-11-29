@@ -11,6 +11,26 @@ spec=importlib.util.spec_from_file_location("prebreakout",ROOT/"scripts/refresh_
 mod=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
 
+class CapitalizationCurrencyShadowTests(unittest.TestCase):
+    def test_ambiguous_pence_and_fx_hypotheses_do_not_change_input(self):
+        rows = [
+            {"ticker":"UK.L","quote_type":"EQUITY","currency":"GBp","market_cap":3_000_000_000},
+            {"ticker":"EU.PA","quote_type":"EQUITY","currency":"EUR","market_cap":1_900_000_000},
+            {"ticker":"US","quote_type":"EQUITY","currency":"USD","market_cap":400_000_000},
+            {"ticker":"NOFX","quote_type":"EQUITY","currency":"JPY","market_cap":3_000_000_000},
+        ]
+        before = json.dumps(rows)
+        fx = {"ecb_reference_date":"2026-11-27", "rates_to_eur":{"EUR":1,"USD":0.9,"GBP":1.15,"JPY":0.006},
+              "sources":{"EUR":"identity","USD":"ECB 2026-11-27","GBP":"ECB 2026-11-27","JPY":"previous snapshot fallback"}}
+        audit = mod.capitalization_currency_shadow(rows,fx,date(2026,11,29))
+        self.assertEqual(audit["pence_quote_scenarios_gbp_then_gbp_minor_unit"],{"mid_large_caps|below_minimum":1})
+        self.assertEqual(audit["hypothetical_band_transitions"]["EUR"],{"small_caps->mid_large_caps":1})
+        self.assertEqual(audit["by_quote_currency"]["JPY"]["fx_scenario_available"],0)
+        self.assertFalse(audit["cap_currency_verified"])
+        self.assertEqual(json.dumps(rows),before)
+        self.assertEqual(mod.capitalization_currency_shadow(rows,fx,date(2026,12,10))["hypothetical_band_transitions"],{})
+
+
 class FirstFailingGateAuditTests(unittest.TestCase):
     def test_technical_features_are_observed_before_ma_failure_without_zero_imputation(self):
         today=date(2026,11,18)
