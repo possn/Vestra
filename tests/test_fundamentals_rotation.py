@@ -43,6 +43,24 @@ class FundamentalsRotationTests(unittest.TestCase):
         self.assertIn('shadow_priority_slots=min(30, nonpriority_budget//6)',source)
         self.assertIn('row.get("recovery_label")!="Dados fundamentais não atualizados"',source)
 
+    def test_near_low_unknown_capital_risk_gets_bounded_refresh_not_promotion(self):
+        select = load_selector()
+        today = datetime.date(2026, 11, 29)
+        tickers = ["A", "B", "C", "D", "E", "F", "G", "H", "I"]
+        base = {"quote_type": "EQUITY", "pipeline_status": "ok",
+                "low52_observed_last_session": "2026-11-27",
+                "low52_above_low_pct": 2, "capital_structure_risk": "unknown"}
+        previous = {t: {"pipeline_status": "ok"} for t in tickers}
+        previous.update(A=dict(base), B=dict(base, capital_structure_risk="clear"),
+                        C=dict(base, low52_observed_last_session="2026-10-01"),
+                        D=dict(base, quote_type="ETF"))
+        before = dict(previous["A"])
+        chosen = select(tickers, previous, 6, today=today, shadow_priority_slots=1)
+        self.assertEqual(chosen[0], "A")
+        self.assertEqual(len(chosen), 6)
+        self.assertEqual(len(set(chosen)), 6)
+        self.assertEqual(previous["A"], before)
+
     def test_missing_snapshots_are_refreshed_before_cached_rotation(self):
         select = load_selector()
         tickers = ["A", "B", "C", "D", "E"]

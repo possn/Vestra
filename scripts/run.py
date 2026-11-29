@@ -212,7 +212,32 @@ def _select_nonpriority_refresh(tickers, previous_rows, budget, *, today=None, s
         or (previous_rows.get(t) or {}).get("pipeline_status") in {"metadata_only", "equity_catalog_only", "catalog_only"}
         )
     ]
+    # Preserve new-name coverage and reserve only a bounded part of the
+    # remaining cached rotation for observed near-low evidence gaps.
     selected = shadow + list(missing[:budget-len(shadow)])
+    gap_slots = min(max(0, budget-len(selected)), budget//6) if shadow_slots else 0
+    def gap_context(ticker):
+        row = previous_rows.get(ticker) or {}
+        if str(row.get("quote_type") or "").upper() != "EQUITY":
+            return None
+        try:
+            last = datetime.date.fromisoformat(str(row["low52_observed_last_session"])[:10])
+            distance = float(row["low52_above_low_pct"])
+        except (KeyError, TypeError, ValueError, OverflowError):
+            return None
+        if not (0 <= (today-last).days <= 7 and math.isfinite(distance) and 0 <= distance <= 5):
+            return None
+        if str(row.get("capital_structure_risk") or "unknown").lower() != "unknown":
+            return None
+        # Rotate within the targeted sleeve, rather than repeatedly fetching
+        # the same closest-to-low issuers.
+        return ticker
+    if gap_slots:
+        used = set(selected)
+        gaps = sorted(t for t in tickers if t not in used and gap_context(t) is not None)
+        if gaps:
+            start = (today.toordinal() * gap_slots) % len(gaps)
+            selected.extend((gaps[start:] + gaps[:start])[:gap_slots])
     slots = budget - len(selected)
     if slots <= 0:
         return selected
