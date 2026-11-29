@@ -97,6 +97,23 @@ jobs:
             git commit -m "Actualização de setups pré-breakout verificados"
             bash scripts/publish_with_retry.sh origin main
           fi
+      - name: Check archive-only publish window
+        if: steps.scan_due.outputs.scan == 'false'
+        id: archive_publish_window
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python scripts/defer_main_publish_if_code_pr.py
+      - name: Rebuild historical funnel without downloading quotes
+        if: steps.scan_due.outputs.scan == 'false' && steps.archive_publish_window.outputs.defer != 'true'
+        run: |
+          python scripts/prebreakout_funnel_timeseries.py
+          git config user.name "vestra-data-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/prebreakout-funnel-timeseries.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Actualizar funil histórico Heartbeat a partir dos arquivos"
+            bash scripts/publish_with_retry.sh origin main
+          fi
       - name: Audit archive publication after scanner run
         if: always()
         run: python scripts/audit_prebreakout_slots.py --lookback-days 1
