@@ -368,6 +368,8 @@ def inspect(ticker,frame,currency,checked_at,*,spy_closes=None):
                 if turnover>=1_000_000 else None,
             "technical_evidence_shadow":technical_audit.get("technical_evidence_shadow")
                 if turnover>=1_000_000 else None,
+            "technical_prebreakout_lineage":technical_audit.get("research_prebreakout_lineage"),
+            "technical_base_anchor":technical_audit.get("asof_base_price_anchor"),
             "technical_failed_ma_checks":technical_audit.get("moving_average_failed_checks",[])
                 if technical_first_rejection=="moving_average_structure" else None,
             "first_session":clean[0][0],"last_session":last,
@@ -697,6 +699,7 @@ def main():
         previous={}
     result=collect(rows,yf,args.slot,args.budget,previous=previous,batch_prices=True)
     result["universe_source_index_sha256"]=hashlib.sha256(index_bytes).hexdigest()
+    fresh_observations={"observations":result.get("observations",[])}
     result=merge_slots(result,previous,datetime.fromisoformat(result["generated_at"]),
                        eligible_tickers=cohort(rows))
     from research.prebreakout.smallcap_watch_forward import reconcile
@@ -704,6 +707,9 @@ def main():
     spy_closes=result.pop("__spy_closes",{})
     result.update(reconcile(previous,result,fresh_histories,spy_closes,
                             datetime.fromisoformat(result["generated_at"])))
+    from research.prebreakout.smallcap_accumulation_forward import reconcile_accumulation
+    result.update(reconcile_accumulation(previous,fresh_observations,fresh_histories,spy_closes,
+                                         datetime.fromisoformat(result["generated_at"])))
     args.output.write_text(json.dumps(result,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     print(json.dumps({k:v for k,v in result.items() if k!="observations"}))
 
