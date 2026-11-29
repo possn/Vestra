@@ -24,6 +24,98 @@
   "sequential_vcp_contractions": 336,
   "stale_or_future_daily_session": 1
  },
+ "heartbeat_recovery": {
+  "by_cap_group": {
+   "mid_large_caps": {
+    "acceptance_share": 0.07631578947368421,
+    "accepted": 29,
+    "first_rejection_share": {
+     "ma150_not_rising": 0.08947368421052632,
+     "no_eligible_base_window": 0.07368421052631578,
+     "no_recent_ma150_cross": 0.2894736842105263,
+     "ohlcv_not_evaluable": 0.005263157894736842,
+     "price_below_ma150": 0.46578947368421053
+    },
+    "first_rejection_totals": {
+     "ma150_not_rising": 34,
+     "no_eligible_base_window": 28,
+     "no_recent_ma150_cross": 110,
+     "ohlcv_not_evaluable": 2,
+     "price_below_ma150": 177
+    },
+    "observed": 380
+   },
+   "small_caps": {
+    "acceptance_share": 0.0,
+    "accepted": 0,
+    "first_rejection_share": {
+     "liquidity_below_floor": 0.012195121951219513,
+     "ma150_not_rising": 0.07317073170731707,
+     "no_eligible_base_window": 0.10975609756097561,
+     "no_recent_ma150_cross": 0.06097560975609756,
+     "ohlcv_not_evaluable": 0.0975609756097561,
+     "price_below_ma150": 0.6463414634146342
+    },
+    "first_rejection_totals": {
+     "liquidity_below_floor": 1,
+     "ma150_not_rising": 6,
+     "no_eligible_base_window": 9,
+     "no_recent_ma150_cross": 5,
+     "ohlcv_not_evaluable": 8,
+     "price_below_ma150": 53
+    },
+    "observed": 82
+   },
+   "unknown_cap": {
+    "acceptance_share": null,
+    "accepted": 0,
+    "first_rejection_share": {},
+    "first_rejection_totals": {},
+    "observed": 0
+   }
+  },
+  "capitalization_basis": "raw_index_units_not_verified_usd",
+  "not_forward_performance": true,
+  "rows": [
+   {
+    "by_cap_group": {
+     "mid_large_caps": {
+      "accepted": 29,
+      "first_rejection_counts": {
+       "ma150_not_rising": 34,
+       "no_eligible_base_window": 28,
+       "no_recent_ma150_cross": 110,
+       "ohlcv_not_evaluable": 2,
+       "price_below_ma150": 177
+      },
+      "observed": 380
+     },
+     "small_caps": {
+      "accepted": 0,
+      "first_rejection_counts": {
+       "liquidity_below_floor": 1,
+       "ma150_not_rising": 6,
+       "no_eligible_base_window": 9,
+       "no_recent_ma150_cross": 5,
+       "ohlcv_not_evaluable": 8,
+       "price_below_ma150": 53
+      },
+      "observed": 82
+     },
+     "unknown_cap": {
+      "accepted": 0,
+      "first_rejection_counts": {},
+      "observed": 0
+     }
+    },
+    "file": "2026-11-29-slot1.json",
+    "generated_at": "2026-11-29T09:58:56.078165+00:00"
+   }
+  ],
+  "scope": "captured_slots_only_repeated_ticker_observations",
+  "slots_missing_or_inconsistent_capture": 56,
+  "slots_with_valid_capture": 1
+ },
  "note": "Descriptive only. A high rejection share is not evidence a gate is too strict; see prebreakout-paired-gate-audit / negative-controls for forward outcomes.",
  "rows": [
   {
