@@ -11,6 +11,53 @@ from collections import Counter
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+GROUPS = ("small_caps", "mid_large_caps", "unknown_cap")
+
+
+def recovery_slot(d):
+    """A missing or inconsistent capture is not a zero-signal observation."""
+    funnel = d.get("recovery_gate_funnel")
+    if not isinstance(funnel, dict):
+        return None
+    groups = funnel.get("by_cap_group")
+    if not isinstance(groups, dict):
+        return None
+    result = {}
+    for key in GROUPS:
+        b = groups.get(key)
+        if not isinstance(b, dict):
+            return None
+        observed, accepted = b.get("observed"), b.get("accepted")
+        counts = b.get("first_rejection_counts")
+        if (type(observed) is not int or type(accepted) is not int
+                or not 0 <= accepted <= observed or not isinstance(counts, dict)
+                or any(type(v) is not int or v < 0 for v in counts.values())
+                or sum(counts.values()) + accepted != observed):
+            return None
+        result[key] = {"observed": observed, "accepted": accepted,
+                       "first_rejection_counts": counts}
+    if sum(b["observed"] for b in result.values()) != d.get("attempted"):
+        return None
+    return result
+
+
+def recovery_summary(rows):
+    totals = {}
+    for key in GROUPS:
+        observed = accepted = 0
+        reasons = Counter()
+        for row in rows:
+            b = row["by_cap_group"][key]
+            observed += b["observed"]
+            accepted += b["accepted"]
+            reasons.update(b["first_rejection_counts"])
+        totals[key] = {"observed": observed, "accepted": accepted,
+                       "acceptance_share": accepted / observed if observed else None,
+                       "first_rejection_totals": dict(reasons),
+                       "first_rejection_share": {k: v / observed for k, v in reasons.items()} if observed else {}}
+    return totals
+
+
 def build(history_glob=None):
     # Slot archives supersede the legacy daily snapshot for the same UTC slot.
     if history_glob is None:
@@ -20,6 +67,8 @@ def build(history_glob=None):
         paths = sorted(glob.glob(history_glob))
     rows, total = [], Counter()
     attempted_total = 0
+    recovery_rows = []
+    recovery_missing = 0
     for path in paths:
         try:
             with open(path, encoding="utf-8") as fh:
@@ -35,13 +84,29 @@ def build(history_glob=None):
                      "attempted": attempted, "first_rejection_counts": counts})
         total.update(counts)
         attempted_total += attempted
+        recovery = recovery_slot(d)
+        if recovery is None:
+            recovery_missing += 1
+        else:
+            recovery_rows.append({"file": os.path.basename(path),
+                                  "generated_at": d.get("generated_at"),
+                                  "by_cap_group": recovery})
     share = {k: round(v / attempted_total, 4) for k, v in total.items()} if attempted_total else {}
     return {"schema": "vestra_prebreakout_funnel_timeseries_v1", "slots": len(rows),
             "attempted_total": attempted_total, "first_rejection_totals": dict(total),
             "first_rejection_share_of_attempted": share,
             "note": "Descriptive only. A high rejection share is not evidence a gate is too strict; "
                     "see prebreakout-paired-gate-audit / negative-controls for forward outcomes.",
-            "rows": rows}
+            "rows": rows,
+            "heartbeat_recovery": {
+                "scope": "captured_slots_only_repeated_ticker_observations",
+                "capitalization_basis": "raw_index_units_not_verified_usd",
+                "slots_with_valid_capture": len(recovery_rows),
+                "slots_missing_or_inconsistent_capture": recovery_missing,
+                "by_cap_group": recovery_summary(recovery_rows),
+                "rows": recovery_rows,
+                "not_forward_performance": True,
+            }}
 
 
 def main():
