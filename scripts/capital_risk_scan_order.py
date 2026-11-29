@@ -49,7 +49,32 @@ def install(module=None):
 
     def recent_first_scan(client, cik, rows, max_docs=8):
         selected = select_recent_priority(rows, max_docs=max_docs)
-        return original(client, cik, selected, max_docs=max_docs)
+        result = original(client, cik, selected, max_docs=max_docs)
+        # The canonical scanner sees only the subset, not the full discovery.
+        # Never certify a clean issuer from an incomplete sample.
+        if len(rows or []) > len(selected) and result.get("capital_structure_risk") == "clear":
+            result["capital_structure_risk"] = "unknown"
+        return result
+
+    # Earlier adapter versions could cache a false clear from a truncated
+    # filing set. Keep flagged/unknown evidence; require fresh discovery for
+    # legacy clear records, and mark newly evaluated records explicitly.
+    if hasattr(module, "_load_previous") and hasattr(module, "_cache_record"):
+        original_load = module._load_previous
+        original_record = module._cache_record
+
+        def safe_load(path=None):
+            return {ticker: row for ticker, row in original_load(path).items()
+                    if row.get("capital_structure_risk") != "clear"
+                    or row.get("bounded_evidence_checked") is True}
+
+        def safe_record(result, fingerprint):
+            record = original_record(result, fingerprint)
+            record["bounded_evidence_checked"] = True
+            return record
+
+        module._load_previous = safe_load
+        module._cache_record = safe_record
 
     module._vestra_original_scan_docs_before_recency_fix = original
     module._scan_docs = recent_first_scan

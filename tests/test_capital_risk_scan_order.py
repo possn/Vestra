@@ -54,6 +54,36 @@ class CapitalRiskScanOrderTests(unittest.TestCase):
         self.assertEqual([row["accession"] for row in module.received], ["a10", "a09", "a08"])
         self.assertEqual(result["max_docs"], 3)
 
+    def test_truncated_clean_sample_remains_unknown(self):
+        class CleanModule(FakeModule):
+            def _scan_docs(self, client, cik, rows, max_docs=8):
+                return {"capital_structure_risk": "clear"}
+        wrapped = capital_risk_scan_order.install(CleanModule())
+        rows = [{"form": "8-K", "date": "2026-08-01"}] * 9
+        self.assertEqual(wrapped(None, 1, rows)["capital_structure_risk"], "unknown")
+        self.assertEqual(wrapped(None, 1, rows[:8])["capital_structure_risk"], "clear")
+
+    def test_truncated_flagged_sample_retains_risk(self):
+        class FlaggedModule(FakeModule):
+            def _scan_docs(self, client, cik, rows, max_docs=8):
+                return {"capital_structure_risk": "severe"}
+        wrapped = capital_risk_scan_order.install(FlaggedModule())
+        rows = [{"form": "8-K", "date": "2026-08-01"}] * 9
+        self.assertEqual(wrapped(None, 1, rows)["capital_structure_risk"], "severe")
+
+    def test_legacy_clear_cache_requires_reassessment(self):
+        class CachedModule(FakeModule):
+            def _load_previous(self, path=None):
+                return {"OLD": {"capital_structure_risk": "clear"},
+                        "NEW": {"capital_structure_risk": "clear", "bounded_evidence_checked": True},
+                        "RISK": {"capital_structure_risk": "high"}}
+            def _cache_record(self, result, fingerprint):
+                return dict(result)
+        module = CachedModule()
+        capital_risk_scan_order.install(module)
+        self.assertEqual(set(module._load_previous()), {"NEW", "RISK"})
+        self.assertIs(module._cache_record({}, "x")["bounded_evidence_checked"], True)
+
     def test_install_is_idempotent(self):
         module = FakeModule()
         first = capital_risk_scan_order.install(module=module)
