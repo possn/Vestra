@@ -500,6 +500,17 @@ def _compact_startup_value(value):
     return value
 
 
+def sparse_legacy_index(index_payload: dict) -> dict:
+    """Omit only top-level null row fields in the legacy fallback.
+    Keep the original projection for columnar startup, and all source/dossier
+    data intact. False, zero, empty values and nested evidence are not elided.
+    """
+    return {**index_payload, "stocks": [
+        {key: value for key, value in row.items() if value is not None}
+        for row in index_payload["stocks"]
+    ]}
+
+
 def pack_index_payload(index_payload: dict) -> dict:
     """Compact columnar wire format; dictionary-code repeated categorical strings.
 
@@ -739,7 +750,7 @@ def main() -> None:
         "stocks": index_rows,
     }
     with open(INDEX, "w", encoding="utf-8") as f:
-        json.dump(index_payload, f, ensure_ascii=False, separators=(",", ":"))
+        json.dump(sparse_legacy_index(index_payload), f, ensure_ascii=False, separators=(",", ":"))
 
     with open(FUND_AUM_HISTORY, "w", encoding="utf-8") as f:
         json.dump(fund_history, f, ensure_ascii=False, separators=(",", ":"))
