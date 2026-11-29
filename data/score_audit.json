@@ -1,7 +1,7 @@
 {
   "schema_version": 6,
-  "generated_at": "2026-11-27T16:59:49.307970+00:00",
-  "rows_analysed": 2143,
+  "generated_at": "2026-11-29T13:14:46.440587+00:00",
+  "rows_analysed": 2277,
   "methodology": {
     "purpose": "diagnostic only; production weights are unchanged and fixed-weight missing-data handling is reconstructed explicitly",
     "source": "full stocks.json score_dimensions, so each specialist model is tested with its real production weight pack",
@@ -21,7 +21,7 @@
   "model_audits": [
     {
       "score_model": "general",
-      "n": 1215,
+      "n": 1286,
       "weights": {
         "Quality": 0.18,
         "Growth": 0.15,
@@ -33,75 +33,75 @@
         "Capital Allocation": 0.08,
         "Stability": 0.05
       },
-      "mean_production_score": 49.41,
-      "mean_raw_score": 50.16,
-      "mean_data_coverage_pct": 79.8,
-      "raw_vs_reconstructed_rank_spearman": 0.9452,
-      "published_vs_raw_rank_spearman": 0.9477,
+      "mean_production_score": 49.36,
+      "mean_raw_score": 50.08,
+      "mean_data_coverage_pct": 79.11,
+      "raw_vs_reconstructed_rank_spearman": 0.9451,
+      "published_vs_raw_rank_spearman": 0.9475,
       "dimension_coverage": {
         "Quality": {
-          "present": 1214,
+          "present": 1285,
           "coverage_pct": 99.9
         },
         "Growth": {
-          "present": 1173,
-          "coverage_pct": 96.5
+          "present": 1229,
+          "coverage_pct": 95.6
         },
         "Balance": {
-          "present": 1210,
-          "coverage_pct": 99.6
+          "present": 1269,
+          "coverage_pct": 98.7
         },
         "Cash Flow": {
-          "present": 1181,
-          "coverage_pct": 97.2
+          "present": 1238,
+          "coverage_pct": 96.3
         },
         "Valuation": {
-          "present": 1188,
-          "coverage_pct": 97.8
+          "present": 1259,
+          "coverage_pct": 97.9
         },
         "Execution": {
-          "present": 886,
-          "coverage_pct": 72.9
+          "present": 931,
+          "coverage_pct": 72.4
         },
         "Earnings Quality": {
-          "present": 900,
-          "coverage_pct": 74.1
+          "present": 951,
+          "coverage_pct": 74.0
         },
         "Capital Allocation": {
-          "present": 1158,
-          "coverage_pct": 95.3
+          "present": 1218,
+          "coverage_pct": 94.7
         },
         "Stability": {
-          "present": 1091,
-          "coverage_pct": 89.8
+          "present": 1150,
+          "coverage_pct": 89.4
         }
       },
       "structurally_unavailable_dimensions": [],
       "effective_dimension_count_distribution": {
-        "1": 2,
-        "2": 3,
+        "1": 3,
+        "2": 13,
         "3": 4,
         "4": 6,
         "5": 32,
-        "6": 42,
-        "7": 225,
-        "8": 139,
-        "9": 762
+        "6": 41,
+        "7": 241,
+        "8": 142,
+        "9": 804
       },
       "weight_pack_sum": 1.0,
       "missing_weight_handling": {
         "policy": "fixed_weights_neutral_50",
-        "mean_missing_weight_pct": 7.27,
+        "mean_missing_weight_pct": 7.73,
         "max_missing_weight_pct": 88.0,
-        "rows_missing_at_least_20pct_weight": 99,
-        "rows_missing_at_least_35pct_weight": 36,
-        "published_rows_missing_at_least_20pct_weight": 63,
-        "published_rows_missing_at_least_35pct_weight": 17,
+        "rows_missing_at_least_20pct_weight": 112,
+        "rows_missing_at_least_35pct_weight": 49,
+        "published_rows_missing_at_least_20pct_weight": 66,
+        "published_rows_missing_at_least_35pct_weight": 19,
         "robust_rows_missing_at_least_35pct_weight": 0,
         "mean_max_observed_dimension_share_pct": 18.0,
         "max_observed_dimension_share_pct": 18.0,
         "dominant_observed_dimension_counts": {
-          "Quality": 1214,
+          "Quality": 1285,
           "Valuation": 1
         }
       },
@@ -109,253 +109,253 @@
         {
           "left": "Quality",
           "right": "Capital Allocation",
-          "pearson": 0.537,
-          "spearman": 0.526,
+          "pearson": 0.518,
+          "spearman": 0.513,
           "potential_redundancy": false
         },
         {
           "left": "Cash Flow",
           "right": "Earnings Quality",
-          "pearson": 0.467,
-          "spearman": 0.502,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Growth",
-          "right": "Execution",
-          "pearson": 0.392,
-          "spearman": 0.404,
+          "pearson": 0.46,
+          "spearman": 0.5,
           "potential_redundancy": false
         },
         {
           "left": "Cash Flow",
           "right": "Capital Allocation",
-          "pearson": 0.513,
-          "spearman": 0.393,
+          "pearson": 0.508,
+          "spearman": 0.395,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Growth",
+          "right": "Execution",
+          "pearson": 0.381,
+          "spearman": 0.391,
           "potential_redundancy": false
         },
         {
           "left": "Quality",
           "right": "Cash Flow",
-          "pearson": 0.493,
-          "spearman": 0.317,
+          "pearson": 0.484,
+          "spearman": 0.32,
           "potential_redundancy": false
         },
         {
           "left": "Quality",
           "right": "Stability",
-          "pearson": 0.297,
-          "spearman": 0.292,
+          "pearson": 0.301,
+          "spearman": 0.297,
           "potential_redundancy": false
         },
         {
           "left": "Cash Flow",
           "right": "Stability",
-          "pearson": 0.285,
-          "spearman": 0.232,
+          "pearson": 0.274,
+          "spearman": 0.224,
           "potential_redundancy": false
         },
         {
           "left": "Balance",
           "right": "Cash Flow",
-          "pearson": -0.223,
+          "pearson": -0.225,
           "spearman": -0.206,
           "potential_redundancy": false
         },
         {
           "left": "Balance",
           "right": "Earnings Quality",
-          "pearson": -0.193,
-          "spearman": -0.199,
+          "pearson": -0.173,
+          "spearman": -0.178,
           "potential_redundancy": false
         },
         {
           "left": "Capital Allocation",
           "right": "Stability",
-          "pearson": 0.199,
-          "spearman": 0.183,
+          "pearson": 0.179,
+          "spearman": 0.164,
           "potential_redundancy": false
         },
         {
           "left": "Cash Flow",
           "right": "Valuation",
-          "pearson": -0.004,
-          "spearman": 0.151,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Growth",
-          "right": "Balance",
-          "pearson": 0.141,
-          "spearman": 0.148,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Growth",
-          "right": "Valuation",
-          "pearson": -0.128,
-          "spearman": -0.147,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Execution",
-          "right": "Capital Allocation",
-          "pearson": -0.152,
-          "spearman": -0.147,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Earnings Quality",
-          "right": "Capital Allocation",
-          "pearson": 0.13,
-          "spearman": 0.139,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Balance",
-          "right": "Stability",
-          "pearson": -0.143,
-          "spearman": -0.135,
+          "pearson": 0.008,
+          "spearman": 0.153,
           "potential_redundancy": false
         },
         {
           "left": "Growth",
           "right": "Cash Flow",
-          "pearson": -0.109,
-          "spearman": -0.132,
+          "pearson": -0.139,
+          "spearman": -0.15,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Growth",
+          "right": "Balance",
+          "pearson": 0.145,
+          "spearman": 0.149,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Growth",
+          "right": "Valuation",
+          "pearson": -0.131,
+          "spearman": -0.149,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Execution",
+          "right": "Capital Allocation",
+          "pearson": -0.153,
+          "spearman": -0.146,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Balance",
+          "right": "Stability",
+          "pearson": -0.131,
+          "spearman": -0.127,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Earnings Quality",
+          "right": "Capital Allocation",
+          "pearson": 0.12,
+          "spearman": 0.125,
           "potential_redundancy": false
         },
         {
           "left": "Valuation",
           "right": "Capital Allocation",
-          "pearson": -0.119,
-          "spearman": -0.108,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Quality",
-          "right": "Growth",
-          "pearson": 0.073,
-          "spearman": 0.098,
+          "pearson": -0.096,
+          "spearman": -0.088,
           "potential_redundancy": false
         },
         {
           "left": "Earnings Quality",
           "right": "Stability",
-          "pearson": 0.102,
-          "spearman": 0.098,
+          "pearson": 0.088,
+          "spearman": 0.084,
           "potential_redundancy": false
         },
         {
           "left": "Quality",
-          "right": "Valuation",
-          "pearson": -0.063,
-          "spearman": -0.073,
+          "right": "Earnings Quality",
+          "pearson": 0.062,
+          "spearman": 0.059,
           "potential_redundancy": false
         },
         {
           "left": "Growth",
-          "right": "Earnings Quality",
-          "pearson": -0.044,
-          "spearman": -0.059,
+          "right": "Stability",
+          "pearson": -0.066,
+          "spearman": -0.057,
           "potential_redundancy": false
         },
         {
           "left": "Quality",
-          "right": "Earnings Quality",
-          "pearson": 0.06,
+          "right": "Growth",
+          "pearson": 0.035,
           "spearman": 0.056,
           "potential_redundancy": false
         },
         {
-          "left": "Execution",
-          "right": "Stability",
-          "pearson": -0.05,
-          "spearman": -0.047,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Growth",
-          "right": "Stability",
-          "pearson": -0.055,
-          "spearman": -0.046,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Valuation",
-          "right": "Stability",
-          "pearson": 0.039,
-          "spearman": 0.045,
-          "potential_redundancy": false
-        },
-        {
           "left": "Balance",
           "right": "Valuation",
-          "pearson": 0.002,
-          "spearman": -0.037,
+          "pearson": -0.017,
+          "spearman": -0.052,
           "potential_redundancy": false
         },
         {
           "left": "Valuation",
-          "right": "Execution",
-          "pearson": -0.027,
-          "spearman": -0.034,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Balance",
-          "right": "Capital Allocation",
-          "pearson": -0.018,
-          "spearman": 0.029,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Balance",
-          "right": "Execution",
-          "pearson": 0.021,
-          "spearman": 0.028,
+          "right": "Stability",
+          "pearson": 0.048,
+          "spearman": 0.052,
           "potential_redundancy": false
         },
         {
           "left": "Quality",
-          "right": "Balance",
-          "pearson": -0.003,
-          "spearman": 0.022,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Execution",
-          "right": "Earnings Quality",
-          "pearson": -0.029,
-          "spearman": -0.02,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Valuation",
-          "right": "Earnings Quality",
-          "pearson": -0.026,
-          "spearman": -0.019,
+          "right": "Valuation",
+          "pearson": -0.045,
+          "spearman": -0.051,
           "potential_redundancy": false
         },
         {
           "left": "Growth",
+          "right": "Earnings Quality",
+          "pearson": -0.036,
+          "spearman": -0.046,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Execution",
+          "right": "Stability",
+          "pearson": -0.041,
+          "spearman": -0.04,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Valuation",
+          "right": "Execution",
+          "pearson": -0.028,
+          "spearman": -0.035,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Balance",
           "right": "Capital Allocation",
-          "pearson": -0.051,
-          "spearman": -0.01,
+          "pearson": -0.012,
+          "spearman": 0.032,
           "potential_redundancy": false
         },
         {
           "left": "Cash Flow",
           "right": "Execution",
-          "pearson": -0.038,
-          "spearman": -0.007,
+          "pearson": -0.056,
+          "spearman": -0.022,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Growth",
+          "right": "Capital Allocation",
+          "pearson": -0.059,
+          "spearman": -0.021,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Valuation",
+          "right": "Earnings Quality",
+          "pearson": -0.022,
+          "spearman": -0.015,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Execution",
+          "right": "Earnings Quality",
+          "pearson": -0.026,
+          "spearman": -0.014,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Balance",
+          "right": "Execution",
+          "pearson": 0.009,
+          "spearman": 0.013,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Quality",
+          "right": "Balance",
+          "pearson": -0.011,
+          "spearman": 0.009,
           "potential_redundancy": false
         },
         {
           "left": "Quality",
           "right": "Execution",
-          "pearson": -0.002,
-          "spearman": 0.005,
+          "pearson": -0.01,
+          "spearman": -0.002,
           "potential_redundancy": false
         }
       ],
@@ -363,218 +363,218 @@
         {
           "dimension": "Quality",
           "weight_multiplier": 0.5,
-          "rank_spearman": 0.9126,
-          "top_decile_jaccard": 0.6712
+          "rank_spearman": 0.9105,
+          "top_decile_jaccard": 0.6433
         },
         {
           "dimension": "Quality",
           "weight_multiplier": 0.8,
-          "rank_spearman": 0.934,
-          "top_decile_jaccard": 0.7554
+          "rank_spearman": 0.9338,
+          "top_decile_jaccard": 0.7432
         },
         {
           "dimension": "Quality",
           "weight_multiplier": 1.2,
           "rank_spearman": 0.9421,
-          "top_decile_jaccard": 0.781
+          "top_decile_jaccard": 0.7793
         },
         {
           "dimension": "Quality",
           "weight_multiplier": 1.5,
-          "rank_spearman": 0.9393,
-          "top_decile_jaccard": 0.781
+          "rank_spearman": 0.9387,
+          "top_decile_jaccard": 0.7793
         },
         {
           "dimension": "Growth",
           "weight_multiplier": 0.5,
-          "rank_spearman": 0.9354,
-          "top_decile_jaccard": 0.6828
+          "rank_spearman": 0.9341,
+          "top_decile_jaccard": 0.6974
         },
         {
           "dimension": "Growth",
           "weight_multiplier": 0.8,
-          "rank_spearman": 0.9428,
-          "top_decile_jaccard": 0.7681
+          "rank_spearman": 0.9426,
+          "top_decile_jaccard": 0.7551
         },
         {
           "dimension": "Growth",
           "weight_multiplier": 1.2,
           "rank_spearman": 0.9327,
-          "top_decile_jaccard": 0.7941
+          "top_decile_jaccard": 0.7793
         },
         {
           "dimension": "Growth",
           "weight_multiplier": 1.5,
-          "rank_spearman": 0.9143,
-          "top_decile_jaccard": 0.7554
+          "rank_spearman": 0.9134,
+          "top_decile_jaccard": 0.72
         },
         {
           "dimension": "Balance",
+          "weight_multiplier": 0.5,
+          "rank_spearman": 0.9319,
+          "top_decile_jaccard": 0.7086
+        },
+        {
+          "dimension": "Balance",
+          "weight_multiplier": 0.8,
+          "rank_spearman": 0.9396,
+          "top_decile_jaccard": 0.7793
+        },
+        {
+          "dimension": "Balance",
+          "weight_multiplier": 1.2,
+          "rank_spearman": 0.9378,
+          "top_decile_jaccard": 0.7551
+        },
+        {
+          "dimension": "Balance",
+          "weight_multiplier": 1.5,
+          "rank_spearman": 0.9282,
+          "top_decile_jaccard": 0.6974
+        },
+        {
+          "dimension": "Cash Flow",
+          "weight_multiplier": 0.5,
+          "rank_spearman": 0.9261,
+          "top_decile_jaccard": 0.7432
+        },
+        {
+          "dimension": "Cash Flow",
+          "weight_multiplier": 0.8,
+          "rank_spearman": 0.9369,
+          "top_decile_jaccard": 0.7793
+        },
+        {
+          "dimension": "Cash Flow",
+          "weight_multiplier": 1.2,
+          "rank_spearman": 0.9413,
+          "top_decile_jaccard": 0.7551
+        },
+        {
+          "dimension": "Cash Flow",
+          "weight_multiplier": 1.5,
+          "rank_spearman": 0.9389,
+          "top_decile_jaccard": 0.7551
+        },
+        {
+          "dimension": "Valuation",
           "weight_multiplier": 0.5,
           "rank_spearman": 0.9326,
-          "top_decile_jaccard": 0.7305
-        },
-        {
-          "dimension": "Balance",
-          "weight_multiplier": 0.8,
-          "rank_spearman": 0.9398,
-          "top_decile_jaccard": 0.781
-        },
-        {
-          "dimension": "Balance",
-          "weight_multiplier": 1.2,
-          "rank_spearman": 0.9376,
-          "top_decile_jaccard": 0.7941
-        },
-        {
-          "dimension": "Balance",
-          "weight_multiplier": 1.5,
-          "rank_spearman": 0.928,
-          "top_decile_jaccard": 0.7429
-        },
-        {
-          "dimension": "Cash Flow",
-          "weight_multiplier": 0.5,
-          "rank_spearman": 0.9255,
-          "top_decile_jaccard": 0.7554
-        },
-        {
-          "dimension": "Cash Flow",
-          "weight_multiplier": 0.8,
-          "rank_spearman": 0.9366,
-          "top_decile_jaccard": 0.7941
-        },
-        {
-          "dimension": "Cash Flow",
-          "weight_multiplier": 1.2,
-          "rank_spearman": 0.9414,
-          "top_decile_jaccard": 0.7681
-        },
-        {
-          "dimension": "Cash Flow",
-          "weight_multiplier": 1.5,
-          "rank_spearman": 0.9396,
-          "top_decile_jaccard": 0.7554
-        },
-        {
-          "dimension": "Valuation",
-          "weight_multiplier": 0.5,
-          "rank_spearman": 0.9337,
-          "top_decile_jaccard": 0.781
+          "top_decile_jaccard": 0.7315
         },
         {
           "dimension": "Valuation",
           "weight_multiplier": 0.8,
           "rank_spearman": 0.9398,
-          "top_decile_jaccard": 0.8074
+          "top_decile_jaccard": 0.7917
         },
         {
           "dimension": "Valuation",
           "weight_multiplier": 1.2,
           "rank_spearman": 0.938,
-          "top_decile_jaccard": 0.7429
+          "top_decile_jaccard": 0.7432
         },
         {
           "dimension": "Valuation",
           "weight_multiplier": 1.5,
-          "rank_spearman": 0.9286,
-          "top_decile_jaccard": 0.7063
+          "rank_spearman": 0.9279,
+          "top_decile_jaccard": 0.7086
         },
         {
           "dimension": "Execution",
           "weight_multiplier": 0.5,
-          "rank_spearman": 0.9384,
-          "top_decile_jaccard": 0.7554
+          "rank_spearman": 0.9382,
+          "top_decile_jaccard": 0.7551
         },
         {
           "dimension": "Execution",
           "weight_multiplier": 0.8,
-          "rank_spearman": 0.9409,
-          "top_decile_jaccard": 0.781
+          "rank_spearman": 0.9411,
+          "top_decile_jaccard": 0.7671
         },
         {
           "dimension": "Execution",
           "weight_multiplier": 1.2,
           "rank_spearman": 0.9378,
-          "top_decile_jaccard": 0.781
+          "top_decile_jaccard": 0.7671
         },
         {
           "dimension": "Execution",
           "weight_multiplier": 1.5,
-          "rank_spearman": 0.9311,
-          "top_decile_jaccard": 0.7554
+          "rank_spearman": 0.9308,
+          "top_decile_jaccard": 0.7315
         },
         {
           "dimension": "Earnings Quality",
           "weight_multiplier": 0.5,
-          "rank_spearman": 0.9391,
-          "top_decile_jaccard": 0.7554
+          "rank_spearman": 0.9393,
+          "top_decile_jaccard": 0.7315
         },
         {
           "dimension": "Earnings Quality",
           "weight_multiplier": 0.8,
-          "rank_spearman": 0.9407,
-          "top_decile_jaccard": 0.781
+          "rank_spearman": 0.941,
+          "top_decile_jaccard": 0.7671
         },
         {
           "dimension": "Earnings Quality",
           "weight_multiplier": 1.2,
-          "rank_spearman": 0.9387,
-          "top_decile_jaccard": 0.7941
+          "rank_spearman": 0.9386,
+          "top_decile_jaccard": 0.7917
         },
         {
           "dimension": "Earnings Quality",
           "weight_multiplier": 1.5,
-          "rank_spearman": 0.9341,
-          "top_decile_jaccard": 0.781
+          "rank_spearman": 0.9336,
+          "top_decile_jaccard": 0.7551
         },
         {
           "dimension": "Capital Allocation",
           "weight_multiplier": 0.5,
-          "rank_spearman": 0.9272,
-          "top_decile_jaccard": 0.7063
+          "rank_spearman": 0.9268,
+          "top_decile_jaccard": 0.6974
         },
         {
           "dimension": "Capital Allocation",
           "weight_multiplier": 0.8,
-          "rank_spearman": 0.9364,
-          "top_decile_jaccard": 0.781
+          "rank_spearman": 0.9363,
+          "top_decile_jaccard": 0.7551
         },
         {
           "dimension": "Capital Allocation",
           "weight_multiplier": 1.2,
-          "rank_spearman": 0.9426,
-          "top_decile_jaccard": 0.8074
+          "rank_spearman": 0.9427,
+          "top_decile_jaccard": 0.7793
         },
         {
           "dimension": "Capital Allocation",
           "weight_multiplier": 1.5,
-          "rank_spearman": 0.9437,
-          "top_decile_jaccard": 0.8074
+          "rank_spearman": 0.9434,
+          "top_decile_jaccard": 0.7917
         },
         {
           "dimension": "Stability",
           "weight_multiplier": 0.5,
           "rank_spearman": 0.9366,
-          "top_decile_jaccard": 0.7681
+          "top_decile_jaccard": 0.7671
         },
         {
           "dimension": "Stability",
           "weight_multiplier": 0.8,
-          "rank_spearman": 0.9394,
-          "top_decile_jaccard": 0.781
+          "rank_spearman": 0.9396,
+          "top_decile_jaccard": 0.7793
         },
         {
           "dimension": "Stability",
           "weight_multiplier": 1.2,
-          "rank_spearman": 0.9406,
-          "top_decile_jaccard": 0.7681
+          "rank_spearman": 0.9407,
+          "top_decile_jaccard": 0.7671
         },
         {
           "dimension": "Stability",
           "weight_multiplier": 1.5,
-          "rank_spearman": 0.9397,
-          "top_decile_jaccard": 0.781
+          "rank_spearman": 0.9396,
+          "top_decile_jaccard": 0.7551
         }
       ],
       "redundant_pair_count": 0,
@@ -582,7 +582,7 @@
     },
     {
       "score_model": "growth_tech",
-      "n": 267,
+      "n": 281,
       "weights": {
         "Quality": 0.2,
         "Growth": 0.22,
@@ -594,47 +594,47 @@
         "Capital Allocation": 0.05,
         "Stability": 0.03
       },
-      "mean_production_score": 49.97,
-      "mean_raw_score": 52.05,
-      "mean_data_coverage_pct": 82.36,
-      "raw_vs_reconstructed_rank_spearman": 0.9043,
-      "published_vs_raw_rank_spearman": 0.9033,
+      "mean_production_score": 49.76,
+      "mean_raw_score": 51.74,
+      "mean_data_coverage_pct": 82.26,
+      "raw_vs_reconstructed_rank_spearman": 0.9031,
+      "published_vs_raw_rank_spearman": 0.9022,
       "dimension_coverage": {
         "Quality": {
-          "present": 267,
+          "present": 281,
           "coverage_pct": 100.0
         },
         "Growth": {
-          "present": 263,
-          "coverage_pct": 98.5
+          "present": 276,
+          "coverage_pct": 98.2
         },
         "Balance": {
-          "present": 267,
+          "present": 281,
           "coverage_pct": 100.0
         },
         "Cash Flow": {
-          "present": 265,
+          "present": 279,
           "coverage_pct": 99.3
         },
         "Valuation": {
-          "present": 194,
-          "coverage_pct": 72.7
+          "present": 206,
+          "coverage_pct": 73.3
         },
         "Execution": {
-          "present": 231,
-          "coverage_pct": 86.5
+          "present": 245,
+          "coverage_pct": 87.2
         },
         "Earnings Quality": {
-          "present": 236,
-          "coverage_pct": 88.4
+          "present": 250,
+          "coverage_pct": 89.0
         },
         "Capital Allocation": {
-          "present": 244,
-          "coverage_pct": 91.4
+          "present": 258,
+          "coverage_pct": 91.8
         },
         "Stability": {
-          "present": 240,
-          "coverage_pct": 89.9
+          "present": 253,
+          "coverage_pct": 90.0
         }
       },
       "structurally_unavailable_dimensions": [],
@@ -643,278 +643,278 @@
         "4": 2,
         "5": 13,
         "6": 8,
-        "7": 27,
-        "8": 49,
-        "9": 167
+        "7": 28,
+        "8": 51,
+        "9": 178
       },
       "weight_pack_sum": 1.0,
       "missing_weight_handling": {
         "policy": "fixed_weights_neutral_50",
-        "mean_missing_weight_pct": 5.72,
+        "mean_missing_weight_pct": 5.57,
         "max_missing_weight_pct": 68.0,
-        "rows_missing_at_least_20pct_weight": 36,
+        "rows_missing_at_least_20pct_weight": 37,
         "rows_missing_at_least_35pct_weight": 4,
-        "published_rows_missing_at_least_20pct_weight": 35,
+        "published_rows_missing_at_least_20pct_weight": 36,
         "published_rows_missing_at_least_35pct_weight": 3,
         "robust_rows_missing_at_least_35pct_weight": 1,
-        "mean_max_observed_dimension_share_pct": 21.97,
+        "mean_max_observed_dimension_share_pct": 21.96,
         "max_observed_dimension_share_pct": 22.0,
         "dominant_observed_dimension_counts": {
-          "Growth": 263,
-          "Quality": 4
+          "Growth": 276,
+          "Quality": 5
         }
       },
       "dimension_correlations": [
         {
           "left": "Quality",
           "right": "Capital Allocation",
-          "pearson": 0.543,
-          "spearman": 0.533,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Quality",
-          "right": "Cash Flow",
-          "pearson": 0.628,
-          "spearman": 0.49,
+          "pearson": 0.536,
+          "spearman": 0.527,
           "potential_redundancy": false
         },
         {
           "left": "Cash Flow",
           "right": "Earnings Quality",
-          "pearson": 0.528,
-          "spearman": 0.489,
+          "pearson": 0.536,
+          "spearman": 0.507,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Quality",
+          "right": "Cash Flow",
+          "pearson": 0.633,
+          "spearman": 0.498,
           "potential_redundancy": false
         },
         {
           "left": "Growth",
           "right": "Execution",
-          "pearson": 0.434,
-          "spearman": 0.431,
+          "pearson": 0.432,
+          "spearman": 0.433,
           "potential_redundancy": false
         },
         {
           "left": "Cash Flow",
           "right": "Capital Allocation",
-          "pearson": 0.489,
-          "spearman": 0.382,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Earnings Quality",
-          "right": "Stability",
-          "pearson": 0.333,
-          "spearman": 0.32,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Balance",
-          "right": "Cash Flow",
-          "pearson": -0.282,
-          "spearman": -0.316,
+          "pearson": 0.508,
+          "spearman": 0.409,
           "potential_redundancy": false
         },
         {
           "left": "Cash Flow",
           "right": "Valuation",
-          "pearson": 0.134,
-          "spearman": 0.293,
+          "pearson": 0.187,
+          "spearman": 0.348,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Balance",
+          "right": "Cash Flow",
+          "pearson": -0.299,
+          "spearman": -0.331,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Earnings Quality",
+          "right": "Stability",
+          "pearson": 0.309,
+          "spearman": 0.297,
           "potential_redundancy": false
         },
         {
           "left": "Capital Allocation",
           "right": "Stability",
-          "pearson": 0.268,
-          "spearman": 0.281,
+          "pearson": 0.272,
+          "spearman": 0.286,
           "potential_redundancy": false
         },
         {
           "left": "Balance",
           "right": "Valuation",
-          "pearson": -0.226,
-          "spearman": -0.23,
+          "pearson": -0.273,
+          "spearman": -0.273,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Balance",
+          "right": "Earnings Quality",
+          "pearson": -0.236,
+          "spearman": -0.24,
           "potential_redundancy": false
         },
         {
           "left": "Cash Flow",
           "right": "Stability",
-          "pearson": 0.216,
-          "spearman": 0.225,
+          "pearson": 0.222,
+          "spearman": 0.228,
           "potential_redundancy": false
         },
         {
           "left": "Balance",
           "right": "Stability",
-          "pearson": -0.208,
-          "spearman": -0.212,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Balance",
-          "right": "Earnings Quality",
-          "pearson": -0.203,
-          "spearman": -0.204,
+          "pearson": -0.222,
+          "spearman": -0.226,
           "potential_redundancy": false
         },
         {
           "left": "Growth",
           "right": "Stability",
-          "pearson": -0.178,
-          "spearman": -0.176,
+          "pearson": -0.182,
+          "spearman": -0.183,
           "potential_redundancy": false
         },
         {
           "left": "Execution",
           "right": "Earnings Quality",
-          "pearson": -0.152,
-          "spearman": -0.164,
+          "pearson": -0.175,
+          "spearman": -0.179,
           "potential_redundancy": false
         },
         {
-          "left": "Earnings Quality",
+          "left": "Growth",
           "right": "Capital Allocation",
-          "pearson": 0.162,
-          "spearman": 0.157,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Quality",
-          "right": "Stability",
-          "pearson": 0.146,
-          "spearman": 0.154,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Balance",
-          "right": "Capital Allocation",
-          "pearson": -0.138,
-          "spearman": -0.14,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Quality",
-          "right": "Earnings Quality",
-          "pearson": 0.155,
-          "spearman": 0.137,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Quality",
-          "right": "Valuation",
-          "pearson": 0.159,
-          "spearman": 0.136,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Execution",
-          "right": "Capital Allocation",
-          "pearson": -0.133,
-          "spearman": -0.134,
+          "pearson": -0.159,
+          "spearman": -0.167,
           "potential_redundancy": false
         },
         {
           "left": "Growth",
           "right": "Cash Flow",
-          "pearson": -0.094,
-          "spearman": -0.113,
+          "pearson": -0.147,
+          "spearman": -0.166,
           "potential_redundancy": false
         },
         {
-          "left": "Growth",
+          "left": "Quality",
+          "right": "Stability",
+          "pearson": 0.154,
+          "spearman": 0.16,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Balance",
           "right": "Capital Allocation",
-          "pearson": -0.104,
-          "spearman": -0.108,
+          "pearson": -0.154,
+          "spearman": -0.152,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Earnings Quality",
+          "right": "Capital Allocation",
+          "pearson": 0.161,
+          "spearman": 0.152,
           "potential_redundancy": false
         },
         {
           "left": "Valuation",
           "right": "Capital Allocation",
-          "pearson": 0.099,
-          "spearman": 0.105,
+          "pearson": 0.147,
+          "spearman": 0.147,
           "potential_redundancy": false
         },
         {
-          "left": "Valuation",
+          "left": "Quality",
           "right": "Earnings Quality",
-          "pearson": -0.101,
-          "spearman": -0.1,
+          "pearson": 0.165,
+          "spearman": 0.146,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Execution",
+          "right": "Capital Allocation",
+          "pearson": -0.149,
+          "spearman": -0.146,
           "potential_redundancy": false
         },
         {
           "left": "Growth",
           "right": "Earnings Quality",
-          "pearson": -0.088,
-          "spearman": -0.091,
+          "pearson": -0.134,
+          "spearman": -0.13,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Quality",
+          "right": "Valuation",
+          "pearson": 0.151,
+          "spearman": 0.127,
           "potential_redundancy": false
         },
         {
           "left": "Growth",
           "right": "Valuation",
-          "pearson": -0.076,
-          "spearman": -0.075,
+          "pearson": -0.126,
+          "spearman": -0.125,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Quality",
+          "right": "Balance",
+          "pearson": -0.084,
+          "spearman": -0.084,
           "potential_redundancy": false
         },
         {
           "left": "Cash Flow",
           "right": "Execution",
-          "pearson": -0.081,
+          "pearson": -0.086,
           "spearman": -0.075,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Quality",
-          "right": "Balance",
-          "pearson": -0.07,
-          "spearman": -0.073,
           "potential_redundancy": false
         },
         {
           "left": "Execution",
           "right": "Stability",
-          "pearson": -0.073,
-          "spearman": -0.073,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Valuation",
-          "right": "Execution",
-          "pearson": -0.049,
-          "spearman": -0.06,
+          "pearson": -0.059,
+          "spearman": -0.061,
           "potential_redundancy": false
         },
         {
           "left": "Balance",
           "right": "Execution",
-          "pearson": -0.071,
-          "spearman": -0.051,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Quality",
-          "right": "Growth",
-          "pearson": 0.045,
-          "spearman": 0.041,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Valuation",
-          "right": "Stability",
-          "pearson": -0.035,
-          "spearman": -0.036,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Quality",
-          "right": "Execution",
-          "pearson": 0.043,
-          "spearman": 0.03,
+          "pearson": -0.072,
+          "spearman": -0.053,
           "potential_redundancy": false
         },
         {
           "left": "Growth",
           "right": "Balance",
-          "pearson": -0.015,
-          "spearman": 0.002,
+          "pearson": 0.038,
+          "spearman": 0.051,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Valuation",
+          "right": "Execution",
+          "pearson": -0.022,
+          "spearman": -0.034,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Quality",
+          "right": "Execution",
+          "pearson": 0.04,
+          "spearman": 0.032,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Valuation",
+          "right": "Earnings Quality",
+          "pearson": -0.03,
+          "spearman": -0.03,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Quality",
+          "right": "Growth",
+          "pearson": 0.011,
+          "spearman": 0.013,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Valuation",
+          "right": "Stability",
+          "pearson": 0.003,
+          "spearman": -0.001,
           "potential_redundancy": false
         }
       ],
@@ -922,218 +922,218 @@
         {
           "dimension": "Quality",
           "weight_multiplier": 0.5,
-          "rank_spearman": 0.8487,
-          "top_decile_jaccard": 0.5429
+          "rank_spearman": 0.8468,
+          "top_decile_jaccard": 0.6471
         },
         {
           "dimension": "Quality",
           "weight_multiplier": 0.8,
-          "rank_spearman": 0.8863,
-          "top_decile_jaccard": 0.5882
+          "rank_spearman": 0.8852,
+          "top_decile_jaccard": 0.6471
         },
         {
           "dimension": "Quality",
           "weight_multiplier": 1.2,
-          "rank_spearman": 0.9097,
-          "top_decile_jaccard": 0.5882
+          "rank_spearman": 0.9094,
+          "top_decile_jaccard": 0.697
         },
         {
           "dimension": "Quality",
           "weight_multiplier": 1.5,
-          "rank_spearman": 0.9146,
-          "top_decile_jaccard": 0.5882
+          "rank_spearman": 0.9149,
+          "top_decile_jaccard": 0.697
         },
         {
           "dimension": "Growth",
           "weight_multiplier": 0.5,
-          "rank_spearman": 0.9059,
-          "top_decile_jaccard": 0.5429
+          "rank_spearman": 0.9051,
+          "top_decile_jaccard": 0.6
         },
         {
           "dimension": "Growth",
           "weight_multiplier": 0.8,
-          "rank_spearman": 0.9104,
-          "top_decile_jaccard": 0.5882
+          "rank_spearman": 0.9103,
+          "top_decile_jaccard": 0.697
         },
         {
           "dimension": "Growth",
           "weight_multiplier": 1.2,
-          "rank_spearman": 0.8844,
-          "top_decile_jaccard": 0.5882
+          "rank_spearman": 0.8817,
+          "top_decile_jaccard": 0.697
         },
         {
           "dimension": "Growth",
           "weight_multiplier": 1.5,
-          "rank_spearman": 0.8512,
-          "top_decile_jaccard": 0.5882
+          "rank_spearman": 0.8466,
+          "top_decile_jaccard": 0.697
         },
         {
           "dimension": "Balance",
           "weight_multiplier": 0.5,
-          "rank_spearman": 0.8936,
-          "top_decile_jaccard": 0.5429
+          "rank_spearman": 0.8931,
+          "top_decile_jaccard": 0.697
         },
         {
           "dimension": "Balance",
           "weight_multiplier": 0.8,
-          "rank_spearman": 0.8993,
-          "top_decile_jaccard": 0.5882
+          "rank_spearman": 0.8988,
+          "top_decile_jaccard": 0.697
         },
         {
           "dimension": "Balance",
           "weight_multiplier": 1.2,
+          "rank_spearman": 0.9001,
+          "top_decile_jaccard": 0.697
+        },
+        {
+          "dimension": "Balance",
+          "weight_multiplier": 1.5,
+          "rank_spearman": 0.8951,
+          "top_decile_jaccard": 0.697
+        },
+        {
+          "dimension": "Cash Flow",
+          "weight_multiplier": 0.5,
+          "rank_spearman": 0.88,
+          "top_decile_jaccard": 0.697
+        },
+        {
+          "dimension": "Cash Flow",
+          "weight_multiplier": 0.8,
+          "rank_spearman": 0.8955,
+          "top_decile_jaccard": 0.697
+        },
+        {
+          "dimension": "Cash Flow",
+          "weight_multiplier": 1.2,
+          "rank_spearman": 0.9018,
+          "top_decile_jaccard": 0.6471
+        },
+        {
+          "dimension": "Cash Flow",
+          "weight_multiplier": 1.5,
+          "rank_spearman": 0.8986,
+          "top_decile_jaccard": 0.6471
+        },
+        {
+          "dimension": "Valuation",
+          "weight_multiplier": 0.5,
+          "rank_spearman": 0.9001,
+          "top_decile_jaccard": 0.697
+        },
+        {
+          "dimension": "Valuation",
+          "weight_multiplier": 0.8,
+          "rank_spearman": 0.9006,
+          "top_decile_jaccard": 0.697
+        },
+        {
+          "dimension": "Valuation",
+          "weight_multiplier": 1.2,
+          "rank_spearman": 0.8992,
+          "top_decile_jaccard": 0.6471
+        },
+        {
+          "dimension": "Valuation",
+          "weight_multiplier": 1.5,
+          "rank_spearman": 0.897,
+          "top_decile_jaccard": 0.6471
+        },
+        {
+          "dimension": "Execution",
+          "weight_multiplier": 0.5,
+          "rank_spearman": 0.9022,
+          "top_decile_jaccard": 0.697
+        },
+        {
+          "dimension": "Execution",
+          "weight_multiplier": 0.8,
+          "rank_spearman": 0.9026,
+          "top_decile_jaccard": 0.697
+        },
+        {
+          "dimension": "Execution",
+          "weight_multiplier": 1.2,
+          "rank_spearman": 0.896,
+          "top_decile_jaccard": 0.697
+        },
+        {
+          "dimension": "Execution",
+          "weight_multiplier": 1.5,
+          "rank_spearman": 0.8839,
+          "top_decile_jaccard": 0.697
+        },
+        {
+          "dimension": "Earnings Quality",
+          "weight_multiplier": 0.5,
+          "rank_spearman": 0.8986,
+          "top_decile_jaccard": 0.697
+        },
+        {
+          "dimension": "Earnings Quality",
+          "weight_multiplier": 0.8,
           "rank_spearman": 0.9011,
-          "top_decile_jaccard": 0.5882
+          "top_decile_jaccard": 0.6471
         },
         {
-          "dimension": "Balance",
+          "dimension": "Earnings Quality",
+          "weight_multiplier": 1.2,
+          "rank_spearman": 0.8993,
+          "top_decile_jaccard": 0.6471
+        },
+        {
+          "dimension": "Earnings Quality",
           "weight_multiplier": 1.5,
           "rank_spearman": 0.8966,
-          "top_decile_jaccard": 0.6875
-        },
-        {
-          "dimension": "Cash Flow",
-          "weight_multiplier": 0.5,
-          "rank_spearman": 0.8833,
-          "top_decile_jaccard": 0.5882
-        },
-        {
-          "dimension": "Cash Flow",
-          "weight_multiplier": 0.8,
-          "rank_spearman": 0.8973,
-          "top_decile_jaccard": 0.5882
-        },
-        {
-          "dimension": "Cash Flow",
-          "weight_multiplier": 1.2,
-          "rank_spearman": 0.9025,
-          "top_decile_jaccard": 0.5882
-        },
-        {
-          "dimension": "Cash Flow",
-          "weight_multiplier": 1.5,
-          "rank_spearman": 0.8987,
-          "top_decile_jaccard": 0.5882
-        },
-        {
-          "dimension": "Valuation",
-          "weight_multiplier": 0.5,
-          "rank_spearman": 0.9006,
-          "top_decile_jaccard": 0.5882
-        },
-        {
-          "dimension": "Valuation",
-          "weight_multiplier": 0.8,
-          "rank_spearman": 0.9018,
-          "top_decile_jaccard": 0.5882
-        },
-        {
-          "dimension": "Valuation",
-          "weight_multiplier": 1.2,
-          "rank_spearman": 0.9006,
-          "top_decile_jaccard": 0.5882
-        },
-        {
-          "dimension": "Valuation",
-          "weight_multiplier": 1.5,
-          "rank_spearman": 0.8984,
-          "top_decile_jaccard": 0.5882
-        },
-        {
-          "dimension": "Execution",
-          "weight_multiplier": 0.5,
-          "rank_spearman": 0.9025,
-          "top_decile_jaccard": 0.6364
-        },
-        {
-          "dimension": "Execution",
-          "weight_multiplier": 0.8,
-          "rank_spearman": 0.9037,
-          "top_decile_jaccard": 0.5882
-        },
-        {
-          "dimension": "Execution",
-          "weight_multiplier": 1.2,
-          "rank_spearman": 0.8972,
-          "top_decile_jaccard": 0.5882
-        },
-        {
-          "dimension": "Execution",
-          "weight_multiplier": 1.5,
-          "rank_spearman": 0.8856,
-          "top_decile_jaccard": 0.5882
-        },
-        {
-          "dimension": "Earnings Quality",
-          "weight_multiplier": 0.5,
-          "rank_spearman": 0.9003,
-          "top_decile_jaccard": 0.6364
-        },
-        {
-          "dimension": "Earnings Quality",
-          "weight_multiplier": 0.8,
-          "rank_spearman": 0.9025,
-          "top_decile_jaccard": 0.5882
-        },
-        {
-          "dimension": "Earnings Quality",
-          "weight_multiplier": 1.2,
-          "rank_spearman": 0.8999,
-          "top_decile_jaccard": 0.5882
-        },
-        {
-          "dimension": "Earnings Quality",
-          "weight_multiplier": 1.5,
-          "rank_spearman": 0.8974,
-          "top_decile_jaccard": 0.5882
+          "top_decile_jaccard": 0.6471
         },
         {
           "dimension": "Capital Allocation",
           "weight_multiplier": 0.5,
-          "rank_spearman": 0.8918,
-          "top_decile_jaccard": 0.5882
+          "rank_spearman": 0.8908,
+          "top_decile_jaccard": 0.697
         },
         {
           "dimension": "Capital Allocation",
           "weight_multiplier": 0.8,
-          "rank_spearman": 0.898,
-          "top_decile_jaccard": 0.5882
+          "rank_spearman": 0.8968,
+          "top_decile_jaccard": 0.6471
         },
         {
           "dimension": "Capital Allocation",
           "weight_multiplier": 1.2,
-          "rank_spearman": 0.9047,
-          "top_decile_jaccard": 0.5882
+          "rank_spearman": 0.9038,
+          "top_decile_jaccard": 0.6471
         },
         {
           "dimension": "Capital Allocation",
           "weight_multiplier": 1.5,
-          "rank_spearman": 0.9078,
-          "top_decile_jaccard": 0.5882
+          "rank_spearman": 0.9075,
+          "top_decile_jaccard": 0.6471
         },
         {
           "dimension": "Stability",
           "weight_multiplier": 0.5,
-          "rank_spearman": 0.899,
-          "top_decile_jaccard": 0.5882
+          "rank_spearman": 0.8982,
+          "top_decile_jaccard": 0.6
         },
         {
           "dimension": "Stability",
           "weight_multiplier": 0.8,
-          "rank_spearman": 0.9005,
-          "top_decile_jaccard": 0.5882
+          "rank_spearman": 0.8997,
+          "top_decile_jaccard": 0.6471
         },
         {
           "dimension": "Stability",
           "weight_multiplier": 1.2,
+          "rank_spearman": 0.9012,
+          "top_decile_jaccard": 0.697
+        },
+        {
+          "dimension": "Stability",
+          "weight_multiplier": 1.5,
           "rank_spearman": 0.9024,
-          "top_decile_jaccard": 0.5882
-        },
-        {
-          "dimension": "Stability",
-          "weight_multiplier": 1.5,
-          "rank_spearman": 0.9039,
-          "top_decile_jaccard": 0.5882
+          "top_decile_jaccard": 0.697
         }
       ],
       "redundant_pair_count": 0,
@@ -1141,7 +1141,7 @@
     },
     {
       "score_model": "biotech",
-      "n": 240,
+      "n": 270,
       "weights": {
         "Cash Runway": 0.25,
         "Net Cash": 0.15,
@@ -1150,168 +1150,168 @@
         "Operating Quality": 0.1,
         "Stability": 0.1
       },
-      "mean_production_score": 50.66,
-      "mean_raw_score": 55.11,
-      "mean_data_coverage_pct": 73.22,
-      "raw_vs_reconstructed_rank_spearman": 0.8063,
-      "published_vs_raw_rank_spearman": 0.8073,
+      "mean_production_score": 50.32,
+      "mean_raw_score": 54.87,
+      "mean_data_coverage_pct": 72.31,
+      "raw_vs_reconstructed_rank_spearman": 0.7924,
+      "published_vs_raw_rank_spearman": 0.7935,
       "dimension_coverage": {
         "Cash Runway": {
-          "present": 235,
-          "coverage_pct": 97.9
+          "present": 260,
+          "coverage_pct": 96.3
         },
         "Net Cash": {
-          "present": 240,
+          "present": 270,
           "coverage_pct": 100.0
         },
         "Dilution Discipline": {
-          "present": 214,
-          "coverage_pct": 89.2
+          "present": 239,
+          "coverage_pct": 88.5
         },
         "Growth": {
-          "present": 209,
-          "coverage_pct": 87.1
+          "present": 234,
+          "coverage_pct": 86.7
         },
         "Operating Quality": {
-          "present": 240,
+          "present": 270,
           "coverage_pct": 100.0
         },
         "Stability": {
-          "present": 219,
-          "coverage_pct": 91.2
+          "present": 239,
+          "coverage_pct": 88.5
         }
       },
       "structurally_unavailable_dimensions": [],
       "effective_dimension_count_distribution": {
-        "2": 1,
-        "3": 1,
-        "4": 10,
-        "5": 56,
-        "6": 172
+        "2": 3,
+        "3": 3,
+        "4": 13,
+        "5": 61,
+        "6": 190
       },
       "weight_pack_sum": 1.0,
       "missing_weight_handling": {
         "policy": "fixed_weights_neutral_50",
-        "mean_missing_weight_pct": 6.15,
+        "mean_missing_weight_pct": 7.04,
         "max_missing_weight_pct": 75.0,
-        "rows_missing_at_least_20pct_weight": 13,
-        "rows_missing_at_least_35pct_weight": 7,
-        "published_rows_missing_at_least_20pct_weight": 11,
-        "published_rows_missing_at_least_35pct_weight": 5,
+        "rows_missing_at_least_20pct_weight": 20,
+        "rows_missing_at_least_35pct_weight": 13,
+        "published_rows_missing_at_least_20pct_weight": 15,
+        "published_rows_missing_at_least_35pct_weight": 8,
         "robust_rows_missing_at_least_35pct_weight": 1,
-        "mean_max_observed_dimension_share_pct": 24.88,
+        "mean_max_observed_dimension_share_pct": 24.76,
         "max_observed_dimension_share_pct": 25.0,
         "dominant_observed_dimension_counts": {
-          "Cash Runway": 235,
-          "Dilution Discipline": 3,
-          "Net Cash": 1,
-          "Growth": 1
+          "Cash Runway": 260,
+          "Dilution Discipline": 4,
+          "Growth": 3,
+          "Net Cash": 3
         }
       },
       "dimension_correlations": [
         {
           "left": "Cash Runway",
           "right": "Operating Quality",
-          "pearson": 0.293,
-          "spearman": 0.377,
+          "pearson": 0.236,
+          "spearman": 0.325,
           "potential_redundancy": false
         },
         {
           "left": "Net Cash",
           "right": "Dilution Discipline",
-          "pearson": -0.352,
-          "spearman": -0.346,
+          "pearson": -0.311,
+          "spearman": -0.304,
           "potential_redundancy": false
         },
         {
           "left": "Cash Runway",
           "right": "Dilution Discipline",
-          "pearson": 0.281,
-          "spearman": 0.32,
+          "pearson": 0.249,
+          "spearman": 0.281,
           "potential_redundancy": false
         },
         {
           "left": "Net Cash",
           "right": "Operating Quality",
-          "pearson": -0.169,
-          "spearman": -0.236,
+          "pearson": -0.192,
+          "spearman": -0.247,
           "potential_redundancy": false
         },
         {
           "left": "Net Cash",
           "right": "Stability",
-          "pearson": -0.23,
-          "spearman": -0.227,
+          "pearson": -0.238,
+          "spearman": -0.237,
           "potential_redundancy": false
         },
         {
           "left": "Cash Runway",
           "right": "Net Cash",
-          "pearson": -0.129,
-          "spearman": -0.207,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Dilution Discipline",
-          "right": "Operating Quality",
-          "pearson": 0.129,
-          "spearman": 0.197,
+          "pearson": -0.127,
+          "spearman": -0.196,
           "potential_redundancy": false
         },
         {
           "left": "Operating Quality",
           "right": "Stability",
-          "pearson": 0.178,
-          "spearman": 0.189,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Cash Runway",
-          "right": "Stability",
-          "pearson": 0.153,
-          "spearman": 0.181,
+          "pearson": 0.186,
+          "spearman": 0.191,
           "potential_redundancy": false
         },
         {
           "left": "Growth",
           "right": "Operating Quality",
-          "pearson": -0.148,
-          "spearman": -0.169,
+          "pearson": -0.157,
+          "spearman": -0.178,
           "potential_redundancy": false
         },
         {
           "left": "Dilution Discipline",
-          "right": "Growth",
-          "pearson": -0.131,
-          "spearman": -0.132,
+          "right": "Operating Quality",
+          "pearson": 0.076,
+          "spearman": 0.155,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Cash Runway",
+          "right": "Stability",
+          "pearson": 0.1,
+          "spearman": 0.132,
           "potential_redundancy": false
         },
         {
           "left": "Net Cash",
           "right": "Growth",
-          "pearson": 0.111,
-          "spearman": 0.11,
+          "pearson": 0.103,
+          "spearman": 0.104,
           "potential_redundancy": false
         },
         {
           "left": "Dilution Discipline",
           "right": "Stability",
-          "pearson": 0.079,
-          "spearman": 0.08,
+          "pearson": 0.094,
+          "spearman": 0.094,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Dilution Discipline",
+          "right": "Growth",
+          "pearson": -0.072,
+          "spearman": -0.073,
           "potential_redundancy": false
         },
         {
           "left": "Cash Runway",
           "right": "Growth",
-          "pearson": -0.042,
-          "spearman": -0.066,
+          "pearson": -0.016,
+          "spearman": -0.034,
           "potential_redundancy": false
         },
         {
           "left": "Growth",
           "right": "Stability",
-          "pearson": 0.022,
-          "spearman": 0.035,
+          "pearson": -0.009,
+          "spearman": -0.001,
           "potential_redundancy": false
         }
       ],
@@ -1319,467 +1319,146 @@
         {
           "dimension": "Cash Runway",
           "weight_multiplier": 0.5,
-          "rank_spearman": 0.7756,
-          "top_decile_jaccard": 0.3333
+          "rank_spearman": 0.7652,
+          "top_decile_jaccard": 0.35
         },
         {
           "dimension": "Cash Runway",
           "weight_multiplier": 0.8,
-          "rank_spearman": 0.8004,
-          "top_decile_jaccard": 0.4118
+          "rank_spearman": 0.7881,
+          "top_decile_jaccard": 0.4211
         },
         {
           "dimension": "Cash Runway",
           "weight_multiplier": 1.2,
-          "rank_spearman": 0.803,
-          "top_decile_jaccard": 0.4118
+          "rank_spearman": 0.7881,
+          "top_decile_jaccard": 0.4211
         },
         {
           "dimension": "Cash Runway",
           "weight_multiplier": 1.5,
-          "rank_spearman": 0.7939,
-          "top_decile_jaccard": 0.4118
+          "rank_spearman": 0.7763,
+          "top_decile_jaccard": 0.4211
         },
         {
           "dimension": "Net Cash",
           "weight_multiplier": 0.5,
-          "rank_spearman": 0.8046,
-          "top_decile_jaccard": 0.4545
+          "rank_spearman": 0.7929,
+          "top_decile_jaccard": 0.5
         },
         {
           "dimension": "Net Cash",
           "weight_multiplier": 0.8,
-          "rank_spearman": 0.8087,
-          "top_decile_jaccard": 0.4545
+          "rank_spearman": 0.7955,
+          "top_decile_jaccard": 0.5
         },
         {
           "dimension": "Net Cash",
           "weight_multiplier": 1.2,
-          "rank_spearman": 0.7941,
-          "top_decile_jaccard": 0.4118
+          "rank_spearman": 0.7807,
+          "top_decile_jaccard": 0.4211
         },
         {
           "dimension": "Net Cash",
           "weight_multiplier": 1.5,
-          "rank_spearman": 0.7743,
-          "top_decile_jaccard": 0.3333
+          "rank_spearman": 0.7606,
+          "top_decile_jaccard": 0.35
         },
         {
           "dimension": "Dilution Discipline",
           "weight_multiplier": 0.5,
-          "rank_spearman": 0.7466,
-          "top_decile_jaccard": 0.3714
+          "rank_spearman": 0.7308,
+          "top_decile_jaccard": 0.3171
         },
         {
           "dimension": "Dilution Discipline",
           "weight_multiplier": 0.8,
-          "rank_spearman": 0.7841,
-          "top_decile_jaccard": 0.4118
+          "rank_spearman": 0.7701,
+          "top_decile_jaccard": 0.3846
         },
         {
           "dimension": "Dilution Discipline",
           "weight_multiplier": 1.2,
-          "rank_spearman": 0.8143,
-          "top_decile_jaccard": 0.4118
+          "rank_spearman": 0.8018,
+          "top_decile_jaccard": 0.4595
         },
         {
           "dimension": "Dilution Discipline",
           "weight_multiplier": 1.5,
-          "rank_spearman": 0.8193,
-          "top_decile_jaccard": 0.4118
+          "rank_spearman": 0.809,
+          "top_decile_jaccard": 0.4211
         },
         {
           "dimension": "Growth",
           "weight_multiplier": 0.5,
-          "rank_spearman": 0.8077,
-          "top_decile_jaccard": 0.3333
+          "rank_spearman": 0.7964,
+          "top_decile_jaccard": 0.3846
         },
         {
           "dimension": "Growth",
           "weight_multiplier": 0.8,
-          "rank_spearman": 0.8093,
-          "top_decile_jaccard": 0.4118
+          "rank_spearman": 0.7966,
+          "top_decile_jaccard": 0.4211
         },
         {
           "dimension": "Growth",
           "weight_multiplier": 1.2,
-          "rank_spearman": 0.7899,
-          "top_decile_jaccard": 0.3714
+          "rank_spearman": 0.7777,
+          "top_decile_jaccard": 0.4211
         },
         {
           "dimension": "Growth",
           "weight_multiplier": 1.5,
-          "rank_spearman": 0.767,
-          "top_decile_jaccard": 0.4545
+          "rank_spearman": 0.7537,
+          "top_decile_jaccard": 0.4595
         },
         {
           "dimension": "Operating Quality",
           "weight_multiplier": 0.5,
-          "rank_spearman": 0.7947,
-          "top_decile_jaccard": 0.4118
+          "rank_spearman": 0.7838,
+          "top_decile_jaccard": 0.4595
         },
         {
           "dimension": "Operating Quality",
           "weight_multiplier": 0.8,
-          "rank_spearman": 0.8011,
-          "top_decile_jaccard": 0.4118
+          "rank_spearman": 0.788,
+          "top_decile_jaccard": 0.4595
         },
         {
           "dimension": "Operating Quality",
           "weight_multiplier": 1.2,
-          "rank_spearman": 0.8058,
-          "top_decile_jaccard": 0.4118
+          "rank_spearman": 0.7917,
+          "top_decile_jaccard": 0.4211
         },
         {
           "dimension": "Operating Quality",
           "weight_multiplier": 1.5,
-          "rank_spearman": 0.8066,
-          "top_decile_jaccard": 0.3714
+          "rank_spearman": 0.7917,
+          "top_decile_jaccard": 0.3846
         },
         {
           "dimension": "Stability",
           "weight_multiplier": 0.5,
-          "rank_spearman": 0.7992,
-          "top_decile_jaccard": 0.4118
+          "rank_spearman": 0.783,
+          "top_decile_jaccard": 0.4211
         },
         {
           "dimension": "Stability",
           "weight_multiplier": 0.8,
-          "rank_spearman": 0.8021,
-          "top_decile_jaccard": 0.3714
+          "rank_spearman": 0.7871,
+          "top_decile_jaccard": 0.3846
         },
         {
           "dimension": "Stability",
           "weight_multiplier": 1.2,
-          "rank_spearman": 0.8034,
-          "top_decile_jaccard": 0.4545
+          "rank_spearman": 0.7904,
+          "top_decile_jaccard": 0.4595
         },
         {
           "dimension": "Stability",
           "weight_multiplier": 1.5,
-          "rank_spearman": 0.7975,
-          "top_decile_jaccard": 0.4545
-        }
-      ],
-      "redundant_pair_count": 0,
-      "material_sensitivity_count": 24
-    },
-    {
-      "score_model": "energy",
-      "n": 109,
-      "weights": {
-        "Energy Quality": 0.2,
-        "Cash Flow": 0.22,
-        "Balance": 0.18,
-        "Valuation": 0.2,
-        "Growth": 0.1,
-        "Stability": 0.1
-      },
-      "mean_production_score": 53.58,
-      "mean_raw_score": 54.72,
-      "mean_data_coverage_pct": 85.54,
-      "raw_vs_reconstructed_rank_spearman": 0.9596,
-      "published_vs_raw_rank_spearman": 0.9599,
-      "dimension_coverage": {
-        "Energy Quality": {
-          "present": 109,
-          "coverage_pct": 100.0
-        },
-        "Cash Flow": {
-          "present": 109,
-          "coverage_pct": 100.0
-        },
-        "Balance": {
-          "present": 109,
-          "coverage_pct": 100.0
-        },
-        "Valuation": {
-          "present": 97,
-          "coverage_pct": 89.0
-        },
-        "Growth": {
-          "present": 105,
-          "coverage_pct": 96.3
-        },
-        "Stability": {
-          "present": 103,
-          "coverage_pct": 94.5
-        }
-      },
-      "structurally_unavailable_dimensions": [],
-      "effective_dimension_count_distribution": {
-        "3": 1,
-        "4": 3,
-        "5": 13,
-        "6": 92
-      },
-      "weight_pack_sum": 1.0,
-      "missing_weight_handling": {
-        "policy": "fixed_weights_neutral_50",
-        "mean_missing_weight_pct": 3.12,
-        "max_missing_weight_pct": 40.0,
-        "rows_missing_at_least_20pct_weight": 4,
-        "rows_missing_at_least_35pct_weight": 1,
-        "published_rows_missing_at_least_20pct_weight": 3,
-        "published_rows_missing_at_least_35pct_weight": 1,
-        "robust_rows_missing_at_least_35pct_weight": 0,
-        "mean_max_observed_dimension_share_pct": 22.0,
-        "max_observed_dimension_share_pct": 22.0,
-        "dominant_observed_dimension_counts": {
-          "Cash Flow": 109
-        }
-      },
-      "dimension_correlations": [
-        {
-          "left": "Valuation",
-          "right": "Stability",
-          "pearson": 0.602,
-          "spearman": 0.585,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Energy Quality",
-          "right": "Stability",
-          "pearson": 0.44,
-          "spearman": 0.448,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Cash Flow",
-          "right": "Stability",
-          "pearson": 0.474,
-          "spearman": 0.409,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Energy Quality",
-          "right": "Cash Flow",
-          "pearson": 0.521,
-          "spearman": 0.346,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Energy Quality",
-          "right": "Balance",
-          "pearson": 0.315,
-          "spearman": 0.309,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Cash Flow",
-          "right": "Valuation",
-          "pearson": 0.171,
-          "spearman": 0.304,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Growth",
-          "right": "Stability",
-          "pearson": 0.269,
-          "spearman": 0.265,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Energy Quality",
-          "right": "Valuation",
-          "pearson": 0.22,
-          "spearman": 0.235,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Valuation",
-          "right": "Growth",
-          "pearson": 0.221,
-          "spearman": 0.217,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Energy Quality",
-          "right": "Growth",
-          "pearson": 0.087,
-          "spearman": 0.097,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Balance",
-          "right": "Valuation",
-          "pearson": 0.076,
-          "spearman": 0.095,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Balance",
-          "right": "Growth",
-          "pearson": 0.073,
-          "spearman": 0.086,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Cash Flow",
-          "right": "Balance",
-          "pearson": -0.095,
-          "spearman": -0.074,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Balance",
-          "right": "Stability",
-          "pearson": 0.042,
-          "spearman": 0.056,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Cash Flow",
-          "right": "Growth",
-          "pearson": 0.019,
-          "spearman": 0.052,
-          "potential_redundancy": false
-        }
-      ],
-      "weight_sensitivity": [
-        {
-          "dimension": "Energy Quality",
-          "weight_multiplier": 0.5,
-          "rank_spearman": 0.9433,
-          "top_decile_jaccard": 0.4667
-        },
-        {
-          "dimension": "Energy Quality",
-          "weight_multiplier": 0.8,
-          "rank_spearman": 0.9551,
-          "top_decile_jaccard": 0.4667
-        },
-        {
-          "dimension": "Energy Quality",
-          "weight_multiplier": 1.2,
-          "rank_spearman": 0.9603,
-          "top_decile_jaccard": 0.6923
-        },
-        {
-          "dimension": "Energy Quality",
-          "weight_multiplier": 1.5,
-          "rank_spearman": 0.957,
-          "top_decile_jaccard": 0.6923
-        },
-        {
-          "dimension": "Cash Flow",
-          "weight_multiplier": 0.5,
-          "rank_spearman": 0.9465,
-          "top_decile_jaccard": 0.6923
-        },
-        {
-          "dimension": "Cash Flow",
-          "weight_multiplier": 0.8,
-          "rank_spearman": 0.9586,
-          "top_decile_jaccard": 0.5714
-        },
-        {
-          "dimension": "Cash Flow",
-          "weight_multiplier": 1.2,
-          "rank_spearman": 0.9539,
-          "top_decile_jaccard": 0.4667
-        },
-        {
-          "dimension": "Cash Flow",
-          "weight_multiplier": 1.5,
-          "rank_spearman": 0.9443,
-          "top_decile_jaccard": 0.4667
-        },
-        {
-          "dimension": "Balance",
-          "weight_multiplier": 0.5,
-          "rank_spearman": 0.9466,
-          "top_decile_jaccard": 0.5714
-        },
-        {
-          "dimension": "Balance",
-          "weight_multiplier": 0.8,
-          "rank_spearman": 0.9531,
-          "top_decile_jaccard": 0.5714
-        },
-        {
-          "dimension": "Balance",
-          "weight_multiplier": 1.2,
-          "rank_spearman": 0.9604,
-          "top_decile_jaccard": 0.5714
-        },
-        {
-          "dimension": "Balance",
-          "weight_multiplier": 1.5,
-          "rank_spearman": 0.9567,
-          "top_decile_jaccard": 0.4667
-        },
-        {
-          "dimension": "Valuation",
-          "weight_multiplier": 0.5,
-          "rank_spearman": 0.9554,
-          "top_decile_jaccard": 0.5714
-        },
-        {
-          "dimension": "Valuation",
-          "weight_multiplier": 0.8,
-          "rank_spearman": 0.9587,
-          "top_decile_jaccard": 0.5714
-        },
-        {
-          "dimension": "Valuation",
-          "weight_multiplier": 1.2,
-          "rank_spearman": 0.9573,
-          "top_decile_jaccard": 0.4667
-        },
-        {
-          "dimension": "Valuation",
-          "weight_multiplier": 1.5,
-          "rank_spearman": 0.9513,
-          "top_decile_jaccard": 0.4667
-        },
-        {
-          "dimension": "Growth",
-          "weight_multiplier": 0.5,
-          "rank_spearman": 0.9557,
-          "top_decile_jaccard": 0.4667
-        },
-        {
-          "dimension": "Growth",
-          "weight_multiplier": 0.8,
-          "rank_spearman": 0.9586,
-          "top_decile_jaccard": 0.4667
-        },
-        {
-          "dimension": "Growth",
-          "weight_multiplier": 1.2,
-          "rank_spearman": 0.9576,
-          "top_decile_jaccard": 0.5714
-        },
-        {
-          "dimension": "Growth",
-          "weight_multiplier": 1.5,
-          "rank_spearman": 0.9544,
-          "top_decile_jaccard": 0.5714
-        },
-        {
-          "dimension": "Stability",
-          "weight_multiplier": 0.5,
-          "rank_spearman": 0.9583,
-          "top_decile_jaccard": 0.4667
-        },
-        {
-          "dimension": "Stability",
-          "weight_multiplier": 0.8,
-          "rank_spearman": 0.9589,
-          "top_decile_jaccard": 0.4667
-        },
-        {
-          "dimension": "Stability",
-          "weight_multiplier": 1.2,
-          "rank_spearman": 0.9582,
-          "top_decile_jaccard": 0.5714
-        },
-        {
-          "dimension": "Stability",
-          "weight_multiplier": 1.5,
-          "rank_spearman": 0.9543,
-          "top_decile_jaccard": 0.5714
+          "rank_spearman": 0.7872,
+          "top_decile_jaccard": 0.5
         }
       ],
       "redundant_pair_count": 0,
@@ -1787,7 +1466,7 @@
     },
     {
       "score_model": "bank",
-      "n": 98,
+      "n": 108,
       "weights": {
         "Bank Quality": 0.22,
         "Efficiency": 0.13,
@@ -1799,42 +1478,42 @@
         "Stability": 0.05
       },
       "mean_production_score": 54.06,
-      "mean_raw_score": 55.11,
-      "mean_data_coverage_pct": 74.66,
-      "raw_vs_reconstructed_rank_spearman": 0.9322,
-      "published_vs_raw_rank_spearman": 0.9241,
+      "mean_raw_score": 55.16,
+      "mean_data_coverage_pct": 74.35,
+      "raw_vs_reconstructed_rank_spearman": 0.9192,
+      "published_vs_raw_rank_spearman": 0.911,
       "dimension_coverage": {
         "Bank Quality": {
-          "present": 98,
+          "present": 108,
           "coverage_pct": 100.0
         },
         "Efficiency": {
           "present": 36,
-          "coverage_pct": 36.7
+          "coverage_pct": 33.3
         },
         "Asset Quality": {
           "present": 0,
           "coverage_pct": 0.0
         },
         "Capital Proxy": {
-          "present": 97,
-          "coverage_pct": 99.0
+          "present": 107,
+          "coverage_pct": 99.1
         },
         "Growth": {
-          "present": 98,
+          "present": 108,
           "coverage_pct": 100.0
         },
         "Valuation": {
-          "present": 98,
+          "present": 108,
           "coverage_pct": 100.0
         },
         "Income": {
-          "present": 97,
-          "coverage_pct": 99.0
+          "present": 107,
+          "coverage_pct": 99.1
         },
         "Stability": {
-          "present": 96,
-          "coverage_pct": 98.0
+          "present": 106,
+          "coverage_pct": 98.1
         }
       },
       "structurally_unavailable_dimensions": [
@@ -1846,171 +1525,171 @@
       "effective_dimension_count_distribution": {
         "4": 1,
         "5": 1,
-        "6": 61,
+        "6": 71,
         "7": 35
       },
       "weight_pack_sum": 1.0,
       "missing_weight_handling": {
         "policy": "fixed_weights_neutral_50",
-        "mean_missing_weight_pct": 18.53,
+        "mean_missing_weight_pct": 18.94,
         "max_missing_weight_pct": 43.0,
-        "rows_missing_at_least_20pct_weight": 62,
+        "rows_missing_at_least_20pct_weight": 72,
         "rows_missing_at_least_35pct_weight": 1,
-        "published_rows_missing_at_least_20pct_weight": 61,
+        "published_rows_missing_at_least_20pct_weight": 71,
         "published_rows_missing_at_least_35pct_weight": 0,
         "robust_rows_missing_at_least_35pct_weight": 0,
         "mean_max_observed_dimension_share_pct": 22.0,
         "max_observed_dimension_share_pct": 22.0,
         "dominant_observed_dimension_counts": {
-          "Bank Quality": 98
+          "Bank Quality": 108
         }
       },
       "dimension_correlations": [
         {
           "left": "Bank Quality",
           "right": "Efficiency",
-          "pearson": 0.46,
-          "spearman": 0.481,
+          "pearson": 0.439,
+          "spearman": 0.413,
           "potential_redundancy": false
         },
         {
           "left": "Bank Quality",
           "right": "Capital Proxy",
-          "pearson": 0.289,
+          "pearson": 0.309,
           "spearman": 0.337,
           "potential_redundancy": false
         },
         {
           "left": "Efficiency",
           "right": "Valuation",
-          "pearson": -0.313,
-          "spearman": -0.334,
+          "pearson": -0.371,
+          "spearman": -0.293,
           "potential_redundancy": false
         },
         {
-          "left": "Growth",
-          "right": "Income",
-          "pearson": -0.262,
-          "spearman": -0.26,
+          "left": "Efficiency",
+          "right": "Growth",
+          "pearson": 0.281,
+          "spearman": 0.286,
           "potential_redundancy": false
         },
         {
           "left": "Valuation",
           "right": "Income",
-          "pearson": 0.234,
+          "pearson": 0.25,
+          "spearman": 0.249,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Efficiency",
+          "right": "Stability",
+          "pearson": 0.209,
           "spearman": 0.246,
           "potential_redundancy": false
         },
         {
           "left": "Bank Quality",
           "right": "Valuation",
-          "pearson": -0.27,
-          "spearman": -0.232,
+          "pearson": -0.256,
+          "spearman": -0.206,
           "potential_redundancy": false
         },
         {
           "left": "Growth",
-          "right": "Valuation",
-          "pearson": -0.135,
-          "spearman": -0.199,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Efficiency",
-          "right": "Capital Proxy",
-          "pearson": 0.211,
-          "spearman": 0.193,
+          "right": "Income",
+          "pearson": -0.17,
+          "spearman": -0.168,
           "potential_redundancy": false
         },
         {
           "left": "Income",
           "right": "Stability",
-          "pearson": 0.203,
-          "spearman": 0.192,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Efficiency",
-          "right": "Growth",
-          "pearson": 0.137,
-          "spearman": 0.16,
+          "pearson": 0.191,
+          "spearman": 0.168,
           "potential_redundancy": false
         },
         {
           "left": "Bank Quality",
           "right": "Stability",
-          "pearson": 0.081,
-          "spearman": 0.144,
+          "pearson": 0.076,
+          "spearman": 0.153,
           "potential_redundancy": false
         },
         {
           "left": "Capital Proxy",
           "right": "Income",
-          "pearson": -0.147,
-          "spearman": -0.13,
+          "pearson": -0.149,
+          "spearman": -0.132,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Growth",
+          "right": "Valuation",
+          "pearson": -0.092,
+          "spearman": -0.128,
           "potential_redundancy": false
         },
         {
           "left": "Valuation",
           "right": "Stability",
-          "pearson": 0.014,
-          "spearman": -0.126,
+          "pearson": 0.025,
+          "spearman": -0.114,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Efficiency",
+          "right": "Capital Proxy",
+          "pearson": 0.148,
+          "spearman": 0.11,
           "potential_redundancy": false
         },
         {
           "left": "Bank Quality",
           "right": "Income",
-          "pearson": -0.182,
-          "spearman": -0.125,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Efficiency",
-          "right": "Income",
-          "pearson": -0.209,
-          "spearman": -0.112,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Efficiency",
-          "right": "Stability",
-          "pearson": 0.008,
-          "spearman": 0.112,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Bank Quality",
-          "right": "Growth",
-          "pearson": -0.098,
-          "spearman": -0.079,
+          "pearson": -0.167,
+          "spearman": -0.094,
           "potential_redundancy": false
         },
         {
           "left": "Growth",
           "right": "Stability",
-          "pearson": 0.061,
-          "spearman": 0.055,
+          "pearson": 0.078,
+          "spearman": 0.073,
           "potential_redundancy": false
         },
         {
           "left": "Capital Proxy",
           "right": "Growth",
-          "pearson": -0.054,
-          "spearman": -0.052,
+          "pearson": -0.075,
+          "spearman": -0.068,
           "potential_redundancy": false
         },
         {
-          "left": "Capital Proxy",
-          "right": "Valuation",
-          "pearson": -0.062,
-          "spearman": -0.044,
+          "left": "Bank Quality",
+          "right": "Growth",
+          "pearson": -0.079,
+          "spearman": -0.064,
           "potential_redundancy": false
         },
         {
           "left": "Capital Proxy",
           "right": "Stability",
-          "pearson": -0.031,
-          "spearman": 0.022,
+          "pearson": -0.007,
+          "spearman": 0.052,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Capital Proxy",
+          "right": "Valuation",
+          "pearson": -0.065,
+          "spearman": -0.05,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Efficiency",
+          "right": "Income",
+          "pearson": -0.107,
+          "spearman": -0.012,
           "potential_redundancy": false
         }
       ],
@@ -2018,202 +1697,524 @@
         {
           "dimension": "Bank Quality",
           "weight_multiplier": 0.5,
-          "rank_spearman": 0.8761,
-          "top_decile_jaccard": 0.6667
+          "rank_spearman": 0.8687,
+          "top_decile_jaccard": 0.6923
         },
         {
           "dimension": "Bank Quality",
           "weight_multiplier": 0.8,
-          "rank_spearman": 0.9005,
-          "top_decile_jaccard": 0.8182
+          "rank_spearman": 0.8919,
+          "top_decile_jaccard": 0.6923
         },
         {
           "dimension": "Bank Quality",
           "weight_multiplier": 1.2,
-          "rank_spearman": 0.9115,
-          "top_decile_jaccard": 0.8182
+          "rank_spearman": 0.9015,
+          "top_decile_jaccard": 0.6923
         },
         {
           "dimension": "Bank Quality",
           "weight_multiplier": 1.5,
-          "rank_spearman": 0.9039,
-          "top_decile_jaccard": 0.5385
+          "rank_spearman": 0.8958,
+          "top_decile_jaccard": 0.5714
         },
         {
           "dimension": "Efficiency",
           "weight_multiplier": 0.5,
-          "rank_spearman": 0.8962,
-          "top_decile_jaccard": 0.6667
-        },
-        {
-          "dimension": "Efficiency",
-          "weight_multiplier": 0.8,
-          "rank_spearman": 0.9072,
-          "top_decile_jaccard": 0.6667
-        },
-        {
-          "dimension": "Efficiency",
-          "weight_multiplier": 1.2,
-          "rank_spearman": 0.9096,
-          "top_decile_jaccard": 0.8182
-        },
-        {
-          "dimension": "Efficiency",
-          "weight_multiplier": 1.5,
-          "rank_spearman": 0.9039,
-          "top_decile_jaccard": 0.8182
-        },
-        {
-          "dimension": "Asset Quality",
-          "weight_multiplier": 0.5,
-          "rank_spearman": 0.9105,
-          "top_decile_jaccard": 0.8182
-        },
-        {
-          "dimension": "Asset Quality",
-          "weight_multiplier": 0.8,
-          "rank_spearman": 0.9105,
-          "top_decile_jaccard": 0.8182
-        },
-        {
-          "dimension": "Asset Quality",
-          "weight_multiplier": 1.2,
-          "rank_spearman": 0.9105,
-          "top_decile_jaccard": 0.8182
-        },
-        {
-          "dimension": "Asset Quality",
-          "weight_multiplier": 1.5,
-          "rank_spearman": 0.9105,
-          "top_decile_jaccard": 0.8182
-        },
-        {
-          "dimension": "Capital Proxy",
-          "weight_multiplier": 0.5,
-          "rank_spearman": 0.8798,
-          "top_decile_jaccard": 0.5385
-        },
-        {
-          "dimension": "Capital Proxy",
-          "weight_multiplier": 0.8,
-          "rank_spearman": 0.9093,
-          "top_decile_jaccard": 0.6667
-        },
-        {
-          "dimension": "Capital Proxy",
-          "weight_multiplier": 1.2,
-          "rank_spearman": 0.9031,
-          "top_decile_jaccard": 0.6667
-        },
-        {
-          "dimension": "Capital Proxy",
-          "weight_multiplier": 1.5,
           "rank_spearman": 0.8858,
-          "top_decile_jaccard": 0.6667
+          "top_decile_jaccard": 0.6923
+        },
+        {
+          "dimension": "Efficiency",
+          "weight_multiplier": 0.8,
+          "rank_spearman": 0.8963,
+          "top_decile_jaccard": 0.6923
+        },
+        {
+          "dimension": "Efficiency",
+          "weight_multiplier": 1.2,
+          "rank_spearman": 0.8989,
+          "top_decile_jaccard": 0.8333
+        },
+        {
+          "dimension": "Efficiency",
+          "weight_multiplier": 1.5,
+          "rank_spearman": 0.8932,
+          "top_decile_jaccard": 0.8333
+        },
+        {
+          "dimension": "Asset Quality",
+          "weight_multiplier": 0.5,
+          "rank_spearman": 0.8997,
+          "top_decile_jaccard": 0.6923
+        },
+        {
+          "dimension": "Asset Quality",
+          "weight_multiplier": 0.8,
+          "rank_spearman": 0.8997,
+          "top_decile_jaccard": 0.6923
+        },
+        {
+          "dimension": "Asset Quality",
+          "weight_multiplier": 1.2,
+          "rank_spearman": 0.8997,
+          "top_decile_jaccard": 0.6923
+        },
+        {
+          "dimension": "Asset Quality",
+          "weight_multiplier": 1.5,
+          "rank_spearman": 0.8997,
+          "top_decile_jaccard": 0.6923
+        },
+        {
+          "dimension": "Capital Proxy",
+          "weight_multiplier": 0.5,
+          "rank_spearman": 0.8637,
+          "top_decile_jaccard": 0.4667
+        },
+        {
+          "dimension": "Capital Proxy",
+          "weight_multiplier": 0.8,
+          "rank_spearman": 0.8962,
+          "top_decile_jaccard": 0.5714
+        },
+        {
+          "dimension": "Capital Proxy",
+          "weight_multiplier": 1.2,
+          "rank_spearman": 0.895,
+          "top_decile_jaccard": 0.6923
+        },
+        {
+          "dimension": "Capital Proxy",
+          "weight_multiplier": 1.5,
+          "rank_spearman": 0.8795,
+          "top_decile_jaccard": 0.5714
         },
         {
           "dimension": "Growth",
           "weight_multiplier": 0.5,
-          "rank_spearman": 0.8821,
-          "top_decile_jaccard": 0.4286
+          "rank_spearman": 0.8807,
+          "top_decile_jaccard": 0.5714
         },
         {
           "dimension": "Growth",
           "weight_multiplier": 0.8,
-          "rank_spearman": 0.9032,
-          "top_decile_jaccard": 0.6667
+          "rank_spearman": 0.895,
+          "top_decile_jaccard": 0.5714
         },
         {
           "dimension": "Growth",
           "weight_multiplier": 1.2,
-          "rank_spearman": 0.9083,
-          "top_decile_jaccard": 0.8182
+          "rank_spearman": 0.8971,
+          "top_decile_jaccard": 0.6923
         },
         {
           "dimension": "Growth",
+          "weight_multiplier": 1.5,
+          "rank_spearman": 0.8804,
+          "top_decile_jaccard": 0.6923
+        },
+        {
+          "dimension": "Valuation",
+          "weight_multiplier": 0.5,
+          "rank_spearman": 0.8891,
+          "top_decile_jaccard": 0.6923
+        },
+        {
+          "dimension": "Valuation",
+          "weight_multiplier": 0.8,
+          "rank_spearman": 0.8982,
+          "top_decile_jaccard": 0.8333
+        },
+        {
+          "dimension": "Valuation",
+          "weight_multiplier": 1.2,
+          "rank_spearman": 0.8989,
+          "top_decile_jaccard": 0.5714
+        },
+        {
+          "dimension": "Valuation",
+          "weight_multiplier": 1.5,
+          "rank_spearman": 0.8861,
+          "top_decile_jaccard": 0.4667
+        },
+        {
+          "dimension": "Income",
+          "weight_multiplier": 0.5,
+          "rank_spearman": 0.9013,
+          "top_decile_jaccard": 0.8333
+        },
+        {
+          "dimension": "Income",
+          "weight_multiplier": 0.8,
+          "rank_spearman": 0.9017,
+          "top_decile_jaccard": 0.8333
+        },
+        {
+          "dimension": "Income",
+          "weight_multiplier": 1.2,
+          "rank_spearman": 0.8972,
+          "top_decile_jaccard": 0.6923
+        },
+        {
+          "dimension": "Income",
+          "weight_multiplier": 1.5,
+          "rank_spearman": 0.8921,
+          "top_decile_jaccard": 0.5714
+        },
+        {
+          "dimension": "Stability",
+          "weight_multiplier": 0.5,
+          "rank_spearman": 0.9037,
+          "top_decile_jaccard": 0.6923
+        },
+        {
+          "dimension": "Stability",
+          "weight_multiplier": 0.8,
+          "rank_spearman": 0.9001,
+          "top_decile_jaccard": 0.6923
+        },
+        {
+          "dimension": "Stability",
+          "weight_multiplier": 1.2,
+          "rank_spearman": 0.8964,
+          "top_decile_jaccard": 0.8333
+        },
+        {
+          "dimension": "Stability",
           "weight_multiplier": 1.5,
           "rank_spearman": 0.8933,
-          "top_decile_jaccard": 0.8182
-        },
-        {
-          "dimension": "Valuation",
-          "weight_multiplier": 0.5,
-          "rank_spearman": 0.8969,
-          "top_decile_jaccard": 0.5385
-        },
-        {
-          "dimension": "Valuation",
-          "weight_multiplier": 0.8,
-          "rank_spearman": 0.9083,
-          "top_decile_jaccard": 0.8182
-        },
-        {
-          "dimension": "Valuation",
-          "weight_multiplier": 1.2,
-          "rank_spearman": 0.9072,
-          "top_decile_jaccard": 0.6667
-        },
-        {
-          "dimension": "Valuation",
-          "weight_multiplier": 1.5,
-          "rank_spearman": 0.8914,
-          "top_decile_jaccard": 0.5385
-        },
-        {
-          "dimension": "Income",
-          "weight_multiplier": 0.5,
-          "rank_spearman": 0.9112,
-          "top_decile_jaccard": 0.6667
-        },
-        {
-          "dimension": "Income",
-          "weight_multiplier": 0.8,
-          "rank_spearman": 0.9109,
-          "top_decile_jaccard": 0.8182
-        },
-        {
-          "dimension": "Income",
-          "weight_multiplier": 1.2,
-          "rank_spearman": 0.9092,
-          "top_decile_jaccard": 0.8182
-        },
-        {
-          "dimension": "Income",
-          "weight_multiplier": 1.5,
-          "rank_spearman": 0.9042,
-          "top_decile_jaccard": 0.8182
-        },
-        {
-          "dimension": "Stability",
-          "weight_multiplier": 0.5,
-          "rank_spearman": 0.9136,
-          "top_decile_jaccard": 0.8182
-        },
-        {
-          "dimension": "Stability",
-          "weight_multiplier": 0.8,
-          "rank_spearman": 0.9108,
-          "top_decile_jaccard": 0.8182
-        },
-        {
-          "dimension": "Stability",
-          "weight_multiplier": 1.2,
-          "rank_spearman": 0.9076,
-          "top_decile_jaccard": 0.8182
-        },
-        {
-          "dimension": "Stability",
-          "weight_multiplier": 1.5,
-          "rank_spearman": 0.9013,
-          "top_decile_jaccard": 0.6667
+          "top_decile_jaccard": 0.6923
         }
       ],
       "redundant_pair_count": 0,
       "material_sensitivity_count": 32
     },
     {
+      "score_model": "energy",
+      "n": 108,
+      "weights": {
+        "Energy Quality": 0.2,
+        "Cash Flow": 0.22,
+        "Balance": 0.18,
+        "Valuation": 0.2,
+        "Growth": 0.1,
+        "Stability": 0.1
+      },
+      "mean_production_score": 54.1,
+      "mean_raw_score": 55.01,
+      "mean_data_coverage_pct": 85.5,
+      "raw_vs_reconstructed_rank_spearman": 0.9595,
+      "published_vs_raw_rank_spearman": 0.9595,
+      "dimension_coverage": {
+        "Energy Quality": {
+          "present": 108,
+          "coverage_pct": 100.0
+        },
+        "Cash Flow": {
+          "present": 107,
+          "coverage_pct": 99.1
+        },
+        "Balance": {
+          "present": 108,
+          "coverage_pct": 100.0
+        },
+        "Valuation": {
+          "present": 96,
+          "coverage_pct": 88.9
+        },
+        "Growth": {
+          "present": 104,
+          "coverage_pct": 96.3
+        },
+        "Stability": {
+          "present": 102,
+          "coverage_pct": 94.4
+        }
+      },
+      "structurally_unavailable_dimensions": [],
+      "effective_dimension_count_distribution": {
+        "3": 1,
+        "4": 3,
+        "5": 14,
+        "6": 90
+      },
+      "weight_pack_sum": 1.0,
+      "missing_weight_handling": {
+        "policy": "fixed_weights_neutral_50",
+        "mean_missing_weight_pct": 3.35,
+        "max_missing_weight_pct": 40.0,
+        "rows_missing_at_least_20pct_weight": 5,
+        "rows_missing_at_least_35pct_weight": 1,
+        "published_rows_missing_at_least_20pct_weight": 4,
+        "published_rows_missing_at_least_35pct_weight": 1,
+        "robust_rows_missing_at_least_35pct_weight": 0,
+        "mean_max_observed_dimension_share_pct": 21.98,
+        "max_observed_dimension_share_pct": 22.0,
+        "dominant_observed_dimension_counts": {
+          "Cash Flow": 107,
+          "Energy Quality": 1
+        }
+      },
+      "dimension_correlations": [
+        {
+          "left": "Valuation",
+          "right": "Stability",
+          "pearson": 0.573,
+          "spearman": 0.562,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Energy Quality",
+          "right": "Stability",
+          "pearson": 0.439,
+          "spearman": 0.449,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Cash Flow",
+          "right": "Stability",
+          "pearson": 0.441,
+          "spearman": 0.378,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Energy Quality",
+          "right": "Cash Flow",
+          "pearson": 0.509,
+          "spearman": 0.341,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Cash Flow",
+          "right": "Valuation",
+          "pearson": 0.155,
+          "spearman": 0.307,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Energy Quality",
+          "right": "Balance",
+          "pearson": 0.294,
+          "spearman": 0.297,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Growth",
+          "right": "Stability",
+          "pearson": 0.295,
+          "spearman": 0.277,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Valuation",
+          "right": "Growth",
+          "pearson": 0.236,
+          "spearman": 0.229,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Energy Quality",
+          "right": "Valuation",
+          "pearson": 0.193,
+          "spearman": 0.216,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Cash Flow",
+          "right": "Growth",
+          "pearson": 0.025,
+          "spearman": 0.083,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Balance",
+          "right": "Valuation",
+          "pearson": 0.06,
+          "spearman": 0.082,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Balance",
+          "right": "Stability",
+          "pearson": 0.063,
+          "spearman": 0.082,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Cash Flow",
+          "right": "Balance",
+          "pearson": -0.097,
+          "spearman": -0.06,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Energy Quality",
+          "right": "Growth",
+          "pearson": 0.044,
+          "spearman": 0.043,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Balance",
+          "right": "Growth",
+          "pearson": 0.023,
+          "spearman": 0.024,
+          "potential_redundancy": false
+        }
+      ],
+      "weight_sensitivity": [
+        {
+          "dimension": "Energy Quality",
+          "weight_multiplier": 0.5,
+          "rank_spearman": 0.9451,
+          "top_decile_jaccard": 0.4667
+        },
+        {
+          "dimension": "Energy Quality",
+          "weight_multiplier": 0.8,
+          "rank_spearman": 0.9569,
+          "top_decile_jaccard": 0.6923
+        },
+        {
+          "dimension": "Energy Quality",
+          "weight_multiplier": 1.2,
+          "rank_spearman": 0.9592,
+          "top_decile_jaccard": 0.6923
+        },
+        {
+          "dimension": "Energy Quality",
+          "weight_multiplier": 1.5,
+          "rank_spearman": 0.9574,
+          "top_decile_jaccard": 0.6923
+        },
+        {
+          "dimension": "Cash Flow",
+          "weight_multiplier": 0.5,
+          "rank_spearman": 0.9448,
+          "top_decile_jaccard": 0.6923
+        },
+        {
+          "dimension": "Cash Flow",
+          "weight_multiplier": 0.8,
+          "rank_spearman": 0.9574,
+          "top_decile_jaccard": 0.6923
+        },
+        {
+          "dimension": "Cash Flow",
+          "weight_multiplier": 1.2,
+          "rank_spearman": 0.9559,
+          "top_decile_jaccard": 0.5714
+        },
+        {
+          "dimension": "Cash Flow",
+          "weight_multiplier": 1.5,
+          "rank_spearman": 0.9473,
+          "top_decile_jaccard": 0.5714
+        },
+        {
+          "dimension": "Balance",
+          "weight_multiplier": 0.5,
+          "rank_spearman": 0.9407,
+          "top_decile_jaccard": 0.4667
+        },
+        {
+          "dimension": "Balance",
+          "weight_multiplier": 0.8,
+          "rank_spearman": 0.9514,
+          "top_decile_jaccard": 0.5714
+        },
+        {
+          "dimension": "Balance",
+          "weight_multiplier": 1.2,
+          "rank_spearman": 0.9601,
+          "top_decile_jaccard": 0.6923
+        },
+        {
+          "dimension": "Balance",
+          "weight_multiplier": 1.5,
+          "rank_spearman": 0.9572,
+          "top_decile_jaccard": 0.5714
+        },
+        {
+          "dimension": "Valuation",
+          "weight_multiplier": 0.5,
+          "rank_spearman": 0.9567,
+          "top_decile_jaccard": 0.6923
+        },
+        {
+          "dimension": "Valuation",
+          "weight_multiplier": 0.8,
+          "rank_spearman": 0.9588,
+          "top_decile_jaccard": 0.6923
+        },
+        {
+          "dimension": "Valuation",
+          "weight_multiplier": 1.2,
+          "rank_spearman": 0.9562,
+          "top_decile_jaccard": 0.5714
+        },
+        {
+          "dimension": "Valuation",
+          "weight_multiplier": 1.5,
+          "rank_spearman": 0.9493,
+          "top_decile_jaccard": 0.5714
+        },
+        {
+          "dimension": "Growth",
+          "weight_multiplier": 0.5,
+          "rank_spearman": 0.9573,
+          "top_decile_jaccard": 0.5714
+        },
+        {
+          "dimension": "Growth",
+          "weight_multiplier": 0.8,
+          "rank_spearman": 0.9585,
+          "top_decile_jaccard": 0.5714
+        },
+        {
+          "dimension": "Growth",
+          "weight_multiplier": 1.2,
+          "rank_spearman": 0.9576,
+          "top_decile_jaccard": 0.5714
+        },
+        {
+          "dimension": "Growth",
+          "weight_multiplier": 1.5,
+          "rank_spearman": 0.9529,
+          "top_decile_jaccard": 0.5714
+        },
+        {
+          "dimension": "Stability",
+          "weight_multiplier": 0.5,
+          "rank_spearman": 0.9572,
+          "top_decile_jaccard": 0.5714
+        },
+        {
+          "dimension": "Stability",
+          "weight_multiplier": 0.8,
+          "rank_spearman": 0.9581,
+          "top_decile_jaccard": 0.5714
+        },
+        {
+          "dimension": "Stability",
+          "weight_multiplier": 1.2,
+          "rank_spearman": 0.9571,
+          "top_decile_jaccard": 0.6923
+        },
+        {
+          "dimension": "Stability",
+          "weight_multiplier": 1.5,
+          "rank_spearman": 0.9531,
+          "top_decile_jaccard": 0.5714
+        }
+      ],
+      "redundant_pair_count": 0,
+      "material_sensitivity_count": 24
+    },
+    {
       "score_model": "reit",
-      "n": 95,
+      "n": 102,
       "weights": {
         "REIT Quality": 0.22,
         "Growth": 0.16,
@@ -2222,48 +2223,48 @@
         "Distribution": 0.17,
         "Stability": 0.05
       },
-      "mean_production_score": 50.96,
-      "mean_raw_score": 51.96,
-      "mean_data_coverage_pct": 82.46,
-      "raw_vs_reconstructed_rank_spearman": 0.9573,
-      "published_vs_raw_rank_spearman": 0.9541,
+      "mean_production_score": 50.22,
+      "mean_raw_score": 51.09,
+      "mean_data_coverage_pct": 82.68,
+      "raw_vs_reconstructed_rank_spearman": 0.9552,
+      "published_vs_raw_rank_spearman": 0.9535,
       "dimension_coverage": {
         "REIT Quality": {
-          "present": 95,
+          "present": 102,
           "coverage_pct": 100.0
         },
         "Growth": {
-          "present": 94,
-          "coverage_pct": 98.9
+          "present": 101,
+          "coverage_pct": 99.0
         },
         "Leverage": {
-          "present": 76,
-          "coverage_pct": 80.0
+          "present": 82,
+          "coverage_pct": 80.4
         },
         "P/FFO Value": {
-          "present": 95,
+          "present": 102,
           "coverage_pct": 100.0
         },
         "Distribution": {
-          "present": 95,
+          "present": 102,
           "coverage_pct": 100.0
         },
         "Stability": {
-          "present": 91,
-          "coverage_pct": 95.8
+          "present": 98,
+          "coverage_pct": 96.1
         }
       },
       "structurally_unavailable_dimensions": [],
       "effective_dimension_count_distribution": {
         "3": 1,
         "4": 1,
-        "5": 19,
-        "6": 74
+        "5": 20,
+        "6": 80
       },
       "weight_pack_sum": 1.0,
       "missing_weight_handling": {
         "policy": "fixed_weights_neutral_50",
-        "mean_missing_weight_pct": 4.38,
+        "mean_missing_weight_pct": 4.27,
         "max_missing_weight_pct": 41.0,
         "rows_missing_at_least_20pct_weight": 2,
         "rows_missing_at_least_35pct_weight": 1,
@@ -2273,113 +2274,113 @@
         "mean_max_observed_dimension_share_pct": 22.0,
         "max_observed_dimension_share_pct": 22.0,
         "dominant_observed_dimension_counts": {
-          "REIT Quality": 95
+          "REIT Quality": 102
         }
       },
       "dimension_correlations": [
         {
           "left": "P/FFO Value",
           "right": "Distribution",
-          "pearson": 0.476,
-          "spearman": 0.528,
+          "pearson": 0.45,
+          "spearman": 0.486,
           "potential_redundancy": false
         },
         {
           "left": "REIT Quality",
           "right": "Leverage",
-          "pearson": 0.387,
-          "spearman": 0.437,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Leverage",
-          "right": "Stability",
-          "pearson": 0.354,
-          "spearman": 0.366,
-          "potential_redundancy": false
-        },
-        {
-          "left": "REIT Quality",
-          "right": "P/FFO Value",
-          "pearson": -0.35,
-          "spearman": -0.333,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Growth",
-          "right": "P/FFO Value",
-          "pearson": -0.242,
-          "spearman": -0.326,
+          "pearson": 0.386,
+          "spearman": 0.416,
           "potential_redundancy": false
         },
         {
           "left": "P/FFO Value",
           "right": "Stability",
-          "pearson": -0.281,
-          "spearman": -0.32,
-          "potential_redundancy": false
-        },
-        {
-          "left": "REIT Quality",
-          "right": "Stability",
-          "pearson": 0.317,
-          "spearman": 0.312,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Leverage",
-          "right": "P/FFO Value",
-          "pearson": -0.27,
-          "spearman": -0.304,
+          "pearson": -0.328,
+          "spearman": -0.342,
           "potential_redundancy": false
         },
         {
           "left": "Growth",
           "right": "Stability",
-          "pearson": 0.285,
-          "spearman": 0.289,
+          "pearson": 0.32,
+          "spearman": 0.336,
+          "potential_redundancy": false
+        },
+        {
+          "left": "REIT Quality",
+          "right": "P/FFO Value",
+          "pearson": -0.352,
+          "spearman": -0.329,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Growth",
+          "right": "P/FFO Value",
+          "pearson": -0.246,
+          "spearman": -0.328,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Leverage",
+          "right": "Stability",
+          "pearson": 0.272,
+          "spearman": 0.319,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Leverage",
+          "right": "P/FFO Value",
+          "pearson": -0.289,
+          "spearman": -0.316,
           "potential_redundancy": false
         },
         {
           "left": "Growth",
           "right": "Distribution",
           "pearson": -0.235,
-          "spearman": -0.267,
+          "spearman": -0.281,
+          "potential_redundancy": false
+        },
+        {
+          "left": "REIT Quality",
+          "right": "Stability",
+          "pearson": 0.278,
+          "spearman": 0.262,
           "potential_redundancy": false
         },
         {
           "left": "Distribution",
           "right": "Stability",
-          "pearson": -0.171,
-          "spearman": -0.208,
+          "pearson": -0.145,
+          "spearman": -0.179,
           "potential_redundancy": false
         },
         {
           "left": "REIT Quality",
           "right": "Growth",
-          "pearson": 0.155,
-          "spearman": 0.182,
-          "potential_redundancy": false
-        },
-        {
-          "left": "REIT Quality",
-          "right": "Distribution",
-          "pearson": 0.023,
-          "spearman": 0.034,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Growth",
-          "right": "Leverage",
-          "pearson": 0.018,
-          "spearman": 0.028,
+          "pearson": 0.141,
+          "spearman": 0.161,
           "potential_redundancy": false
         },
         {
           "left": "Leverage",
           "right": "Distribution",
-          "pearson": 0.0,
-          "spearman": -0.017,
+          "pearson": -0.167,
+          "spearman": -0.106,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Growth",
+          "right": "Leverage",
+          "pearson": 0.009,
+          "spearman": 0.042,
+          "potential_redundancy": false
+        },
+        {
+          "left": "REIT Quality",
+          "right": "Distribution",
+          "pearson": -0.034,
+          "spearman": -0.022,
           "potential_redundancy": false
         }
       ],
@@ -2387,145 +2388,145 @@
         {
           "dimension": "REIT Quality",
           "weight_multiplier": 0.5,
-          "rank_spearman": 0.9035,
-          "top_decile_jaccard": 0.4286
+          "rank_spearman": 0.895,
+          "top_decile_jaccard": 0.6667
         },
         {
           "dimension": "REIT Quality",
           "weight_multiplier": 0.8,
-          "rank_spearman": 0.9448,
-          "top_decile_jaccard": 0.5385
+          "rank_spearman": 0.9423,
+          "top_decile_jaccard": 0.6667
         },
         {
           "dimension": "REIT Quality",
           "weight_multiplier": 1.2,
-          "rank_spearman": 0.9541,
-          "top_decile_jaccard": 0.5385
+          "rank_spearman": 0.9516,
+          "top_decile_jaccard": 0.6667
         },
         {
           "dimension": "REIT Quality",
           "weight_multiplier": 1.5,
-          "rank_spearman": 0.9386,
-          "top_decile_jaccard": 0.5385
+          "rank_spearman": 0.9361,
+          "top_decile_jaccard": 0.4286
         },
         {
           "dimension": "Growth",
           "weight_multiplier": 0.5,
-          "rank_spearman": 0.9284,
-          "top_decile_jaccard": 0.5385
+          "rank_spearman": 0.9199,
+          "top_decile_jaccard": 0.6667
         },
         {
           "dimension": "Growth",
           "weight_multiplier": 0.8,
-          "rank_spearman": 0.9538,
-          "top_decile_jaccard": 0.5385
+          "rank_spearman": 0.9523,
+          "top_decile_jaccard": 0.6667
         },
         {
           "dimension": "Growth",
           "weight_multiplier": 1.2,
-          "rank_spearman": 0.9506,
+          "rank_spearman": 0.9487,
           "top_decile_jaccard": 0.6667
         },
         {
           "dimension": "Growth",
           "weight_multiplier": 1.5,
-          "rank_spearman": 0.9287,
-          "top_decile_jaccard": 0.6667
+          "rank_spearman": 0.9242,
+          "top_decile_jaccard": 0.5385
         },
         {
           "dimension": "Leverage",
-          "weight_multiplier": 0.5,
-          "rank_spearman": 0.9269,
-          "top_decile_jaccard": 0.6667
-        },
-        {
-          "dimension": "Leverage",
-          "weight_multiplier": 0.8,
-          "rank_spearman": 0.9515,
-          "top_decile_jaccard": 0.6667
-        },
-        {
-          "dimension": "Leverage",
-          "weight_multiplier": 1.2,
-          "rank_spearman": 0.9543,
-          "top_decile_jaccard": 0.4286
-        },
-        {
-          "dimension": "Leverage",
-          "weight_multiplier": 1.5,
-          "rank_spearman": 0.9505,
-          "top_decile_jaccard": 0.4286
-        },
-        {
-          "dimension": "P/FFO Value",
           "weight_multiplier": 0.5,
           "rank_spearman": 0.9222,
-          "top_decile_jaccard": 0.3333
+          "top_decile_jaccard": 0.8182
+        },
+        {
+          "dimension": "Leverage",
+          "weight_multiplier": 0.8,
+          "rank_spearman": 0.9477,
+          "top_decile_jaccard": 0.6667
+        },
+        {
+          "dimension": "Leverage",
+          "weight_multiplier": 1.2,
+          "rank_spearman": 0.9515,
+          "top_decile_jaccard": 0.5385
+        },
+        {
+          "dimension": "Leverage",
+          "weight_multiplier": 1.5,
+          "rank_spearman": 0.9434,
+          "top_decile_jaccard": 0.5385
+        },
+        {
+          "dimension": "P/FFO Value",
+          "weight_multiplier": 0.5,
+          "rank_spearman": 0.9174,
+          "top_decile_jaccard": 0.4286
         },
         {
           "dimension": "P/FFO Value",
           "weight_multiplier": 0.8,
-          "rank_spearman": 0.9514,
+          "rank_spearman": 0.9504,
           "top_decile_jaccard": 0.5385
         },
         {
           "dimension": "P/FFO Value",
           "weight_multiplier": 1.2,
-          "rank_spearman": 0.9437,
-          "top_decile_jaccard": 0.5385
+          "rank_spearman": 0.9428,
+          "top_decile_jaccard": 0.6667
         },
         {
           "dimension": "P/FFO Value",
           "weight_multiplier": 1.5,
-          "rank_spearman": 0.9058,
-          "top_decile_jaccard": 0.6667
+          "rank_spearman": 0.902,
+          "top_decile_jaccard": 0.8182
         },
         {
           "dimension": "Distribution",
           "weight_multiplier": 0.5,
-          "rank_spearman": 0.9417,
+          "rank_spearman": 0.933,
           "top_decile_jaccard": 0.5385
         },
         {
           "dimension": "Distribution",
           "weight_multiplier": 0.8,
-          "rank_spearman": 0.954,
-          "top_decile_jaccard": 0.5385
+          "rank_spearman": 0.9517,
+          "top_decile_jaccard": 0.6667
         },
         {
           "dimension": "Distribution",
           "weight_multiplier": 1.2,
-          "rank_spearman": 0.9519,
+          "rank_spearman": 0.9492,
           "top_decile_jaccard": 0.6667
         },
         {
           "dimension": "Distribution",
           "weight_multiplier": 1.5,
-          "rank_spearman": 0.9368,
+          "rank_spearman": 0.9315,
           "top_decile_jaccard": 0.8182
         },
         {
           "dimension": "Stability",
           "weight_multiplier": 0.5,
-          "rank_spearman": 0.9516,
-          "top_decile_jaccard": 0.5385
+          "rank_spearman": 0.9492,
+          "top_decile_jaccard": 0.6667
         },
         {
           "dimension": "Stability",
           "weight_multiplier": 0.8,
-          "rank_spearman": 0.9554,
-          "top_decile_jaccard": 0.5385
+          "rank_spearman": 0.9536,
+          "top_decile_jaccard": 0.6667
         },
         {
           "dimension": "Stability",
           "weight_multiplier": 1.2,
-          "rank_spearman": 0.9585,
-          "top_decile_jaccard": 0.5385
+          "rank_spearman": 0.9571,
+          "top_decile_jaccard": 0.6667
         },
         {
           "dimension": "Stability",
           "weight_multiplier": 1.5,
-          "rank_spearman": 0.9582,
+          "rank_spearman": 0.9558,
           "top_decile_jaccard": 0.5385
         }
       ],
@@ -2534,7 +2535,7 @@
     },
     {
       "score_model": "utility",
-      "n": 70,
+      "n": 71,
       "weights": {
         "Utility Quality": 0.18,
         "Balance": 0.22,
@@ -2544,38 +2545,38 @@
         "Stability": 0.1,
         "Cash Flow": 0.05
       },
-      "mean_production_score": 51.4,
-      "mean_raw_score": 52.03,
-      "mean_data_coverage_pct": 84.0,
-      "raw_vs_reconstructed_rank_spearman": 0.8649,
-      "published_vs_raw_rank_spearman": 0.865,
+      "mean_production_score": 51.15,
+      "mean_raw_score": 51.78,
+      "mean_data_coverage_pct": 83.99,
+      "raw_vs_reconstructed_rank_spearman": 0.8723,
+      "published_vs_raw_rank_spearman": 0.8724,
       "dimension_coverage": {
         "Utility Quality": {
-          "present": 70,
+          "present": 71,
           "coverage_pct": 100.0
         },
         "Balance": {
-          "present": 70,
+          "present": 71,
           "coverage_pct": 100.0
         },
         "Income": {
-          "present": 70,
+          "present": 71,
           "coverage_pct": 100.0
         },
         "Valuation": {
-          "present": 69,
+          "present": 70,
           "coverage_pct": 98.6
         },
         "Growth": {
-          "present": 69,
+          "present": 70,
           "coverage_pct": 98.6
         },
         "Stability": {
-          "present": 67,
-          "coverage_pct": 95.7
+          "present": 68,
+          "coverage_pct": 95.8
         },
         "Cash Flow": {
-          "present": 70,
+          "present": 71,
           "coverage_pct": 100.0
         }
       },
@@ -2583,12 +2584,12 @@
       "effective_dimension_count_distribution": {
         "5": 1,
         "6": 3,
-        "7": 66
+        "7": 67
       },
       "weight_pack_sum": 1.0,
       "missing_weight_handling": {
         "policy": "fixed_weights_neutral_50",
-        "mean_missing_weight_pct": 0.81,
+        "mean_missing_weight_pct": 0.8,
         "max_missing_weight_pct": 20.0,
         "rows_missing_at_least_20pct_weight": 0,
         "rows_missing_at_least_35pct_weight": 0,
@@ -2598,155 +2599,155 @@
         "mean_max_observed_dimension_share_pct": 22.0,
         "max_observed_dimension_share_pct": 22.0,
         "dominant_observed_dimension_counts": {
-          "Balance": 70
+          "Balance": 71
         }
       },
       "dimension_correlations": [
         {
           "left": "Income",
           "right": "Valuation",
-          "pearson": 0.648,
-          "spearman": 0.708,
+          "pearson": 0.649,
+          "spearman": 0.706,
           "potential_redundancy": false
         },
         {
           "left": "Utility Quality",
           "right": "Cash Flow",
-          "pearson": 0.653,
-          "spearman": 0.338,
+          "pearson": 0.648,
+          "spearman": 0.333,
           "potential_redundancy": false
         },
         {
           "left": "Growth",
           "right": "Stability",
-          "pearson": -0.263,
-          "spearman": -0.307,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Utility Quality",
-          "right": "Valuation",
-          "pearson": -0.403,
-          "spearman": -0.267,
+          "pearson": -0.285,
+          "spearman": -0.329,
           "potential_redundancy": false
         },
         {
           "left": "Utility Quality",
           "right": "Growth",
-          "pearson": 0.184,
-          "spearman": 0.263,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Growth",
-          "right": "Cash Flow",
-          "pearson": -0.073,
-          "spearman": -0.253,
+          "pearson": 0.176,
+          "spearman": 0.276,
           "potential_redundancy": false
         },
         {
           "left": "Balance",
           "right": "Income",
-          "pearson": 0.129,
-          "spearman": 0.238,
+          "pearson": 0.14,
+          "spearman": 0.257,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Utility Quality",
+          "right": "Valuation",
+          "pearson": -0.385,
+          "spearman": -0.252,
           "potential_redundancy": false
         },
         {
           "left": "Balance",
           "right": "Valuation",
-          "pearson": 0.372,
-          "spearman": 0.215,
+          "pearson": 0.381,
+          "spearman": 0.239,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Growth",
+          "right": "Cash Flow",
+          "pearson": -0.07,
+          "spearman": -0.222,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Valuation",
+          "right": "Cash Flow",
+          "pearson": -0.28,
+          "spearman": -0.123,
           "potential_redundancy": false
         },
         {
           "left": "Utility Quality",
           "right": "Balance",
           "pearson": -0.43,
-          "spearman": -0.12,
+          "spearman": -0.121,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Income",
+          "right": "Cash Flow",
+          "pearson": 0.049,
+          "spearman": 0.09,
           "potential_redundancy": false
         },
         {
           "left": "Balance",
           "right": "Growth",
-          "pearson": -0.107,
-          "spearman": -0.12,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Valuation",
-          "right": "Cash Flow",
-          "pearson": -0.279,
-          "spearman": -0.105,
+          "pearson": -0.083,
+          "spearman": -0.081,
           "potential_redundancy": false
         },
         {
           "left": "Income",
-          "right": "Stability",
-          "pearson": -0.084,
-          "spearman": -0.085,
+          "right": "Growth",
+          "pearson": -0.062,
+          "spearman": -0.065,
           "potential_redundancy": false
         },
         {
           "left": "Balance",
           "right": "Stability",
-          "pearson": -0.312,
-          "spearman": -0.083,
+          "pearson": -0.288,
+          "spearman": -0.059,
           "potential_redundancy": false
         },
         {
           "left": "Valuation",
-          "right": "Stability",
-          "pearson": -0.306,
-          "spearman": -0.083,
+          "right": "Growth",
+          "pearson": -0.149,
+          "spearman": -0.057,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Balance",
+          "right": "Cash Flow",
+          "pearson": -0.35,
+          "spearman": 0.051,
           "potential_redundancy": false
         },
         {
           "left": "Stability",
           "right": "Cash Flow",
-          "pearson": 0.482,
-          "spearman": 0.078,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Income",
-          "right": "Cash Flow",
-          "pearson": 0.019,
-          "spearman": 0.067,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Balance",
-          "right": "Cash Flow",
-          "pearson": -0.356,
-          "spearman": 0.066,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Utility Quality",
-          "right": "Stability",
-          "pearson": 0.426,
-          "spearman": -0.051,
+          "pearson": 0.464,
+          "spearman": 0.051,
           "potential_redundancy": false
         },
         {
           "left": "Valuation",
-          "right": "Growth",
-          "pearson": -0.132,
-          "spearman": -0.041,
+          "right": "Stability",
+          "pearson": -0.236,
+          "spearman": -0.049,
           "potential_redundancy": false
         },
         {
           "left": "Utility Quality",
           "right": "Income",
-          "pearson": 0.041,
-          "spearman": 0.032,
+          "pearson": 0.077,
+          "spearman": 0.047,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Utility Quality",
+          "right": "Stability",
+          "pearson": 0.419,
+          "spearman": -0.038,
           "potential_redundancy": false
         },
         {
           "left": "Income",
-          "right": "Growth",
-          "pearson": -0.035,
-          "spearman": -0.023,
+          "right": "Stability",
+          "pearson": -0.001,
+          "spearman": -0.015,
           "potential_redundancy": false
         }
       ],
@@ -2754,169 +2755,169 @@
         {
           "dimension": "Utility Quality",
           "weight_multiplier": 0.5,
-          "rank_spearman": 0.817,
+          "rank_spearman": 0.8251,
           "top_decile_jaccard": 0.4
         },
         {
           "dimension": "Utility Quality",
           "weight_multiplier": 0.8,
-          "rank_spearman": 0.8463,
+          "rank_spearman": 0.8541,
           "top_decile_jaccard": 0.5556
         },
         {
           "dimension": "Utility Quality",
           "weight_multiplier": 1.2,
-          "rank_spearman": 0.8786,
+          "rank_spearman": 0.883,
           "top_decile_jaccard": 0.75
         },
         {
           "dimension": "Utility Quality",
           "weight_multiplier": 1.5,
-          "rank_spearman": 0.8859,
+          "rank_spearman": 0.8861,
           "top_decile_jaccard": 0.5556
         },
         {
           "dimension": "Balance",
           "weight_multiplier": 0.5,
-          "rank_spearman": 0.8842,
+          "rank_spearman": 0.8848,
           "top_decile_jaccard": 0.5556
         },
         {
           "dimension": "Balance",
           "weight_multiplier": 0.8,
-          "rank_spearman": 0.8844,
+          "rank_spearman": 0.8872,
           "top_decile_jaccard": 0.75
         },
         {
           "dimension": "Balance",
           "weight_multiplier": 1.2,
-          "rank_spearman": 0.8403,
+          "rank_spearman": 0.8485,
           "top_decile_jaccard": 0.5556
         },
         {
           "dimension": "Balance",
           "weight_multiplier": 1.5,
-          "rank_spearman": 0.8195,
+          "rank_spearman": 0.8294,
           "top_decile_jaccard": 0.4
         },
         {
           "dimension": "Income",
           "weight_multiplier": 0.5,
-          "rank_spearman": 0.8629,
+          "rank_spearman": 0.8725,
           "top_decile_jaccard": 0.75
         },
         {
           "dimension": "Income",
           "weight_multiplier": 0.8,
-          "rank_spearman": 0.8651,
+          "rank_spearman": 0.8728,
           "top_decile_jaccard": 0.75
         },
         {
           "dimension": "Income",
           "weight_multiplier": 1.2,
-          "rank_spearman": 0.8645,
+          "rank_spearman": 0.8719,
           "top_decile_jaccard": 0.75
         },
         {
           "dimension": "Income",
           "weight_multiplier": 1.5,
-          "rank_spearman": 0.8647,
+          "rank_spearman": 0.8701,
           "top_decile_jaccard": 0.75
         },
         {
           "dimension": "Valuation",
           "weight_multiplier": 0.5,
-          "rank_spearman": 0.8738,
+          "rank_spearman": 0.8787,
           "top_decile_jaccard": 0.5556
         },
         {
           "dimension": "Valuation",
           "weight_multiplier": 0.8,
-          "rank_spearman": 0.8703,
+          "rank_spearman": 0.8776,
           "top_decile_jaccard": 0.75
         },
         {
           "dimension": "Valuation",
           "weight_multiplier": 1.2,
-          "rank_spearman": 0.8531,
-          "top_decile_jaccard": 0.75
+          "rank_spearman": 0.8608,
+          "top_decile_jaccard": 0.5556
         },
         {
           "dimension": "Valuation",
           "weight_multiplier": 1.5,
-          "rank_spearman": 0.8275,
+          "rank_spearman": 0.8357,
           "top_decile_jaccard": 0.4
         },
         {
           "dimension": "Growth",
           "weight_multiplier": 0.5,
-          "rank_spearman": 0.8573,
+          "rank_spearman": 0.8619,
           "top_decile_jaccard": 0.5556
         },
         {
           "dimension": "Growth",
           "weight_multiplier": 0.8,
-          "rank_spearman": 0.8657,
+          "rank_spearman": 0.8704,
           "top_decile_jaccard": 0.75
         },
         {
           "dimension": "Growth",
           "weight_multiplier": 1.2,
-          "rank_spearman": 0.8574,
+          "rank_spearman": 0.8635,
           "top_decile_jaccard": 0.75
         },
         {
           "dimension": "Growth",
           "weight_multiplier": 1.5,
-          "rank_spearman": 0.8446,
+          "rank_spearman": 0.8503,
           "top_decile_jaccard": 0.4
         },
         {
           "dimension": "Stability",
           "weight_multiplier": 0.5,
-          "rank_spearman": 0.8322,
+          "rank_spearman": 0.8369,
           "top_decile_jaccard": 0.5556
         },
         {
           "dimension": "Stability",
           "weight_multiplier": 0.8,
-          "rank_spearman": 0.852,
+          "rank_spearman": 0.8577,
           "top_decile_jaccard": 0.5556
         },
         {
           "dimension": "Stability",
           "weight_multiplier": 1.2,
-          "rank_spearman": 0.8683,
+          "rank_spearman": 0.8733,
           "top_decile_jaccard": 0.75
         },
         {
           "dimension": "Stability",
           "weight_multiplier": 1.5,
-          "rank_spearman": 0.8891,
+          "rank_spearman": 0.8947,
           "top_decile_jaccard": 0.75
         },
         {
           "dimension": "Cash Flow",
           "weight_multiplier": 0.5,
-          "rank_spearman": 0.8468,
+          "rank_spearman": 0.8536,
           "top_decile_jaccard": 0.5556
         },
         {
           "dimension": "Cash Flow",
           "weight_multiplier": 0.8,
-          "rank_spearman": 0.856,
+          "rank_spearman": 0.8625,
           "top_decile_jaccard": 0.75
         },
         {
           "dimension": "Cash Flow",
           "weight_multiplier": 1.2,
-          "rank_spearman": 0.8716,
+          "rank_spearman": 0.8743,
           "top_decile_jaccard": 0.75
         },
         {
           "dimension": "Cash Flow",
           "weight_multiplier": 1.5,
-          "rank_spearman": 0.8805,
+          "rank_spearman": 0.8832,
           "top_decile_jaccard": 0.75
         }
       ],
@@ -2925,7 +2926,7 @@
     },
     {
       "score_model": "insurance",
-      "n": 49,
+      "n": 51,
       "weights": {
         "Insurance Quality": 0.22,
         "Underwriting Proxy": 0.18,
@@ -2935,14 +2936,14 @@
         "Income": 0.08,
         "Stability": 0.05
       },
-      "mean_production_score": 55.54,
-      "mean_raw_score": 55.72,
-      "mean_data_coverage_pct": 81.56,
-      "raw_vs_reconstructed_rank_spearman": 0.995,
-      "published_vs_raw_rank_spearman": 0.9819,
+      "mean_production_score": 55.64,
+      "mean_raw_score": 55.83,
+      "mean_data_coverage_pct": 81.5,
+      "raw_vs_reconstructed_rank_spearman": 0.9954,
+      "published_vs_raw_rank_spearman": 0.9809,
       "dimension_coverage": {
         "Insurance Quality": {
-          "present": 49,
+          "present": 51,
           "coverage_pct": 100.0
         },
         "Underwriting Proxy": {
@@ -2950,23 +2951,23 @@
           "coverage_pct": 0.0
         },
         "Capital Proxy": {
-          "present": 49,
+          "present": 51,
           "coverage_pct": 100.0
         },
         "Growth": {
-          "present": 49,
+          "present": 51,
           "coverage_pct": 100.0
         },
         "Valuation": {
-          "present": 48,
+          "present": 50,
           "coverage_pct": 98.0
         },
         "Income": {
-          "present": 49,
+          "present": 51,
           "coverage_pct": 100.0
         },
         "Stability": {
-          "present": 48,
+          "present": 50,
           "coverage_pct": 98.0
         }
       },
@@ -2978,12 +2979,12 @@
       ],
       "effective_dimension_count_distribution": {
         "5": 2,
-        "6": 47
+        "6": 49
       },
       "weight_pack_sum": 1.0,
       "missing_weight_handling": {
         "policy": "fixed_weights_neutral_50",
-        "mean_missing_weight_pct": 18.45,
+        "mean_missing_weight_pct": 18.43,
         "max_missing_weight_pct": 35.0,
         "rows_missing_at_least_20pct_weight": 2,
         "rows_missing_at_least_35pct_weight": 1,
@@ -2993,113 +2994,113 @@
         "mean_max_observed_dimension_share_pct": 22.0,
         "max_observed_dimension_share_pct": 22.0,
         "dominant_observed_dimension_counts": {
-          "Insurance Quality": 49
+          "Insurance Quality": 51
         }
       },
       "dimension_correlations": [
         {
           "left": "Capital Proxy",
-          "right": "Income",
-          "pearson": -0.433,
-          "spearman": -0.476,
+          "right": "Stability",
+          "pearson": 0.5,
+          "spearman": 0.493,
           "potential_redundancy": false
         },
         {
           "left": "Capital Proxy",
-          "right": "Stability",
-          "pearson": 0.474,
-          "spearman": 0.463,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Insurance Quality",
-          "right": "Stability",
-          "pearson": 0.388,
-          "spearman": 0.372,
+          "right": "Income",
+          "pearson": -0.448,
+          "spearman": -0.479,
           "potential_redundancy": false
         },
         {
           "left": "Insurance Quality",
           "right": "Capital Proxy",
-          "pearson": 0.299,
-          "spearman": 0.369,
+          "pearson": 0.337,
+          "spearman": 0.391,
           "potential_redundancy": false
         },
         {
           "left": "Insurance Quality",
-          "right": "Growth",
-          "pearson": -0.406,
-          "spearman": -0.315,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Insurance Quality",
-          "right": "Income",
-          "pearson": -0.129,
-          "spearman": -0.306,
+          "right": "Stability",
+          "pearson": 0.398,
+          "spearman": 0.391,
           "potential_redundancy": false
         },
         {
           "left": "Capital Proxy",
           "right": "Valuation",
-          "pearson": 0.283,
-          "spearman": 0.301,
+          "pearson": 0.3,
+          "spearman": 0.334,
           "potential_redundancy": false
         },
         {
           "left": "Growth",
           "right": "Stability",
-          "pearson": -0.252,
-          "spearman": -0.262,
+          "pearson": -0.272,
+          "spearman": -0.282,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Insurance Quality",
+          "right": "Income",
+          "pearson": -0.118,
+          "spearman": -0.273,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Insurance Quality",
+          "right": "Growth",
+          "pearson": -0.36,
+          "spearman": -0.272,
           "potential_redundancy": false
         },
         {
           "left": "Capital Proxy",
           "right": "Growth",
-          "pearson": -0.275,
-          "spearman": -0.238,
+          "pearson": -0.297,
+          "spearman": -0.231,
           "potential_redundancy": false
         },
         {
           "left": "Growth",
           "right": "Income",
-          "pearson": 0.156,
-          "spearman": 0.151,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Valuation",
-          "right": "Income",
-          "pearson": 0.14,
-          "spearman": 0.09,
-          "potential_redundancy": false
-        },
-        {
-          "left": "Valuation",
-          "right": "Stability",
-          "pearson": 0.053,
-          "spearman": 0.087,
+          "pearson": 0.208,
+          "spearman": 0.229,
           "potential_redundancy": false
         },
         {
           "left": "Growth",
           "right": "Valuation",
-          "pearson": 0.08,
-          "spearman": -0.079,
+          "pearson": 0.017,
+          "spearman": -0.172,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Valuation",
+          "right": "Stability",
+          "pearson": 0.085,
+          "spearman": 0.134,
           "potential_redundancy": false
         },
         {
           "left": "Income",
           "right": "Stability",
-          "pearson": -0.043,
-          "spearman": -0.076,
+          "pearson": -0.08,
+          "spearman": -0.109,
           "potential_redundancy": false
         },
         {
           "left": "Insurance Quality",
           "right": "Valuation",
-          "pearson": -0.071,
-          "spearman": -0.037,
+          "pearson": -0.064,
+          "spearman": -0.039,
+          "potential_redundancy": false
+        },
+        {
+          "left": "Valuation",
+          "right": "Income",
+          "pearson": 0.088,
+          "spearman": -0.008,
           "potential_redundancy": false
         }
       ],
@@ -3107,13 +3108,13 @@
         {
           "dimension": "Insurance Quality",
           "weight_multiplier": 0.5,
-          "rank_spearman": 0.9601,
+          "rank_spearman": 0.9629,
           "top_decile_jaccard": 0.4286
         },
         {
           "dimension": "Insurance Quality",
           "weight_multiplier": 0.8,
-          "rank_spearman": 0.987,
+          "rank_spearman": 0.9869,
           "top_decile_jaccard": 0.6667
         },
         {
@@ -3125,275 +3126,275 @@
         {
           "dimension": "Insurance Quality",
           "weight_multiplier": 1.5,
-          "rank_spearman": 0.9888,
-          "top_decile_jaccard": 0.6667
+          "rank_spearman": 0.9871,
+          "top_decile_jaccard": 0.4286
         },
         {
           "dimension": "Underwriting Proxy",
           "weight_multiplier": 0.5,
-          "rank_spearman": 0.9954,
+          "rank_spearman": 0.9959,
           "top_decile_jaccard": 1.0
         },
         {
           "dimension": "Underwriting Proxy",
           "weight_multiplier": 0.8,
-          "rank_spearman": 0.9954,
+          "rank_spearman": 0.9959,
           "top_decile_jaccard": 1.0
         },
         {
           "dimension": "Underwriting Proxy",
           "weight_multiplier": 1.2,
-          "rank_spearman": 0.9954,
+          "rank_spearman": 0.9959,
           "top_decile_jaccard": 1.0
         },
         {
           "dimension": "Underwriting Proxy",
-          "weight_multiplier": 1.5,
-          "rank_spearman": 0.9954,
-          "top_decile_jaccard": 1.0
-        },
-        {
-          "dimension": "Capital Proxy",
-          "weight_multiplier": 0.5,
-          "rank_spearman": 0.9611,
-          "top_decile_jaccard": 0.4286
-        },
-        {
-          "dimension": "Capital Proxy",
-          "weight_multiplier": 0.8,
-          "rank_spearman": 0.9905,
-          "top_decile_jaccard": 0.6667
-        },
-        {
-          "dimension": "Capital Proxy",
-          "weight_multiplier": 1.2,
-          "rank_spearman": 0.9892,
-          "top_decile_jaccard": 0.6667
-        },
-        {
-          "dimension": "Capital Proxy",
-          "weight_multiplier": 1.5,
-          "rank_spearman": 0.9743,
-          "top_decile_jaccard": 0.4286
-        },
-        {
-          "dimension": "Growth",
-          "weight_multiplier": 0.5,
-          "rank_spearman": 0.9765,
-          "top_decile_jaccard": 0.4286
-        },
-        {
-          "dimension": "Growth",
-          "weight_multiplier": 0.8,
-          "rank_spearman": 0.9932,
-          "top_decile_jaccard": 0.6667
-        },
-        {
-          "dimension": "Growth",
-          "weight_multiplier": 1.2,
-          "rank_spearman": 0.9932,
-          "top_decile_jaccard": 0.6667
-        },
-        {
-          "dimension": "Growth",
-          "weight_multiplier": 1.5,
-          "rank_spearman": 0.9737,
-          "top_decile_jaccard": 0.4286
-        },
-        {
-          "dimension": "Valuation",
-          "weight_multiplier": 0.5,
-          "rank_spearman": 0.9837,
-          "top_decile_jaccard": 0.6667
-        },
-        {
-          "dimension": "Valuation",
-          "weight_multiplier": 0.8,
-          "rank_spearman": 0.9941,
-          "top_decile_jaccard": 0.6667
-        },
-        {
-          "dimension": "Valuation",
-          "weight_multiplier": 1.2,
-          "rank_spearman": 0.9885,
-          "top_decile_jaccard": 0.6667
-        },
-        {
-          "dimension": "Valuation",
-          "weight_multiplier": 1.5,
-          "rank_spearman": 0.9726,
-          "top_decile_jaccard": 0.4286
-        },
-        {
-          "dimension": "Income",
-          "weight_multiplier": 0.5,
-          "rank_spearman": 0.9857,
-          "top_decile_jaccard": 0.6667
-        },
-        {
-          "dimension": "Income",
-          "weight_multiplier": 0.8,
-          "rank_spearman": 0.9928,
-          "top_decile_jaccard": 1.0
-        },
-        {
-          "dimension": "Income",
-          "weight_multiplier": 1.2,
-          "rank_spearman": 0.9932,
-          "top_decile_jaccard": 1.0
-        },
-        {
-          "dimension": "Income",
-          "weight_multiplier": 1.5,
-          "rank_spearman": 0.9868,
-          "top_decile_jaccard": 0.6667
-        },
-        {
-          "dimension": "Stability",
-          "weight_multiplier": 0.5,
-          "rank_spearman": 0.9916,
-          "top_decile_jaccard": 0.6667
-        },
-        {
-          "dimension": "Stability",
-          "weight_multiplier": 0.8,
-          "rank_spearman": 0.9942,
-          "top_decile_jaccard": 1.0
-        },
-        {
-          "dimension": "Stability",
-          "weight_multiplier": 1.2,
-          "rank_spearman": 0.9954,
-          "top_decile_jaccard": 1.0
-        },
-        {
-          "dimension": "Stability",
           "weight_multiplier": 1.5,
           "rank_spearman": 0.9959,
+          "top_decile_jaccard": 1.0
+        },
+        {
+          "dimension": "Capital Proxy",
+          "weight_multiplier": 0.5,
+          "rank_spearman": 0.9624,
+          "top_decile_jaccard": 0.4286
+        },
+        {
+          "dimension": "Capital Proxy",
+          "weight_multiplier": 0.8,
+          "rank_spearman": 0.9921,
+          "top_decile_jaccard": 0.6667
+        },
+        {
+          "dimension": "Capital Proxy",
+          "weight_multiplier": 1.2,
+          "rank_spearman": 0.9912,
+          "top_decile_jaccard": 0.6667
+        },
+        {
+          "dimension": "Capital Proxy",
+          "weight_multiplier": 1.5,
+          "rank_spearman": 0.9775,
+          "top_decile_jaccard": 0.25
+        },
+        {
+          "dimension": "Growth",
+          "weight_multiplier": 0.5,
+          "rank_spearman": 0.9799,
+          "top_decile_jaccard": 0.25
+        },
+        {
+          "dimension": "Growth",
+          "weight_multiplier": 0.8,
+          "rank_spearman": 0.9938,
+          "top_decile_jaccard": 0.6667
+        },
+        {
+          "dimension": "Growth",
+          "weight_multiplier": 1.2,
+          "rank_spearman": 0.9919,
+          "top_decile_jaccard": 0.6667
+        },
+        {
+          "dimension": "Growth",
+          "weight_multiplier": 1.5,
+          "rank_spearman": 0.9727,
+          "top_decile_jaccard": 0.4286
+        },
+        {
+          "dimension": "Valuation",
+          "weight_multiplier": 0.5,
+          "rank_spearman": 0.984,
+          "top_decile_jaccard": 0.6667
+        },
+        {
+          "dimension": "Valuation",
+          "weight_multiplier": 0.8,
+          "rank_spearman": 0.9944,
+          "top_decile_jaccard": 0.6667
+        },
+        {
+          "dimension": "Valuation",
+          "weight_multiplier": 1.2,
+          "rank_spearman": 0.9897,
+          "top_decile_jaccard": 0.6667
+        },
+        {
+          "dimension": "Valuation",
+          "weight_multiplier": 1.5,
+          "rank_spearman": 0.9754,
+          "top_decile_jaccard": 0.4286
+        },
+        {
+          "dimension": "Income",
+          "weight_multiplier": 0.5,
+          "rank_spearman": 0.9861,
+          "top_decile_jaccard": 0.4286
+        },
+        {
+          "dimension": "Income",
+          "weight_multiplier": 0.8,
+          "rank_spearman": 0.9939,
+          "top_decile_jaccard": 0.6667
+        },
+        {
+          "dimension": "Income",
+          "weight_multiplier": 1.2,
+          "rank_spearman": 0.9941,
+          "top_decile_jaccard": 1.0
+        },
+        {
+          "dimension": "Income",
+          "weight_multiplier": 1.5,
+          "rank_spearman": 0.9886,
+          "top_decile_jaccard": 0.6667
+        },
+        {
+          "dimension": "Stability",
+          "weight_multiplier": 0.5,
+          "rank_spearman": 0.9928,
+          "top_decile_jaccard": 0.6667
+        },
+        {
+          "dimension": "Stability",
+          "weight_multiplier": 0.8,
+          "rank_spearman": 0.9954,
+          "top_decile_jaccard": 1.0
+        },
+        {
+          "dimension": "Stability",
+          "weight_multiplier": 1.2,
+          "rank_spearman": 0.9959,
+          "top_decile_jaccard": 1.0
+        },
+        {
+          "dimension": "Stability",
+          "weight_multiplier": 1.5,
+          "rank_spearman": 0.9968,
           "top_decile_jaccard": 1.0
         }
       ],
       "redundant_pair_count": 0,
-      "material_sensitivity_count": 19
+      "material_sensitivity_count": 20
     }
   ],
   "sector_top_decile_bias": [
     {
       "sector": "Healthcare",
-      "universe_n": 360,
-      "top_decile_n": 45,
-      "universe_share_pct": 16.8,
-      "top_decile_share_pct": 21.03,
-      "top_decile_representation_ratio": 1.25,
-      "mean_score": 49.92
+      "universe_n": 404,
+      "top_decile_n": 47,
+      "universe_share_pct": 17.74,
+      "top_decile_share_pct": 20.61,
+      "top_decile_representation_ratio": 1.16,
+      "mean_score": 49.77
     },
     {
       "sector": "Financial Services",
-      "universe_n": 328,
-      "top_decile_n": 22,
-      "universe_share_pct": 15.31,
-      "top_decile_share_pct": 10.28,
-      "top_decile_representation_ratio": 0.67,
-      "mean_score": 52.41
+      "universe_n": 363,
+      "top_decile_n": 26,
+      "universe_share_pct": 15.94,
+      "top_decile_share_pct": 11.4,
+      "top_decile_representation_ratio": 0.72,
+      "mean_score": 52.52
     },
     {
       "sector": "Technology",
-      "universe_n": 325,
-      "top_decile_n": 46,
-      "universe_share_pct": 15.17,
-      "top_decile_share_pct": 21.5,
-      "top_decile_representation_ratio": 1.42,
-      "mean_score": 49.57
+      "universe_n": 343,
+      "top_decile_n": 47,
+      "universe_share_pct": 15.06,
+      "top_decile_share_pct": 20.61,
+      "top_decile_representation_ratio": 1.37,
+      "mean_score": 49.37
     },
     {
       "sector": "Industrials",
-      "universe_n": 289,
-      "top_decile_n": 13,
-      "universe_share_pct": 13.49,
-      "top_decile_share_pct": 6.07,
-      "top_decile_representation_ratio": 0.45,
-      "mean_score": 48.7
+      "universe_n": 297,
+      "top_decile_n": 14,
+      "universe_share_pct": 13.04,
+      "top_decile_share_pct": 6.14,
+      "top_decile_representation_ratio": 0.47,
+      "mean_score": 48.55
     },
     {
       "sector": "Consumer Cyclical",
-      "universe_n": 189,
-      "top_decile_n": 9,
-      "universe_share_pct": 8.82,
-      "top_decile_share_pct": 4.21,
-      "top_decile_representation_ratio": 0.48,
-      "mean_score": 48.88
+      "universe_n": 201,
+      "top_decile_n": 11,
+      "universe_share_pct": 8.83,
+      "top_decile_share_pct": 4.82,
+      "top_decile_representation_ratio": 0.55,
+      "mean_score": 48.77
     },
     {
       "sector": "Basic Materials",
-      "universe_n": 160,
+      "universe_n": 165,
       "top_decile_n": 15,
-      "universe_share_pct": 7.47,
-      "top_decile_share_pct": 7.01,
-      "top_decile_representation_ratio": 0.94,
-      "mean_score": 48.12
+      "universe_share_pct": 7.25,
+      "top_decile_share_pct": 6.58,
+      "top_decile_representation_ratio": 0.91,
+      "mean_score": 47.92
     },
     {
       "sector": "Energy",
-      "universe_n": 109,
-      "top_decile_n": 33,
-      "universe_share_pct": 5.09,
-      "top_decile_share_pct": 15.42,
-      "top_decile_representation_ratio": 3.03,
-      "mean_score": 53.58
+      "universe_n": 108,
+      "top_decile_n": 35,
+      "universe_share_pct": 4.74,
+      "top_decile_share_pct": 15.35,
+      "top_decile_representation_ratio": 3.24,
+      "mean_score": 54.1
     },
     {
       "sector": "Consumer Defensive",
-      "universe_n": 101,
+      "universe_n": 105,
       "top_decile_n": 6,
-      "universe_share_pct": 4.71,
-      "top_decile_share_pct": 2.8,
-      "top_decile_representation_ratio": 0.59,
-      "mean_score": 51.94
-    },
-    {
-      "sector": "Communication Services",
-      "universe_n": 96,
-      "top_decile_n": 17,
-      "universe_share_pct": 4.48,
-      "top_decile_share_pct": 7.94,
-      "top_decile_representation_ratio": 1.77,
-      "mean_score": 52.31
+      "universe_share_pct": 4.61,
+      "top_decile_share_pct": 2.63,
+      "top_decile_representation_ratio": 0.57,
+      "mean_score": 51.75
     },
     {
       "sector": "Real Estate",
-      "universe_n": 95,
+      "universe_n": 102,
       "top_decile_n": 5,
-      "universe_share_pct": 4.43,
-      "top_decile_share_pct": 2.34,
-      "top_decile_representation_ratio": 0.53,
-      "mean_score": 50.96
+      "universe_share_pct": 4.48,
+      "top_decile_share_pct": 2.19,
+      "top_decile_representation_ratio": 0.49,
+      "mean_score": 50.22
+    },
+    {
+      "sector": "Communication Services",
+      "universe_n": 99,
+      "top_decile_n": 19,
+      "universe_share_pct": 4.35,
+      "top_decile_share_pct": 8.33,
+      "top_decile_representation_ratio": 1.92,
+      "mean_score": 52.3
     },
     {
       "sector": "Utilities",
-      "universe_n": 70,
+      "universe_n": 71,
       "top_decile_n": 1,
-      "universe_share_pct": 3.27,
-      "top_decile_share_pct": 0.47,
+      "universe_share_pct": 3.12,
+      "top_decile_share_pct": 0.44,
       "top_decile_representation_ratio": 0.14,
-      "mean_score": 51.4
+      "mean_score": 51.15
     },
     {
       "sector": "Unknown",
-      "universe_n": 16,
+      "universe_n": 15,
       "top_decile_n": 1,
-      "universe_share_pct": 0.75,
-      "top_decile_share_pct": 0.47,
-      "top_decile_representation_ratio": 0.63,
+      "universe_share_pct": 0.66,
+      "top_decile_share_pct": 0.44,
+      "top_decile_representation_ratio": 0.67,
       "mean_score": 52.27
     },
     {
       "sector": "Materials",
-      "universe_n": 5,
+      "universe_n": 4,
       "top_decile_n": 1,
-      "universe_share_pct": 0.23,
-      "top_decile_share_pct": 0.47,
-      "top_decile_representation_ratio": 2.0,
-      "mean_score": 51.82
+      "universe_share_pct": 0.18,
+      "top_decile_share_pct": 0.44,
+      "top_decile_representation_ratio": 2.5,
+      "mean_score": 52.85
     }
   ],
   "flags": [
@@ -3407,21 +3408,21 @@
       "type": "missing_data_neutralization",
       "score_model": "general",
       "severity": "investigate",
-      "rows": 36,
+      "rows": 49,
       "max_missing_weight_pct": 88.0
     },
     {
       "type": "published_score_with_heavy_missing_weight",
       "score_model": "general",
       "severity": "investigate",
-      "published_rows": 17,
+      "published_rows": 19,
       "robust_rows": 0
     },
     {
       "type": "reconstruction_mismatch",
       "score_model": "general",
       "severity": "investigate",
-      "rank_spearman": 0.9452
+      "rank_spearman": 0.9451
     },
     {
       "type": "weight_sensitivity",
@@ -3447,7 +3448,7 @@
       "type": "reconstruction_mismatch",
       "score_model": "growth_tech",
       "severity": "investigate",
-      "rank_spearman": 0.9043
+      "rank_spearman": 0.9031
     },
     {
       "type": "weight_sensitivity",
@@ -3459,47 +3460,21 @@
       "type": "missing_data_neutralization",
       "score_model": "biotech",
       "severity": "investigate",
-      "rows": 7,
+      "rows": 13,
       "max_missing_weight_pct": 75.0
     },
     {
       "type": "published_score_with_heavy_missing_weight",
       "score_model": "biotech",
       "severity": "investigate",
-      "published_rows": 5,
+      "published_rows": 8,
       "robust_rows": 1
     },
     {
       "type": "reconstruction_mismatch",
       "score_model": "biotech",
       "severity": "investigate",
-      "rank_spearman": 0.8063
-    },
-    {
-      "type": "weight_sensitivity",
-      "score_model": "energy",
-      "severity": "review",
-      "count": 24
-    },
-    {
-      "type": "missing_data_neutralization",
-      "score_model": "energy",
-      "severity": "investigate",
-      "rows": 1,
-      "max_missing_weight_pct": 40.0
-    },
-    {
-      "type": "published_score_with_heavy_missing_weight",
-      "score_model": "energy",
-      "severity": "investigate",
-      "published_rows": 1,
-      "robust_rows": 0
-    },
-    {
-      "type": "reconstruction_mismatch",
-      "score_model": "energy",
-      "severity": "investigate",
-      "rank_spearman": 0.9596
+      "rank_spearman": 0.7924
     },
     {
       "type": "weight_sensitivity",
@@ -3529,14 +3504,40 @@
       "type": "missing_data_neutralization",
       "score_model": "bank",
       "severity": "review",
-      "rows": 62,
+      "rows": 72,
       "max_missing_weight_pct": 43.0
     },
     {
       "type": "reconstruction_mismatch",
       "score_model": "bank",
       "severity": "investigate",
-      "rank_spearman": 0.9322
+      "rank_spearman": 0.9192
+    },
+    {
+      "type": "weight_sensitivity",
+      "score_model": "energy",
+      "severity": "review",
+      "count": 24
+    },
+    {
+      "type": "missing_data_neutralization",
+      "score_model": "energy",
+      "severity": "investigate",
+      "rows": 1,
+      "max_missing_weight_pct": 40.0
+    },
+    {
+      "type": "published_score_with_heavy_missing_weight",
+      "score_model": "energy",
+      "severity": "investigate",
+      "published_rows": 1,
+      "robust_rows": 0
+    },
+    {
+      "type": "reconstruction_mismatch",
+      "score_model": "energy",
+      "severity": "investigate",
+      "rank_spearman": 0.9595
     },
     {
       "type": "weight_sensitivity",
@@ -3562,7 +3563,7 @@
       "type": "reconstruction_mismatch",
       "score_model": "reit",
       "severity": "investigate",
-      "rank_spearman": 0.9573
+      "rank_spearman": 0.9552
     },
     {
       "type": "weight_sensitivity",
@@ -3574,13 +3575,13 @@
       "type": "reconstruction_mismatch",
       "score_model": "utility",
       "severity": "investigate",
-      "rank_spearman": 0.8649
+      "rank_spearman": 0.8723
     },
     {
       "type": "weight_sensitivity",
       "score_model": "insurance",
       "severity": "review",
-      "count": 19
+      "count": 20
     },
     {
       "type": "structurally_unavailable_dimensions",
