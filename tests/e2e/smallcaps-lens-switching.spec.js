@@ -15,7 +15,8 @@ test('iPhone opportunity lenses remain usable after selecting Small Caps',async(
   await expect(small).toHaveAttribute('aria-pressed','true');
   await expect(normal).toBeVisible();
   await normal.click();
-  await expect(section.locator('.market-section__head h3')).toHaveText('Compressão · Pré-breakout');
+  await expect(normal).toHaveAttribute('aria-pressed','true');
+  await expect(section.locator('.market-section__head h3')).toHaveText('Pré-breakout');
   await small.click();
   await expect(section.locator('.market-section__head h3')).toHaveText('Small Caps · Pré-breakout');
   await page.locator('#navDashboard').click();

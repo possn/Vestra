@@ -42,5 +42,12 @@ test('iPhone: verified independent small-cap setup appears in the existing oppor
   await expect(recovery).toContainText('Heartbeat');
   await expect(recovery.locator('[data-market-ticker]')).toHaveCount(1);
   await expect(recovery).toContainText(stock.ticker);
+  await expect.poll(()=>recovery.evaluate(el=>!!(el.compareDocumentPosition(el.parentElement.querySelector('.market-list')) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+  // General pre-breakout must include small caps, not only the empty larger-cap sleeve.
+  const general=page.locator('#viewMarket [data-vestra-lens="breakout"]');
+  await general.click();
+  await expect(recovery.locator('[data-market-ticker]')).toHaveCount(1);
+  await expect(recovery).toContainText(stock.ticker);
+  await expect(page.locator('#marketPrimary .vestra-rejected-research[open]')).toHaveCount(0);
   await expect(page.locator('#viewMarket [data-market-mode="smallcaps"]')).toHaveCount(0);
 });
