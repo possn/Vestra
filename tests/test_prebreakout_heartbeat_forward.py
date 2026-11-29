@@ -46,6 +46,27 @@ class HeartbeatForwardTests(unittest.TestCase):
                 self.assertFalse(result["anchor_evidence"]["adjustment_factor_inferred"])
                 self.assertTrue(all(result["outcomes"][str(h)]["status"]=="unknown" for h in HORIZONS))
 
+    def test_resistance_precision_only_with_exact_close_and_no_touch(self):
+        for resistance, delta in ((374.24077162920526,-0.0000312522017225092),
+                                  (542.0675558529122,0.00012371493289720092),
+                                  (683.2730522709687,0.00006241514313387597)):
+            case,bars=self.fixture()
+            for bar in bars:
+                for key in ("high","low","close"):
+                    bar[key]*=resistance/10
+            case["initial"].update(close=bars[99]["close"],resistance=resistance)
+            for bar in bars[:80]:
+                bar["high"]=resistance+delta
+            result=evaluate(case,bars)
+            self.assertEqual(result["anchor_status"],"reconciled")
+            self.assertTrue(result["anchor_evidence"]["resistance_precision_exception"])
+            self.assertEqual(result["initial"]["resistance"],resistance)
+            bars[99]["close"]-=0.000001
+            self.assertEqual(evaluate(case,bars)["anchor_status"],"price_basis_or_resistance_conflict")
+            bars[99]["close"]=case["initial"]["close"]
+            bars[99]["high"]=min(resistance,resistance+delta)
+            self.assertIn("prior_resistance_touch",evaluate(case,bars)["anchor_evidence"]["failure_reasons"])
+
     def test_immature_is_not_negative(self):
         c,b=self.fixture()
         r=evaluate(c,b[:104])
