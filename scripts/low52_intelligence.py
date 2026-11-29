@@ -161,13 +161,20 @@ def _insufficient(pos, reason):
     return out
 
 
-def assess(row: dict) -> dict:
+def assess(row: dict, *, evaluate_outside_zone: bool = False) -> dict:
     if str(row.get("quote_type") or "").upper() in ("ETF", "CRYPTO", "CRYPTOCURRENCY", "FUND", "MUTUALFUND"):
         return {}
 
     pos = _price_position(row)
     if not pos:
         return _insufficient(None, "Histórico de preço insuficiente")
+
+    # Price eligibility is independent of fundamental coverage. Do not count
+    # distant equities as missing evidence for the near-low research universe.
+    if not evaluate_outside_zone and pos["above_low_pct"] > 10.0 + 1e-9:
+        out = _insufficient(pos, "Preço fora da zona de 10% acima do mínimo")
+        out.update(low52_status="not_near_low", low52_label="Fora da zona de mínimo")
+        return out
 
     score = _n(row.get("score"))
     coverage = _n(row.get("data_coverage_pct"))
