@@ -585,7 +585,7 @@
     return `<section class="dms-turning" aria-label="Contexto de stress e sinais de possível inversão">
       <span>INVERSÕES · EXPERIMENTAL</span><strong>${esc(stress)}</strong>
       <div class="dms-turning-summary">${visibleSupport}</div>
-      <p class="dms-turning-caveat">${esc(cap?.exhaustion?.label||"Exaustão não avaliada")}. ${esc(r.priceStructure.label)}. Classificação observacional, sem confirmação do mínimo ou máximo final.</p>
+      <p class="dms-turning-caveat">${esc(cap?.exhaustion?.label||"Exaustão não avaliada")}. ${esc(r.priceStructure.label)}. Fundo ainda não confirmado; classificação observacional, sem confirmação do mínimo ou máximo final.</p>
       <button type="button" class="dms-turning-toggle" data-dms-turning-toggle aria-expanded="${S.turningExpanded?'true':'false'}" aria-controls="dmsTurningEvidence">${S.turningExpanded?'Ocultar análise':'Ver análise e indicadores'} <span aria-hidden="true">${S.turningExpanded?'−':'+'}</span></button>
       <div class="dms-turning-evidence" id="dmsTurningEvidence"${S.turningExpanded?'':' hidden'}>
         ${scalesMarkup}
