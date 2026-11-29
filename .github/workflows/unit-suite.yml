@@ -6,8 +6,7 @@ name: Unit suite (full)
 # list must only shrink. Any new failure fails this job.
 on:
   workflow_dispatch: {}
-  pull_request:
-    paths: ['tests/**', 'scripts/**', '*.js', '*.css', 'index.html', 'sw.js', '.github/workflows/unit-suite.yml']
+  pull_request: {}
   push:
     branches: [main]
     paths: ['tests/**', 'scripts/**', '*.js', '*.css', 'index.html', 'sw.js', '.github/workflows/unit-suite.yml']
