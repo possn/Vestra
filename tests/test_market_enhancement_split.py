@@ -133,8 +133,10 @@ class MarketEnhancementSplitTests(unittest.TestCase):
 
     def test_browser_e2e_covers_all_top_level_runtime_js_and_css(self):
         workflow = read('.github/workflows/browser-e2e.yml')
-        self.assertGreaterEqual(workflow.count("- '*.js'"), 2)
-        self.assertGreaterEqual(workflow.count("- '*.css'"), 2)
+        self.assertRegex(workflow, r"(?m)^  pull_request: \{\}$")
+        push = workflow.split("\n  push:", 1)[1].split("\npermissions:", 1)[0]
+        self.assertIn("- '*.js'", push)
+        self.assertIn("- '*.css'", push)
         self.assertNotIn("- 'portfolio*.js'", workflow)
 
     def test_service_worker_caches_all_canonical_modules(self):
