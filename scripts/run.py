@@ -562,7 +562,7 @@ def main():
             if getattr(rm, "capital_risk_checked", False):
                 row["data_sources"].append("SEC Capital Structure")
                 row["capital_structure_flags"] = getattr(rm, "capital_structure_flags", [])
-                row["capital_structure_risk"] = getattr(rm, "capital_structure_risk", "clear")
+                row["capital_structure_risk"] = getattr(rm, "capital_structure_risk", None) or "unknown"
                 row["reverse_split_count_24m"] = getattr(rm, "reverse_split_count_24m", 0)
                 row["reverse_split_latest_date"] = getattr(rm, "reverse_split_latest_date", None)
                 row["capital_risk_filings_checked"] = getattr(rm, "capital_risk_filings_checked", 0)
