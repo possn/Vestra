@@ -71,12 +71,19 @@ def evaluate(case,bars,benchmark=None):
         recent_high=max(float(b["high"]) for b in bars[i+1-20:i+1])
         close_delta=observed_close-row["close"]
         resistance_delta=observed_resistance-row["resistance"]
+        if not all(math.isfinite(v) and v>0 for v in (observed_close, observed_resistance, recent_high, row["close"], row["resistance"])):
+            raise ValueError("invalid anchor prices")
+        # Permit only sub-ppm resistance differences with an identical close.
+        # Never infer a corporate-action adjustment or move the frozen pivot.
+        resistance_tolerance=0.00002
+        if close_delta==0:
+            resistance_tolerance=max(resistance_tolerance, min(0.0002, row["resistance"]*0.00000025))
         failures=[]
         if abs(close_delta)>0.00002:
             failures.append("close_mismatch")
-        if abs(resistance_delta)>0.00002:
+        if abs(resistance_delta)>resistance_tolerance:
             failures.append("resistance_mismatch")
-        if recent_high>=row["resistance"]:
+        if recent_high>=min(row["resistance"], observed_resistance):
             failures.append("prior_resistance_touch")
         out["anchor_evidence"]={
             "observed_close":observed_close,
@@ -84,6 +91,8 @@ def evaluate(case,bars,benchmark=None):
             "recent_high":recent_high,
             "close_delta":close_delta,
             "resistance_delta":resistance_delta,
+            "resistance_tolerance":resistance_tolerance,
+            "resistance_precision_exception":0.00002<abs(resistance_delta)<=resistance_tolerance,
             "failure_reasons":failures,
             "adjustment_factor_inferred":False,
         }
