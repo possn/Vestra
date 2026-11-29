@@ -212,7 +212,32 @@ def _select_nonpriority_refresh(tickers, previous_rows, budget, *, today=None, s
         or (previous_rows.get(t) or {}).get("pipeline_status") in {"metadata_only", "equity_catalog_only", "catalog_only"}
         )
     ]
+    # Preserve new-name coverage and reserve only a bounded part of the
+    # remaining cached rotation for observed near-low evidence gaps.
     selected = shadow + list(missing[:budget-len(shadow)])
+    gap_slots = min(max(0, budget-len(selected)), budget//6) if shadow_slots else 0
+    def gap_context(ticker):
+        row = previous_rows.get(ticker) or {}
+        if str(row.get("quote_type") or "").upper() != "EQUITY":
+            return None
+        try:
+            last = datetime.date.fromisoformat(str(row["low52_observed_last_session"])[:10])
+            distance = float(row["low52_above_low_pct"])
+        except (KeyError, TypeError, ValueError, OverflowError):
+            return None
+        if not (0 <= (today-last).days <= 7 and math.isfinite(distance) and 0 <= distance <= 5):
+            return None
+        if str(row.get("capital_structure_risk") or "unknown").lower() != "unknown":
+            return None
+        # Rotate within the targeted sleeve, rather than repeatedly fetching
+        # the same closest-to-low issuers.
+        return ticker
+    if gap_slots:
+        used = set(selected)
+        gaps = sorted(t for t in tickers if t not in used and gap_context(t) is not None)
+        if gaps:
+            start = (today.toordinal() * gap_slots) % len(gaps)
+            selected.extend((gaps[start:] + gaps[:start])[:gap_slots])
     slots = budget - len(selected)
     if slots <= 0:
         return selected
@@ -403,7 +428,26 @@ def main():
     raw = enrich_gap_retrieval(raw, priority=portfolio_set, max_rows=max(20, int(os.getenv("FINSCANNER_GAP_REFRESH", "80"))))
     raw = enrich_quarterly_gap_retrieval(raw, priority=portfolio_set, max_rows=max(20, int(os.getenv("FINSCANNER_QUARTERLY_GAP_REFRESH", "80"))))
     raw = enrich_derived_fundamentals(raw)
-    raw = enrich_capital_risk(raw, priority=portfolio_set)
+    # Promote only freshly observed near-low evidence gaps already selected
+    # for fundamental refresh into the SEC priority lane, not into rankings.
+    capital_gap_priority = set()
+    for ticker in remainder_refresh:
+        prior = previous_rows.get(ticker) or {}
+        if str(prior.get("quote_type") or "").upper() != "EQUITY":
+            continue
+        if str(prior.get("capital_structure_risk") or "unknown").lower() != "unknown":
+            continue
+        try:
+            last = datetime.date.fromisoformat(str(prior["low52_observed_last_session"])[:10])
+            distance = float(prior["low52_above_low_pct"])
+        except (KeyError, TypeError, ValueError, OverflowError):
+            continue
+        if 0 <= (datetime.date.today()-last).days <= 7 and math.isfinite(distance) and 0 <= distance <= 5:
+            capital_gap_priority.add(ticker)
+    # Keep this additional priority bounded independently of portfolio size.
+    capital_gap_priority = set(sorted(capital_gap_priority)[:min(30, nonpriority_budget//6)])
+    raw = enrich_capital_risk(raw, priority=portfolio_set | capital_gap_priority)
+    log.info("Capital-risk targeted near-low gap priority: %d", len(capital_gap_priority))
     _stage_done("pre_score_enrichment", _stage)
 
     _stage = _stage_timer("score")
