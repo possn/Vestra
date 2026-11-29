@@ -28,6 +28,10 @@ class RawMetrics:
     sector: str | None = None
     industry: str | None = None
     market_cap: float | None = None
+    market_cap_source: str | None = None
+    market_cap_reported_shares: float | None = None
+    market_cap_reported_price: float | None = None
+    market_cap_quote_currency: str | None = None
     currency: str | None = None
     quote_type: str | None = None
     retrieval_ticker: str | None = None
@@ -221,7 +225,9 @@ def _apply_fast_fallback(t, m: RawMetrics) -> bool:
             try:
                 cap = _as_float(fi.get("market_cap") if hasattr(fi, "get") else getattr(fi, "market_cap", None))
                 if cap is not None:
-                    m.market_cap = m.market_cap or cap
+                    if m.market_cap is None:
+                        m.market_cap = cap
+                        m.market_cap_source = "yahoo_fast_info"
             except Exception:
                 pass
     except Exception:
@@ -294,6 +300,11 @@ def fetch_one(ticker: str) -> RawMetrics:
         m.currency = info.get("currency")
         m.quote_type = info.get("quoteType")
         m.market_cap = _as_float(info.get("marketCap"))
+        if m.market_cap is not None:
+            m.market_cap_source = "yahoo_info_marketCap"
+            m.market_cap_reported_shares = _as_float(info.get("sharesOutstanding"))
+            m.market_cap_reported_price = _as_float(info.get("regularMarketPrice"))
+            m.market_cap_quote_currency = info.get("currency")
         m.current_price = _as_float(_safe_get(info, "currentPrice", "regularMarketPrice", "previousClose"))
         if str(ticker).upper().endswith(".CC"):
             m.quote_type = "CRYPTO"
