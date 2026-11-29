@@ -16,7 +16,9 @@ CRITICAL = (
 
 class SecInsiderCiCoverageTests(unittest.TestCase):
     def test_architecture_ci_triggers_and_compiles_all_scripts(self):
-        self.assertGreaterEqual(ARCH.count("- 'scripts/**'"), 2)
+        self.assertRegex(ARCH, r"(?m)^  pull_request: \{\}$")
+        push = ARCH.split("\n  push:", 1)[1].split("\n  pull_request:", 1)[0]
+        self.assertIn("- 'scripts/**'", push)
         self.assertIn("python -m compileall -q scripts tests", ARCH)
         for path in CRITICAL:
             self.assertTrue((ROOT / path).exists(), path)

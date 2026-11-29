@@ -8,7 +8,9 @@ WORKFLOW = ROOT / ".github" / "workflows" / "architecture-invariants.yml"
 class ArchitecturePythonCoverageTests(unittest.TestCase):
     def test_architecture_gate_watches_all_python_scripts(self):
         src = WORKFLOW.read_text(encoding="utf-8")
-        self.assertGreaterEqual(src.count("- 'scripts/**'"), 2)
+        self.assertRegex(src, r"(?m)^  pull_request: \{\}$")
+        push = src.split("\n  push:", 1)[1].split("\n  pull_request:", 1)[0]
+        self.assertIn("- 'scripts/**'", push)
 
     def test_architecture_gate_compiles_scripts_dynamically(self):
         src = WORKFLOW.read_text(encoding="utf-8")
