@@ -1051,6 +1051,64 @@ def verified_usd_liquidity(local_turnover, currency, fx, today):
         return None
     return local_turnover*factor*local/usd
 
+def capitalization_currency_shadow(stocks, fx, today):
+    """Audit hypothetical USD bands, not verified cap currency or eligibility."""
+    def band(value):
+        return ("below_minimum" if value < 300_000_000 else
+                "small_caps" if value < 2_000_000_000 else "mid_large_caps")
+
+    counts = {}
+    transitions = {}
+    ambiguous = {}
+    seen = set()
+    for row in stocks:
+        if not isinstance(row, dict) or str(row.get("quote_type") or "").upper() != "EQUITY":
+            continue
+        ticker = str(row.get("ticker") or "").strip().upper()
+        if not ticker or ticker in seen:
+            continue
+        seen.add(ticker)
+        cap = row.get("market_cap")
+        currency = str(row.get("currency") or "").strip()
+        key = currency or "missing"
+        bucket = counts.setdefault(key, {"equities": 0, "valid_cap": 0, "fx_scenario_available": 0})
+        bucket["equities"] += 1
+        if type(cap) not in (int, float) or not math.isfinite(cap) or cap <= 0:
+            continue
+        bucket["valid_cap"] += 1
+        # A pence-denominated quote does not establish cap denomination.
+        # Calculate both hypotheses; do not choose one without evidence.
+        units = ("GBP", "GBp") if currency in ("GBp", "GBX", "GBX".lower()) else (currency,)
+        scenarios = []
+        for unit in units:
+            code = "GBP" if unit == "GBp" else unit.upper()
+            sources = fx.get("sources") or {}
+            if code != "EUR" and not str(sources.get(code) or "").startswith("ECB "):
+                continue
+            if not str(sources.get("USD") or "").startswith("ECB "):
+                continue
+            normalized = verified_usd_liquidity(cap, unit, fx, today)
+            if normalized is not None:
+                scenarios.append((unit, band(normalized)))
+        if not scenarios:
+            continue
+        bucket["fx_scenario_available"] += 1
+        if len(units) > 1:
+            if len(scenarios) == 2:
+                a, b = (scenario[1] for scenario in scenarios)
+                transition = f"{a}|{b}"
+                ambiguous[transition] = ambiguous.get(transition, 0) + 1
+            continue
+        transition = f"{band(cap)}->{scenarios[0][1]}"
+        group = transitions.setdefault(key, {})
+        group[transition] = group.get(transition, 0) + 1
+    return {"research_only": True, "ranking_unchanged": True,
+            "cap_currency_verified": False, "method": "quote_currency_hypothesis_not_cap_currency_evidence",
+            "fx_reference_date": fx.get("ecb_reference_date"),
+            "by_quote_currency": counts, "hypothetical_band_transitions": transitions,
+            "pence_quote_scenarios_gbp_then_gbp_minor_unit": ambiguous}
+
+
 EARLY_SETUP_POLICY_VERSION = "initial_base_lineage_v2"
 
 
@@ -1684,6 +1742,7 @@ def main():
                  "unknown":sum(v["status"]=="unknown" for v in earnings_risks.values()),
                  "near_term":sum(v["status"]=="near_term" for v in earnings_risks.values()),
                  "dated_beyond_buffer":sum(v["status"]=="dated_beyond_buffer" for v in earnings_risks.values())},
+             "capitalization_currency_shadow":capitalization_currency_shadow(stocks,fx,now.date()),
              "recovery_gate_funnel":{"scope":"current_observed_slot_only","method":"first_rejection_per_ticker_window_counts_not_unique_tickers","not_predictive_validation":True,"by_cap_group":recovery_funnel},
              "recovery_setup_rankings":{"scope":"rolling_36h_last_observation","capitalization_boundary_index_units":2_000_000_000,
                  "minimum_universe_cap_index_units":300_000_000,"probability_calibrated":False,
