@@ -202,6 +202,20 @@ class ScoreForwardValidationPersistenceTests(unittest.TestCase):
         self.assertEqual([x["ticker"] for x in selected], ["VALID"])
         self.assertEqual(audit["invalid_or_unverified_evaluation_windows"], 2)
 
+    def test_full_evidence_source_retains_history_and_excludes_carried_rows(self):
+        self.assertEqual(MOD.INDEX.name, "stocks.json")
+        today = dt.date(2026, 11, 29)
+        row = {"ticker": "LIVE", "quote_type": "EQUITY", "current_price": 100,
+               "score": 75, "currency": "USD",
+               "price_history_1y": [{"date": "2026-11-27", "close": 100}]}
+        payload = {"stocks": [row, {**row, "ticker": "CARRIED",
+                   "pipeline_status": "equity_carried_forward"},
+                   {**row, "ticker": "CATALOG", "pipeline_status": "equity_catalog_only"}]}
+        self.assertEqual(set(MOD.current_rows(payload)), {"LIVE"})
+        self.assertEqual(set(MOD.current_price_rows(payload)), {"LIVE"})
+        self.assertEqual(MOD.dated_close(MOD.current_price_rows(payload)["LIVE"], today),
+                         dt.date(2026, 11, 27))
+
     def test_production_terminal_price_requires_dated_matching_close_in_window(self):
         today = dt.date(2026, 11, 29)
         snapshots = [{"date": "2026-10-30", "observations": {

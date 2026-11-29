@@ -20,7 +20,7 @@ from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-INDEX = ROOT / "data" / "stocks-index.json"
+INDEX = ROOT / "data" / "stocks.json"  # canonical full evidence; startup index omits history/status
 HISTORY = ROOT / "data" / "score_validation_history.json"
 REPORT = ROOT / "data" / "score_validation_report.json"
 PEER_SHADOW = ROOT / "data" / "score_peer_shadow.json"
@@ -281,8 +281,8 @@ def load_json(path, fallback):
         return fallback
 
 
-def current_rows():
-    payload = load_json(INDEX, {})
+def current_rows(payload=None):
+    payload = load_json(INDEX, {}) if payload is None else payload
     out = {}
     for r in payload.get("stocks") or []:
         if not isinstance(r, dict):
@@ -300,9 +300,9 @@ def current_rows():
     return out
 
 
-def current_price_rows():
+def current_price_rows(payload=None):
     """Live equity prices used to value outcomes and distributed child shares."""
-    payload = load_json(INDEX, {})
+    payload = load_json(INDEX, {}) if payload is None else payload
     out = {}
     for r in payload.get("stocks") or []:
         if not isinstance(r, dict):
@@ -1201,8 +1201,9 @@ def unique_verified_score_outcomes(today, snapshots, outcomes, horizon):
 
 def main():
     today = dt.date.today()
-    rows = current_rows()
-    price_rows = current_price_rows()
+    payload = load_json(INDEX, {})
+    rows = current_rows(payload)
+    price_rows = current_price_rows(payload)
     # Production only: filter both new anchors and terminal prices against
     # their actual observed close, while retaining frozen historical records.
     price_rows = {t: r for t, r in price_rows.items() if dated_close(r, today) is not None}
