@@ -464,6 +464,37 @@
       bottom,top,sourceUrl:payload.source_url};
   }
 
+  // Observational phase classification, not a state transition forecast.
+  // Require a recent stress episode for recovery labels, so a routine rally
+  // cannot be misrepresented as confirmation of a market bottom.
+  function turningPhase(cap,structure,factors){
+    const result=(state,label)=>({state,label,methodology:'descriptive_unvalidated_not_probability'});
+    if(!cap?.available||structure?.state==='unavailable'||!Array.isArray(factors)||
+       factors.filter(f=>typeof f?.bottom==='boolean'&&typeof f?.top==='boolean').length<4)
+      return result('UNKNOWN','Fase indeterminada · evidência insuficiente');
+    const ex=cap.exhaustion;
+    const recentStress=ex?.available===true&&ex.recentStress===true;
+    const price=factors[2],breadth=factors[3],vol=factors[0],sentiment=factors[4];
+    if(cap.level==='extreme')return result('CAPITULATION','Stress extremo · possível capitulação');
+    if(recentStress&&ex.cooling===true&&ex.stabilizing===true&&vol?.bottom===true){
+      if(price?.bottom===true&&breadth?.bottom===true){
+        if(structure.state==='technical_recovery')return result('CONFIRMATION','Recuperação estrutural após stress');
+        if(structure.state==='early_recovery')return result('RECOVERY','Recuperação inicial após stress');
+      }
+      return result('BOTTOM_WATCH','Possível exaustão · recuperação por confirmar');
+    }
+    if(cap.level==='elevated'||recentStress)return result('STRESS','Stress recente · recuperação por confirmar');
+    if(price?.top===true&&breadth?.top===true&&vol?.top===true)
+      return result('TOP_FRAGILITY','Fragilidade técnica · deterioração observada');
+    if(price?.top===true&&breadth?.top===true)
+      return result('TOP_WATCH','Deterioração de preço e participação');
+    if(sentiment?.top===true&&price?.top!==true)
+      return result('COMPLACENCY_WATCH','Otimismo elevado · sem confirmação de topo');
+    if(cap.level==='not_detected'&&ex?.available===true)
+      return result('NORMAL','Sem stress relevante ou inversão confirmada');
+    return result('UNKNOWN','Fase indeterminada · contexto incompleto');
+  }
+
   function turningPointReading(base,cnn,aaii,asOf=new Date(),nyse=null){
     if(!base||!Array.isArray(base.factors)) return null;
     const breadth=nyseBreadthFactor(nyse,base.spyDaily,base.date);
@@ -481,11 +512,13 @@
     const usable=available>=4;
     const direction=usable&&bottom>=3&&bottom>top&&factors[2]?.bottom===true?'bottom':
       usable&&top>=3&&top>bottom&&factors[2]?.top===true?'top':null;
-    return {direction,bottom,top,available,factors,nyseBreadth:breadth,asOf:base.date,
+    const priceStructure=turningPriceStructure(base.spyDaily);
+    const phase=turningPhase(base.capitulation,priceStructure,factors);
+    return {direction,bottom,top,available,factors,nyseBreadth:breadth,asOf:base.date,phase,
       correlation:base.impliedCorrelation||{observed:false,value:'COR1M indisponível'},
       proximity:turningProximityScales(factors,base.impliedCorrelation,base.date,asOf),
       capitulation:base.capitulation||{available:false,reason:'Dados em falta'},
-      priceStructure:turningPriceStructure(base.spyDaily),
+      priceStructure,
       label:!usable?'Evidência incompleta ou antiga':direction==='bottom'?'Possível fundo em formação':direction==='top'?'Possível topo em formação':'Sem confluência de inversão',
       unvalidated:true};
   }
@@ -523,8 +556,8 @@
     if(!r) return '<section class="dms-turning"><span>INVERSÕES · EM INVESTIGAÇÃO</span><strong>Dados insuficientes</strong><p>É necessário histórico verificável de SPY e VIX.</p></section>';
     if(r.stale) return `<section class="dms-turning"><span>INVERSÕES · EM INVESTIGAÇÃO</span><strong>Dados desatualizados</strong><p>Última sessão observada: ${esc(r.asOf||'indisponível')}. Sem leitura atual de stress, fundo ou topo.</p></section>`;
     const cap=r.capitulation;
-    const stress=cap?.available?cap.label:'Leitura de stress indisponível';
-    const factors=r.factors.map(f=>`<li><span>${esc(f.name)}</span><b>${esc(f.value)}</b><small>${f.bottom===null?'Sem dados':f.bottom?'Recuperação observada':f.top?'Fragilidade observada':'Sem confirmação'}</small></li>`).join('');
+    const stress=r.phase?.label||'Fase indeterminada';
+    const factors=r.factors.map(f=>`<li><span>${esc(f.name)}</span><b>${esc(f.value)}</b><small>${f.bottom===null?'Sem dados':f.bottom?'Pista favorável a fundo':f.top?'Pista favorável a topo':'Sem confirmação'}</small></li>`).join('');
     const proximity=r.proximity?.available?r.proximity:null;
     const scale=(kind,label,score,caption)=>`<div class="dms-turning-proximity-item dms-turning-proximity-${kind}">
       <div class="dms-turning-proximity-heading"><span>${esc(label)}</span><strong>${score}<small>/100</small></strong></div>
@@ -552,7 +585,7 @@
     return `<section class="dms-turning" aria-label="Contexto de stress e sinais de possível inversão">
       <span>INVERSÕES · EXPERIMENTAL</span><strong>${esc(stress)}</strong>
       <div class="dms-turning-summary">${visibleSupport}</div>
-      <p class="dms-turning-caveat">${esc(cap?.exhaustion?.label||"Exaustão não avaliada")}. ${esc(r.priceStructure.label)}. Fundo ainda não confirmado; horizonte de 5–20 sessões em investigação.</p>
+      <p class="dms-turning-caveat">${esc(cap?.exhaustion?.label||"Exaustão não avaliada")}. ${esc(r.priceStructure.label)}. Fundo ainda não confirmado; classificação observacional, sem confirmação do mínimo ou máximo final.</p>
       <button type="button" class="dms-turning-toggle" data-dms-turning-toggle aria-expanded="${S.turningExpanded?'true':'false'}" aria-controls="dmsTurningEvidence">${S.turningExpanded?'Ocultar análise':'Ver análise e indicadores'} <span aria-hidden="true">${S.turningExpanded?'−':'+'}</span></button>
       <div class="dms-turning-evidence" id="dmsTurningEvidence"${S.turningExpanded?'':' hidden'}>
         ${scalesMarkup}
@@ -951,6 +984,7 @@
     computeSnapshot,
     turningPointInputs,
     turningPointReading,
+    turningPhase,
     turningProximityScales,
     capitulationContext,
     impliedCorrelationContext,
