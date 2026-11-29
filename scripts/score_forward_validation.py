@@ -399,16 +399,12 @@ def outcome_key(cohort_date, horizon, ticker):
 
 
 def dated_close(row, today):
-    """Verify the exported quote against its last dated close; no inferred dates."""
-    history = row.get("price_history_1y")
-    if not isinstance(history, list) or not history or not isinstance(history[-1], dict):
-        return None
-    bar = history[-1]
+    """Verify quote against explicit daily close evidence, never weekly bars."""
     try:
-        day = dt.date.fromisoformat(str(bar.get("date") or bar.get("timestamp"))[:10])
+        day = dt.date.fromisoformat(str(row.get("market_return_asof_date")))
     except (ValueError, TypeError):
         return None
-    close = num(bar.get("close"))
+    close = num(row.get("market_daily_close"))
     quote = num(row.get("current_price"))
     if (close is None or quote is None or close <= 0 or quote <= 0
             or not math.isclose(close, quote, rel_tol=1e-6, abs_tol=1e-8)
