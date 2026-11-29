@@ -1,6 +1,20 @@
 """Early recovery setup ranking, not a calibrated breakout probability."""
 import math
 
+def heartbeat_turns(base, threshold):
+    direction=0; extreme=base[0]["close"]; turns=0
+    for b in base[1:]:
+        x=b["close"]
+        if direction>=0:
+            extreme=max(extreme,x)
+            if x<=extreme*(1-threshold):
+                turns+=1; direction=-1; extreme=x
+        else:
+            extreme=min(extreme,x)
+            if x>=extreme*(1+threshold):
+                turns+=1; direction=1; extreme=x
+    return turns
+
 def recovery_setup(bars, technical, relative, small=False, audit=None):
     def reject(reason):
         if audit is not None: audit['first_rejection']=reason
@@ -46,9 +60,12 @@ def recovery_setup(bars, technical, relative, small=False, audit=None):
         if 100*(1-low/peak)<15:
             window_reject('prior_decline')
             continue
+        if heartbeat_turns(candidate, .07 if small else .045) < 3:
+            window_reject('heartbeat_turns')
+            continue
         candidates.append(candidate)
     if not candidates:
-        return reject('no_eligible_base_window')
+        return reject('heartbeat_turns' if window_failures.get('heartbeat_turns') else 'no_eligible_base_window')
     # Rank only fully eligible windows; preserve longest-window preference
     # until comparative prospective evidence supports a different policy.
     base=candidates[0]
@@ -66,21 +83,7 @@ def recovery_setup(bars, technical, relative, small=False, audit=None):
     width=100*(pivot/floor-1)
     if width>(100 if small else 65):
         return reject('base_width')
-    # Count confirmed alternating excursions, ignoring small noisy turns.
-    threshold=.07 if small else .045
-    direction=0; extreme=base[0]["close"]; turns=0
-    for b in base[1:]:
-        x=b["close"]
-        if direction>=0:
-            extreme=max(extreme,x)
-            if x<=extreme*(1-threshold):
-                turns+=1; direction=-1; extreme=x
-        else:
-            extreme=min(extreme,x)
-            if x>=extreme*(1+threshold):
-                turns+=1; direction=1; extreme=x
-    if turns < 3:
-        return reject('heartbeat_turns')
+    turns=heartbeat_turns(base, .07 if small else .045)
     def clip(x): return max(0,min(1,x))
     parts={"heartbeat":(20,clip(turns/5)),
            "ma150_recovery":(25,.5*clip(slope/.8)+.5*clip((slope-old_slope)/1.2)),
