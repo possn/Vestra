@@ -11,7 +11,7 @@
   ];
   const PURPOSES={
     research:'Pendências de research',priority:'O que merece atenção',map:'Como está distribuída',reinforce:'Onde colocar capital novo',review:'O que reavaliar',
-    overlap:'Exposição duplicada',swap:'Melhores substitutos',etfopt:'ETFs equivalentes mais eficientes',scenario:'Simular antes de trocar',rebalance:'Redistribuir capital',plan:'Plano multi-movimento',target:'Fit com os teus objetivos',history:'Evolução da qualidade',risk:'Concentração e diversificação',stress:'Comportamento em quedas'
+    overlap:'Exposição duplicada',swap:'Alternativas para comparar',etfopt:'ETFs equivalentes mais eficientes',scenario:'Simular antes de trocar',rebalance:'Redistribuir capital',plan:'Plano multi-movimento',target:'Fit com os teus objetivos',history:'Evolução da qualidade',risk:'Concentração e diversificação',stress:'Comportamento em quedas'
   };
 
   function root(){
@@ -30,7 +30,7 @@
     const swap=card('swap',c);
     if(swap&&!swap.querySelector('.ux454-swap-head')){
       const h=document.createElement('div');h.className='ux454-swap-head';
-      h.innerHTML='<div><small>SWAP LAB</small><strong>Trocar só quando melhora a carteira</strong><span>Compara qualidade, valuation, momentum e impacto na concentração.</span></div><button type="button" data-ux454-open-swap>Comparar →</button>';
+      h.innerHTML='<div><small>SWAP LAB</small><strong>Comparar antes de trocar</strong><span>Compara qualidade, valuation, momentum e impacto na concentração.</span></div><button type="button" data-ux454-open-swap>Comparar →</button>';
       swap.prepend(h);
     }
     const overlap=card('overlap',c);
@@ -67,34 +67,13 @@
     const swapHead=card('swap',c)?.querySelector('.ux454-swap-head');if(swapHead)swapHead.classList.add('ux455-swap-head');
   }
 
-  function parseAlternative(row){
-    const ticker=t(row.querySelector('.market-row__ticker,strong')?.textContent);
-    const name=t(row.querySelector('.market-row__name')?.textContent);
-    const score=n(row.querySelector('.market-score')?.textContent);
-    const meta=t(row.querySelector('.market-row__meta,small,p')?.textContent);
-    const source=(meta.match(/Alternativa a\s+([^·\s]+)/i)||[])[1]||'';
-    const deltaMatch=meta.match(/Score\s*\+?(-?\d+)/i);const delta=deltaMatch?Number(deltaMatch[1]):null;
-    return {ticker,name,score,source,delta,meta};
-  }
   function swapLab(c){
     const swap=card('swap',c),scenario=card('scenario',c);if(!swap)return;
-    const rows=[...swap.querySelectorAll('.market-row')];if(!rows.length)return;
-    const alts=rows.map(parseAlternative).filter(x=>x.ticker);if(!alts.length)return;
-    let panel=swap.querySelector('.ux455-swap-summary');
-    if(!panel){panel=document.createElement('div');panel.className='ux455-swap-summary';const head=swap.querySelector('.ux454-swap-head');head?head.insertAdjacentElement('afterend',panel):swap.prepend(panel);}
-    const best=[...alts].sort((a,b)=>(b.delta??-999)-(a.delta??-999))[0];
-    const signature=JSON.stringify([best.source,best.ticker,best.delta,best.name]);
-    if(panel.dataset.signature!==signature){
-      panel.dataset.signature=signature;
-      panel.innerHTML=`<div><small>MELHOR MELHORIA DETETADA</small><strong>${best.source?best.source+' → ':''}${best.ticker}</strong><span>${best.delta!=null?`+${best.delta} pontos de Score Vestra`:''}${best.name?` · ${best.name}`:''}</span></div><button type="button" data-ux455-simulate>Ver impacto</button>`;
-    }
-    rows.forEach((row,i)=>{
-      if(row.querySelector('.ux455-swap-tag'))return;
-      const a=alts[i]||parseAlternative(row),tag=document.createElement('div');tag.className='ux455-swap-tag';
-      const strength=a.delta==null?'Comparar':a.delta>=25?'Melhoria forte':a.delta>=12?'Melhoria relevante':'Melhoria moderada';
-      tag.innerHTML=`<span>${strength}</span>${a.delta!=null?`<b>+${a.delta}</b>`:''}`;row.appendChild(tag);
-    });
-    const button=swap.querySelector('[data-ux454-open-swap]');if(button){if(button.textContent!=='Ver comparação')button.textContent='Ver comparação';button.dataset.ux455Simulate='1';}
+    // The canonical engine owns alternative selection. Never infer a financial
+    // recommendation from rendered labels or rank by score delta alone.
+    swap.querySelectorAll('.ux455-swap-summary,.ux455-swap-tag').forEach(el=>el.remove());
+    const button=swap.querySelector('[data-ux454-open-swap]');
+    if(button){button.textContent='Ver comparação';button.dataset.ux455Simulate='1';}
     if(scenario)scenario.classList.add('ux455-scenario');
   }
   function overlapCard(c){
