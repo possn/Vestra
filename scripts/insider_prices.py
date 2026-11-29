@@ -212,6 +212,7 @@ def _dated_daily_returns(series) -> dict:
         metrics=_compact_daily_returns(valid.tolist())
         if metrics:
             metrics["market_return_asof_date"] = str(valid.index[-1])[:10]
+            metrics["market_daily_close"] = float(valid.iloc[-1])
             if "market_return_20d_pct" in metrics and len(valid) >= 21:
                 metrics["market_return_20d_dates"] = [str(d)[:10] for d in valid.index[-21:]]
         return metrics
@@ -308,6 +309,7 @@ def _download_direct_daily_returns(ticker: str) -> dict:
                 out["market_return_20d_dates"] = [d.isoformat() for d in days]
         if out:
             out["market_return_asof_date"] = dates[-1].isoformat()
+            out["market_daily_close"] = float(closes[-1])
         return out
     except Exception as exc:
         log.debug("direct daily return fallback failed for %s: %s", ticker, exc)
