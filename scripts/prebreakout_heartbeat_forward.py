@@ -66,9 +66,28 @@ def evaluate(case,bars,benchmark=None):
             out["anchor_status"]="missing_frozen_base_history"
             return out
         base=bars[i+1-span-20:i+1-20]
-        if (abs(float(bars[i]["close"])-row["close"])>0.00002
-            or abs(max(float(b["high"]) for b in base)-row["resistance"])>0.00002
-            or any(float(b["high"])>=row["resistance"] for b in bars[i+1-20:i+1])):
+        observed_close=float(bars[i]["close"])
+        observed_resistance=max(float(b["high"]) for b in base)
+        recent_high=max(float(b["high"]) for b in bars[i+1-20:i+1])
+        close_delta=observed_close-row["close"]
+        resistance_delta=observed_resistance-row["resistance"]
+        failures=[]
+        if abs(close_delta)>0.00002:
+            failures.append("close_mismatch")
+        if abs(resistance_delta)>0.00002:
+            failures.append("resistance_mismatch")
+        if recent_high>=row["resistance"]:
+            failures.append("prior_resistance_touch")
+        out["anchor_evidence"]={
+            "observed_close":observed_close,
+            "observed_resistance":observed_resistance,
+            "recent_high":recent_high,
+            "close_delta":close_delta,
+            "resistance_delta":resistance_delta,
+            "failure_reasons":failures,
+            "adjustment_factor_inferred":False,
+        }
+        if failures:
             out["anchor_status"]="price_basis_or_resistance_conflict"
             return out
         out["anchor_status"]="reconciled"
