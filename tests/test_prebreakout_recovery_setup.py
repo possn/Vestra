@@ -45,6 +45,13 @@ class RecoveryTests(unittest.TestCase):
                    "chaikin_money_flow20":.15}
         self.assertIsNone(module.recovery_setup(bars,technical,{},small=False))
 
+    def test_heartbeat_turns_requires_alternating_excursions(self):
+        def rows(values):
+            return [{"close": x} for x in values]
+        self.assertEqual(module.heartbeat_turns(rows([100, 91, 100, 91, 100]), .07), 4)
+        self.assertEqual(module.heartbeat_turns(rows([100, 101, 102, 103]), .07), 0)
+        self.assertEqual(module.heartbeat_turns(rows([100, 95, 100, 95, 100]), .07), 0)
+
     def test_missing_evidence_not_neutral(self):
         self.assertIsNone(module.recovery_setup(self.bars(),{},{}))
 
