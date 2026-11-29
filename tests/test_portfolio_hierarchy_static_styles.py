@@ -16,7 +16,13 @@ class PortfolioHierarchyStaticStyleTests(unittest.TestCase):
 
         for group in ("id:'decide'", "id:'optimize'", "id:'monitor'"):
             self.assertIn(group, js)
-        self.assertIn('MELHOR MELHORIA DETETADA', js)
+        # Preserve the simulation panel, but prohibit unsupported DOM-derived recommendations.
+        self.assertIn('AVALIAÇÃO DA TROCA', js)
+        self.assertIn('Simular antes de decidir', js)
+        self.assertIn('data-ux455-simulate', js)
+        self.assertNotIn('MELHOR MELHORIA DETETADA', js)
+        self.assertNotIn('function parseAlternative', js)
+        self.assertNotIn('b.delta??', js)
         self.assertIn('openScenario()', js)
         self.assertIn('vestra-portfolio-hierarchy.css?v=1.1', js)
         self.assertIn("link.rel='stylesheet'", js)
