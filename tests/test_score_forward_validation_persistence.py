@@ -208,6 +208,8 @@ class ScoreForwardValidationPersistenceTests(unittest.TestCase):
         row = {"ticker": "LIVE", "quote_type": "EQUITY", "current_price": 100,
                "score": 75, "currency": "USD",
                "price_history_1y": [{"date": "2026-11-27", "close": 100}]}
+        self.assertIsNone(MOD.dated_close(row, today))
+        row.update(market_return_asof_date="2026-11-27", market_daily_close=100)
         payload = {"stocks": [row, {**row, "ticker": "CARRIED",
                    "pipeline_status": "equity_carried_forward"},
                    {**row, "ticker": "CATALOG", "pipeline_status": "equity_catalog_only"}]}
