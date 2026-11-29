@@ -143,7 +143,7 @@ def _near_low_candidates() -> dict[str, dict]:
         hist = r.get("price_history_1y")
         if not isinstance(hist, list) or len(hist) < 200:
             continue
-        assessment = assess_low52(r)
+        assessment = assess_low52(r, evaluate_outside_zone=True)
         status = assessment.get("low52_status")
         if status in (None, "insufficient", "structural_risk",
                       "value_trap_risk", "uncertain"):
