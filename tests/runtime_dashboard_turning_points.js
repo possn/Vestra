@@ -92,3 +92,24 @@ details.SPY.price_history_1y.push({date:'2026-11-20',close:900});
 const before=JSON.stringify(inputs);
 assert.equal(JSON.stringify(api.turningPointInputs(details,asOf)),before);
 console.log('Market turning-point observational invariants passed');
+
+ // Phase classifier: context is not a sixth vote, nor proof of a final bottom.
+const phase=api.turningPhase;
+const neutral={bottom:false,top:false},bull={bottom:true,top:false},bear={bottom:false,top:true};
+const structure={state:'technical_recovery'};
+const calm={available:true,level:'not_detected',exhaustion:{available:true,recentStress:false}};
+const stress={available:true,level:'elevated',exhaustion:{available:true,recentStress:true,cooling:false,stabilizing:false}};
+const relief={...stress,level:'not_detected',exhaustion:{available:true,recentStress:true,cooling:true,stabilizing:true}};
+assert.equal(phase(calm,structure,[bull,bull,bull,bull,neutral]).state,'NORMAL');
+assert.equal(phase(stress,structure,[bull,bull,bull,bull,neutral]).state,'STRESS');
+assert.equal(phase({...relief,level:'extreme'},structure,[bull,bull,bull,bull,neutral]).state,'CAPITULATION');
+assert.equal(phase(relief,structure,[bull,neutral,neutral,neutral,neutral]).state,'BOTTOM_WATCH');
+assert.equal(phase(relief,{state:'early_recovery'},[bull,neutral,bull,bull,neutral]).state,'RECOVERY');
+assert.equal(phase(relief,structure,[bull,neutral,bull,bull,neutral]).state,'CONFIRMATION');
+assert.equal(phase(relief,structure,[neutral,neutral,bull,bull,neutral]).state,'STRESS');
+assert.equal(phase(calm,structure,[neutral,neutral,neutral,neutral,bear]).state,'COMPLACENCY_WATCH');
+assert.equal(phase(calm,structure,[neutral,neutral,bear,bear,neutral]).state,'TOP_WATCH');
+assert.equal(phase(calm,structure,[bear,neutral,bear,bear,neutral]).state,'TOP_FRAGILITY');
+assert.equal(phase(calm,structure,[bull]).state,'UNKNOWN');
+assert.equal(phase(null,structure,[bull,bull,bull,bull,bull]).state,'UNKNOWN');
+assert.equal(phase(calm,{state:'unavailable'},[bull,bull,bull,bull,bull]).state,'UNKNOWN');
