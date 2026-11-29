@@ -142,7 +142,8 @@ jobs:
           set -euo pipefail
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add data/breakout-lab-smallcap-ohlcv-research.json
+          python scripts/summarize_smallcap_research.py data/breakout-lab-smallcap-ohlcv-research.json data/smallcap-research-summary.json
+          git add data/breakout-lab-smallcap-ohlcv-research.json data/smallcap-research-summary.json
           if ! git diff --cached --quiet; then
             git commit -m 'data: refresh independent small-cap pre-breakout observations'
             bash scripts/publish_with_retry.sh origin main
