@@ -31,3 +31,28 @@ def test_default_uses_slots_without_daily_duplicates(tmp_path, monkeypatch):
     out = m.build()
     assert out["slots"] == 2 and out["attempted_total"] == 30
     assert out["first_rejection_totals"] == {"base_width": 10, "moving_average_structure": 20}
+
+
+def test_recovery_segment_denominators_and_missing_capture(tmp_path):
+    def bucket(observed, accepted, reasons):
+        return {"observed": observed, "accepted": accepted, "first_rejection_counts": reasons}
+    def write(name, groups=None):
+        d = {"attempted": 10, "gate_funnel": {"first_rejection_counts": {"ma": 10}}}
+        if groups is not None:
+            d["recovery_gate_funnel"] = {"by_cap_group": groups}
+        (tmp_path / name).write_text(json.dumps(d))
+    write("valid.json", {"small_caps": bucket(4, 1, {"base": 3}),
+                         "mid_large_caps": bucket(6, 0, {"liquidity": 6}),
+                         "unknown_cap": bucket(0, 0, {})})
+    write("missing.json")
+    write("inconsistent.json", {"small_caps": bucket(4, 1, {"base": 2}),
+                                "mid_large_caps": bucket(6, 0, {"liquidity": 6}),
+                                "unknown_cap": bucket(0, 0, {})})
+    result = m.build(str(tmp_path / "*.json"))
+    audit = result["heartbeat_recovery"]
+    assert result["attempted_total"] == 30
+    assert audit["slots_with_valid_capture"] == 1
+    assert audit["slots_missing_or_inconsistent_capture"] == 2
+    assert audit["by_cap_group"]["small_caps"]["acceptance_share"] == .25
+    assert audit["by_cap_group"]["mid_large_caps"]["first_rejection_share"] == {"liquidity": 1.0}
+    assert audit["by_cap_group"]["unknown_cap"]["acceptance_share"] is None
