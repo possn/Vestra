@@ -11,6 +11,19 @@ import build_market_shards as shards
 
 
 class MarketIndexPayloadTests(unittest.TestCase):
+    def test_sparse_legacy_index_preserves_all_non_null_values_and_source(self):
+        import json
+        row = {"ticker": "TEST", "score": None, "risk_gate": "unknown",
+               "market_cap": 123456789012345, "opportunity_eligible": False,
+               "insider_buy_count_30d": 0, "evidence": {"missing": None}}
+        payload = {"stocks": [row], "generated_at": "2026-11-29"}
+        before = json.dumps(payload)
+        sparse = shards.sparse_legacy_index(payload)
+        self.assertNotIn("score", sparse["stocks"][0])
+        self.assertEqual(sparse["stocks"][0], {k:v for k,v in row.items() if v is not None})
+        self.assertEqual(json.dumps(payload), before)
+        self.assertEqual(sparse["generated_at"], payload["generated_at"])
+
     def test_daily_return_lineage_survives_startup_projection(self):
         source = {"ticker": "EARLY", "quote_type": "EQUITY",
                   "market_return_asof_date": "2026-11-26",
