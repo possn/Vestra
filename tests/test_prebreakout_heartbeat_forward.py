@@ -31,6 +31,21 @@ class HeartbeatForwardTests(unittest.TestCase):
         r=evaluate(c,b)
         self.assertEqual(r["anchor_status"],"price_basis_or_resistance_conflict")
         self.assertEqual(r["outcomes"]["5"]["status"],"unknown")
+    def test_anchor_diagnostics_distinguish_conflicts_without_admitting_them(self):
+        for index, field, value, expected in (
+            (99, "close", 8.8, "close_mismatch"),
+            (0, "high", 10.1, "resistance_mismatch"),
+            (99, "high", 10., "prior_resistance_touch"),
+        ):
+            with self.subTest(expected=expected):
+                case,bars=self.fixture()
+                bars[index][field]=value
+                result=evaluate(case,bars)
+                self.assertEqual(result["anchor_status"],"price_basis_or_resistance_conflict")
+                self.assertEqual(result["anchor_evidence"]["failure_reasons"],[expected])
+                self.assertFalse(result["anchor_evidence"]["adjustment_factor_inferred"])
+                self.assertTrue(all(result["outcomes"][str(h)]["status"]=="unknown" for h in HORIZONS))
+
     def test_immature_is_not_negative(self):
         c,b=self.fixture()
         r=evaluate(c,b[:104])
