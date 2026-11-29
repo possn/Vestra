@@ -61,6 +61,21 @@ class FundamentalsRotationTests(unittest.TestCase):
         self.assertEqual(len(set(chosen)), 6)
         self.assertEqual(previous["A"], before)
 
+    def test_full_low52_zone_gets_bounded_refresh(self):
+        select = load_selector()
+        today = datetime.date(2026, 11, 29)
+        tickers = list("ABCDEFGHI")
+        previous = {t: {"pipeline_status": "ok"} for t in tickers}
+        base = {"quote_type": "EQUITY", "pipeline_status": "ok",
+                "low52_observed_last_session": "2026-11-27",
+                "capital_structure_risk": "unknown"}
+        previous.update(A=dict(base, low52_above_low_pct=9.9),
+                        B=dict(base, low52_above_low_pct=10.1),
+                        C=dict(base, low52_above_low_pct=8,
+                               low52_observed_last_session="2026-10-01"))
+        self.assertEqual(select(tickers, previous, 6, today=today,
+                                shadow_priority_slots=1)[0], "A")
+
     def test_missing_snapshots_are_refreshed_before_cached_rotation(self):
         select = load_selector()
         tickers = ["A", "B", "C", "D", "E"]
