@@ -16,7 +16,7 @@ from market_turning_conditional_ablations import conditional_evaluate
 from market_turning_protocol_targets import evaluate_protocol
 
 ROOT = Path(__file__).resolve().parents[1]
-SYMBOLS = ("SPY", "^VIX", "^VVIX", "^COR1M", "^VIX3M", "HYG", "LQD")
+SYMBOLS = ("SPY", "^VIX", "^VVIX", "^COR1M", "^VIX3M", "HYG", "LQD", "RSP", "IWM")
 
 
 def normalize_yahoo(frame, before):
@@ -84,6 +84,7 @@ def collect(downloader, now=None, start="2004-01-01"):
     result["generated_at"] = now.isoformat()
     result["source_provenance"] = {
         "provider": "yahoo_finance",
+        "participation_proxies_not_nyse_advance_decline": ["RSP/SPY", "IWM/SPY"],
         "adjusted_historical_ohlcv_retrieved_now": True,
         "point_in_time_original_vintage_verified": False,
         "completed_before_utc_date": before.isoformat(),

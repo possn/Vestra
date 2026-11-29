@@ -13,7 +13,10 @@ import math
 from datetime import date, timedelta
 from pathlib import Path
 
+from market_turning_breadth import relative_performance
+
 FEATURES = (
+    "rsp_spy_relative_20_pct", "iwm_spy_relative_20_pct",
     "rsi_daily_5", "rsi_daily_14", "rsi_weekly_14",
     "mfi_daily_14", "drawdown_126_pct", "ma50_gap_pct",
     "vix_percentile_126", "vvix_percentile_126",
@@ -163,6 +166,8 @@ def feature_row(histories, asof):
                   for x in hyg if x["date"] in lqd_by_day]
         if len(paired) >= 6 and paired[-1][0] == asof:
             result["hyg_lqd_change_5_pct"] = 100 * (paired[-1][1] / paired[-6][1] - 1)
+    for ticker, key in (("RSP","rsp_spy_relative_20_pct"),("IWM","iwm_spy_relative_20_pct")):
+        result[key] = relative_performance(histories.get(ticker, []), spy, asof, 20)
     return result
 
 
@@ -210,7 +215,7 @@ def pearson(x, y):
 
 def lab_report(raw, max_rows=None):
     histories = {k: series(raw, k) for k in ("SPY", "^VIX", "^VVIX",
-                  "^COR1M", "^VIX3M", "HYG", "LQD")}
+                  "^COR1M", "^VIX3M", "HYG", "LQD", "RSP", "IWM")}
     spy = histories["SPY"]
     if len(spy) < 150:
         raise ValueError("require at least 150 completed daily SPY rows")
