@@ -1,550 +1,441 @@
-2026-11-29 12:57:01,499 INFO universe: US cap-band 50M–150M: provider returned 250, new unique 250, cumulative 250; discovery only
-2026-11-29 12:57:01,872 INFO universe: US cap-band 150M–400M: provider returned 371, new unique 371, cumulative 621; discovery only
-2026-11-29 12:57:02,384 INFO universe: US cap-band 400M–900M: provider returned 436, new unique 436, cumulative 1057; discovery only
-2026-11-29 12:57:02,817 INFO universe: US cap-band 900M–2000M: provider returned 485, new unique 485, cumulative 1542; discovery only
-2026-11-29 12:57:02,818 INFO universe: US small/micro-cap candidate symbols: 1542 (unverified; 4 cap bands)
-2026-11-29 12:57:02,961 INFO universe: Wikipedia GET https://en.wikipedia.org/wiki/List_of_S%26P_500_companies -> HTTP 200, 572753 bytes
-2026-11-29 12:57:03,008 INFO universe: https://en.wikipedia.org/wiki/List_of_S%26P_500_companies: pd.read_html found 2 table(s) total (hint pattern was 'Symbol')
-2026-11-29 12:57:03,009 INFO universe: https://en.wikipedia.org/wiki/List_of_S%26P_500_companies: table[0] columns=['Symbol', 'Security', 'GICS Sector', 'GICS Sub-Industry', 'Headquarters Location', 'Date added', 'CIK', 'Founded'] -> matched column 'Symbol', 503 symbols, e.g. ['MMM', 'AOS', 'ABT', 'ABBV', 'ACN']
-2026-11-29 12:57:03,467 INFO universe: US mid/large-cap screener returned 500 tickers
-2026-11-29 12:57:04,584 INFO universe: Wikipedia GET https://en.wikipedia.org/wiki/FTSE_100_Index -> HTTP 200, 947570 bytes
-2026-11-29 12:57:04,634 INFO universe: https://en.wikipedia.org/wiki/FTSE_100_Index: pd.read_html found 24 table(s) total (hint pattern was 'Ticker')
-2026-11-29 12:57:04,634 INFO universe: https://en.wikipedia.org/wiki/FTSE_100_Index: table[0] columns=['0', '1'] -> no match
-2026-11-29 12:57:04,634 INFO universe: https://en.wikipedia.org/wiki/FTSE_100_Index: table[1] columns=['ICB Supersector', 'Marketcap (£ billion)[28]'] -> no match
-2026-11-29 12:57:04,634 INFO universe: https://en.wikipedia.org/wiki/FTSE_100_Index: table[2] columns=['0', '1'] -> no match
-2026-11-29 12:57:04,634 INFO universe: https://en.wikipedia.org/wiki/FTSE_100_Index: table[3] columns=['0', '1'] -> no match
-2026-11-29 12:57:04,634 INFO universe: https://en.wikipedia.org/wiki/FTSE_100_Index: table[4] columns=['0', '1', '2'] -> no match
-2026-11-29 12:57:04,635 INFO universe: https://en.wikipedia.org/wiki/FTSE_100_Index: table[5] columns=["('Year', 'Year')", "('Closing level', 'Closing level')", "('Change in index', '(points)')", "('Change in index', '(%)')"] -> no match
-2026-11-29 12:57:04,635 INFO universe: https://en.wikipedia.org/wiki/FTSE_100_Index: table[6] columns=['Company', 'Ticker', 'ISIN[34]', 'FTSE industry classification benchmark sector[35]'] -> matched column 'Ticker', 100 symbols, e.g. ['III', 'ABDN', 'ADM', 'AAF', 'ALW']
-2026-11-29 12:57:05,732 INFO universe: Wikipedia GET https://en.wikipedia.org/wiki/DAX -> HTTP 200, 326292 bytes
-2026-11-29 12:57:05,759 INFO universe: https://en.wikipedia.org/wiki/DAX: pd.read_html found 19 table(s) total (hint pattern was 'Ticker')
-2026-11-29 12:57:05,759 INFO universe: https://en.wikipedia.org/wiki/DAX: table[0] columns=['0', '1'] -> no match
-2026-11-29 12:57:05,759 INFO universe: https://en.wikipedia.org/wiki/DAX: table[1] columns=['DAX Combined Index (DAXA)', 'Unnamed: 1'] -> no match
-2026-11-29 12:57:05,759 INFO universe: https://en.wikipedia.org/wiki/DAX: table[2] columns=['Category', 'All-time highs[9][10]', 'All-time highs[9][10].1'] -> no match
-2026-11-29 12:57:05,759 INFO universe: https://en.wikipedia.org/wiki/DAX: table[3] columns=['Year', 'Closing level', 'Change in Index in Points', 'Change in Index in\xa0%'] -> no match
-2026-11-29 12:57:05,760 INFO universe: https://en.wikipedia.org/wiki/DAX: table[4] columns=['Ticker', 'Logo', 'Company', 'Prime Standard Sector', 'Index weighting (%)1', 'Employees', 'Founded'] -> matched column 'Ticker', 40 symbols, e.g. ['ADS.DE', 'AIR.PA', 'ALV.DE', 'BAS.DE', 'BAYN.DE']
-2026-11-29 12:57:06,250 INFO universe: Wikipedia GET https://en.wikipedia.org/wiki/CAC_40 -> HTTP 200, 238136 bytes
-2026-11-29 12:57:06,275 INFO universe: https://en.wikipedia.org/wiki/CAC_40: pd.read_html found 20 table(s) total (hint pattern was 'Ticker')
-2026-11-29 12:57:06,275 INFO universe: https://en.wikipedia.org/wiki/CAC_40: table[0] columns=['0', '1'] -> no match
-2026-11-29 12:57:06,275 INFO universe: https://en.wikipedia.org/wiki/CAC_40: table[1] columns=['CAC 40 (PIL)', 'Unnamed: 1'] -> no match
-2026-11-29 12:57:06,275 INFO universe: https://en.wikipedia.org/wiki/CAC_40: table[2] columns=['Type', 'Date', 'Value'] -> no match
-2026-11-29 12:57:06,275 INFO universe: https://en.wikipedia.org/wiki/CAC_40: table[3] columns=['Year', 'Closing level', 'Change in Index in Points', 'Change in Index in\xa0%'] -> no match
-2026-11-29 12:57:06,275 INFO universe: https://en.wikipedia.org/wiki/CAC_40: table[4] columns=['Company', 'Sector', 'GICS Sub-Industry', 'Ticker'] -> matched column 'Ticker', 40 symbols, e.g. ['AC.PA', 'AI.PA', 'AIR.PA', 'MT.AS', 'CS.PA']
-2026-11-29 12:57:06,934 INFO universe: Wikipedia GET https://en.wikipedia.org/wiki/AEX_index -> HTTP 200, 232765 bytes
-2026-11-29 12:57:06,958 INFO universe: https://en.wikipedia.org/wiki/AEX_index: pd.read_html found 22 table(s) total (hint pattern was 'Ticker')
-2026-11-29 12:57:06,958 INFO universe: https://en.wikipedia.org/wiki/AEX_index: table[0] columns=['0', '1'] -> no match
-2026-11-29 12:57:06,958 INFO universe: https://en.wikipedia.org/wiki/AEX_index: table[1] columns=['Year', 'Closing level', 'Change in index in points', 'Change in index in\xa0%'] -> no match
-2026-11-29 12:57:06,959 INFO universe: https://en.wikipedia.org/wiki/AEX_index: table[2] columns=['AEX Index (FTI)', 'Unnamed: 1'] -> no match
-2026-11-29 12:57:06,959 INFO universe: https://en.wikipedia.org/wiki/AEX_index: table[3] columns=['Ticker', 'Company', 'ICB Sector', 'Index weighting (%)'] -> matched column 'Ticker', 25 symbols, e.g. ['ABN.AS', 'ADYEN.AS', 'AGN.AS', 'AD.AS', 'AKZA.AS']
-2026-11-29 12:57:07,450 INFO universe: Wikipedia GET https://en.wikipedia.org/wiki/IBEX_35 -> HTTP 200, 250946 bytes
-2026-11-29 12:57:07,471 INFO universe: https://en.wikipedia.org/wiki/IBEX_35: pd.read_html found 17 table(s) total (hint pattern was 'Ticker')
-2026-11-29 12:57:07,471 INFO universe: https://en.wikipedia.org/wiki/IBEX_35: table[0] columns=['0', '1'] -> no match
-2026-11-29 12:57:07,471 INFO universe: https://en.wikipedia.org/wiki/IBEX_35: table[1] columns=['IBEX Mini (BIBX)', 'Unnamed: 1'] -> no match
-2026-11-29 12:57:07,471 INFO universe: https://en.wikipedia.org/wiki/IBEX_35: table[2] columns=['Ticker', 'Company', 'Sector'] -> matched column 'Ticker', 35 symbols, e.g. ['ACS.MC', 'ACX.MC', 'AMS.MC', 'ANA.MC', 'ANE.MC']
-2026-11-29 12:57:07,962 INFO universe: Wikipedia GET https://en.wikipedia.org/wiki/FTSE_MIB -> HTTP 200, 251443 bytes
-2026-11-29 12:57:07,982 INFO universe: https://en.wikipedia.org/wiki/FTSE_MIB: pd.read_html found 15 table(s) total (hint pattern was 'Ticker')
-2026-11-29 12:57:07,982 INFO universe: https://en.wikipedia.org/wiki/FTSE_MIB: table[0] columns=['0', '1'] -> no match
-2026-11-29 12:57:07,982 INFO universe: https://en.wikipedia.org/wiki/FTSE_MIB: table[1] columns=['Year', 'Closing level', 'Change in index in points', 'Change in index in\xa0%'] -> no match
-2026-11-29 12:57:07,983 INFO universe: https://en.wikipedia.org/wiki/FTSE_MIB: table[2] columns=['Ticker', 'Company', 'ISIN', 'ICB Sector'] -> matched column 'Ticker', 40 symbols, e.g. ['A2A.MI', 'AMP.MI', 'AVIO.MI', 'AZM.MI', 'BGN.MI']
-2026-11-29 12:57:08,475 INFO universe: Wikipedia GET https://en.wikipedia.org/wiki/Swiss_Market_Index -> HTTP 200, 269598 bytes
-2026-11-29 12:57:08,499 INFO universe: https://en.wikipedia.org/wiki/Swiss_Market_Index: pd.read_html found 17 table(s) total (hint pattern was 'Ticker')
-2026-11-29 12:57:08,499 INFO universe: https://en.wikipedia.org/wiki/Swiss_Market_Index: table[0] columns=['0', '1'] -> no match
-2026-11-29 12:57:08,499 INFO universe: https://en.wikipedia.org/wiki/Swiss_Market_Index: table[1] columns=['0', '1'] -> no match
-2026-11-29 12:57:08,499 INFO universe: https://en.wikipedia.org/wiki/Swiss_Market_Index: table[2] columns=['Rank', 'Name', 'Sector', 'Ticker', 'Canton', 'Weighting in\xa0%'] -> matched column 'Ticker', 20 symbols, e.g. ['NOVN', 'ROP', 'NESN', 'ABBN', 'UBSG']
-2026-11-29 12:57:08,901 INFO universe: Extra portfolio coverage: 583 ticker(s) loaded
-2026-11-29 12:57:08,901 INFO universe: US: 2211 tickers
-2026-11-29 12:57:08,901 INFO universe: UK: 100 tickers
-2026-11-29 12:57:08,901 INFO universe: EU: 198 tickers
-2026-11-29 12:57:08,901 INFO universe: ETF: 257 tickers
-2026-11-29 12:57:08,901 INFO universe: DISCOVERY: 61 tickers
-2026-11-29 12:57:08,901 INFO universe: EXTRA: 583 tickers
-2026-11-29 12:57:08,909 INFO run: Total universe: 3064 tickers (125 learned always-refresh, portfolio fundamentals 140/458, non-priority fundamentals 180/2481)
-2026-11-29 12:57:08,909 INFO run: PIPELINE_STAGE start fundamentals
-2026-11-29 12:57:08,910 INFO fundamentals: Fetching 125 tickers with 1 workers
-2026-11-29 12:58:15,268 INFO fundamentals: fetched 50/125
-2026-11-29 12:59:24,238 INFO fundamentals: fetched 100/125
-2026-11-29 12:59:58,085 INFO fundamentals: fetched 125/125
-2026-11-29 12:59:58,086 INFO fundamentals: Fetching 140 tickers with 2 workers
-2026-11-29 13:00:10,722 INFO fundamentals: IINN: current retrieval via official successor QTEX
-2026-11-29 13:00:24,488 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"Quote not found for symbol: KOM1.DE"}}}
-2026-11-29 13:00:25,079 ERROR yfinance: $KOM1.DE: No data found, symbol may be delisted
-2026-11-29 13:00:25,301 ERROR yfinance: $KOM1.DE: No data found, symbol may be delisted
-2026-11-29 13:00:25,960 ERROR yfinance: $KOM1.DE: possibly delisted; no timezone found
-2026-11-29 13:00:27,302 INFO fundamentals: fetched 50/140
-2026-11-29 13:00:28,328 ERROR yfinance: $LA: possibly delisted; no price data found  (period=5d)
-2026-11-29 13:00:28,427 ERROR yfinance: $LA: possibly delisted; no price data found  (period=5d)
-2026-11-29 13:00:29,251 ERROR yfinance: $LA: possibly delisted; no price data found  (1d 1927-12-24 -> 2026-11-29)
-2026-11-29 13:01:03,562 INFO fundamentals: fetched 100/140
-2026-11-29 13:01:08,627 ERROR yfinance: $OD7F.DE: No data found, symbol may be delisted
-2026-11-29 13:01:09,003 ERROR yfinance: $OD7F.DE: No data found, symbol may be delisted
-2026-11-29 13:01:09,822 ERROR yfinance: $OD7F.DE: possibly delisted; no timezone found
-2026-11-29 13:01:24,807 ERROR yfinance: $POL-USD: No data found, symbol may be delisted
-2026-11-29 13:01:25,022 ERROR yfinance: $POL-USD: No data found, symbol may be delisted
-2026-11-29 13:01:25,808 ERROR yfinance: $POL-USD: possibly delisted; no timezone found
-2026-11-29 13:01:31,594 INFO fundamentals: fetched 140/140
-2026-11-29 13:01:31,595 INFO fundamentals: Fetching 180 tickers with 2 workers
-2026-11-29 13:02:06,999 INFO fundamentals: fetched 50/180
-2026-11-29 13:02:42,193 INFO fundamentals: fetched 100/180
-2026-11-29 13:03:16,414 INFO fundamentals: fetched 150/180
-2026-11-29 13:03:33,945 WARNING fundamentals: Yahoo rate-limit detected — pausing fetch workers for 10s (strike 1)
-2026-11-29 13:03:33,945 WARNING fundamentals: FRA: fetch failed (Too Many Requests. Rate limited. Try after a while.)
-2026-11-29 13:03:44,119 WARNING fundamentals: Yahoo rate-limit detected — pausing fetch workers for 20s (strike 2)
-2026-11-29 13:03:44,119 WARNING fundamentals: FSSL: fetch failed (Too Many Requests. Rate limited. Try after a while.)
-2026-11-29 13:03:44,119 WARNING fundamentals: FTH: fetch failed (Too Many Requests. Rate limited. Try after a while.)
-2026-11-29 13:03:44,119 INFO fundamentals: fetched 180/180
-2026-11-29 13:03:44,120 WARNING fundamentals: 3/180 tickers still failed after all retries — likely a sustained Yahoo rate-limit or genuinely delisted/invalid tickers
-2026-11-29 13:03:44,121 WARNING fundamentals: 3/180 tickers still failed (0 hard identity, 3 transient)
-2026-11-29 13:03:44,122 INFO run: PIPELINE_STAGE done fundamentals elapsed=395.2s
-2026-11-29 13:03:44,122 INFO run: PIPELINE_STAGE start pre_score_enrichment
-2026-11-29 13:03:44,122 INFO sec_enrich: SEC enrichment disabled: set SEC_USER_AGENT to enable official EDGAR fallback
-2026-11-29 13:03:44,122 INFO sec_enrich: SEC enrichment runtime diagnostics {"input_rows":445,"newly_enriched_rows":0,"probe_blocked":true,"total_enriched_rows":0,"transport":{}}
-2026-11-29 13:03:44,124 INFO sec_archives_enrich: SEC Archives candidate selector: eligible=138 selected=138 priority=53 scanner=85 budget=500
-2026-11-29 13:03:47,223 INFO sec_archives_enrich: SEC Archives filing-backed budget: requested=85 raw_cap=80
-2026-11-29 13:03:52,670 INFO sec_archives_enrich: SEC Archives XBRL enriched 85 rows (attempted=85 cache=76 network=9 filing_missing=17 parse_failed=0 requests=22)
-2026-11-29 13:03:53,439 INFO esef_enrich: Prior verified ESEF identity cache: 4 exact ticker hit(s)
-2026-11-29 13:04:05,113 INFO esef_enrich: ESEF v4.20 enriched 3 rows (0 via LSE identity fallback)
-2026-11-29 13:04:05,113 INFO esef_enrich: ESEF funnel {"attempted":30,"eligible":35,"enriched":3,"filing_found":3,"filing_missing":0,"isin_missing":27,"isin_resolved":3,"lei_missing":0,"lei_resolved":3,"prior_isin_reused":3,"prior_lei_reused":3,"report_failed":0,"report_parsed":3,"same_period_observations":3}
-2026-11-29 13:04:05,113 INFO esef_enrich: LSE identity diagnostics: {'direct_requests': 7, 'direct_failures': 7, 'pages_ok': 5, 'workbooks_discovered': 0, 'workbooks_parsed': 0, 'pairs_seen': 0, 'exact_mappings': 0, 'ambiguous_tidms': 0}
-2026-11-29 13:04:22,499 INFO gap_retrieval: Targeted gap retrieval: selected priority=30 scanner=20, attempted 50, enriched 0
-2026-11-29 13:04:50,363 INFO quarterly_gap: Quarterly gap retrieval: attempted 80, enriched 0
-2026-11-29 13:04:50,370 INFO derived_fundamentals: Derived fundamentals: 7 values across 7 rows
-2026-11-29 13:04:50,400 INFO capital_risk: Capital-risk incremental refresh: selected=110/286 (priority budget=80, nonpriority budget=30); carried=175
-2026-11-29 13:04:58,459 INFO capital_risk: Capital-risk Archives discovery loaded 9/9 quarterly indexes; 13215 CIKs with relevant filings
-2026-11-29 13:08:38,348 INFO capital_risk: Capital-structure risk refreshed 110 issuers; 21 flagged; 12 unchanged reused; 98 rescanned; 175 carried without discovery; discovery api=0 archives=110 missing=0
-2026-11-29 13:08:38,418 INFO run: Capital-risk targeted near-low gap priority: 0
-2026-11-29 13:08:38,418 INFO run: PIPELINE_STAGE done pre_score_enrichment elapsed=294.3s
-2026-11-29 13:08:38,418 INFO run: PIPELINE_STAGE start score
-2026-11-29 13:08:40,266 INFO run: PIPELINE_STAGE done score elapsed=1.8s
-2026-11-29 13:08:40,266 INFO run: Learned ticker promotion complete: 2B76.DE, A, AA, AAF.L, AAP, AAPL, AB, AD, AEHR, AG, AGNC, AMZN, AS, B, BA, BAB, BANC, BH, BHE, BL, BORR, BW, C, CAR, CARR, CG, CGNX, COHU, COR, COST, CR, CRDO, CRE, CRED, CRM, D, DG, E, EC, ECVT, EIG, EO, EOG, EZJ, EZJ.L, F, FC, FCX, FOX, FPS, G, GF, GFS, GL, GLW, GO, GOOG, GRAB, H, HE, HEI, HHPD.IL, HON, HP, IBM, IDT, IDTL.L, INFY, INV, INVZ, IT, KO, KOS, L, LAES, LAR, M, MC, MCD, META, MO, MOS, MSFT, MWA, NI, NVD, NVDA, ORAC, P, PFI, PN, PNR, POET, R, REG, RM, RMBS, RR, RRX, RS, RSG, S, SA, SN, SNA, SNAP, SPIE.PA, SR, SU, T, TE, TY, TYL, U, UN, UNH, V, VIS, VIST, VS, VST, WMS, XOM, Z, ZBRA
-2026-11-29 13:08:40,286 INFO run: INSIDER_REFRESH_SCOPE observed_requested=120 universe=371 not_requested=251 rotation=day_ordinal_budget_stride_unknown_not_zero
-2026-11-29 13:08:40,286 INFO run: PIPELINE_STAGE start post_score_intelligence
-2026-11-29 13:08:40,287 INFO run: PIPELINE_TASK start analyst
-2026-11-29 13:08:40,287 INFO run: PIPELINE_TASK start insiders
-2026-11-29 13:08:40,287 INFO run: PIPELINE_TASK start congress
-2026-11-29 13:08:40,308 INFO congress: congress: mapped 471 canonical disclosures from U.S. House Clerk + Senate eFD onto 50 Vestra tickers
-2026-11-29 13:08:40,308 INFO run: PIPELINE_TASK done congress elapsed=0.0s
-2026-11-29 13:08:41,176 INFO analyst: Analyst intelligence: refreshing 180/408 equities (10 priority due, 90 priority rotation, 80 nonpriority rotation), workers=8; previous usable snapshots=882
-2026-11-29 13:08:41,745 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: HHPD.IL"}}}
-2026-11-29 13:08:41,751 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: IB1T.DE"}}}
-2026-11-29 13:08:42,117 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: IB1T.DE"}}}
-2026-11-29 13:08:42,159 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: HHPD.IL"}}}
-2026-11-29 13:08:43,177 ERROR yfinance: IB1T.DE: No earnings dates found, symbol may be delisted
-2026-11-29 13:08:43,253 ERROR yfinance: HHPD.IL: No earnings dates found, symbol may be delisted
-2026-11-29 13:08:43,705 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: IB1T.DE"}}}
-2026-11-29 13:08:43,731 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: HHPD.IL"}}}
-2026-11-29 13:08:44,300 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: IB1T.DE"}}}
-2026-11-29 13:08:44,616 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: NICK.L"}}}
-2026-11-29 13:08:44,800 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"Quote not found for symbol: OD7F.DE"}}}
-2026-11-29 13:08:45,122 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"Quote not found for symbol: OD7F.DE"}}}
-2026-11-29 13:08:45,138 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: NICK.L"}}}
-2026-11-29 13:08:46,343 ERROR yfinance: OD7F.DE: No earnings dates found, symbol may be delisted
-2026-11-29 13:08:46,573 ERROR yfinance: NICK.L: No earnings dates found, symbol may be delisted
-2026-11-29 13:08:46,934 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"Quote not found for symbol: OD7F.DE"}}}
-2026-11-29 13:08:46,944 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: NICK.L"}}}
-2026-11-29 13:08:47,421 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"Quote not found for symbol: OD7F.DE"}}}
-2026-11-29 13:08:47,445 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: NICK.L"}}}
-2026-11-29 13:08:47,664 INFO insiders: Insider Archives discovery active: 5 quarterly indexes; 58405 CIKs with recent Form 4 filings
-2026-11-29 13:08:47,833 INFO insiders: SEC ticker->CIK map loaded with 10400 entries
-2026-11-29 13:08:47,834 INFO insiders: IBM 0001804183-26-000014 detail unavailable: validated_empty_cache
-2026-11-29 13:08:47,834 INFO insiders: IBM 0001771933-26-000007 detail unavailable: validated_empty_cache
-2026-11-29 13:08:47,834 INFO insiders: IBM 0001769389-26-000005 detail unavailable: validated_empty_cache
-2026-11-29 13:08:47,834 INFO insiders: IBM 0001765271-26-000004 detail unavailable: validated_empty_cache
-2026-11-29 13:08:47,834 INFO insiders: IBM 0001738987-26-000004 detail unavailable: validated_empty_cache
-2026-11-29 13:08:47,834 INFO insiders: IBM 0001731814-26-000006 detail unavailable: validated_empty_cache
-2026-11-29 13:08:47,834 INFO insiders: IBM 0001630253-26-000005 detail unavailable: validated_empty_cache
-2026-11-29 13:08:47,834 INFO insiders: IBM 0001628797-26-000004 detail unavailable: validated_empty_cache
-2026-11-29 13:08:47,834 INFO insiders: IBM 0001453149-26-000008 detail unavailable: validated_empty_cache
-2026-11-29 13:08:47,834 INFO insiders: IBM 0001269971-26-000004 detail unavailable: validated_empty_cache
-2026-11-29 13:08:47,834 INFO insiders: IBM 0001196985-26-000004 detail unavailable: validated_empty_cache
-2026-11-29 13:08:47,834 INFO insiders: IBM 0001183474-26-000005 detail unavailable: validated_empty_cache
-2026-11-29 13:08:47,910 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: IPDM.L"}}}
-2026-11-29 13:08:48,192 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: IPDM.L"}}}
-2026-11-29 13:08:48,535 INFO insiders: IIPR 0001298786-26-000004 detail unavailable: validated_empty_cache
-2026-11-29 13:08:48,750 ERROR yfinance: IPDM.L: No earnings dates found, symbol may be delisted
-2026-11-29 13:08:48,925 INFO insiders: IIPR 0002069795-26-000002 detail unavailable: validated_empty_cache
-2026-11-29 13:08:48,925 INFO insiders: IIPR 0001689305-26-000004 detail unavailable: validated_empty_cache
-2026-11-29 13:08:48,961 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: IPDM.L"}}}
-2026-11-29 13:08:49,171 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: IPDM.L"}}}
-2026-11-29 13:08:49,864 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"Quote not found for symbol: IINN"}}}
-2026-11-29 13:08:50,079 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"Quote not found for symbol: IINN"}}}
-2026-11-29 13:08:50,425 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: NGAS.L"}}}
-2026-11-29 13:08:50,849 ERROR yfinance: IINN: No earnings dates found, symbol may be delisted
-2026-11-29 13:08:50,851 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: NGAS.L"}}}
-2026-11-29 13:08:51,065 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"Quote not found for symbol: IINN"}}}
-2026-11-29 13:08:51,332 ERROR yfinance: NGAS.L: No earnings dates found, symbol may be delisted
-2026-11-29 13:08:51,347 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"Quote not found for symbol: IINN"}}}
-2026-11-29 13:08:51,543 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: NGAS.L"}}}
-2026-11-29 13:08:51,753 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: NGAS.L"}}}
-2026-11-29 13:08:52,043 ERROR yfinance: PRYMY: No earnings dates found, symbol may be delisted
-2026-11-29 13:08:52,507 ERROR yfinance: PRZO: No earnings dates found, symbol may be delisted
-2026-11-29 13:08:53,352 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: ISLN.L"}}}
-2026-11-29 13:08:53,628 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: ISLN.L"}}}
-2026-11-29 13:08:54,268 ERROR yfinance: ISLN.L: No earnings dates found, symbol may be delisted
-2026-11-29 13:08:54,484 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: ISLN.L"}}}
-2026-11-29 13:08:54,767 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: ISLN.L"}}}
-2026-11-29 13:08:58,188 ERROR yfinance: JMGI.L: No earnings dates found, symbol may be delisted
-2026-11-29 13:09:00,529 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: IPLT.L"}}}
-2026-11-29 13:09:00,822 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: IPLT.L"}}}
-2026-11-29 13:09:01,250 ERROR yfinance: IPLT.L: No earnings dates found, symbol may be delisted
-2026-11-29 13:09:01,462 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: IPLT.L"}}}
-2026-11-29 13:09:01,963 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: IPLT.L"}}}
-2026-11-29 13:09:06,002 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: LA"}}}
-2026-11-29 13:09:06,222 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: LA"}}}
-2026-11-29 13:09:06,708 ERROR yfinance: LA: No earnings dates found, symbol may be delisted
-2026-11-29 13:09:06,997 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: LA"}}}
-2026-11-29 13:09:07,254 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: LA"}}}
-2026-11-29 13:09:09,927 ERROR yfinance: LND: No earnings dates found, symbol may be delisted
-2026-11-29 13:09:23,529 ERROR yfinance: MLGO: No earnings dates found, symbol may be delisted
-2026-11-29 13:09:25,986 ERROR yfinance: GF: No earnings dates found, symbol may be delisted
-2026-11-29 13:09:26,227 INFO insiders: insider intelligence 50/120
-2026-11-29 13:09:34,029 INFO analyst: Analyst intelligence progress: 100/180
-2026-11-29 13:09:45,624 ERROR yfinance: CII: No earnings dates found, symbol may be delisted
-2026-11-29 13:09:48,396 ERROR yfinance: AVK: No earnings dates found, symbol may be delisted
-2026-11-29 13:09:50,077 ERROR yfinance: BGY: No earnings dates found, symbol may be delisted
-2026-11-29 13:09:52,827 ERROR yfinance: ETV: No earnings dates found, symbol may be delisted
-2026-11-29 13:09:53,494 ERROR yfinance: DHF: No earnings dates found, symbol may be delisted
-2026-11-29 13:09:57,892 ERROR yfinance: BSTZ: No earnings dates found, symbol may be delisted
-2026-11-29 13:09:58,805 ERROR yfinance: AIO: No earnings dates found, symbol may be delisted
-2026-11-29 13:09:59,070 ERROR yfinance: BHK: No earnings dates found, symbol may be delisted
-2026-11-29 13:09:59,573 ERROR yfinance: EDF: No earnings dates found, symbol may be delisted
-2026-11-29 13:10:00,420 ERROR yfinance: DSM: No earnings dates found, symbol may be delisted
-2026-11-29 13:10:01,449 ERROR yfinance: EVT: No earnings dates found, symbol may be delisted
-2026-11-29 13:10:01,592 ERROR yfinance: BCX: No earnings dates found, symbol may be delisted
-2026-11-29 13:10:04,414 ERROR yfinance: ASGI: No earnings dates found, symbol may be delisted
-2026-11-29 13:10:05,093 ERROR yfinance: FAX: No earnings dates found, symbol may be delisted
-2026-11-29 13:10:06,519 INFO insiders: insider intelligence 100/120
-2026-11-29 13:10:07,195 ERROR yfinance: BOE: No earnings dates found, symbol may be delisted
-2026-11-29 13:10:07,955 ERROR yfinance: EOS: No earnings dates found, symbol may be delisted
-2026-11-29 13:10:08,882 ERROR yfinance: BST: No earnings dates found, symbol may be delisted
-2026-11-29 13:10:11,013 INFO analyst: Analyst intelligence progress: 180/180
-2026-11-29 13:10:11,015 INFO analyst: Analyst intelligence: carried 134 recent validated snapshots without Yahoo refresh
-2026-11-29 13:10:11,019 INFO run: PIPELINE_TASK done analyst elapsed=90.7s
-2026-11-29 13:10:18,146 INFO insiders: insider intelligence 120/120
-2026-11-29 13:10:18,321 INFO insiders: Insider filing cache: 5474 immutable accession(s)
-2026-11-29 13:10:18,321 INFO insiders: Insider transport summary: elapsed=90.7s submissions=0 failures=0 archives=662 failures=0 cache_hits=377 cache_misses=828 other=1 failures=0
-2026-11-29 13:10:18,359 INFO insiders: Insider validated-empty cache: 5898 immutable accession(s); hits=166 new=24
-2026-11-29 13:10:18,434 INFO run: PIPELINE_TASK done insiders elapsed=98.1s
-2026-11-29 13:10:19,159 INFO run: PIPELINE_STAGE done post_score_intelligence elapsed=98.9s
-2026-11-29 13:10:19,159 INFO run: PIPELINE_STAGE start price_history
-2026-11-29 13:10:21,198 ERROR yfinance: $APT-USD: No data found, symbol may be delisted
-2026-11-29 13:10:23,237 ERROR yfinance: 
+2026-11-29 14:36:19,481 INFO universe: US cap-band 50M–150M: provider returned 250, new unique 250, cumulative 250; discovery only
+2026-11-29 14:36:19,768 INFO universe: US cap-band 150M–400M: provider returned 371, new unique 371, cumulative 621; discovery only
+2026-11-29 14:36:20,066 INFO universe: US cap-band 400M–900M: provider returned 436, new unique 436, cumulative 1057; discovery only
+2026-11-29 14:36:20,350 INFO universe: US cap-band 900M–2000M: provider returned 485, new unique 485, cumulative 1542; discovery only
+2026-11-29 14:36:20,350 INFO universe: US small/micro-cap candidate symbols: 1542 (unverified; 4 cap bands)
+2026-11-29 14:36:20,549 INFO universe: Wikipedia GET https://en.wikipedia.org/wiki/List_of_S%26P_500_companies -> HTTP 200, 572753 bytes
+2026-11-29 14:36:20,587 INFO universe: https://en.wikipedia.org/wiki/List_of_S%26P_500_companies: pd.read_html found 2 table(s) total (hint pattern was 'Symbol')
+2026-11-29 14:36:20,587 INFO universe: https://en.wikipedia.org/wiki/List_of_S%26P_500_companies: table[0] columns=['Symbol', 'Security', 'GICS Sector', 'GICS Sub-Industry', 'Headquarters Location', 'Date added', 'CIK', 'Founded'] -> matched column 'Symbol', 503 symbols, e.g. ['MMM', 'AOS', 'ABT', 'ABBV', 'ACN']
+2026-11-29 14:36:20,872 INFO universe: US mid/large-cap screener returned 500 tickers
+2026-11-29 14:36:22,033 INFO universe: Wikipedia GET https://en.wikipedia.org/wiki/FTSE_100_Index -> HTTP 200, 947570 bytes
+2026-11-29 14:36:22,070 INFO universe: https://en.wikipedia.org/wiki/FTSE_100_Index: pd.read_html found 24 table(s) total (hint pattern was 'Ticker')
+2026-11-29 14:36:22,070 INFO universe: https://en.wikipedia.org/wiki/FTSE_100_Index: table[0] columns=['0', '1'] -> no match
+2026-11-29 14:36:22,070 INFO universe: https://en.wikipedia.org/wiki/FTSE_100_Index: table[1] columns=['ICB Supersector', 'Marketcap (£ billion)[28]'] -> no match
+2026-11-29 14:36:22,070 INFO universe: https://en.wikipedia.org/wiki/FTSE_100_Index: table[2] columns=['0', '1'] -> no match
+2026-11-29 14:36:22,070 INFO universe: https://en.wikipedia.org/wiki/FTSE_100_Index: table[3] columns=['0', '1'] -> no match
+2026-11-29 14:36:22,070 INFO universe: https://en.wikipedia.org/wiki/FTSE_100_Index: table[4] columns=['0', '1', '2'] -> no match
+2026-11-29 14:36:22,070 INFO universe: https://en.wikipedia.org/wiki/FTSE_100_Index: table[5] columns=["('Year', 'Year')", "('Closing level', 'Closing level')", "('Change in index', '(points)')", "('Change in index', '(%)')"] -> no match
+2026-11-29 14:36:22,071 INFO universe: https://en.wikipedia.org/wiki/FTSE_100_Index: table[6] columns=['Company', 'Ticker', 'ISIN[34]', 'FTSE industry classification benchmark sector[35]'] -> matched column 'Ticker', 100 symbols, e.g. ['III', 'ABDN', 'ADM', 'AAF', 'ALW']
+2026-11-29 14:36:23,202 INFO universe: Wikipedia GET https://en.wikipedia.org/wiki/DAX -> HTTP 200, 326291 bytes
+2026-11-29 14:36:23,223 INFO universe: https://en.wikipedia.org/wiki/DAX: pd.read_html found 19 table(s) total (hint pattern was 'Ticker')
+2026-11-29 14:36:23,223 INFO universe: https://en.wikipedia.org/wiki/DAX: table[0] columns=['0', '1'] -> no match
+2026-11-29 14:36:23,223 INFO universe: https://en.wikipedia.org/wiki/DAX: table[1] columns=['DAX Combined Index (DAXA)', 'Unnamed: 1'] -> no match
+2026-11-29 14:36:23,223 INFO universe: https://en.wikipedia.org/wiki/DAX: table[2] columns=['Category', 'All-time highs[9][10]', 'All-time highs[9][10].1'] -> no match
+2026-11-29 14:36:23,223 INFO universe: https://en.wikipedia.org/wiki/DAX: table[3] columns=['Year', 'Closing level', 'Change in Index in Points', 'Change in Index in\xa0%'] -> no match
+2026-11-29 14:36:23,223 INFO universe: https://en.wikipedia.org/wiki/DAX: table[4] columns=['Ticker', 'Logo', 'Company', 'Prime Standard Sector', 'Index weighting (%)1', 'Employees', 'Founded'] -> matched column 'Ticker', 40 symbols, e.g. ['ADS.DE', 'AIR.PA', 'ALV.DE', 'BAS.DE', 'BAYN.DE']
+2026-11-29 14:36:23,745 INFO universe: Wikipedia GET https://en.wikipedia.org/wiki/CAC_40 -> HTTP 200, 238136 bytes
+2026-11-29 14:36:23,763 INFO universe: https://en.wikipedia.org/wiki/CAC_40: pd.read_html found 20 table(s) total (hint pattern was 'Ticker')
+2026-11-29 14:36:23,763 INFO universe: https://en.wikipedia.org/wiki/CAC_40: table[0] columns=['0', '1'] -> no match
+2026-11-29 14:36:23,763 INFO universe: https://en.wikipedia.org/wiki/CAC_40: table[1] columns=['CAC 40 (PIL)', 'Unnamed: 1'] -> no match
+2026-11-29 14:36:23,763 INFO universe: https://en.wikipedia.org/wiki/CAC_40: table[2] columns=['Type', 'Date', 'Value'] -> no match
+2026-11-29 14:36:23,763 INFO universe: https://en.wikipedia.org/wiki/CAC_40: table[3] columns=['Year', 'Closing level', 'Change in Index in Points', 'Change in Index in\xa0%'] -> no match
+2026-11-29 14:36:23,763 INFO universe: https://en.wikipedia.org/wiki/CAC_40: table[4] columns=['Company', 'Sector', 'GICS Sub-Industry', 'Ticker'] -> matched column 'Ticker', 40 symbols, e.g. ['AC.PA', 'AI.PA', 'AIR.PA', 'MT.AS', 'CS.PA']
+2026-11-29 14:36:24,286 INFO universe: Wikipedia GET https://en.wikipedia.org/wiki/AEX_index -> HTTP 200, 232396 bytes
+2026-11-29 14:36:24,304 INFO universe: https://en.wikipedia.org/wiki/AEX_index: pd.read_html found 22 table(s) total (hint pattern was 'Ticker')
+2026-11-29 14:36:24,304 INFO universe: https://en.wikipedia.org/wiki/AEX_index: table[0] columns=['0', '1'] -> no match
+2026-11-29 14:36:24,304 INFO universe: https://en.wikipedia.org/wiki/AEX_index: table[1] columns=['Year', 'Closing level', 'Change in index in points', 'Change in index in\xa0%'] -> no match
+2026-11-29 14:36:24,304 INFO universe: https://en.wikipedia.org/wiki/AEX_index: table[2] columns=['AEX Index (FTI)', 'Unnamed: 1'] -> no match
+2026-11-29 14:36:24,305 INFO universe: https://en.wikipedia.org/wiki/AEX_index: table[3] columns=['Ticker', 'Company', 'ICB Sector', 'Index weighting (%)'] -> matched column 'Ticker', 25 symbols, e.g. ['ABN.AS', 'ADYEN.AS', 'AGN.AS', 'AD.AS', 'AKZA.AS']
+2026-11-29 14:36:24,829 INFO universe: Wikipedia GET https://en.wikipedia.org/wiki/IBEX_35 -> HTTP 200, 250945 bytes
+2026-11-29 14:36:24,845 INFO universe: https://en.wikipedia.org/wiki/IBEX_35: pd.read_html found 17 table(s) total (hint pattern was 'Ticker')
+2026-11-29 14:36:24,845 INFO universe: https://en.wikipedia.org/wiki/IBEX_35: table[0] columns=['0', '1'] -> no match
+2026-11-29 14:36:24,845 INFO universe: https://en.wikipedia.org/wiki/IBEX_35: table[1] columns=['IBEX Mini (BIBX)', 'Unnamed: 1'] -> no match
+2026-11-29 14:36:24,845 INFO universe: https://en.wikipedia.org/wiki/IBEX_35: table[2] columns=['Ticker', 'Company', 'Sector'] -> matched column 'Ticker', 35 symbols, e.g. ['ACS.MC', 'ACX.MC', 'AMS.MC', 'ANA.MC', 'ANE.MC']
+2026-11-29 14:36:25,367 INFO universe: Wikipedia GET https://en.wikipedia.org/wiki/FTSE_MIB -> HTTP 200, 251443 bytes
+2026-11-29 14:36:25,382 INFO universe: https://en.wikipedia.org/wiki/FTSE_MIB: pd.read_html found 15 table(s) total (hint pattern was 'Ticker')
+2026-11-29 14:36:25,382 INFO universe: https://en.wikipedia.org/wiki/FTSE_MIB: table[0] columns=['0', '1'] -> no match
+2026-11-29 14:36:25,382 INFO universe: https://en.wikipedia.org/wiki/FTSE_MIB: table[1] columns=['Year', 'Closing level', 'Change in index in points', 'Change in index in\xa0%'] -> no match
+2026-11-29 14:36:25,383 INFO universe: https://en.wikipedia.org/wiki/FTSE_MIB: table[2] columns=['Ticker', 'Company', 'ISIN', 'ICB Sector'] -> matched column 'Ticker', 40 symbols, e.g. ['A2A.MI', 'AMP.MI', 'AVIO.MI', 'AZM.MI', 'BGN.MI']
+2026-11-29 14:36:25,909 INFO universe: Wikipedia GET https://en.wikipedia.org/wiki/Swiss_Market_Index -> HTTP 200, 269599 bytes
+2026-11-29 14:36:25,926 INFO universe: https://en.wikipedia.org/wiki/Swiss_Market_Index: pd.read_html found 17 table(s) total (hint pattern was 'Ticker')
+2026-11-29 14:36:25,926 INFO universe: https://en.wikipedia.org/wiki/Swiss_Market_Index: table[0] columns=['0', '1'] -> no match
+2026-11-29 14:36:25,926 INFO universe: https://en.wikipedia.org/wiki/Swiss_Market_Index: table[1] columns=['0', '1'] -> no match
+2026-11-29 14:36:25,926 INFO universe: https://en.wikipedia.org/wiki/Swiss_Market_Index: table[2] columns=['Rank', 'Name', 'Sector', 'Ticker', 'Canton', 'Weighting in\xa0%'] -> matched column 'Ticker', 20 symbols, e.g. ['NOVN', 'ROP', 'NESN', 'ABBN', 'UBSG']
+2026-11-29 14:36:26,328 INFO universe: Extra portfolio coverage: 583 ticker(s) loaded
+2026-11-29 14:36:26,328 INFO universe: US: 2211 tickers
+2026-11-29 14:36:26,328 INFO universe: UK: 100 tickers
+2026-11-29 14:36:26,328 INFO universe: EU: 198 tickers
+2026-11-29 14:36:26,328 INFO universe: ETF: 257 tickers
+2026-11-29 14:36:26,328 INFO universe: DISCOVERY: 61 tickers
+2026-11-29 14:36:26,328 INFO universe: EXTRA: 583 tickers
+2026-11-29 14:36:26,335 INFO run: Total universe: 3064 tickers (125 learned always-refresh, portfolio fundamentals 140/458, non-priority fundamentals 180/2481)
+2026-11-29 14:36:26,335 INFO run: PIPELINE_STAGE start fundamentals
+2026-11-29 14:36:26,335 INFO fundamentals: Fetching 125 tickers with 1 workers
+2026-11-29 14:37:11,410 INFO fundamentals: fetched 50/125
+2026-11-29 14:37:56,696 INFO fundamentals: fetched 100/125
+2026-11-29 14:38:18,431 INFO fundamentals: fetched 125/125
+2026-11-29 14:38:18,431 INFO fundamentals: Fetching 140 tickers with 2 workers
+2026-11-29 14:38:31,971 INFO fundamentals: fetched 50/140
+2026-11-29 14:38:55,462 INFO fundamentals: fetched 100/140
+2026-11-29 14:38:57,149 ERROR yfinance: $APT-USD: No data found, symbol may be delisted
+2026-11-29 14:38:57,246 ERROR yfinance: $APT-USD: No data found, symbol may be delisted
+2026-11-29 14:38:57,919 ERROR yfinance: $APT-USD: possibly delisted; no timezone found
+2026-11-29 14:39:09,688 INFO fundamentals: BITF: current retrieval via official successor KEEL
+2026-11-29 14:39:14,137 INFO fundamentals: fetched 140/140
+2026-11-29 14:39:14,138 INFO fundamentals: Fetching 180 tickers with 2 workers
+2026-11-29 14:39:37,514 INFO fundamentals: fetched 50/180
+2026-11-29 14:40:00,838 INFO fundamentals: fetched 100/180
+2026-11-29 14:40:23,641 INFO fundamentals: fetched 150/180
+2026-11-29 14:40:36,934 INFO fundamentals: fetched 180/180
+2026-11-29 14:40:36,935 INFO run: PIPELINE_STAGE done fundamentals elapsed=250.6s
+2026-11-29 14:40:36,935 INFO run: PIPELINE_STAGE start pre_score_enrichment
+2026-11-29 14:40:36,935 INFO sec_enrich: SEC enrichment disabled: set SEC_USER_AGENT to enable official EDGAR fallback
+2026-11-29 14:40:36,935 INFO sec_enrich: SEC enrichment runtime diagnostics {"input_rows":445,"newly_enriched_rows":0,"probe_blocked":true,"total_enriched_rows":0,"transport":{}}
+2026-11-29 14:40:36,937 INFO sec_archives_enrich: SEC Archives candidate selector: eligible=130 selected=130 priority=48 scanner=82 budget=500
+2026-11-29 14:40:40,571 INFO sec_archives_enrich: SEC Archives filing-backed budget: requested=82 raw_cap=77
+2026-11-29 14:40:50,824 INFO sec_archives_enrich: SEC Archives XBRL enriched 83 rows (attempted=83 cache=67 network=16 filing_missing=15 parse_failed=0 requests=36)
+2026-11-29 14:40:51,474 INFO esef_enrich: Prior verified ESEF identity cache: 3 exact ticker hit(s)
+2026-11-29 14:41:25,539 INFO esef_enrich: ESEF v4.20 enriched 3 rows (0 via LSE identity fallback)
+2026-11-29 14:41:25,539 INFO esef_enrich: ESEF funnel {"attempted":36,"eligible":36,"enriched":3,"filing_found":3,"filing_missing":3,"isin_missing":25,"isin_resolved":11,"lei_missing":5,"lei_resolved":6,"prior_isin_reused":3,"prior_lei_reused":3,"report_failed":0,"report_parsed":3,"same_period_observations":3}
+2026-11-29 14:41:25,539 INFO esef_enrich: LSE identity diagnostics: {'direct_requests': 7, 'direct_failures': 7, 'pages_ok': 5, 'workbooks_discovered': 0, 'workbooks_parsed': 0, 'pairs_seen': 0, 'exact_mappings': 0, 'ambiguous_tidms': 0}
+2026-11-29 14:41:44,418 INFO gap_retrieval: Targeted gap retrieval: selected priority=25 scanner=23, attempted 48, enriched 34
+2026-11-29 14:42:17,369 INFO quarterly_gap: Quarterly gap retrieval: attempted 80, enriched 43
+2026-11-29 14:42:17,376 INFO derived_fundamentals: Derived fundamentals: 4 values across 4 rows
+2026-11-29 14:42:17,400 INFO capital_risk: Capital-risk incremental refresh: selected=110/281 (priority budget=80, nonpriority budget=30); carried=151
+2026-11-29 14:42:24,446 INFO capital_risk: Capital-risk Archives discovery loaded 9/9 quarterly indexes; 13215 CIKs with relevant filings
+2026-11-29 14:45:42,828 INFO capital_risk: Capital-structure risk refreshed 110 issuers; 53 flagged; 52 unchanged reused; 58 rescanned; 151 carried without discovery; discovery api=0 archives=108 missing=2
+2026-11-29 14:45:42,906 INFO run: Capital-risk targeted near-low gap priority: 0
+2026-11-29 14:45:42,906 INFO run: PIPELINE_STAGE done pre_score_enrichment elapsed=306.0s
+2026-11-29 14:45:42,906 INFO run: PIPELINE_STAGE start score
+2026-11-29 14:45:44,321 INFO run: PIPELINE_STAGE done score elapsed=1.4s
+2026-11-29 14:45:44,321 INFO run: Learned ticker promotion complete: 2B76.DE, A, AA, AAF.L, AAP, AAPL, AB, AD, AEHR, AG, AGNC, AMZN, AS, B, BA, BAB, BANC, BH, BHE, BL, BORR, BW, C, CAR, CARR, CG, CGNX, COHU, COR, COST, CR, CRDO, CRE, CRED, CRM, D, DG, E, EC, ECVT, EIG, EO, EOG, EZJ, EZJ.L, F, FC, FCX, FOX, FPS, G, GF, GFS, GL, GLW, GO, GOOG, GRAB, H, HE, HEI, HHPD.IL, HON, HP, IBM, IDT, IDTL.L, INFY, INV, INVZ, IT, KO, KOS, L, LAES, LAR, M, MC, MCD, META, MO, MOS, MSFT, MWA, NI, NVD, NVDA, ORAC, P, PFI, PN, PNR, POET, R, REG, RM, RMBS, RR, RRX, RS, RSG, S, SA, SN, SNA, SNAP, SPIE.PA, SR, SU, T, TE, TY, TYL, U, UN, UNH, V, VIS, VIST, VS, VST, WMS, XOM, Z, ZBRA
+2026-11-29 14:45:44,340 INFO run: INSIDER_REFRESH_SCOPE observed_requested=120 universe=362 not_requested=242 rotation=day_ordinal_budget_stride_unknown_not_zero
+2026-11-29 14:45:44,341 INFO run: PIPELINE_STAGE start post_score_intelligence
+2026-11-29 14:45:44,341 INFO run: PIPELINE_TASK start analyst
+2026-11-29 14:45:44,341 INFO run: PIPELINE_TASK start insiders
+2026-11-29 14:45:44,342 INFO run: PIPELINE_TASK start congress
+2026-11-29 14:45:44,364 INFO congress: congress: mapped 471 canonical disclosures from U.S. House Clerk + Senate eFD onto 33 Vestra tickers
+2026-11-29 14:45:44,364 INFO run: PIPELINE_TASK done congress elapsed=0.0s
+2026-11-29 14:45:45,096 INFO analyst: Analyst intelligence: refreshing 180/400 equities (7 priority due, 93 priority rotation, 80 nonpriority rotation), workers=8; previous usable snapshots=950
+2026-11-29 14:45:45,439 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: HHPD.IL"}}}
+2026-11-29 14:45:45,471 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: IB1T.DE"}}}
+2026-11-29 14:45:45,816 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: HHPD.IL"}}}
+2026-11-29 14:45:45,818 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: IB1T.DE"}}}
+2026-11-29 14:45:46,854 ERROR yfinance: HHPD.IL: No earnings dates found, symbol may be delisted
+2026-11-29 14:45:46,902 ERROR yfinance: IB1T.DE: No earnings dates found, symbol may be delisted
+2026-11-29 14:45:46,979 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: IB1T.DE"}}}
+2026-11-29 14:45:47,004 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: HHPD.IL"}}}
+2026-11-29 14:45:47,216 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: IB1T.DE"}}}
+2026-11-29 14:45:47,571 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: ISLN.L"}}}
+2026-11-29 14:45:47,994 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: ISLN.L"}}}
+2026-11-29 14:45:48,478 ERROR yfinance: ISLN.L: No earnings dates found, symbol may be delisted
+2026-11-29 14:45:48,587 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: ISLN.L"}}}
+2026-11-29 14:45:48,599 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: NGAS.L"}}}
+2026-11-29 14:45:48,926 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: ISLN.L"}}}
+2026-11-29 14:45:48,942 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: NGAS.L"}}}
+2026-11-29 14:45:49,858 ERROR yfinance: NGAS.L: No earnings dates found, symbol may be delisted
+2026-11-29 14:45:49,976 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: NGAS.L"}}}
+2026-11-29 14:45:50,085 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: NGAS.L"}}}
+2026-11-29 14:45:50,939 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: IPDM.L"}}}
+2026-11-29 14:45:51,033 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: IPDM.L"}}}
+2026-11-29 14:45:51,416 ERROR yfinance: IPDM.L: No earnings dates found, symbol may be delisted
+2026-11-29 14:45:51,537 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: IPDM.L"}}}
+2026-11-29 14:45:51,665 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: IPDM.L"}}}
+2026-11-29 14:45:51,870 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: NICK.L"}}}
+2026-11-29 14:45:51,982 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: NICK.L"}}}
+2026-11-29 14:45:52,496 ERROR yfinance: NICK.L: No earnings dates found, symbol may be delisted
+2026-11-29 14:45:52,846 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: NICK.L"}}}
+2026-11-29 14:45:53,280 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: NICK.L"}}}
+2026-11-29 14:45:53,421 INFO insiders: Insider Archives discovery active: 5 quarterly indexes; 58405 CIKs with recent Form 4 filings
+2026-11-29 14:45:53,865 INFO insiders: SEC ticker->CIK map loaded with 10400 entries
+2026-11-29 14:45:57,516 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: BITF"}}}
+2026-11-29 14:45:57,625 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: BITF"}}}
+2026-11-29 14:45:58,506 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: BITF"}}}
+2026-11-29 14:45:58,619 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: BITF"}}}
+2026-11-29 14:45:59,098 INFO insiders: ABR 0001104659-26-112894 detail unavailable: validated_empty_cache
+2026-11-29 14:45:59,466 INFO insiders: ABR 0001104659-26-104317 detail unavailable: validated_empty_cache
+2026-11-29 14:45:59,466 INFO insiders: ABR 0001104659-26-104313 detail unavailable: validated_empty_cache
+2026-11-29 14:45:59,466 INFO insiders: ABR 0001104659-26-079872 detail unavailable: validated_empty_cache
+2026-11-29 14:45:59,466 INFO insiders: ABR 0001104659-26-074591 detail unavailable: validated_empty_cache
+2026-11-29 14:45:59,466 INFO insiders: ABR 0001104659-26-074590 detail unavailable: validated_empty_cache
+2026-11-29 14:45:59,466 INFO insiders: ABR 0001104659-26-074585 detail unavailable: validated_empty_cache
+2026-11-29 14:45:59,466 INFO insiders: ABT 0001104659-26-113291 detail unavailable: validated_empty_cache
+2026-11-29 14:45:59,466 INFO insiders: ABT 0001104659-26-113287 detail unavailable: validated_empty_cache
+2026-11-29 14:45:59,466 INFO insiders: ABT 0001104659-26-113286 detail unavailable: validated_empty_cache
+2026-11-29 14:45:59,466 INFO insiders: ABT 0001104659-26-113285 detail unavailable: validated_empty_cache
+2026-11-29 14:45:59,466 INFO insiders: ABT 0001104659-26-113280 detail unavailable: validated_empty_cache
+2026-11-29 14:46:00,508 INFO insiders: ABT 0002102715-26-000006 detail unavailable: validated_empty_cache
+2026-11-29 14:46:01,215 INFO insiders: ACXP 0001104659-26-046846 detail unavailable: validated_empty_cache
+2026-11-29 14:46:01,215 INFO insiders: ACXP 0001104659-26-046844 detail unavailable: validated_empty_cache
+2026-11-29 14:46:01,266 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: IPLT.L"}}}
+2026-11-29 14:46:01,362 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: IPLT.L"}}}
+2026-11-29 14:46:01,718 ERROR yfinance: IPLT.L: No earnings dates found, symbol may be delisted
+2026-11-29 14:46:01,822 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: IPLT.L"}}}
+2026-11-29 14:46:01,923 ERROR yfinance: HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"No fundamentals data found for symbol: IPLT.L"}}}
+2026-11-29 14:46:16,252 ERROR yfinance: ALCPB.PA: No earnings dates found, symbol may be delisted
+2026-11-29 14:46:16,308 ERROR yfinance: ALGIL.PA: No earnings dates found, symbol may be delisted
+2026-11-29 14:46:21,275 ERROR yfinance: PBCRY: No earnings dates found, symbol may be delisted
+2026-11-29 14:46:21,329 ERROR yfinance: MEGI: No earnings dates found, symbol may be delisted
+2026-11-29 14:46:21,394 INFO analyst: Analyst intelligence progress: 100/180
+2026-11-29 14:46:27,079 ERROR yfinance: NBXG: No earnings dates found, symbol may be delisted
+2026-11-29 14:46:27,565 ERROR yfinance: NAN: No earnings dates found, symbol may be delisted
+2026-11-29 14:46:28,073 ERROR yfinance: MMU: No earnings dates found, symbol may be delisted
+2026-11-29 14:46:28,881 ERROR yfinance: MUA: No earnings dates found, symbol may be delisted
+2026-11-29 14:46:29,476 ERROR yfinance: NNY: No earnings dates found, symbol may be delisted
+2026-11-29 14:46:31,768 ERROR yfinance: HIO: No earnings dates found, symbol may be delisted
+2026-11-29 14:46:32,985 ERROR yfinance: GGT: No earnings dates found, symbol may be delisted
+2026-11-29 14:46:36,871 INFO insiders: insider intelligence 50/120
+2026-11-29 14:46:37,792 ERROR yfinance: MYN: No earnings dates found, symbol may be delisted
+2026-11-29 14:46:39,726 ERROR yfinance: NKX: No earnings dates found, symbol may be delisted
+2026-11-29 14:46:44,049 ERROR yfinance: FSSL: No earnings dates found, symbol may be delisted
+2026-11-29 14:46:46,086 INFO analyst: Analyst intelligence progress: 180/180
+2026-11-29 14:46:46,087 INFO analyst: Analyst intelligence: carried 123 recent validated snapshots without Yahoo refresh
+2026-11-29 14:46:46,092 INFO run: PIPELINE_TASK done analyst elapsed=61.8s
+2026-11-29 14:47:20,927 INFO insiders: insider intelligence 100/120
+2026-11-29 14:47:39,486 INFO insiders: insider intelligence 120/120
+2026-11-29 14:47:39,722 INFO insiders: Insider filing cache: 5522 immutable accession(s)
+2026-11-29 14:47:39,722 INFO insiders: Insider transport summary: elapsed=106.3s submissions=0 failures=0 archives=765 failures=0 cache_hits=311 cache_misses=943 other=1 failures=0
+2026-11-29 14:47:39,763 INFO insiders: Insider validated-empty cache: 5907 immutable accession(s); hits=178 new=9
+2026-11-29 14:47:39,847 INFO run: PIPELINE_TASK done insiders elapsed=115.5s
+2026-11-29 14:47:40,363 INFO run: PIPELINE_STAGE done post_score_intelligence elapsed=116.0s
+2026-11-29 14:47:40,363 INFO run: PIPELINE_STAGE start price_history
+2026-11-29 14:47:41,907 ERROR yfinance: $APT-USD: No data found, symbol may be delisted
+2026-11-29 14:47:43,127 INFO insider_prices: price histories batch phase 60/3062
+2026-11-29 14:47:43,263 ERROR yfinance: 
 1 Failed download:
-2026-11-29 13:10:23,237 ERROR yfinance: ['APT-USD']: No data found, symbol may be delisted
-2026-11-29 13:10:23,321 INFO insider_prices: price histories batch phase 60/3062
-2026-11-29 13:10:23,621 INFO insider_prices: price histories batch phase 120/3062
-2026-11-29 13:10:23,723 INFO insider_prices: price histories batch phase 180/3062
-2026-11-29 13:10:23,758 INFO insider_prices: price histories batch phase 240/3062
-2026-11-29 13:10:24,659 ERROR yfinance: $BT.A.L: No data found, symbol may be delisted
-2026-11-29 13:10:25,208 ERROR yfinance: $BRA: possibly delisted; no price data found  (period=1y)
-2026-11-29 13:10:27,767 INFO insider_prices: price histories batch phase 300/3062
-2026-11-29 13:10:27,966 INFO insider_prices: price histories batch phase 360/3062
-2026-11-29 13:10:28,237 INFO insider_prices: price histories batch phase 420/3062
-2026-11-29 13:10:28,492 ERROR yfinance: 
+2026-11-29 14:47:43,264 ERROR yfinance: ['APT-USD']: No data found, symbol may be delisted
+2026-11-29 14:47:43,304 INFO insider_prices: price histories batch phase 120/3062
+2026-11-29 14:47:43,418 INFO insider_prices: price histories batch phase 180/3062
+2026-11-29 14:47:43,557 INFO insider_prices: price histories batch phase 240/3062
+2026-11-29 14:47:44,750 ERROR yfinance: $BRA: possibly delisted; no price data found  (period=1y)
+2026-11-29 14:47:46,227 ERROR yfinance: $BT.A.L: No data found, symbol may be delisted
+2026-11-29 14:47:46,933 INFO insider_prices: price histories batch phase 300/3062
+2026-11-29 14:47:47,022 INFO insider_prices: price histories batch phase 360/3062
+2026-11-29 14:47:47,575 INFO insider_prices: price histories batch phase 420/3062
+2026-11-29 14:47:47,768 ERROR yfinance: 
 2 Failed downloads:
-2026-11-29 13:10:28,492 ERROR yfinance: ['BT.A.L']: No data found, symbol may be delisted
-2026-11-29 13:10:28,492 ERROR yfinance: ['BRA']: possibly delisted; no price data found  (period=1y)
-2026-11-29 13:10:28,554 INFO insider_prices: price histories batch phase 480/3062
-2026-11-29 13:10:32,261 INFO insider_prices: price histories batch phase 540/3062
-2026-11-29 13:10:32,354 INFO insider_prices: price histories batch phase 600/3062
-2026-11-29 13:10:32,582 INFO insider_prices: price histories batch phase 660/3062
-2026-11-29 13:10:32,926 INFO insider_prices: price histories batch phase 720/3062
-2026-11-29 13:10:35,722 ERROR yfinance: $DN3.DE: No data found, symbol may be delisted
-2026-11-29 13:10:36,571 INFO insider_prices: price histories batch phase 780/3062
-2026-11-29 13:10:36,657 ERROR yfinance: 
+2026-11-29 14:47:47,768 ERROR yfinance: ['BRA']: possibly delisted; no price data found  (period=1y)
+2026-11-29 14:47:47,768 ERROR yfinance: ['BT.A.L']: No data found, symbol may be delisted
+2026-11-29 14:47:47,812 INFO insider_prices: price histories batch phase 480/3062
+2026-11-29 14:47:50,103 INFO insider_prices: price histories batch phase 540/3062
+2026-11-29 14:47:50,195 INFO insider_prices: price histories batch phase 600/3062
+2026-11-29 14:47:51,046 INFO insider_prices: price histories batch phase 660/3062
+2026-11-29 14:47:51,417 INFO insider_prices: price histories batch phase 720/3062
+2026-11-29 14:47:52,573 ERROR yfinance: $DN3.DE: No data found, symbol may be delisted
+2026-11-29 14:47:53,485 INFO insider_prices: price histories batch phase 780/3062
+2026-11-29 14:47:53,886 ERROR yfinance: 
 1 Failed download:
-2026-11-29 13:10:36,657 ERROR yfinance: ['DN3.DE']: No data found, symbol may be delisted
-2026-11-29 13:10:36,702 INFO insider_prices: price histories batch phase 840/3062
-2026-11-29 13:10:37,014 INFO insider_prices: price histories batch phase 900/3062
-2026-11-29 13:10:37,623 INFO insider_prices: price histories batch phase 960/3062
-2026-11-29 13:10:41,184 INFO insider_prices: price histories batch phase 1020/3062
-2026-11-29 13:10:41,331 INFO insider_prices: price histories batch phase 1080/3062
-2026-11-29 13:10:41,695 INFO insider_prices: price histories batch phase 1140/3062
-2026-11-29 13:10:42,075 INFO insider_prices: price histories batch phase 1200/3062
-2026-11-29 13:10:43,430 ERROR yfinance: $IRBO: No data found, symbol may be delisted
-2026-11-29 13:10:45,184 ERROR yfinance: 
-11 Failed downloads:
-2026-11-29 13:10:45,184 ERROR yfinance: ['HAPN', 'GTM', 'HEN3.DE', 'HLIO', 'GSK', 'HBAN', 'GTY', 'HER.MI', 'GWW', 'GRRR', 'HDV']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:10:45,230 INFO insider_prices: price histories batch phase 1260/3062
-2026-11-29 13:10:45,295 ERROR yfinance: 
-15 Failed downloads:
-2026-11-29 13:10:45,295 ERROR yfinance: ['HQ', 'HON', 'HNR1.DE', 'HUCK', 'HST', 'HMR', 'HRTX', 'HOPE', 'HUBG', 'HUMA', 'HYT', 'HY', 'HWDN.L', 'HTCTF', 'HRZN']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:10:45,347 INFO insider_prices: price histories batch phase 1320/3062
-2026-11-29 13:10:45,740 ERROR yfinance: 
-16 Failed downloads:
-2026-11-29 13:10:45,741 ERROR yfinance: ['IGR', 'IEP', 'IBB', 'IAU', 'IHI', 'IGD', 'IHRT', 'IAG.L', 'IDEV', 'III.L', 'IIPR', 'ICLN', 'IEF', 'IEMA.L', 'ICE', 'IIIN']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:10:45,797 INFO insider_prices: price histories batch phase 1380/3062
-2026-11-29 13:10:46,051 ERROR yfinance: 
-17 Failed downloads:
-2026-11-29 13:10:46,051 ERROR yfinance: ['IRBO']: No data found, symbol may be delisted
-2026-11-29 13:10:46,051 ERROR yfinance: ['INVP.L', 'INN', 'IQ', 'IPRE.DE', 'IR', 'INR', 'IPLT.L', 'INSP', 'INOD', 'INGA.AS', 'INNV', 'INJ-USD', 'INFQ', 'INTC', 'INSM', 'INDA']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:10:46,104 INFO insider_prices: price histories batch phase 1440/3062
-2026-11-29 13:10:48,783 ERROR yfinance: 
-25 Failed downloads:
-2026-11-29 13:10:48,783 ERROR yfinance: ['KOM1.DE', 'KMGLF', 'KLC', 'KPN.AS', 'KB', 'JD', 'KMB', 'KKR', 'JKS', 'KEY', 'KEYY', 'KGEI', 'JMGI.L', 'KIM', 'KMTS', 'KIDS', 'KOPN', 'JMIA', 'JRVR', 'JQC', 'KRE', 'KELYA', 'KER.PA', 'KDP', 'JPM-PD']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:10:48,796 ERROR yfinance: 
-24 Failed downloads:
-2026-11-29 13:10:48,796 ERROR yfinance: ['JCI', 'IU5C.DE', 'IT', 'IVR', 'IUSA.L', 'IYF', 'ITA', 'J', 'ITH.L', 'IUIT.L', 'ITW', 'IUSN.L', 'JANX', 'IWN', 'IVVD', 'IRWD', 'ISO.TO', 'IVDF.DE', 'IVE', 'JBS', 'ITRK.L', 'IRS', 'JAKK', 'IWF']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:10:48,864 INFO insider_prices: price histories batch phase 1500/3062
-2026-11-29 13:10:49,021 INFO insider_prices: price histories batch phase 1560/3062
-2026-11-29 13:10:49,435 ERROR yfinance: 
-29 Failed downloads:
-2026-11-29 13:10:49,435 ERROR yfinance: ['KRO', 'LDI', 'LILAK', 'LILA', 'LIN', 'KROS', 'LDO.MI', 'LMRI', 'KURA', 'KVUE', 'LFMD', 'LH', 'LAR', 'KTOS', 'KRP', 'LINK-USD', 'LBRX', 'LII', 'LINC', 'LA', 'LCLN', 'KWEB', 'LGEN.L', 'KWEB.L', 'LMP.L', 'LEU', 'LFCR', 'LMGHF', 'KRRO']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:10:49,481 INFO insider_prices: price histories batch phase 1620/3062
-2026-11-29 13:10:49,519 ERROR yfinance: 
-30 Failed downloads:
-2026-11-29 13:10:49,519 ERROR yfinance: ['LYG', 'LUNG', 'LZB', 'LOG.MC', 'LYNX', 'LVWR', 'LXU', 'LX', 'LYEL', 'MAGN', 'LXRX', 'LQDT', 'LSPD', 'LOT', 'LSAK', 'LUNR', 'LZM', 'LOB', 'LULU', 'MAIN', 'LTRX', 'MA', 'LODE', 'LTC', 'MAA', 'LRCX', 'LOGN.SW', 'LRMR', 'LTMC.MI', 'LTGO']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:10:49,561 INFO insider_prices: price histories batch phase 1680/3062
-2026-11-29 13:10:51,305 ERROR yfinance: 
-55 Failed downloads:
-2026-11-29 13:10:51,306 ERROR yfinance: ['MLCO', 'MEUD.PA', 'MLM', 'METOF', 'MKC', 'MBC', 'MGAM.L', 'MARK', 'MDY', 'MC', 'MEGI', 'MFIC', 'MBUU', 'MCHI', 'MDXG', 'MGA', 'ML.PA', 'MB.MI', 'METC', 'MEC', 'MGN', 'MLKN', 'MAS', 'MLGO', 'MAX', 'MC.PA', 'MFG', 'MAP.MC', 'MCO', 'MGTX', 'META', 'MITT', 'MKS.L', 'MARA', 'MAR', 'MCHP', 'MBLY', 'MATV', 'MEI', 'MATW', 'MFC', 'MG', 'MCK', 'MGNX', 'MESO', 'MDWD', 'MELI', 'MBG.DE', 'MDLN', 'MHD', 'MCHHF', 'MASS', 'MGM', 'MBI', 'MCD']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:10:51,361 INFO insider_prices: price histories batch phase 1740/3062
-2026-11-29 13:10:51,396 ERROR yfinance: 
-53 Failed downloads:
-2026-11-29 13:10:51,396 ERROR yfinance: ['MRO.L', 'MMM', 'MPT', 'MTRX', 'MOS', 'MNR', 'MNKD', 'MLPX', 'MONC.MI', 'MQ', 'MPWR', 'MQY', 'MRVI', 'MLMLF', 'MNTK', 'MNTN', 'MRK', 'MRAM', 'MTD', 'MRTN', 'MTS.MC', 'MPLT', 'MRVL', 'MS-PI', 'MT', 'MTMCF', 'MTB', 'MSI', 'MP', 'MSDL', 'MRSH', 'MS-PK', 'MTLN.L', 'MS', 'MNST', 'MSCI', 'MS-PA', 'MOVE', 'MPLX', 'MLTX', 'MSTR', 'MSFT', 'MT.AS', 'MTA', 'MMU', 'MSIF', 'MNG.L', 'MRNA', 'MOV', 'MNDO', 'MNTS', 'MLYS', 'MRK.DE']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:10:51,439 INFO insider_prices: price histories batch phase 1800/3062
-2026-11-29 13:10:51,738 ERROR yfinance: 
-53 Failed downloads:
-2026-11-29 13:10:51,738 ERROR yfinance: ['MU', 'MUX', 'NAUT', 'NAT', 'NEWP', 'NDMO', 'NEM', 'NBR', 'NCDL', 'NAC', 'NDAQ', 'NB', 'NFC.DE', 'MYE', 'MTUS', 'MYPS', 'NBBK', 'NBHC', 'MUA', 'NAGE', 'NCLH', 'MYN', 'NEXI.MI', 'MUV2.DE', 'NCMI', 'NDSN', 'NEO.TO', 'MYI', 'MVST', 'NEO', 'NFE', 'NAKA', 'MWA', 'NET', 'MUC', 'MURGY', 'NAK', 'NESN.SW', 'NATR', 'NEAR-USD', 'MUFG', 'NAVI', 'NBXG', 'MXCT', 'MYGN', 'NANO', 'NBIS', 'NEE', 'MTUM', 'MTW', 'NABL', 'MX', 'NEXT']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:10:51,800 INFO insider_prices: price histories batch phase 1860/3062
-2026-11-29 13:10:52,121 ERROR yfinance: 
-50 Failed downloads:
-2026-11-29 13:10:52,121 ERROR yfinance: ['NIE', 'NOW', 'NKE', 'NGNE', 'NOBL', 'NPK', 'NLR', 'NFGC', 'NPCE', 'NMCO', 'NSSC', 'NKX', 'NLOP', 'NRDS', 'NRIX', 'NOVO-B.CO', 'NSLR', 'NGG', 'NMAD', 'NMZ', 'NNBR', 'NOMD', 'NNY', 'NI', 'NSP', 'NNDM', 'NPKI', 'NHP', 'NPWR', 'NMRK', 'NOVN.SW', 'NKTR', 'NNE', 'NFLX', 'NRXP', 'NMG', 'NOVT', 'NMFC', 'NKTX', 'NORW', 'NMRA', 'NRGV', 'NRK', 'NOK', 'NLST', 'NSC', 'NOC', 'NONOF', 'NGEN', 'NG.L']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:10:52,174 INFO insider_prices: price histories batch phase 1920/3062
-2026-11-29 13:10:53,820 ERROR yfinance: 
-44 Failed downloads:
-2026-11-29 13:10:53,820 ERROR yfinance: ['OMER', 'OSPN', 'OEC', 'OKTA', 'ON', 'OIO', 'ONL', 'ONDS', 'OFRM', 'ORA.PA', 'OMC', 'OGG', 'OKE', 'OGI', 'OIM', 'OSBC', 'OSS', 'OI', 'OPRT', 'OTIS', 'ORBS', 'OPP', 'OPEN', 'OPRA', 'OLN', 'OIH', 'ONCY', 'OLMA', 'OTLY', 'ORC', 'ONC', 'ONEW', 'OSTX', 'ORRCF', 'OSG', 'ORCL', 'OSUR', 'OTLK', 'OPTX', 'OPFI', 'ORLY', 'OIS', 'OP-USD', 'ORN']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:10:53,861 INFO insider_prices: price histories batch phase 1980/3062
-2026-11-29 13:10:53,889 ERROR yfinance: 
-46 Failed downloads:
-2026-11-29 13:10:53,889 ERROR yfinance: ['OD7F.DE', 'OCFC', 'NWPX', 'NUVB', 'NTAP', 'NUV', 'OCGN', 'OBK', 'OBIO', 'NTGR', 'NWBO', 'OC', 'ODD', 'ODTX', 'NVAX', 'NVA', 'NWCL', 'OCS', 'NUE', 'NVD', 'ODFL', 'NVS', 'NTRA', 'OABI', 'NVCR', 'NTRS', 'NYXH', 'OCSL', 'NUAI', 'NUCL', 'O', 'NWG.L', 'NWS', 'NXE', 'NTR', 'NTNX', 'NTLA', 'NTGY.MC', 'NU', 'NVDA', 'NVGS', 'NUS', 'NXT.L', 'NWG', 'NVR', 'NVO']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:10:53,942 INFO insider_prices: price histories batch phase 2040/3062
-2026-11-29 13:10:54,479 ERROR yfinance: 
-47 Failed downloads:
-2026-11-29 13:10:54,479 ERROR yfinance: ['PGEN', 'PD', 'PBYI', 'OXY', 'PFN', 'PDFS', 'PGHN.SW', 'PAYX', 'P', 'PFLT', 'PANW', 'PCG', 'PCN', 'PBR-A', 'PEPG', 'PDD', 'PDO', 'PEP', 'PCT', 'PFI', 'PGY', 'PACB', 'PALI', 'OXSQ', 'PG', 'PBR', 'PDX', 'PGR', 'OVID', 'PAVE', 'PGNY', 'PDSB', 'OXM', 'PDM', 'PBW', 'PAXS', 'PGUUF', 'PBIIF', 'PEG', 'PBCRY', 'PCYO', 'PANL', 'PAR', 'PERI', 'PFG', 'PAH3.DE', 'PCT.L']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:10:54,553 INFO insider_prices: price histories batch phase 2100/3062
-2026-11-29 13:10:54,802 ERROR yfinance: 
-48 Failed downloads:
-2026-11-29 13:10:54,803 ERROR yfinance: ['PNNT', 'PRTH', 'PRCT', 'PRLB', 'PROF', 'PLBY', 'PHIA.AS', 'PRDO', 'PRME', 'PNTG', 'PHAU.L', 'PKN.WA', 'PHG', 'PLTK', 'PRE', 'PMT', 'PPG', 'PRTA', 'POM', 'PPL', 'PICK', 'PLX', 'PNC', 'PODD', 'PRGS', 'POWW', 'PRSU', 'PLG', 'PMVP', 'PIRC.MI', 'PRU', 'PRLD', 'PRQR', 'POET', 'PKG', 'PHK', 'PHR', 'POL-USD', 'PRAA', 'PKE', 'PRG', 'PRKS', 'PM', 'PRU.L', 'PLTR', 'PK', 'PNW', 'PLAB']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:10:54,899 INFO insider_prices: price histories batch phase 2160/3062
-2026-11-29 13:10:57,965 INFO insider_prices: price histories batch phase 2220/3062
-2026-11-29 13:10:58,120 INFO insider_prices: price histories batch phase 2280/3062
-2026-11-29 13:10:58,862 INFO insider_prices: price histories batch phase 2340/3062
-2026-11-29 13:10:59,563 INFO insider_prices: price histories batch phase 2400/3062
-2026-11-29 13:11:00,352 ERROR yfinance: $SPLG: possibly delisted; no price data found  (period=1y)
-2026-11-29 13:11:01,908 ERROR yfinance: 
-19 Failed downloads:
-2026-11-29 13:11:01,909 ERROR yfinance: ['SJW', 'SGLN.L', 'SIE.DE', 'SHOE', 'SHG', 'SIGA', 'SJM', 'SIREF', 'SECZ', 'SKYH', 'SGO.PA', 'SHEL', 'SHW', 'SHLD', 'SIDU', 'SEDG', 'SEVN', 'SES', 'SGMT']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:11:01,959 INFO insider_prices: price histories batch phase 2460/3062
-2026-11-29 13:11:02,060 ERROR yfinance: 
-22 Failed downloads:
-2026-11-29 13:11:02,060 ERROR yfinance: ['SPLG']: possibly delisted; no price data found  (period=1y)
-2026-11-29 13:11:02,060 ERROR yfinance: ['SLRC', 'SNOW', 'SMIN.L', 'SMWB', 'SPIE.PA', 'SMRT', 'SN', 'SON.LS', 'SN.L', 'SNDA', 'SMERY', 'SONY', 'SMNUF', 'SMH.L', 'SMFG', 'SLN', 'SMHI', 'SLF', 'SOPH', 'SLV', 'SMCI']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:11:02,121 INFO insider_prices: price histories batch phase 2520/3062
-2026-11-29 13:11:02,454 ERROR yfinance: 
-28 Failed downloads:
-2026-11-29 13:11:02,454 ERROR yfinance: ['STX-USD', 'STLAM.MI', 'SSE.L', 'STAA', 'STTK', 'SSP', 'SRG.MI', 'STNE', 'STLAP.PA', 'SPYV', 'STRC', 'STLD', 'STX', 'SRPT', 'STC', 'STXS', 'STRA', 'SPM.MI', 'STE', 'STAG', 'STRO', 'SRTA', 'SPPP', 'STMPA.PA', 'SPOT', 'SPYL.DE', 'STMMI.MI', 'SPT']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:11:02,503 INFO insider_prices: price histories batch phase 2580/3062
-2026-11-29 13:11:02,849 ERROR yfinance: 
-35 Failed downloads:
-2026-11-29 13:11:02,849 ERROR yfinance: ['SXC', 'TAO-USD', 'TCMD', 'SUPX', 'TDY', 'SWP.PA', 'TEN', 'TENX', 'TACO', 'TENB', 'SVRSF', 'SVV', 'SWIM', 'SVRA', 'SYY', 'TCEHY', 'SVM', 'TAK', 'TCPC', 'TDUP', 'SUNB', 'TEAM', 'TEL', 'TEVA', 'SUI-USD', 'T', 'TD', 'SVT.L', 'TARA', 'SWK', 'SWKS', 'SWBI', 'TBBK', 'TECX', 'SYK']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:11:02,906 INFO insider_prices: price histories batch phase 2640/3062
-2026-11-29 13:11:04,202 ERROR yfinance: 
-56 Failed downloads:
-2026-11-29 13:11:04,203 ERROR yfinance: ['TROX', 'TXO', 'TSLX', 'UIS', 'TRTX', 'TRP', 'TRX', 'UBS', 'TSHA', 'TSLA', 'TSN', 'UEC', 'TXT', 'TTRX', 'TW', 'UCG.MI', 'TTI', 'TUYA', 'TRUP', 'TROW', 'TXTM', 'TTWO', 'TSCO', 'TSAT', 'UAL', 'UBSG.SW', 'U9UA.DE', 'TYG', 'UHS', 'TTE.PA', 'TWLO', 'UCTT', 'UMC', 'TYRA', 'TRV', 'TSSI', 'TS', 'TYL', 'UBER', 'TXN', 'TWI', 'UDR', 'TXT.WA', 'TSM', 'UMG.AS', 'ULCC', 'U', 'UL', 'TY', 'TUR', 'TT', 'ULVR.L', 'TTEC', 'TTE', 'TSCO.L', 'UAMY']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:11:04,246 INFO insider_prices: price histories batch phase 2700/3062
-2026-11-29 13:11:04,280 ERROR yfinance: 
-60 Failed downloads:
-2026-11-29 13:11:04,281 ERROR yfinance: ['TKO', 'TMCI', 'THQ', 'TKR', 'TPVG', 'TROO', 'TRIP', 'TNYA', 'TNDM', 'TMCR', 'TIT.MI', 'TOYO', 'TLRY', 'TRDA', 'TILE', 'TMQ', 'TPRO.MI', 'TPL', 'TNC', 'TRGS', 'TRI', 'TH', 'TK', 'TONX', 'TJX', 'TRLV', 'TGT', 'TOUBF', 'TPR', 'TRIN', 'TII', 'TGEN', 'THNQ', 'TITN', 'TRGP', 'TPB', 'THRM', 'TIGR', 'TKNO', 'TNXP', 'TRON', 'TMC', 'TMUS', 'THM', 'TMS', 'TRMB', 'TIPT', 'TFC', 'TIP', 'TLS', 'TLT', 'TMO', 'TLSI', 'TM', 'TGE', 'TRAC-USD', 'TMTS', 'TRN.MI', 'TREE', 'TLSA']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:11:04,291 INFO insider_prices: price histories batch phase 2760/3062
-2026-11-29 13:11:04,848 ERROR yfinance: 
-53 Failed downloads:
-2026-11-29 13:11:04,848 ERROR yfinance: ['UUUU', 'UVV', 'USMV', 'UNP', 'VBF', 'UPBD', 'UNEGF', 'USB', 'UMH', 'USB-PH', 'UVE', 'VCX', 'VDE', 'URNM', 'UPS', 'VCR', 'USA', 'USO', 'UNH', 'UROY', 'USAU', 'VANI', 'V60A.DE', 'VCSH', 'VB', 'URG', 'URI', 'URNJ', 'USAR', 'VALE', 'VDC', 'UWMC', 'UNI.MI', 'V', 'VBK', 'VCIT', 'UP', 'UNIT', 'VAW', 'URA', 'VEA', 'UN', 'UNA.AS', 'USGO', 'UTES', 'UPWK', 'VBR', 'UTI', 'URNU.DE', 'USPH', 'USAS', 'UPST', 'UNCY']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:11:04,927 INFO insider_prices: price histories batch phase 2820/3062
-2026-11-29 13:11:05,454 ERROR yfinance: 
-46 Failed downloads:
-2026-11-29 13:11:05,454 ERROR yfinance: ['VOYG', 'VIG', 'VFC', 'VOW.DE', 'VERI', 'VIS', 'VGWD.DE', 'VOW3.DE', 'VISN', 'VETH.DE', 'VGM', 'VKQ', 'VENU', 'VMRK', 'VMO', 'VMET', 'VGIT', 'VOD.L', 'VEEV', 'VOO', 'VHT', 'VICI', 'VIE.PA', 'VOD', 'VLRS', 'VNCE', 'VIR', 'VO', 'VLUE', 'VIB3.DE', 'VLN', 'VLTO', 'VIGI', 'VET', 'VEU', 'VFH', 'VGT', 'VID.MC', 'VLO', 'VNA.DE', 'VOXR', 'VKTX', 'VFF', 'VNET', 'VOR', 'VGZ']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:11:05,515 INFO insider_prices: price histories batch phase 2880/3062
-2026-11-29 13:11:05,830 INFO insider_prices: price histories batch phase 2882/3062
-2026-11-29 13:11:08,089 ERROR yfinance: 
+2026-11-29 14:47:53,896 ERROR yfinance: ['DN3.DE']: No data found, symbol may be delisted
+2026-11-29 14:47:53,946 INFO insider_prices: price histories batch phase 840/3062
+2026-11-29 14:47:54,622 INFO insider_prices: price histories batch phase 900/3062
+2026-11-29 14:47:55,114 INFO insider_prices: price histories batch phase 960/3062
+2026-11-29 14:47:56,919 INFO insider_prices: price histories batch phase 1020/3062
+2026-11-29 14:47:57,271 INFO insider_prices: price histories batch phase 1080/3062
+2026-11-29 14:47:58,188 INFO insider_prices: price histories batch phase 1140/3062
+2026-11-29 14:47:58,766 INFO insider_prices: price histories batch phase 1200/3062
+2026-11-29 14:47:59,289 ERROR yfinance: $IRBO: No data found, symbol may be delisted
+2026-11-29 14:48:00,334 INFO insider_prices: price histories batch phase 1260/3062
+2026-11-29 14:48:00,844 INFO insider_prices: price histories batch phase 1320/3062
+2026-11-29 14:48:01,675 INFO insider_prices: price histories batch phase 1380/3062
+2026-11-29 14:48:01,990 ERROR yfinance: 
 1 Failed download:
-2026-11-29 13:11:08,089 ERROR yfinance: ['WCMLF']: YFException("The following 'Stock Splits' events are out-of-range, did not expect with interval 1wk: DatetimeIndex(['2026-10-28 00:00:00-04:00'],\n              dtype='datetime64[s, America/New_York]', freq=None)")
-2026-11-29 13:11:08,137 INFO insider_prices: price histories batch phase 2942/3062
-2026-11-29 13:11:08,441 INFO insider_prices: price histories batch phase 3002/3062
-2026-11-29 13:11:08,596 INFO insider_prices: price histories batch phase 3062/3062
-2026-11-29 13:11:08,599 INFO insider_prices: price histories direct fallback for 892 missing tickers
-2026-11-29 13:11:09,029 INFO insider_prices: price histories fallback 50/892
-2026-11-29 13:11:09,357 INFO insider_prices: price histories fallback 100/892
-2026-11-29 13:11:09,693 INFO insider_prices: price histories fallback 150/892
-2026-11-29 13:11:10,016 INFO insider_prices: price histories fallback 200/892
-2026-11-29 13:11:10,335 INFO insider_prices: price histories fallback 250/892
-2026-11-29 13:11:10,677 INFO insider_prices: price histories fallback 300/892
-2026-11-29 13:11:10,998 INFO insider_prices: price histories fallback 350/892
-2026-11-29 13:11:11,323 INFO insider_prices: price histories fallback 400/892
-2026-11-29 13:11:11,659 INFO insider_prices: price histories fallback 450/892
-2026-11-29 13:11:11,970 INFO insider_prices: price histories fallback 500/892
-2026-11-29 13:11:12,301 INFO insider_prices: price histories fallback 550/892
-2026-11-29 13:11:12,625 INFO insider_prices: price histories fallback 600/892
-2026-11-29 13:11:12,951 INFO insider_prices: price histories fallback 650/892
-2026-11-29 13:11:13,293 INFO insider_prices: price histories fallback 700/892
-2026-11-29 13:11:13,621 INFO insider_prices: price histories fallback 750/892
-2026-11-29 13:11:13,977 INFO insider_prices: price histories fallback 800/892
-2026-11-29 13:11:14,321 INFO insider_prices: price histories fallback 850/892
-2026-11-29 13:11:14,566 INFO insider_prices: price histories fallback 892/892
-2026-11-29 13:11:16,355 INFO insider_prices: daily returns batch phase 60/3062
-2026-11-29 13:11:16,444 INFO insider_prices: daily returns batch phase 120/3062
-2026-11-29 13:11:18,010 ERROR yfinance: 
-30 Failed downloads:
-2026-11-29 13:11:18,010 ERROR yfinance: ['AMPG', 'AKZA.AS', 'AKBA', 'AIZ', 'AMKR', 'ALB', 'ALKT', 'ALGN', 'ALLO', 'AMCX', 'ALOY', 'AMBA', 'AMBR', 'ALTG', 'ALT', 'ALXO', 'AMLP', 'ALGEF', 'ALMS', 'ALW.L', 'ALHC', 'AMP.MI', 'ALDX', 'ALUM.MI', 'ALCPB.PA', 'AKZOF', 'AJG', 'AMP', 'ALGM', 'AMBQ']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:11:18,072 INFO insider_prices: daily returns batch phase 180/3062
-2026-11-29 13:11:18,240 ERROR yfinance: 
-34 Failed downloads:
-2026-11-29 13:11:18,240 ERROR yfinance: ['APT-USD', 'ARE', 'ANGX', 'APEI', 'ANIX', 'ANVS', 'AMS.MC', 'AMTB', 'APTV', 'ARES', 'AOD', 'AMRC', 'ANNX', 'API', 'APLD', 'AMS.SW', 'ARBE', 'ANL', 'APD', 'APA', 'AOSL', 'ANE.MC', 'ANDG', 'ARB-USD', 'AMPX', 'AMX', 'AON', 'APP', 'ANGI', 'AMSC', 'ANAV.DE', 'ANGO', 'ANA.MC', 'ANDE']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:11:18,287 INFO insider_prices: daily returns batch phase 240/3062
-2026-11-29 13:11:19,777 ERROR yfinance: 
-58 Failed downloads:
-2026-11-29 13:11:19,777 ERROR yfinance: ['ASTH', 'ASHR', 'ARXK.DE', 'ASUR', 'AVEX', 'ATOM', 'ASC', 'ARQ', 'ARTV', 'ASG', 'ASMB', 'ASML', 'ASTS', 'ATAI', 'ASYS', 'ASBH', 'AUPH', 'ASPN', 'ARR', 'ASM.AS', 'ARHS', 'ASGI', 'ASML.AS', 'ASPE', 'AUNA', 'ASIX', 'ARRY', 'ARKG', 'ATER', 'ATKR', 'ARTY', 'AURA', 'AU', 'ASRNL.AS', 'ARVN', 'ATOM-USD', 'AS', 'ATS', 'AV.L', 'ASTL', 'ATEC', 'ARKQ', 'AUTL', 'ASX', 'ARGT', 'ARLO', 'ASM', 'ARM', 'ATEX', 'AVBP', 'ATO', 'AUMBF', 'ASST', 'ARGX', 'ARQQ', 'ARKO', 'ASPI', 'ARRNF']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:11:19,825 INFO insider_prices: daily returns batch phase 300/3062
-2026-11-29 13:11:20,054 ERROR yfinance: 
-53 Failed downloads:
-2026-11-29 13:11:20,054 ERROR yfinance: ['BBVA.MC', 'BBDC', 'BBNX', 'BA.L', 'BBOT', 'BAR', 'BARC.L', 'AVUV', 'BBAR', 'BBTX', 'BBW', 'BBOX.L', 'AVLN', 'BBY', 'BAP', 'AVXL', 'AWR', 'BAX', 'BAC-PK', 'AVGO', 'BAMI.MI', 'AVIR', 'AZUL', 'BAK', 'BAS.DE', 'BBDO', 'AXON', 'AWK', 'BAB.L', 'AZO', 'AXP', 'AVK', 'AVTX', 'AVY', 'AVIO.MI', 'BAB', 'BALL', 'BAC', 'BBSI', 'AWF', 'BAM', 'BAND', 'AXIN', 'AVR', 'BBVA', 'BATS.L', 'AZN', 'BAYN.DE', 'BBCI', 'AVO', 'BBN', 'AZN.L', 'AZM.MI']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:11:20,101 INFO insider_prices: daily returns batch phase 360/3062
-2026-11-29 13:11:21,526 ERROR yfinance: 
-51 Failed downloads:
-2026-11-29 13:11:21,526 ERROR yfinance: ['BDN', 'BCSS', 'BEPC', 'BGY', 'BL', 'BLND', 'BLX', 'BEN', 'BIP', 'BLMN', 'BG', 'BIIB', 'BFLY', 'BBY.L', 'BETR', 'BEAM', 'BGEO.L', 'BH', 'BCP.LS', 'BHR', 'BJRI', 'BKV', 'BLND.L', 'BLSM', 'BDJ', 'BC.MI', 'BGIN', 'BGB', 'BHK', 'BCAT', 'BCS', 'BCYC', 'BLK', 'BGN.MI', 'BCSF', 'BIOA', 'BKH', 'BLDP', 'BKR', 'BGS', 'BF-B', 'BHP', 'BDX', 'BKNG', 'BCRX', 'BDC', 'BKSY', 'BEI.DE', 'BIT', 'BDTX', 'BKKT']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:11:21,575 INFO insider_prices: daily returns batch phase 420/3062
-2026-11-29 13:11:21,677 ERROR yfinance: 
-57 Failed downloads:
-2026-11-29 13:11:21,677 ERROR yfinance: ['BT.A.L', 'BMW.DE', 'BST', 'BMED.MI', 'BOT', 'BMI', 'BMEZ', 'BSX', 'BNZL.L', 'BRA', 'BTGO', 'BNDX', 'BRBY.L', 'BSTZ', 'BRW', 'BOE', 'BMPS.MI', 'BNP.PA', 'BSP', 'BRK-B', 'BTDR', 'BPE.MI', 'BR', 'BNY', 'BP', 'BOOM', 'BTC-USD', 'BRVE', 'BMY', 'BTBT', 'BRUN', 'BMBL', 'BNAI', 'BORR', 'BN.PA', 'BP.L', 'BND', 'BPRE', 'BRO', 'BMM', 'BNR.DE', 'BMEA', 'BRSP', 'BOTZ', 'BRCHF', 'BRSL', 'BOTZ.L', 'BLZE', 'BMNR', 'BOW', 'BN', 'BNTX', 'BSBR', 'BRBR', 'BTCS', 'BRAI', 'BNS']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:11:21,723 INFO insider_prices: daily returns batch phase 480/3062
-2026-11-29 13:11:23,445 INFO insider_prices: daily returns batch phase 540/3062
-2026-11-29 13:11:23,495 INFO insider_prices: daily returns batch phase 600/3062
-2026-11-29 13:11:25,230 INFO insider_prices: daily returns batch phase 660/3062
-2026-11-29 13:11:25,311 INFO insider_prices: daily returns batch phase 720/3062
-2026-11-29 13:11:27,038 ERROR yfinance: 
-11 Failed downloads:
-2026-11-29 13:11:27,038 ERROR yfinance: ['DFEN', 'DBI', 'DEI', 'CYH', 'DGX', 'D', 'DCC.L', 'DDL', 'DERM', 'CYDY', 'CURI']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:11:27,099 INFO insider_prices: daily returns batch phase 780/3062
-2026-11-29 13:11:27,109 ERROR yfinance: 
-15 Failed downloads:
-2026-11-29 13:11:27,110 ERROR yfinance: ['DN3.DE', 'DSGN', 'DPZ', 'DSX', 'DSGR', 'DNRSF', 'DTE.DE', 'DLX', 'DOLE', 'DSL', 'DRD', 'DHI', 'DVN', 'DHL.DE', 'DTREF']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:11:27,171 INFO insider_prices: daily returns batch phase 840/3062
-2026-11-29 13:11:28,899 INFO insider_prices: daily returns batch phase 900/3062
-2026-11-29 13:11:28,966 INFO insider_prices: daily returns batch phase 960/3062
-2026-11-29 13:11:30,811 INFO insider_prices: daily returns batch phase 1020/3062
-2026-11-29 13:11:30,863 INFO insider_prices: daily returns batch phase 1080/3062
-2026-11-29 13:11:32,652 INFO insider_prices: daily returns batch phase 1140/3062
-2026-11-29 13:11:32,656 INFO insider_prices: daily returns batch phase 1200/3062
-2026-11-29 13:11:34,698 INFO insider_prices: daily returns batch phase 1260/3062
-2026-11-29 13:11:34,956 INFO insider_prices: daily returns batch phase 1320/3062
-2026-11-29 13:11:36,418 ERROR yfinance: 
-37 Failed downloads:
-2026-11-29 13:11:36,418 ERROR yfinance: ['IAUX', 'IBN', 'IBM', 'IBKR', 'IFN', 'IDT', 'IDR', 'IEUR', 'IFX.DE', 'IGG.L', 'HZO', 'IFRX', 'ILMN', 'IDR.MC', 'IHAK', 'III', 'ICFI', 'IE', 'IGR', 'IB1T.DE', 'IAU', 'IEP', 'IBB', 'IHRT', 'IHI', 'IGD', 'IAG.L', 'III.L', 'ICLN', 'IIPR', 'IDEV', 'ICE', 'IEMA.L', 'IIIN', 'IEF', 'IEFA', 'IGF']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:11:36,477 INFO insider_prices: daily returns batch phase 1380/3062
-2026-11-29 13:11:36,645 ERROR yfinance: 
-46 Failed downloads:
-2026-11-29 13:11:36,646 ERROR yfinance: ['IRBO', 'ING', 'IQV', 'IQQ7.DE', 'INRG.L', 'INSE', 'IMEU.L', 'IQQH.DE', 'IMBBY', 'IPHX', 'IMTX', 'INMD', 'INF.L', 'IPDM.L', 'IP', 'IPSC', 'IMMX', 'INO', 'INFY', 'IMUX', 'IMSR', 'IMMR', 'IMXI', 'IPRE.DE', 'INN', 'INVP.L', 'IQ', 'IR', 'INR', 'INSP', 'IPLT.L', 'INNV', 'INGA.AS', 'INOD', 'INJ-USD', 'INDA', 'INFQ', 'INTC', 'INSM', 'IMRX', 'INDI', 'INVX', 'IQI', 'INVA', 'IQQ6.DE', 'INDP']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:11:36,693 INFO insider_prices: daily returns batch phase 1440/3062
-2026-11-29 13:11:38,317 ERROR yfinance: 
-16 Failed downloads:
-2026-11-29 13:11:38,317 ERROR yfinance: ['ITH.L', 'ITW', 'IUIT.L', 'IUSN.L', 'IVVD', 'JANX', 'ISO.TO', 'IRWD', 'IWN', 'IVDF.DE', 'ITRK.L', 'JBS', 'IVE', 'IRS', 'JAKK', 'IWF']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:11:38,379 INFO insider_prices: daily returns batch phase 1500/3062
-2026-11-29 13:11:38,608 ERROR yfinance: 
-24 Failed downloads:
-2026-11-29 13:11:38,608 ERROR yfinance: ['KOM1.DE', 'KLC', 'KMGLF', 'KPN.AS', 'KKR', 'JD', 'KMB', 'JKS', 'KEY', 'KGEI', 'KEYY', 'JMGI.L', 'KIM', 'KMTS', 'KOPN', 'KIDS', 'KRE', 'JMIA', 'KDP', 'JQC', 'JRVR', 'KELYA', 'JPM-PD', 'KER.PA']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:11:38,667 INFO insider_prices: daily returns batch phase 1560/3062
-2026-11-29 13:11:40,071 ERROR yfinance: $LA: possibly delisted; no price data found  (period=6mo)
-2026-11-29 13:11:40,477 ERROR yfinance: 
-4 Failed downloads:
-2026-11-29 13:11:40,477 ERROR yfinance: ['LCID', 'LHX', 'LEN']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:11:40,477 ERROR yfinance: ['LA']: possibly delisted; no price data found  (period=6mo)
-2026-11-29 13:11:40,554 INFO insider_prices: daily returns batch phase 1620/3062
-2026-11-29 13:11:41,023 INFO insider_prices: daily returns batch phase 1680/3062
-2026-11-29 13:11:43,461 INFO insider_prices: daily returns batch phase 1740/3062
-2026-11-29 13:11:43,906 INFO insider_prices: daily returns batch phase 1800/3062
-2026-11-29 13:11:46,134 INFO insider_prices: daily returns batch phase 1860/3062
-2026-11-29 13:11:46,535 INFO insider_prices: daily returns batch phase 1920/3062
-2026-11-29 13:11:48,338 ERROR yfinance: 
-43 Failed downloads:
-2026-11-29 13:11:48,339 ERROR yfinance: ['OD7F.DE', 'NUVB', 'OCGN', 'NUV', 'NTGR', 'OBIO', 'OBK', 'NWBO', 'ODTX', 'OC', 'ODD', 'NWCL', 'NVAX', 'NUE', 'NVA', 'OCS', 'NVD', 'ODFL', 'NTRA', 'NVS', 'OABI', 'NTRS', 'NYXH', 'OCSL', 'NVCR', 'NWG.L', 'NUCL', 'NUAI', 'O', 'NTNX', 'NTR', 'NWS', 'NTLA', 'NXE', 'NU', 'NTGY.MC', 'NVDA', 'NVGS', 'NUS', 'NWG', 'NXT.L', 'NVR', 'NVO']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:11:48,389 INFO insider_prices: daily returns batch phase 1980/3062
-2026-11-29 13:11:48,832 ERROR yfinance: 
-55 Failed downloads:
-2026-11-29 13:11:48,832 ERROR yfinance: ['ORAC', 'OMCL', 'OFIX', 'OKLO', 'OMDA', 'ONT', 'ORIC', 'ONVVF', 'OUST', 'OEC', 'OMV.DE', 'OKTA', 'OSPN', 'ON', 'OMER', 'ONL', 'ONDS', 'OFRM', 'OIO', 'OMC', 'OGG', 'ORA.PA', 'OKE', 'OSBC', 'OSS', 'OGI', 'OIM', 'ORBS', 'OI', 'OPRT', 'OTIS', 'OPRA', 'OPEN', 'OLN', 'OPP', 'OIH', 'OLMA', 'OTLY', 'ONCY', 'ORC', 'OPK', 'ONEW', 'ONC', 'OSTX', 'ORCL', 'OSG', 'OPTX', 'OSUR', 'ORRCF', 'OPFI', 'ORLY', 'OIS', 'OTLK', 'OP-USD', 'ORN']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:11:48,881 INFO insider_prices: daily returns batch phase 2040/3062
-2026-11-29 13:11:50,007 ERROR yfinance: 
-54 Failed downloads:
-2026-11-29 13:11:50,007 ERROR yfinance: ['PCAR', 'PHAT', 'PBA', 'PH', 'PDYN', 'PGEN', 'PBYI', 'PD', 'OXY', 'PDFS', 'PFN', 'PGHN.SW', 'PANW', 'P', 'PAYX', 'PFLT', 'PCG', 'PBR-A', 'PCN', 'PEPG', 'PDD', 'PEP', 'PDO', 'PCT', 'PACB', 'PFI', 'PALI', 'PGY', 'OXSQ', 'PG', 'PBR', 'PGR', 'OVID', 'PDX', 'PAVE', 'PDSB', 'PGNY', 'PAXS', 'OXM', 'PDM', 'PBW', 'PGUUF', 'PEG', 'PBCRY', 'PCYO', 'PBIIF', 'PAR', 'PANL', 'PFG', 'PERI', 'PAH3.DE', 'PCT.L', 'PESI', 'PAYS']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:11:50,057 INFO insider_prices: daily returns batch phase 2100/3062
-2026-11-29 13:11:50,512 ERROR yfinance: 
-56 Failed downloads:
-2026-11-29 13:11:50,512 ERROR yfinance: ['PNNT', 'PRLB', 'PHIA.AS', 'PRTH', 'PROF', 'PLBY', 'PRDO', 'PRME', 'PHAU.L', 'PNTG', 'PHG', 'PKN.WA', 'PRE', 'PLTK', 'PMT', 'POM', 'PPG', 'PPL', 'PRTA', 'PLX', 'PNC', 'PICK', 'PODD', 'PRGS', 'POWW', 'PRSU', 'PLG', 'PMVP', 'PIRC.MI', 'PRLD', 'PRQR', 'PRU', 'POET', 'PKG', 'PHK', 'PHR', 'POL-USD', 'PKE', 'PRG', 'PRAA', 'PM', 'PRKS', 'PRU.L', 'PLTR', 'PK', 'PLAB', 'PROK', 'PLD', 'PROP', 'PNW', 'PICS', 'PLUG', 'PML', 'PONY', 'PHM', 'PNR']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:11:50,560 INFO insider_prices: daily returns batch phase 2160/3062
-2026-11-29 13:11:51,777 ERROR yfinance: 
-54 Failed downloads:
-2026-11-29 13:11:51,777 ERROR yfinance: ['QCOM', 'PSQL', 'QDVH.DE', 'QNT', 'PSH.L', 'PUBM', 'PUB.PA', 'PRY.MI', 'PSKY', 'QFIN', 'PTLO', 'QQ.L', 'PWP', 'Q', 'PRYMY', 'PZG', 'PUSA', 'PSEC', 'PRX.AS', 'PSFE', 'PSTL', 'QNST', 'PSON.L', 'PSA', 'QQQ', 'PTC', 'PUMP', 'QCLN', 'PSX', 'QMCO', 'PSNY', 'PSNL', 'QBTS', 'PSIX', 'QSI', 'PSIG', 'QSR', 'PYPD', 'PST.MI', 'PRZO', 'PTLKF', 'QNC', 'PUIG.MC', 'QDEL', 'PSBD', 'PSI', 'QS', 'PWR', 'QIA.DE', 'PYXS', 'QQQX', 'QQQM', 'PYTH-USD', 'QNT-USD']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:11:51,822 INFO insider_prices: daily returns batch phase 2220/3062
-2026-11-29 13:11:52,324 ERROR yfinance: 
-52 Failed downloads:
-2026-11-29 13:11:52,325 ERROR yfinance: ['QUAL', 'QUIK', 'RELL', 'QURE', 'RENE.LS', 'RBBN', 'QUTM.DE', 'RED.MC', 'RCKT', 'RES', 'RENDER-USD', 'RECAF', 'REX', 'RERE', 'QUBT', 'RCL', 'QTTB', 'RACE.MI', 'RBOT.L', 'RCEL', 'RGTI', 'RDDT', 'RELX', 'RAIL', 'QTEX', 'REG', 'REKR', 'REP.MC', 'REN.AS', 'RANI', 'RAPP', 'RAND.AS', 'QUAD', 'R', 'REL.L', 'RI.PA', 'QVCG', 'RGNX', 'REA', 'REF', 'REAX', 'RAM.LS', 'REI', 'RACE', 'QTRX', 'REGN', 'REAL', 'REXR', 'RC', 'RBLX', 'RA', 'RDW']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:11:52,375 INFO insider_prices: daily returns batch phase 2280/3062
-2026-11-29 13:11:53,674 ERROR yfinance: 
-55 Failed downloads:
-2026-11-29 13:11:53,675 ERROR yfinance: ['ROVI.MC', 'RIO.L', 'RIOT', 'RWT', 'RR', 'RIO', 'RWE.DE', 'RNGR', 'RUM', 'RPAY', 'RTSN', 'RVMD', 'ROOT', 'ROCK', 'RR.L', 'RS', 'ROBT', 'RSSS', 'RQI', 'RRX', 'RNA', 'RNO.PA', 'RM', 'RMBS', 'RPD', 'RMIX', 'RUN', 'RJET', 'ROBO', 'RL', 'RVLV', 'RIO1.DE', 'RKT', 'ROP', 'RSI', 'RKT.L', 'RTO.L', 'RWAY', 'RKLB', 'ROK', 'RPRX', 'RSKD', 'RMNI', 'RSP', 'ROIV', 'RMS.PA', 'RSG', 'RPC', 'ROL', 'ROP.SW', 'ROST', 'RTX', 'RJF', 'RILY', 'RLJ']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:11:53,721 INFO insider_prices: daily returns batch phase 2340/3062
-2026-11-29 13:11:54,120 ERROR yfinance: 
-55 Failed downloads:
-2026-11-29 13:11:54,120 ERROR yfinance: ['SCHD', 'SCGLY', 'SCHW', 'SCCO', 'SBAC', 'SBH', 'SDGR', 'SAN.PA', 'SAFS', 'SB', 'SA', 'SBET', 'SCHG', 'SCHV', 'SCHL', 'SD', 'SDZ.SW', 'SE', 'SAFE', 'SAP', 'SCYR.MC', 'SAP.DE', 'SAN.MC', 'SABS', 'SCHF', 'SCSC', 'SCTX', 'RYAM', 'RXT', 'SBUX', 'RZLT', 'SBC', 'RXRX', 'SAIQ', 'SDY', 'SAF.PA', 'SAN', 'SATL', 'RYAAY', 'SCM', 'SDLF.L', 'RYDE', 'SBMT', 'RZAI', 'SCZM', 'SAB.MC', 'S', 'RZLV', 'SANA', 'RYCEY', 'RYZ', 'SCHP', 'SBRY.L', 'SCHB', 'SCHA']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:11:54,168 INFO insider_prices: daily returns batch phase 2400/3062
-2026-11-29 13:11:55,377 ERROR yfinance: 
-55 Failed downloads:
-2026-11-29 13:11:55,377 ERROR yfinance: ['SGML', 'SILJ', 'SIL', 'SHELL.AS', 'SFIX', 'SIVEF', 'SHY', 'SHEN', 'SKYX', 'SILC', 'SGSN.SW', 'SEMI.L', 'SHA0.DE', 'SHIP', 'SHMD', 'SENS', 'SHLS', 'SIKA.SW', 'SHL.DE', 'SIND', 'SIBN', 'SHAZ', 'SKYY', 'SENEA', 'SGOV', 'SID', 'SKYD', 'SHEL.L', 'SFL', 'SFTBY', 'SHOP', 'SJT', 'SEER', 'SGE.L', 'SGHT', 'SG', 'SHOE', 'SJW', 'SHG', 'SGLN.L', 'SIGA', 'SJM', 'SIE.DE', 'SIREF', 'SECZ', 'SGO.PA', 'SHEL', 'SKYH', 'SHW', 'SHLD', 'SIDU', 'SEDG', 'SES', 'SEVN', 'SGMT']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:11:55,425 INFO insider_prices: daily returns batch phase 2460/3062
-2026-11-29 13:11:55,793 ERROR yfinance: 
-57 Failed downloads:
-2026-11-29 13:11:55,793 ERROR yfinance: ['SMR', 'SOC', 'SOUN', 'SMHN.DE', 'SLSN', 'SPB', 'SPIR', 'SPHD', 'SOFI', 'SNY', 'SLSR', 'SPGI', 'SPCE', 'SMPL', 'SLI', 'SNGSF', 'SMH', 'SPEG', 'SLVM', 'SOXX', 'SNAP', 'SOLV', 'SLHN.SW', 'SNPS', 'SPG', 'SPLG', 'SNDK', 'SLR.MC', 'SNDX', 'SLDB', 'SLDP', 'SNA', 'SMT.L', 'SNDL', 'SLNH', 'SOL-USD', 'SNOW', 'SMIN.L', 'SLRC', 'SMWB', 'SPIE.PA', 'SMRT', 'SN', 'SON.LS', 'SN.L', 'SONY', 'SMNUF', 'SMERY', 'SNDA', 'SMHI', 'SLN', 'SMH.L', 'SMFG', 'SOPH', 'SMCI', 'SLF', 'SLV']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:11:55,840 INFO insider_prices: daily returns batch phase 2520/3062
-2026-11-29 13:11:57,031 ERROR yfinance: 
-51 Failed downloads:
-2026-11-29 13:11:57,032 ERROR yfinance: ['SU.PA', 'SPYG', 'STIM', 'SSAC.L', 'SRTS', 'STLN', 'STT', 'SSTK', 'STJ.L', 'SPY4.DE', 'STZ', 'SSMR', 'SPY', 'SPWH', 'STLA', 'SRG', 'STRD', 'SRE', 'SREN.SW', 'SPRY', 'SPYD.DE', 'STX-USD', 'SRFM', 'STAA', 'STLAM.MI', 'SSE.L', 'SSP', 'STTK', 'SRG.MI', 'STNE', 'SPYV', 'STLAP.PA', 'STLD', 'STRC', 'STX', 'SRPT', 'STE', 'STRA', 'STC', 'STXS', 'SPM.MI', 'STAG', 'SPPP', 'STRO', 'SRTA', 'STMPA.PA', 'SPYL.DE', 'SPOT', 'STMMI.MI', 'SU', 'SPT']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:11:57,085 INFO insider_prices: daily returns batch phase 2580/3062
-2026-11-29 13:11:57,523 ERROR yfinance: 
-47 Failed downloads:
-2026-11-29 13:11:57,524 ERROR yfinance: ['SVIA', 'SWRD', 'TBI', 'TDAY', 'SUJA', 'TDG', 'SWDA.L', 'SUPV', 'TAN', 'TDF', 'TEF.MC', 'SW', 'TBLA', 'SY', 'SWMR', 'TAO-USD', 'SVC', 'SXC', 'TCMD', 'TDY', 'TEN', 'SWP.PA', 'SUPX', 'TENB', 'TACO', 'SVV', 'TENX', 'SVRSF', 'SVM', 'SVRA', 'SWIM', 'TCEHY', 'SYY', 'TAK', 'TDUP', 'TCPC', 'TEAM', 'SUNB', 'SUI-USD', 'TEL', 'TEVA', 'T', 'SY1.DE', 'TD', 'SVT.L', 'SWK', 'TDOC']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:11:57,573 INFO insider_prices: daily returns batch phase 2640/3062
-2026-11-29 13:11:59,267 ERROR yfinance: 
-19 Failed downloads:
-2026-11-29 13:11:59,267 ERROR yfinance: ['TMUS', 'TMS', 'TMC', 'THM', 'TRMB', 'TIP', 'TIPT', 'TFC', 'TLS', 'TLT', 'TMO', 'TM', 'TMTS', 'TGE', 'TRAC-USD', 'TLSI', 'TLSA', 'TREE', 'TRN.MI']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:11:59,328 INFO insider_prices: daily returns batch phase 2700/3062
-2026-11-29 13:11:59,810 ERROR yfinance: 
-25 Failed downloads:
-2026-11-29 13:11:59,810 ERROR yfinance: ['U9UA.DE', 'TWLO', 'UBSG.SW', 'TYG', 'UHS', 'TTE.PA', 'UCTT', 'TRV', 'UMC', 'TYRA', 'TYL', 'TS', 'TSSI', 'TWI', 'UBER', 'TXT.WA', 'TXN', 'UDR', 'TSM', 'UMG.AS', 'ULCC', 'UL', 'TY', 'U', 'TT']: YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')
-2026-11-29 13:11:59,866 INFO insider_prices: daily returns batch phase 2760/3062
-2026-11-29 13:12:02,494 INFO insider_prices: daily returns batch phase 2820/3062
-2026-11-29 13:12:02,841 INFO insider_prices: daily returns batch phase 2880/3062
-2026-11-29 13:12:04,257 INFO insider_prices: daily returns batch phase 2940/3062
-2026-11-29 13:12:04,825 INFO insider_prices: daily returns batch phase 3000/3062
-2026-11-29 13:12:04,982 INFO insider_prices: daily returns batch phase 3002/3062
-2026-11-29 13:12:05,960 INFO insider_prices: daily returns batch phase 3062/3062
-2026-11-29 13:12:05,962 INFO insider_prices: daily returns direct fallback for 1119 missing tickers
-2026-11-29 13:12:15,687 INFO run: SECTOR_RELATIVE_EXCLUSIONS {"reasons":{"stock_sessions_missing":125,"verified":247},"total":372}
-2026-11-29 13:12:15,687 INFO run: PIPELINE_STAGE done price_history elapsed=116.5s
-2026-11-29 13:12:20,314 INFO run: Wrote 2613 rows to /home/runner/work/Vestra/Vestra/scripts/../data/stocks.json
-2026-11-29 13:12:20,321 INFO run: SECTOR_RELATIVE_COVERAGE {"interpretation":"Observed published fields only; not a performance or alpha test","sectors":{"Basic Materials":{"coverage_pct":81.95,"eligible":133,"incomplete":0,"unavailable":24,"verified":109},"Communication Services":{"coverage_pct":82.14,"eligible":84,"incomplete":0,"unavailable":15,"verified":69},"Consumer Cyclical":{"coverage_pct":82.61,"eligible":161,"incomplete":0,"unavailable":28,"verified":133},"Consumer Defensive":{"coverage_pct":79.75,"eligible":79,"incomplete":0,"unavailable":16,"verified":63},"Energy":{"coverage_pct":80.43,"eligible":92,"incomplete":0,"unavailable":18,"verified":74},"Financial Services":{"coverage_pct":80.92,"eligible":304,"incomplete":0,"unavailable":58,"verified":246},"Healthcare":{"coverage_pct":86.77,"eligible":378,"incomplete":0,"unavailable":50,"verified":328},"Industrials":{"coverage_pct":84.45,"eligible":238,"incomplete":0,"unavailable":37,"verified":201},"Materials":{"coverage_pct":100.0,"eligible":4,"incomplete":0,"unavailable":0,"verified":4},"Real Estate":{"coverage_pct":80.0,"eligible":90,"incomplete":0,"unavailable":18,"verified":72},"Technology":{"coverage_pct":82.7,"eligible":318,"incomplete":0,"unavailable":55,"verified":263},"Utilities":{"coverage_pct":83.33,"eligible":48,"incomplete":0,"unavailable":8,"verified":40},"unknown":{"coverage_pct":0.0,"eligible":9,"incomplete":0,"unavailable":9,"verified":0}},"source_generated_at":"2026-11-29T13:12:17.148174Z","total":{"coverage_pct":82.66,"eligible":1938,"incomplete":0,"unavailable":336,"verified":1602}}
-2026-11-29 13:12:20,321 INFO run: PIPELINE_STAGE start metals_fx_history_news
-2026-11-29 13:12:22,107 WARNING physical_metals: WGC central bank changes unavailable: 403 Client Error: Forbidden for url: https://www.gold.org/download/file/7741/Changes_latest_as_of_Nov2026_IFS.xlsx
-2026-11-29 13:12:22,575 WARNING physical_metals: SGE benchmark unavailable: benchmark table not found
-2026-11-29 13:12:46,451 WARNING physical_metals: CME gold stocks unavailable: HTTPSConnectionPool(host='www.cmegroup.com', port=443): Read timed out. (read timeout=25)
-2026-11-29 13:12:46,462 WARNING physical_metals: CME silver stocks unavailable: HTTPSConnectionPool(host='www.cmegroup.com', port=443): Read timed out. (read timeout=25)
-2026-11-29 13:12:51,521 WARNING physical_metals: CME delivery notices unavailable: HTTPSConnectionPool(host='www.cmegroup.com', port=443): Read timed out. (read timeout=30)
-2026-11-29 13:12:51,685 INFO run: Wrote metals data to /home/runner/work/Vestra/Vestra/scripts/../data/metals.json
-2026-11-29 13:12:51,686 INFO run: Wrote daily metals brief to /home/runner/work/Vestra/Vestra/scripts/../data/metals_brief.json
-2026-11-29 13:12:54,319 INFO run: Wrote FX data to /home/runner/work/Vestra/Vestra/scripts/../data/fx.json
-2026-11-29 13:12:54,511 INFO history: Wrote history for 4203 tickers to /home/runner/work/Vestra/Vestra/scripts/../data/history.json
-2026-11-29 13:12:55,363 INFO valuation_history: Wrote valuation history for 4166 tickers to /home/runner/work/Vestra/Vestra/scripts/../data/valuation_history.json
-2026-11-29 13:12:58,642 INFO thesis_history: Wrote thesis history for 4975 tickers to /home/runner/work/Vestra/Vestra/scripts/../data/thesis_history.json
-2026-11-29 13:12:58,644 INFO run: PIPELINE_TASK start news
-2026-11-29 13:14:21,106 INFO news: news: 2737/3064 tickers returned relevant headlines
-2026-11-29 13:14:21,790 INFO news: dashboard news: wrote 40 compact candidates to /home/runner/work/Vestra/Vestra/scripts/../data/dashboard-news.json
-2026-11-29 13:14:21,793 INFO run: PIPELINE_TASK done news elapsed=83.1s
-2026-11-29 13:14:21,901 INFO run: Wrote news for 2737 tickers to /home/runner/work/Vestra/Vestra/scripts/../data/news.json
-2026-11-29 13:14:21,902 INFO run: PIPELINE_STAGE done metals_fx_history_news elapsed=121.6s
+2026-11-29 14:48:01,995 ERROR yfinance: ['IRBO']: No data found, symbol may be delisted
+2026-11-29 14:48:02,045 INFO insider_prices: price histories batch phase 1440/3062
+2026-11-29 14:48:03,198 ERROR yfinance: $LA: possibly delisted; no price data found  (period=1y)
+2026-11-29 14:48:03,552 ERROR yfinance: $IUSN.L: No data found, symbol may be delisted
+2026-11-29 14:48:03,958 ERROR yfinance: 
+1 Failed download:
+2026-11-29 14:48:03,958 ERROR yfinance: ['IUSN.L']: No data found, symbol may be delisted
+2026-11-29 14:48:03,991 INFO insider_prices: price histories batch phase 1500/3062
+2026-11-29 14:48:04,268 ERROR yfinance: $KOM1.DE: No data found, symbol may be delisted
+2026-11-29 14:48:04,271 ERROR yfinance: 
+1 Failed download:
+2026-11-29 14:48:04,272 ERROR yfinance: ['KOM1.DE']: No data found, symbol may be delisted
+2026-11-29 14:48:04,490 INFO insider_prices: price histories batch phase 1560/3062
+2026-11-29 14:48:04,979 ERROR yfinance: 
+1 Failed download:
+2026-11-29 14:48:04,980 ERROR yfinance: ['LA']: possibly delisted; no price data found  (period=1y)
+2026-11-29 14:48:05,164 INFO insider_prices: price histories batch phase 1620/3062
+2026-11-29 14:48:05,518 INFO insider_prices: price histories batch phase 1680/3062
+2026-11-29 14:48:07,364 INFO insider_prices: price histories batch phase 1740/3062
+2026-11-29 14:48:08,020 INFO insider_prices: price histories batch phase 1800/3062
+2026-11-29 14:48:08,608 INFO insider_prices: price histories batch phase 1860/3062
+2026-11-29 14:48:08,833 INFO insider_prices: price histories batch phase 1920/3062
+2026-11-29 14:48:09,630 ERROR yfinance: $OD7F.DE: No data found, symbol may be delisted
+2026-11-29 14:48:10,521 ERROR yfinance: $POL-USD: No data found, symbol may be delisted
+2026-11-29 14:48:10,895 ERROR yfinance: 
+1 Failed download:
+2026-11-29 14:48:10,895 ERROR yfinance: ['OD7F.DE']: No data found, symbol may be delisted
+2026-11-29 14:48:10,935 INFO insider_prices: price histories batch phase 1980/3062
+2026-11-29 14:48:11,065 INFO insider_prices: price histories batch phase 2040/3062
+2026-11-29 14:48:12,138 ERROR yfinance: 
+1 Failed download:
+2026-11-29 14:48:12,140 ERROR yfinance: ['POL-USD']: No data found, symbol may be delisted
+2026-11-29 14:48:12,226 INFO insider_prices: price histories batch phase 2100/3062
+2026-11-29 14:48:12,243 INFO insider_prices: price histories batch phase 2160/3062
+2026-11-29 14:48:14,231 INFO insider_prices: price histories batch phase 2220/3062
+2026-11-29 14:48:14,306 INFO insider_prices: price histories batch phase 2280/3062
+2026-11-29 14:48:15,010 ERROR yfinance: $SJW: No data found, symbol may be delisted
+2026-11-29 14:48:15,619 INFO insider_prices: price histories batch phase 2340/3062
+2026-11-29 14:48:15,694 INFO insider_prices: price histories batch phase 2400/3062
+2026-11-29 14:48:16,082 ERROR yfinance: $SPLG: possibly delisted; no price data found  (period=1y)
+2026-11-29 14:48:16,549 ERROR yfinance: $SUI-USD: No data found, symbol may be delisted
+2026-11-29 14:48:17,668 ERROR yfinance: 
+1 Failed download:
+2026-11-29 14:48:17,669 ERROR yfinance: ['SJW']: No data found, symbol may be delisted
+2026-11-29 14:48:17,722 INFO insider_prices: price histories batch phase 2460/3062
+2026-11-29 14:48:17,768 ERROR yfinance: 
+1 Failed download:
+2026-11-29 14:48:17,768 ERROR yfinance: ['SPLG']: possibly delisted; no price data found  (period=1y)
+2026-11-29 14:48:17,809 INFO insider_prices: price histories batch phase 2520/3062
+2026-11-29 14:48:18,081 ERROR yfinance: $STX-USD: No data found, symbol may be delisted
+2026-11-29 14:48:18,977 ERROR yfinance: $TAO-USD: No data found, symbol may be delisted
+2026-11-29 14:48:19,172 ERROR yfinance: $U9UA.DE: No data found, symbol may be delisted
+2026-11-29 14:48:19,246 ERROR yfinance: 
+2 Failed downloads:
+2026-11-29 14:48:19,247 ERROR yfinance: ['SUI-USD', 'TAO-USD']: No data found, symbol may be delisted
+2026-11-29 14:48:19,305 INFO insider_prices: price histories batch phase 2580/3062
+2026-11-29 14:48:19,342 ERROR yfinance: 
+1 Failed download:
+2026-11-29 14:48:19,343 ERROR yfinance: ['STX-USD']: No data found, symbol may be delisted
+2026-11-29 14:48:19,382 INFO insider_prices: price histories batch phase 2640/3062
+2026-11-29 14:48:21,409 INFO insider_prices: price histories batch phase 2700/3062
+2026-11-29 14:48:21,448 ERROR yfinance: 
+1 Failed download:
+2026-11-29 14:48:21,449 ERROR yfinance: ['U9UA.DE']: No data found, symbol may be delisted
+2026-11-29 14:48:21,501 INFO insider_prices: price histories batch phase 2760/3062
+2026-11-29 14:48:22,801 INFO insider_prices: price histories batch phase 2820/3062
+2026-11-29 14:48:22,944 INFO insider_prices: price histories batch phase 2880/3062
+2026-11-29 14:48:23,431 INFO insider_prices: price histories batch phase 2882/3062
+2026-11-29 14:48:24,588 ERROR yfinance: 
+1 Failed download:
+2026-11-29 14:48:24,588 ERROR yfinance: ['WCMLF']: YFException("The following 'Stock Splits' events are out-of-range, did not expect with interval 1wk: DatetimeIndex(['2026-10-28 00:00:00-04:00'],\n              dtype='datetime64[s, America/New_York]', freq=None)")
+2026-11-29 14:48:24,627 INFO insider_prices: price histories batch phase 2942/3062
+2026-11-29 14:48:24,672 INFO insider_prices: price histories batch phase 3002/3062
+2026-11-29 14:48:25,252 INFO insider_prices: price histories batch phase 3062/3062
+2026-11-29 14:48:25,254 INFO insider_prices: price histories direct fallback for 23 missing tickers
+2026-11-29 14:48:26,350 INFO insider_prices: price histories fallback 23/23
+2026-11-29 14:48:27,520 INFO insider_prices: daily returns batch phase 60/3062
+2026-11-29 14:48:27,587 INFO insider_prices: daily returns batch phase 120/3062
+2026-11-29 14:48:28,586 ERROR yfinance: $APT-USD: No data found, symbol may be delisted
+2026-11-29 14:48:29,076 INFO insider_prices: daily returns batch phase 180/3062
+2026-11-29 14:48:29,086 ERROR yfinance: 
+1 Failed download:
+2026-11-29 14:48:29,086 ERROR yfinance: ['APT-USD']: No data found, symbol may be delisted
+2026-11-29 14:48:29,126 INFO insider_prices: daily returns batch phase 240/3062
+2026-11-29 14:48:30,210 INFO insider_prices: daily returns batch phase 300/3062
+2026-11-29 14:48:30,269 INFO insider_prices: daily returns batch phase 360/3062
+2026-11-29 14:48:30,545 ERROR yfinance: $BRA: possibly delisted; no price data found  (period=6mo)
+2026-11-29 14:48:31,084 ERROR yfinance: $BT.A.L: No data found, symbol may be delisted
+2026-11-29 14:48:31,338 ERROR yfinance: 
+2 Failed downloads:
+2026-11-29 14:48:31,338 ERROR yfinance: ['BRA']: possibly delisted; no price data found  (period=6mo)
+2026-11-29 14:48:31,338 ERROR yfinance: ['BT.A.L']: No data found, symbol may be delisted
+2026-11-29 14:48:31,380 INFO insider_prices: daily returns batch phase 420/3062
+2026-11-29 14:48:31,450 INFO insider_prices: daily returns batch phase 480/3062
+2026-11-29 14:48:32,512 INFO insider_prices: daily returns batch phase 540/3062
+2026-11-29 14:48:32,573 INFO insider_prices: daily returns batch phase 600/3062
+2026-11-29 14:48:33,867 INFO insider_prices: daily returns batch phase 660/3062
+2026-11-29 14:48:33,912 INFO insider_prices: daily returns batch phase 720/3062
+2026-11-29 14:48:34,801 ERROR yfinance: $DN3.DE: No data found, symbol may be delisted
+2026-11-29 14:48:35,058 INFO insider_prices: daily returns batch phase 780/3062
+2026-11-29 14:48:35,187 ERROR yfinance: 
+1 Failed download:
+2026-11-29 14:48:35,187 ERROR yfinance: ['DN3.DE']: No data found, symbol may be delisted
+2026-11-29 14:48:35,237 INFO insider_prices: daily returns batch phase 840/3062
+2026-11-29 14:48:36,284 INFO insider_prices: daily returns batch phase 900/3062
+2026-11-29 14:48:36,461 INFO insider_prices: daily returns batch phase 960/3062
+2026-11-29 14:48:37,495 INFO insider_prices: daily returns batch phase 1020/3062
+2026-11-29 14:48:37,565 INFO insider_prices: daily returns batch phase 1080/3062
+2026-11-29 14:48:38,700 INFO insider_prices: daily returns batch phase 1140/3062
+2026-11-29 14:48:38,743 INFO insider_prices: daily returns batch phase 1200/3062
+2026-11-29 14:48:39,857 INFO insider_prices: daily returns batch phase 1260/3062
+2026-11-29 14:48:39,920 INFO insider_prices: daily returns batch phase 1320/3062
+2026-11-29 14:48:40,229 ERROR yfinance: $IRBO: No data found, symbol may be delisted
+2026-11-29 14:48:41,192 ERROR yfinance: 
+1 Failed download:
+2026-11-29 14:48:41,192 ERROR yfinance: ['IRBO']: No data found, symbol may be delisted
+2026-11-29 14:48:41,254 INFO insider_prices: daily returns batch phase 1380/3062
+2026-11-29 14:48:41,297 INFO insider_prices: daily returns batch phase 1440/3062
+2026-11-29 14:48:42,399 ERROR yfinance: $IUSN.L: No data found, symbol may be delisted
+2026-11-29 14:48:42,475 ERROR yfinance: 
+1 Failed download:
+2026-11-29 14:48:42,475 ERROR yfinance: ['IUSN.L']: No data found, symbol may be delisted
+2026-11-29 14:48:42,515 INFO insider_prices: daily returns batch phase 1500/3062
+2026-11-29 14:48:42,518 ERROR yfinance: $KOM1.DE: No data found, symbol may be delisted
+2026-11-29 14:48:42,521 ERROR yfinance: 
+1 Failed download:
+2026-11-29 14:48:42,521 ERROR yfinance: ['KOM1.DE']: No data found, symbol may be delisted
+2026-11-29 14:48:42,566 INFO insider_prices: daily returns batch phase 1560/3062
+2026-11-29 14:48:43,031 ERROR yfinance: $LA: possibly delisted; no price data found  (period=6mo)
+2026-11-29 14:48:43,528 ERROR yfinance: 
+1 Failed download:
+2026-11-29 14:48:43,528 ERROR yfinance: ['LA']: possibly delisted; no price data found  (period=6mo)
+2026-11-29 14:48:43,567 INFO insider_prices: daily returns batch phase 1620/3062
+2026-11-29 14:48:43,622 INFO insider_prices: daily returns batch phase 1680/3062
+2026-11-29 14:48:44,676 INFO insider_prices: daily returns batch phase 1740/3062
+2026-11-29 14:48:44,893 INFO insider_prices: daily returns batch phase 1800/3062
+2026-11-29 14:48:45,872 INFO insider_prices: daily returns batch phase 1860/3062
+2026-11-29 14:48:46,091 INFO insider_prices: daily returns batch phase 1920/3062
+2026-11-29 14:48:46,820 ERROR yfinance: $OD7F.DE: No data found, symbol may be delisted
+2026-11-29 14:48:47,088 ERROR yfinance: 
+1 Failed download:
+2026-11-29 14:48:47,089 ERROR yfinance: ['OD7F.DE']: No data found, symbol may be delisted
+2026-11-29 14:48:47,153 INFO insider_prices: daily returns batch phase 1980/3062
+2026-11-29 14:48:47,224 INFO insider_prices: daily returns batch phase 2040/3062
+2026-11-29 14:48:47,926 ERROR yfinance: $POL-USD: No data found, symbol may be delisted
+2026-11-29 14:48:48,318 ERROR yfinance: 
+1 Failed download:
+2026-11-29 14:48:48,318 ERROR yfinance: ['POL-USD']: No data found, symbol may be delisted
+2026-11-29 14:48:48,539 INFO insider_prices: daily returns batch phase 2100/3062
+2026-11-29 14:48:48,593 INFO insider_prices: daily returns batch phase 2160/3062
+2026-11-29 14:48:49,661 INFO insider_prices: daily returns batch phase 2220/3062
+2026-11-29 14:48:49,711 INFO insider_prices: daily returns batch phase 2280/3062
+2026-11-29 14:48:50,841 INFO insider_prices: daily returns batch phase 2340/3062
+2026-11-29 14:48:50,886 INFO insider_prices: daily returns batch phase 2400/3062
+2026-11-29 14:48:51,271 ERROR yfinance: $SJW: No data found, symbol may be delisted
+2026-11-29 14:48:51,432 ERROR yfinance: $SPLG: possibly delisted; no price data found  (period=6mo)
+2026-11-29 14:48:51,894 ERROR yfinance: 
+1 Failed download:
+2026-11-29 14:48:51,894 ERROR yfinance: ['SJW']: No data found, symbol may be delisted
+2026-11-29 14:48:51,962 INFO insider_prices: daily returns batch phase 2460/3062
+2026-11-29 14:48:51,962 ERROR yfinance: 
+1 Failed download:
+2026-11-29 14:48:51,964 ERROR yfinance: ['SPLG']: possibly delisted; no price data found  (period=6mo)
+2026-11-29 14:48:52,012 INFO insider_prices: daily returns batch phase 2520/3062
+2026-11-29 14:48:52,388 ERROR yfinance: $SUI-USD: No data found, symbol may be delisted
+2026-11-29 14:48:52,858 ERROR yfinance: $STX-USD: No data found, symbol may be delisted
+2026-11-29 14:48:53,295 ERROR yfinance: $TAO-USD: No data found, symbol may be delisted
+2026-11-29 14:48:53,324 ERROR yfinance: 
+1 Failed download:
+2026-11-29 14:48:53,324 ERROR yfinance: ['STX-USD']: No data found, symbol may be delisted
+2026-11-29 14:48:53,360 ERROR yfinance: 
+2 Failed downloads:
+2026-11-29 14:48:53,360 ERROR yfinance: ['SUI-USD', 'TAO-USD']: No data found, symbol may be delisted
+2026-11-29 14:48:53,394 INFO insider_prices: daily returns batch phase 2580/3062
+2026-11-29 14:48:53,441 INFO insider_prices: daily returns batch phase 2640/3062
+2026-11-29 14:48:54,074 ERROR yfinance: $U9UA.DE: No data found, symbol may be delisted
+2026-11-29 14:48:54,593 INFO insider_prices: daily returns batch phase 2700/3062
+2026-11-29 14:48:54,596 ERROR yfinance: 
+1 Failed download:
+2026-11-29 14:48:54,596 ERROR yfinance: ['U9UA.DE']: No data found, symbol may be delisted
+2026-11-29 14:48:54,645 INFO insider_prices: daily returns batch phase 2760/3062
+2026-11-29 14:48:55,679 INFO insider_prices: daily returns batch phase 2820/3062
+2026-11-29 14:48:55,724 INFO insider_prices: daily returns batch phase 2880/3062
+2026-11-29 14:48:56,950 INFO insider_prices: daily returns batch phase 2940/3062
+2026-11-29 14:48:57,017 INFO insider_prices: daily returns batch phase 3000/3062
+2026-11-29 14:48:57,084 INFO insider_prices: daily returns batch phase 3002/3062
+2026-11-29 14:48:57,912 INFO insider_prices: daily returns batch phase 3062/3062
+2026-11-29 14:48:57,914 INFO insider_prices: daily returns direct fallback for 23 missing tickers
+2026-11-29 14:48:58,034 INFO run: SECTOR_RELATIVE_EXCLUSIONS {"reasons":{"latest_session_mismatch":1,"stock_sessions_missing":4,"verified":360},"total":365}
+2026-11-29 14:48:58,034 INFO run: PIPELINE_STAGE done price_history elapsed=77.7s
+2026-11-29 14:49:02,335 INFO run: Wrote 2805 rows to /home/runner/work/Vestra/Vestra/scripts/../data/stocks.json
+2026-11-29 14:49:02,343 INFO run: SECTOR_RELATIVE_COVERAGE {"interpretation":"Observed published fields only; not a performance or alpha test","sectors":{"Basic Materials":{"coverage_pct":86.71,"eligible":143,"incomplete":0,"unavailable":19,"verified":124},"Communication Services":{"coverage_pct":86.05,"eligible":86,"incomplete":0,"unavailable":12,"verified":74},"Consumer Cyclical":{"coverage_pct":85.63,"eligible":174,"incomplete":0,"unavailable":25,"verified":149},"Consumer Defensive":{"coverage_pct":80.95,"eligible":84,"incomplete":0,"unavailable":16,"verified":68},"Energy":{"coverage_pct":84.62,"eligible":104,"incomplete":0,"unavailable":16,"verified":88},"Financial Services":{"coverage_pct":83.91,"eligible":348,"incomplete":0,"unavailable":56,"verified":292},"Healthcare":{"coverage_pct":87.68,"eligible":414,"incomplete":0,"unavailable":51,"verified":363},"Industrials":{"coverage_pct":88.56,"eligible":271,"incomplete":0,"unavailable":31,"verified":240},"Materials":{"coverage_pct":80.0,"eligible":5,"incomplete":0,"unavailable":1,"verified":4},"Real Estate":{"coverage_pct":83.0,"eligible":100,"incomplete":0,"unavailable":17,"verified":83},"Technology":{"coverage_pct":86.97,"eligible":330,"incomplete":0,"unavailable":43,"verified":287},"Utilities":{"coverage_pct":86.0,"eligible":50,"incomplete":0,"unavailable":7,"verified":43},"unknown":{"coverage_pct":0.0,"eligible":9,"incomplete":0,"unavailable":9,"verified":0}},"source_generated_at":"2026-11-29T14:48:59.234855Z","total":{"coverage_pct":85.69,"eligible":2118,"incomplete":0,"unavailable":303,"verified":1815}}
+2026-11-29 14:49:02,343 INFO run: PIPELINE_STAGE start metals_fx_history_news
+2026-11-29 14:49:03,633 WARNING physical_metals: WGC central bank changes unavailable: 403 Client Error: Forbidden for url: https://www.gold.org/download/file/7741/Changes_latest_as_of_Nov2026_IFS.xlsx
+2026-11-29 14:49:04,035 WARNING physical_metals: SGE benchmark unavailable: benchmark table not found
+2026-11-29 14:49:28,007 WARNING physical_metals: CME silver stocks unavailable: HTTPSConnectionPool(host='www.cmegroup.com', port=443): Read timed out. (read timeout=25)
+2026-11-29 14:49:28,024 WARNING physical_metals: CME gold stocks unavailable: HTTPSConnectionPool(host='www.cmegroup.com', port=443): Read timed out. (read timeout=25)
+2026-11-29 14:49:33,001 WARNING physical_metals: CME delivery notices unavailable: HTTPSConnectionPool(host='www.cmegroup.com', port=443): Read timed out. (read timeout=30)
+2026-11-29 14:49:33,105 INFO run: Wrote metals data to /home/runner/work/Vestra/Vestra/scripts/../data/metals.json
+2026-11-29 14:49:33,105 INFO run: Wrote daily metals brief to /home/runner/work/Vestra/Vestra/scripts/../data/metals_brief.json
+2026-11-29 14:49:35,769 INFO run: Wrote FX data to /home/runner/work/Vestra/Vestra/scripts/../data/fx.json
+2026-11-29 14:49:35,912 INFO history: Wrote history for 4235 tickers to /home/runner/work/Vestra/Vestra/scripts/../data/history.json
+2026-11-29 14:49:36,566 INFO valuation_history: Wrote valuation history for 4199 tickers to /home/runner/work/Vestra/Vestra/scripts/../data/valuation_history.json
+2026-11-29 14:49:39,407 INFO thesis_history: Wrote thesis history for 5006 tickers to /home/runner/work/Vestra/Vestra/scripts/../data/thesis_history.json
+2026-11-29 14:49:39,410 INFO run: PIPELINE_TASK start news
+2026-11-29 14:51:09,772 INFO news: news: 2722/3064 tickers returned relevant headlines
+2026-11-29 14:51:10,365 INFO news: dashboard news: wrote 40 compact candidates to /home/runner/work/Vestra/Vestra/scripts/../data/dashboard-news.json
+2026-11-29 14:51:10,369 INFO run: PIPELINE_TASK done news elapsed=91.0s
+2026-11-29 14:51:10,488 INFO run: Wrote news for 2722 tickers to /home/runner/work/Vestra/Vestra/scripts/../data/news.json
+2026-11-29 14:51:10,488 INFO run: PIPELINE_STAGE done metals_fx_history_news elapsed=128.1s
