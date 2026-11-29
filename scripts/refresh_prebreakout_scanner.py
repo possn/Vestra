@@ -359,7 +359,20 @@ def scan_bars(ticker: str, bars: list[dict], today: date|None=None, *, strict_qu
                 .encode("utf-8")).hexdigest(),
             "historical_adjustment_factor_verified":False,
             "research_only_no_eligibility_or_score_effect":True}
+        # Capture the same pre-base impulse definition before any MA rejection.
+        # All 140 prior breakout-test sessions require valid volume history.
+        prior_closes=sorted(b["close"] for b in clean[-160:-40])
+        prior_reference=prior_closes[int((len(prior_closes)-1)*.15)]
+        prior_impulse_pct=(clean[-40]["close"]/prior_reference-1)*100
+        prebase_volume_complete=all(
+            type(b.get("volume")) in (int,float) and math.isfinite(b["volume"]) and b["volume"]>0
+            for b in clean[-200:-40])
+        prior_confirmed=historical_breakout_dates(clean,len(clean)-180,len(clean)-40)
         audit["research_prebreakout_lineage"]={
+            "prebase_impulse_pct":prior_impulse_pct,
+            "prebase_volume_lineage_complete":prebase_volume_complete,
+            "prior_confirmed_breakouts_before_base":len(prior_confirmed) if prebase_volume_complete else None,
+            "prebase_breakout_lookback_sessions":140,
             "distance_to_pivot_pct":round(pivot_distance_pct,3),
             "prior_confirmed_breakouts_in_base":len(confirmed_in_base),
             "unbroken_prebreakout_position":(
