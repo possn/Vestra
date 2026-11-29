@@ -202,6 +202,26 @@ class ScoreForwardValidationPersistenceTests(unittest.TestCase):
         self.assertEqual([x["ticker"] for x in selected], ["VALID"])
         self.assertEqual(audit["invalid_or_unverified_evaluation_windows"], 2)
 
+    def test_production_terminal_price_requires_dated_matching_close_in_window(self):
+        today = dt.date(2026, 11, 29)
+        snapshots = [{"date": "2026-10-30", "observations": {
+            t: {"price": 100, "score": 80, "currency": "USD"}
+            for t in ("VALID", "EARLY", "MISSING", "MISMATCH", "FUTURE")
+        }}]
+        def row(day, close=110):
+            return {"current_price": 110, "currency": "USD",
+                    "price_history_1y": [{"date": day, "close": close}]}
+        rows = {"VALID": row("2026-11-27"), "EARLY": row("2026-11-26"),
+                "MISSING": {"current_price": 110}, "MISMATCH": row("2026-11-27", 99),
+                "FUTURE": row("2026-11-30")}
+        outcomes = []
+        self.assertEqual(MOD.materialise_outcomes(today, snapshots, rows, outcomes,
+                                                  require_dated_prices=True), 1)
+        self.assertEqual(outcomes[0]["ticker"], "VALID")
+        self.assertEqual(outcomes[0]["evaluated_date"], "2026-11-27")
+        self.assertEqual(outcomes[0]["actual_days"], 28)
+        self.assertIs(outcomes[0]["terminal_price_date_verified"], True)
+
     def test_materialised_outcome_is_not_duplicated(self):
         today = dt.date(2026, 8, 30)
         snapshots = [{

@@ -351,6 +351,7 @@ def make_snapshot(today, rows, shadow_scores=None, reference_prices=None):
     for ticker, r in rows.items():
         observations[ticker] = {
             "price": num(r.get("current_price")),
+            "observed_price_date": (dated_close(r, today).isoformat() if dated_close(r, today) else None),
             "currency": str(r.get("currency") or "").strip().upper(),
             "sector": str(r.get("sector") or "Unknown"),
             "score_model": str(r.get("score_model") or "general"),
@@ -397,7 +398,26 @@ def outcome_key(cohort_date, horizon, ticker):
     return f"{cohort_date}|{int(horizon)}|{ticker}"
 
 
-def materialise_outcomes(today, snapshots, rows, outcomes):
+def dated_close(row, today):
+    """Verify the exported quote against its last dated close; no inferred dates."""
+    history = row.get("price_history_1y")
+    if not isinstance(history, list) or not history or not isinstance(history[-1], dict):
+        return None
+    bar = history[-1]
+    try:
+        day = dt.date.fromisoformat(str(bar.get("date") or bar.get("timestamp"))[:10])
+    except (ValueError, TypeError):
+        return None
+    close = num(bar.get("close"))
+    quote = num(row.get("current_price"))
+    if (close is None or quote is None or close <= 0 or quote <= 0
+            or not math.isclose(close, quote, rel_tol=1e-6, abs_tol=1e-8)
+            or not 0 <= (today-day).days <= 4):
+        return None
+    return day
+
+
+def materialise_outcomes(today, snapshots, rows, outcomes, *, require_dated_prices=False):
     """Persist the first timely realised price for every matured cohort/ticker."""
     existing = {
         outcome_key(x.get("cohort_date"), x.get("horizon_days"), x.get("ticker"))
@@ -421,13 +441,19 @@ def materialise_outcomes(today, snapshots, rows, outcomes):
                 now = rows.get(ticker)
                 if not now:
                     continue
+                evaluated = dated_close(now, today) if require_dated_prices else today
+                if evaluated is None:
+                    continue
+                observed_age = (evaluated - snap_date).days
+                if not horizon <= observed_age <= horizon + MAX_HORIZON_LATENESS_DAYS:
+                    continue
                 p0 = num(old.get("price"))
                 p1 = num(now.get("current_price"))
                 score = num(old.get("score"))
                 if p0 is None or p1 is None or p0 <= 0 or score is None:
                     continue
                 adjusted = corporate_action_adjusted_return(
-                    ticker, snap["date"], today.isoformat(), p0, p1, end_rows=rows
+                    ticker, snap["date"], evaluated.isoformat(), p0, p1, end_rows=rows
                 )
                 if not adjusted:
                     continue
@@ -442,8 +468,9 @@ def materialise_outcomes(today, snapshots, rows, outcomes):
                 eligible = bool(adjusted["validation_eligible"] and currency_comparable)
                 item = {
                     "cohort_date": snap["date"],
-                    "evaluated_date": today.isoformat(),
-                    "actual_days": age,
+                    "evaluated_date": evaluated.isoformat(),
+                    "actual_days": observed_age,
+                    "terminal_price_date_verified": require_dated_prices,
                     "horizon_days": horizon,
                     "ticker": ticker,
                     "start_price": round(p0, 8),
@@ -1176,6 +1203,12 @@ def main():
     today = dt.date.today()
     rows = current_rows()
     price_rows = current_price_rows()
+    # Production only: filter both new anchors and terminal prices against
+    # their actual observed close, while retaining frozen historical records.
+    price_rows = {t: r for t, r in price_rows.items() if dated_close(r, today) is not None}
+    rows = {t: r for t, r in rows.items() if dated_close(r, today) is not None}
+    if not price_rows:
+        raise SystemExit("No verified dated terminal prices; report not renewed")
     shadow_state = peer_shadow_state()
     shadow_scores = shadow_state["scores"]
     history = load_json(HISTORY, {"schema_version": 3, "snapshots": [], "outcomes": []})
@@ -1226,7 +1259,7 @@ def main():
         if isinstance(x, dict) and dt.date.fromisoformat(str(x.get("cohort_date"))) >= cutoff
     ]
 
-    added = materialise_outcomes(today, snapshots, price_rows, outcomes)
+    added = materialise_outcomes(today, snapshots, price_rows, outcomes, require_dated_prices=True)
     repaired = repair_persisted_split_outcomes(outcomes, snapshots)
 
     report_horizons = {}
