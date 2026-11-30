@@ -35,6 +35,16 @@ def candidate_rejection(row, now):
     if g["prior_confirmed_breakouts_in_base"]!=0:
         return "prior_breakout_in_base"
     if g.get("unbroken_prebreakout_position") is not True:
+        # Explain the composite legacy flag without changing eligibility.
+        close,pivot,high=(a.get(k) for k in ("adjusted_close","adjusted_pivot_high","observed_last_high"))
+        if not all(_num(v) for v in (close,pivot,high)) or not 0<close<=high or pivot<=0:
+            return "pivot_evidence_missing_or_invalid"
+        if close>=pivot:
+            return "close_at_or_above_pivot"
+        if high>=pivot:
+            return "intraday_pivot_touched"
+        if 100*(pivot/close-1)>8:
+            return "below_pivot_but_too_distant"
         return "unbroken_position_not_established"
     impulse=g.get("prebase_impulse_pct")
     if (g.get("prebase_volume_lineage_complete") is not True
