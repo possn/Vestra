@@ -15,6 +15,11 @@ class SmallcapFirstPublishContract(unittest.TestCase):
         self.assertIn("'research/prebreakout/smallcap_ohlcv_collector.py'",source)
         self.assertIn("'.github/workflows/smallcap-prebreakout-research.yml'",source)
         self.assertIn("cancel-in-progress: false",source)
+        for dependency in ("research/prebreakout/smallcap_accumulation_forward.py",
+                           "research/prebreakout/smallcap_watch_forward.py",
+                           "scripts/refresh_prebreakout_scanner.py",
+                           "scripts/summarize_smallcap_research.py"):
+            self.assertIn(f"      - '{dependency}'",source.split("permissions:",1)[0])
 
     def test_missing_previous_report_bypasses_code_pr_guard(self):
         source=WORKFLOW.read_text(encoding="utf-8")
