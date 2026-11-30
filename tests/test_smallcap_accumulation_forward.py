@@ -94,3 +94,27 @@ class AccumulationTests(unittest.TestCase):
         row["technical_prebreakout_lineage"].update(
             unbroken_prebreakout_position=False,distance_to_pivot_pct=20)
         self.assertIsNone(experimental_distance_band(row,self.now))
+
+    def test_distance_cohort_is_separate_and_first_band_frozen(self):
+        from copy import deepcopy
+        row=deepcopy(self.row)
+        row["technical_base_anchor"]["adjusted_pivot_high"]=120
+        row["technical_prebreakout_lineage"].update(unbroken_prebreakout_position=False,distance_to_pivot_pct=20)
+        history={"ABC":[["2026-11-26",100]]}
+        spy={"2026-11-26":200}
+        first=reconcile_accumulation({},{"observations":[row]},history,spy,self.now)
+        self.assertEqual(first["accumulation_episodes"],[])
+        self.assertEqual(len(first["distance_band_episodes"]),1)
+        self.assertEqual(first["distance_band_episodes"][0]["anchor_band"],"emerging_15_25")
+        later=reconcile_accumulation(first,{"observations":[self.row]},history,spy,self.now+timedelta(hours=1))
+        self.assertEqual(len(later["distance_band_episodes"]),1)
+        self.assertEqual(later["distance_band_episodes"][0]["anchor_band"],"emerging_15_25")
+        self.assertEqual(len(later["accumulation_episodes"]),1)
+        dates=["2026-11-27","2026-11-30","2026-12-01","2026-12-02","2026-12-03"]
+        history["ABC"] += [[d,101+i] for i,d in enumerate(dates)]
+        spy.update({d:201+i for i,d in enumerate(dates)})
+        mature=reconcile_accumulation(later,{"observations":[]},history,spy,datetime(2026,12,4,tzinfo=timezone.utc))
+        report=mature["accumulation_audit"]["distance_band_experiment"]["prospective"]["by_band"]
+        self.assertEqual(report["emerging_15_25"]["horizons"]["5"]["observed"],1)
+        self.assertEqual(report["near_0_8"]["episodes"],0)
+        self.assertEqual(first["distance_band_episodes"][0]["outcomes"],{})
