@@ -1,6 +1,6 @@
 import unittest
 from datetime import datetime, timedelta, timezone
-from research.prebreakout.smallcap_accumulation_forward import candidate, candidate_rejection, reconcile_accumulation
+from research.prebreakout.smallcap_accumulation_forward import candidate, candidate_rejection, reconcile_accumulation, experimental_distance_band
 
 class AccumulationTests(unittest.TestCase):
     def setUp(self):
@@ -76,3 +76,21 @@ class AccumulationTests(unittest.TestCase):
             row["technical_base_anchor"].update(adjusted_close=close,observed_last_high=high)
             self.assertEqual(candidate_rejection(row,self.now),reason)
             self.assertFalse(candidate(row,self.now))
+
+    def test_experimental_distance_bands_keep_other_gates(self):
+        from copy import deepcopy
+        self.assertEqual(experimental_distance_band(self.row,self.now),"near_0_8")
+        for pivot,band in ((110,"early_8_15"),(120,"emerging_15_25"),(126,None)):
+            row=deepcopy(self.row)
+            row["technical_base_anchor"]["adjusted_pivot_high"]=pivot
+            row["technical_prebreakout_lineage"].update(
+                unbroken_prebreakout_position=False,distance_to_pivot_pct=pivot-100)
+            self.assertEqual(experimental_distance_band(row,self.now),band)
+            self.assertFalse(candidate(row,self.now))
+            row["technical_evidence_shadow"]["chaikin_money_flow20"]=0
+            self.assertIsNone(experimental_distance_band(row,self.now))
+        row=deepcopy(self.row)
+        row["technical_base_anchor"].update(adjusted_pivot_high=120,observed_last_high=120)
+        row["technical_prebreakout_lineage"].update(
+            unbroken_prebreakout_position=False,distance_to_pivot_pct=20)
+        self.assertIsNone(experimental_distance_band(row,self.now))
