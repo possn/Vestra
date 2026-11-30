@@ -8,7 +8,7 @@ POLICY="accumulation_v2"
 def _num(v):
     return type(v) in (int,float) and math.isfinite(v)
 
-def candidate_rejection(row, now):
+def candidate_rejection(row, now, *, experimental_max_distance=None):
     """First exclusion, preserving the v2 selection policy."""
     if row.get("status")!="evaluable_ohlcv":
         return "ohlcv_not_evaluable"
@@ -34,7 +34,7 @@ def candidate_rejection(row, now):
         return "in_base_lineage_unknown"
     if g["prior_confirmed_breakouts_in_base"]!=0:
         return "prior_breakout_in_base"
-    if g.get("unbroken_prebreakout_position") is not True:
+    if g.get("unbroken_prebreakout_position") is not True and experimental_max_distance is None:
         # Explain the composite legacy flag without changing eligibility.
         close,pivot,high=(a.get(k) for k in ("adjusted_close","adjusted_pivot_high","observed_last_high"))
         if not all(_num(v) for v in (close,pivot,high)) or not 0<close<=high or pivot<=0:
@@ -75,7 +75,7 @@ def candidate_rejection(row, now):
         return "cmf_accumulation"
     if not rs>0:
         return "relative_strength"
-    if not 0<dist<=8:
+    if not 0<dist<=(8 if experimental_max_distance is None else experimental_max_distance):
         return "pivot_distance"
     if not (0<close<pivot and close<=high<pivot):
         return "pivot_already_touched_or_invalid"
@@ -85,6 +85,25 @@ def candidate_rejection(row, now):
 
 def candidate(row, now):
     return candidate_rejection(row, now) is None
+
+def experimental_distance_band(row, now):
+    """Paired research comparison: change distance alone; no live eligibility."""
+    if candidate(row,now):
+        return "near_0_8"
+    if candidate_rejection(row,now)!="below_pivot_but_too_distant":
+        return None
+    a=row.get("technical_base_anchor") or {}
+    g=row.get("technical_prebreakout_lineage") or {}
+    close,pivot,high=(a.get(k) for k in ("adjusted_close","adjusted_pivot_high","observed_last_high"))
+    if not all(_num(v) for v in (close,pivot,high)) or not 0<close<=high<pivot:
+        return None
+    dist=100*(pivot/close-1)
+    reported=g.get("distance_to_pivot_pct")
+    if not _num(reported) or abs(reported-dist)>=.002 or not 8<dist<=25:
+        return None
+    if candidate_rejection(row,now,experimental_max_distance=25) is not None:
+        return None
+    return "early_8_15" if dist<=15 else "emerging_15_25"
 
 def reconcile_accumulation(previous,current,fresh_histories,spy_history,now):
     prior=previous.get("accumulation_episodes",[]) if isinstance(previous,dict) else []
@@ -104,7 +123,14 @@ def reconcile_accumulation(previous,current,fresh_histories,spy_history,now):
     first_rejections=Counter()
     anchor_dispositions=Counter()
     fresh_rows=current.get("observations",[])
+    distance_bands=Counter({"near_0_8":0,"early_8_15":0,"emerging_15_25":0})
+    distance_examples={k:[] for k in distance_bands}
     for row in fresh_rows:
+        band=experimental_distance_band(row,now)
+        if band is not None:
+            distance_bands[band]+=1
+            if len(distance_examples[band])<20:
+                distance_examples[band].append(row["ticker"])
         reason=candidate_rejection(row,now)
         if reason is not None:
             first_rejections[reason]+=1
@@ -146,6 +172,9 @@ def reconcile_accumulation(previous,current,fresh_histories,spy_history,now):
     return {"accumulation_episodes":ordered,
             "accumulation_audit":{"policy":POLICY,"matched_tickers":sorted(set(matched)),
             "fresh_rows_evaluated":len(fresh_rows),
+            "distance_band_experiment":{"counts":dict(distance_bands),"example_tickers":distance_examples,
+                "fresh_rows":len(fresh_rows),"distance_only_hypothesis":True,
+                "research_only_not_signal":True,"no_forward_validation":True},
             "first_rejection_counts":dict(sorted(first_rejections.items())),
             "anchor_disposition_counts":dict(sorted(anchor_dispositions.items())),
             "funnel_scope":"fresh_observations_only_first_exclusion_not_independent_gate_rates",
