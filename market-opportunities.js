@@ -950,11 +950,21 @@
       return [];
     }
     const active=section.querySelector('[data-market-sector].is-active');const sec=t(sectorOverride)||t(active?.dataset.marketSector)||t(section.querySelector('[data-market-sector-select]')?.value)||'all';
+    const isBreakout=activeLens==='breakout'||activeLens==='smallcap_breakout';
+    const heartbeatSource=isBreakout&&prebreakoutFeedStatus==='ready'&&recoveryRankings
+      ? (activeLens==='smallcap_breakout'?recoveryRankings.small_caps:
+        [...recoveryRankings.small_caps,...recoveryRankings.mid_large_caps].sort((a,b)=>b.setup_score-a.setup_score||a.ticker.localeCompare(b.ticker)))
+      : null;
+    const displayedHeartbeat=heartbeatSource===null?[]:
+      heartbeatSource.filter(x=>sec==='all'||universe.some(s=>t(s.ticker).toUpperCase()===x.ticker&&t(s.sector)===sec)).slice(0,25);
+    const heartbeatTickers=new Set(displayedHeartbeat.map(x=>t(x.ticker).toUpperCase()));
     const rows=rankLens(universe,activeLens,{limit:12,sector:sec});
-    const sig=(rows.map(s=>rowEvidenceSignature(s,activeLens)).join('|')||'empty')+`:${sec}:${activeLens}`;
+    const overlap=new Map(rows.filter(s=>heartbeatTickers.has(t(s.ticker).toUpperCase())).map(s=>[t(s.ticker).toUpperCase(),breakoutSetup(s,activeLens)]));
+    const standaloneRows=rows.filter(s=>!overlap.has(t(s.ticker).toUpperCase()));
+    const sig=(standaloneRows.map(s=>rowEvidenceSignature(s,activeLens)).join('|')||'empty')+`:${sec}:${activeLens}`;
     if(list.dataset.ux453!==sig){
-      list.innerHTML=rows.map(s=>row(s,activeLens)).join('');
-      rows.forEach(s=>{const el=list.querySelector(`[data-market-ticker="${CSS.escape(t(s.ticker))}"]`);if(el)el.__vestraStock=s;});
+      list.innerHTML=standaloneRows.map(s=>row(s,activeLens)).join('');
+      standaloneRows.forEach(s=>{const el=list.querySelector(`[data-market-ticker="${CSS.escape(t(s.ticker))}"]`);if(el)el.__vestraStock=s;});
       list.dataset.ux453=sig;
     }
     const [title,subtitle]=lensMeta(activeLens);const h=section.querySelector('.market-section__head h3');if(h)h.textContent=title;const p=section.querySelector('.market-section__head p');if(p)p.textContent=subtitle;
@@ -975,14 +985,12 @@
     // Heartbeat is the primary pre-breakout ranking. Keep qualified classical
     // candidates and their own provenance separate, with rejected research collapsed.
     section.querySelectorAll('.vestra-heartbeat-research').forEach(el=>el.remove());
-    if((activeLens==='breakout'||activeLens==='smallcap_breakout')&&prebreakoutFeedStatus==='ready'&&recoveryRankings){
-      const source=activeLens==='smallcap_breakout'?recoveryRankings.small_caps:
-        [...recoveryRankings.small_caps,...recoveryRankings.mid_large_caps].sort((a,b)=>b.setup_score-a.setup_score||a.ticker.localeCompare(b.ticker));
-      const candidates=source.filter(x=>sec==='all'||universe.some(s=>t(s.ticker).toUpperCase()===x.ticker&&t(s.sector)===sec));
+    if(heartbeatSource!==null){
+      const candidates=displayedHeartbeat;
       const panel=document.createElement('div');
       panel.className='vestra-heartbeat-research';
       panel.innerHTML='<h4>Heartbeat · Recuperação estrutural</h4><div class="heartbeat-source">'+esc(prebreakoutProvenanceLabel())+'</div>'+'<div class="market-empty">Ranking técnico de observações recentes (até 36h). Score de configuração, não probabilidade calibrada. Risco fundamental por avaliar.</div>'+
-        (candidates.length?candidates.slice(0,25).map(x=>`<div class="market-row ux453-opp" data-market-ticker="${esc(x.ticker)}" tabindex="0"><div class="ux453-opp-body"><div class="market-row__title"><span class="market-row__ticker">${esc(x.ticker)}</span></div><div class="market-row__description">Heartbeat · MM150 recuperada há ${esc(x.sessions_since_cross)} sessões · ${esc(x.distance_pct)}% abaixo da resistência</div><div class="ux453-thesis">Heartbeat: ${esc(x.heartbeat_turns)} oscilações · MM150 ascendente</div><div class="ux453-opportunity-type">Dados ${esc(x.last_session)} · Abrir dossier</div></div><div class="ux453-entry"><small>HEARTBEAT</small><strong>${esc(x.setup_score)}</strong><em>/100 · técnico</em></div></div>`).join(''):'<div class="market-empty">Sem configurações elegíveis nas observações recentes e neste filtro. Não representa todo o universo.</div>');
+        (candidates.length?candidates.map(x=>{const vcp=overlap.get(t(x.ticker).toUpperCase());return `<div class="market-row ux453-opp" data-market-ticker="${esc(x.ticker)}" tabindex="0"><div class="ux453-opp-body"><div class="market-row__title"><span class="market-row__ticker">${esc(x.ticker)}</span></div><div class="market-row__description">Heartbeat · MM150 recuperada há ${esc(x.sessions_since_cross)} sessões · ${esc(x.distance_pct)}% abaixo da resistência</div><div class="ux453-thesis">Heartbeat: ${esc(x.heartbeat_turns)} oscilações · MM150 ascendente</div><div class="ux453-opportunity-type">Dados ${esc(x.last_session)} · Abrir dossier</div>${vcp?`<div class="ux453-opportunity-type">VCP · ${esc(vcp.stage)} · Score ${esc(vcp.score)}/100 · Dados ${esc(vcp.date||"—")} · ${esc(vcp.distancePct)}% da resistência · ${esc(earningsRiskText(vcp))}${activeLens==="smallcap_breakout"?" · Spread/gap por validar":""}</div>`:""}</div><div class="ux453-entry"><small>HEARTBEAT</small><strong>${esc(x.setup_score)}</strong><em>/100 · técnico</em></div></div>`;}).join(''):'<div class="market-empty">Sem configurações elegíveis nas observações recentes e neste filtro. Não representa todo o universo.</div>');
       list.insertAdjacentElement('beforebegin',panel);
     }
     if(activeLens==='smallcap_breakout'&&!rows.length){
