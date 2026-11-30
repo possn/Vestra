@@ -105,6 +105,67 @@ def experimental_distance_band(row, now):
         return None
     return "early_8_15" if dist<=15 else "emerging_15_25"
 
+def reconcile_distance_episodes(previous, fresh_rows, fresh_histories, spy_history, now):
+    """Separate prospective cohort; first observed band remains immutable."""
+    policy="accumulation_distance_bands_v1"
+    cutoff=(now-timedelta(days=150)).date().isoformat()
+    bands=("near_0_8","early_8_15","emerging_15_25")
+    prior=previous.get("distance_band_episodes",[]) if isinstance(previous,dict) else []
+    episodes={}
+    for e in prior if isinstance(prior,list) else []:
+        if (isinstance(e,dict) and e.get("policy")==policy and e.get("anchor_band") in bands
+                and isinstance(e.get("episode_id"),str) and isinstance(e.get("ticker"),str)
+                and isinstance(e.get("anchor_session"),str)
+                and cutoff<=e["anchor_session"]<now.date().isoformat()
+                and _finite_positive(e.get("anchor_close"))
+                and _finite_positive(e.get("anchor_spy_close")) and isinstance(e.get("outcomes"),dict)):
+            episodes[e["episode_id"]]={**e,"outcomes":dict(e["outcomes"])}
+    dispositions=Counter()
+    for row in fresh_rows:
+        band=experimental_distance_band(row,now)
+        if band is None: continue
+        ticker,day=row["ticker"],row["last_session"]
+        history=fresh_histories.get(ticker)
+        if not history or history[-1][0]!=day:
+            dispositions["fresh_history_missing"]+=1
+            continue
+        close,spy=history[-1][1],spy_history.get(day)
+        a=row["technical_base_anchor"]
+        if not _finite_positive(close) or not _finite_positive(spy) or abs(close/a["adjusted_close"]-1)>.001:
+            dispositions["anchor_or_benchmark_invalid"]+=1
+            continue
+        if any(e["ticker"]==ticker and e["anchor_session"]>=(now-timedelta(days=95)).date().isoformat() for e in episodes.values()):
+            dispositions["existing_episode"]+=1
+            continue
+        key=f"{policy}:{ticker}:{day}"
+        episodes[key]={"episode_id":key,"policy":policy,"ticker":ticker,
+            "anchor_band":band,"anchor_session":day,"captured_at":now.isoformat(),
+            "anchor_close":close,"anchor_spy_close":spy,"anchor_pivot":a["adjusted_pivot_high"],
+            "anchor_lineage":dict(row["technical_prebreakout_lineage"]),
+            "anchor_technical_evidence":dict(row["technical_evidence_shadow"]),
+            "outcomes":{},"research_only_not_signal":True}
+        dispositions["new_episode"]+=1
+    for e in episodes.values():
+        for h in HORIZONS:
+            if str(h) not in e["outcomes"]:
+                result=_outcome(e,fresh_histories.get(e["ticker"]),spy_history,h,now)
+                if result is not None: e["outcomes"][str(h)]=result
+    ordered=sorted(episodes.values(),key=lambda e:(e["anchor_session"],e["ticker"]))[-400:]
+    by_band={}
+    for band in bands:
+        cohort=[e for e in ordered if e["anchor_band"]==band]
+        by_band[band]={"episodes":len(cohort),"horizons":{}}
+        for h in HORIZONS:
+            values=[e["outcomes"][str(h)].get("excess_return_pct_points") for e in cohort if str(h) in e["outcomes"]]
+            values=[v for v in values if _num(v)]
+            from statistics import median
+            by_band[band]["horizons"][str(h)]={"observed":len(values),
+                "median_excess_return_pct_points":median(values) if values else None,
+                "positive_excess_count":sum(v>0 for v in values)}
+    return ordered,{"policy":policy,"by_band":by_band,"anchor_dispositions":dict(dispositions),
+        "research_only_not_signal":True,"no_predictive_validation":True,
+        "no_control_group_or_executable_entry_or_calendar_verification":True}
+
 def reconcile_accumulation(previous,current,fresh_histories,spy_history,now):
     prior=previous.get("accumulation_episodes",[]) if isinstance(previous,dict) else []
     if not isinstance(prior,list): prior=[]
@@ -169,11 +230,12 @@ def reconcile_accumulation(previous,current,fresh_histories,spy_history,now):
                 if result is not None:
                     e["outcomes"][str(h)]=result
     ordered=sorted(episodes.values(),key=lambda e:(e["anchor_session"],e["ticker"]))[-400:]
-    return {"accumulation_episodes":ordered,
+    band_episodes,band_audit=reconcile_distance_episodes(previous,fresh_rows,fresh_histories,spy_history,now)
+    return {"accumulation_episodes":ordered,"distance_band_episodes":band_episodes,
             "accumulation_audit":{"policy":POLICY,"matched_tickers":sorted(set(matched)),
             "fresh_rows_evaluated":len(fresh_rows),
             "distance_band_experiment":{"counts":dict(distance_bands),"example_tickers":distance_examples,
-                "fresh_rows":len(fresh_rows),"distance_only_hypothesis":True,
+                "fresh_rows":len(fresh_rows),"distance_only_hypothesis":True,"prospective":band_audit,
                 "research_only_not_signal":True,"no_forward_validation":True},
             "first_rejection_counts":dict(sorted(first_rejections.items())),
             "anchor_disposition_counts":dict(sorted(anchor_dispositions.items())),
