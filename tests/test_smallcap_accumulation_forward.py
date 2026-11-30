@@ -64,3 +64,15 @@ class AccumulationTests(unittest.TestCase):
                          {"passed":1,"atr_compression":1,"ohlcv_not_evaluable":1})
         self.assertEqual(result["anchor_disposition_counts"],{"fresh_history_missing":1})
         self.assertEqual(result["episodes"],0)
+
+    def test_composite_pivot_rejection_is_explained_without_relaxation(self):
+        from copy import deepcopy
+        for close,high,reason in ((90,91,"below_pivot_but_too_distant"),
+                                  (106,107,"close_at_or_above_pivot"),
+                                  (100,106,"intraday_pivot_touched"),
+                                  (100,104,"unbroken_position_not_established")):
+            row=deepcopy(self.row)
+            row["technical_prebreakout_lineage"]["unbroken_prebreakout_position"]=False
+            row["technical_base_anchor"].update(adjusted_close=close,observed_last_high=high)
+            self.assertEqual(candidate_rejection(row,self.now),reason)
+            self.assertFalse(candidate(row,self.now))
