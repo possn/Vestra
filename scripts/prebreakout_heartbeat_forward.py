@@ -3,6 +3,7 @@ from datetime import datetime, date, timezone
 from pathlib import Path
 import json
 import math
+from statistics import median
 from prebreakout_forward_events import breakout_event
 
 BASELINE="2026-11-28-slot3.json"
@@ -138,6 +139,51 @@ def evaluate(case,bars,benchmark=None):
         out["outcomes"]={str(h):{"status":"unknown"} for h in HORIZONS}
     return out
 
+def score_strata(records):
+    """Fixed descriptive bins; never fit score weights to these observations."""
+    groups=("all","small_caps","mid_large_caps")
+    bands=("<60","60-70","70-80",">=80","unknown")
+    def band(record):
+        score=record.get("initial",{}).get("setup_score")
+        if type(score) not in (int,float) or not math.isfinite(score) or not 0<=score<=100:
+            return "unknown"
+        return "<60" if score<60 else "60-70" if score<70 else "70-80" if score<80 else ">=80"
+    output={}
+    for group in groups:
+        rows=[r for r in records if group=="all" or r.get("group")==group]
+        output[group]={}
+        for b in bands:
+            cohort=[r for r in rows if band(r)==b]
+            reconciled=[r for r in cohort if r.get("anchor_status")=="reconciled"]
+            summary={"published":len(cohort),"reconciled":len(reconciled),
+                     "unresolved":len(cohort)-len(reconciled),"horizons":{}}
+            for h in HORIZONS:
+                outcomes=[r.get("outcomes",{}).get(str(h),{}) for r in reconciled]
+                events=[o.get("breakout",{}) for o in outcomes]
+                mature=[e for e in events if e.get("horizon_matured") is True
+                        and e.get("status") in ("confirmed","not_confirmed")]
+                confirmed=sum(e["status"]=="confirmed" for e in mature)
+                observed=[o for o in outcomes if o.get("status")=="observed_sessions_unverified_calendar"]
+                def med(key):
+                    values=[o[key] for o in observed if type(o.get(key)) in (int,float) and math.isfinite(o[key])]
+                    return median(values) if values else None
+                durability=[o["false_breakout_5_sessions"] for o in observed
+                            if o.get("breakout",{}).get("horizon_matured") is True
+                            and o.get("breakout",{}).get("status")=="confirmed"
+                            and type(o.get("false_breakout_5_sessions")) is bool]
+                summary["horizons"][str(h)]={
+                    "mature_event_count":len(mature),"confirmed_breakouts":confirmed,
+                    "not_confirmed":len(mature)-confirmed,
+                    "unresolved_or_immature_events":len(cohort)-len(mature),
+                    "observed_breakout_fraction":confirmed/len(mature) if mature else None,
+                    "return_observed":len(observed),"median_return_pct":med("return_pct"),
+                    "median_drawdown_pct":med("drawdown_pct"),
+                    "durability_observed":len(durability),"false_breakouts":sum(durability)}
+            output[group][b]=summary
+    return {"policy":"fixed_score_strata_v1","groups":output,
+        "descriptive_only":True,"probability_calibrated":False,
+        "exchange_calendar_verified":False,"no_control_group_or_independent_validation":True}
+
 def report(cases,prices,benchmark):
     records=[evaluate(c,prices.get(c["ticker"]),benchmark) for c in cases]
     widths={k:sum(c["width_stratum"]==k for c in cases) for k in ("<=30","30-50","50-70",">70")}
@@ -145,4 +191,5 @@ def report(cases,prices,benchmark):
         "probability_calibrated":False,"exchange_calendar_verified":False,
         "benchmark_note":"SPY price return comparison in local currency; not currency-adjusted or sector-relative",
         "cohort_count":len(cases),"width_counts":widths,"records":records,
+        "score_strata":score_strata(records),
         "observed_by_horizon":{str(h):sum(r["outcomes"][str(h)]["status"]=="observed_sessions_unverified_calendar" for r in records) for h in HORIZONS}}

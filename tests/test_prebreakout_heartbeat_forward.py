@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from datetime import date,timedelta
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
-from prebreakout_heartbeat_forward import evaluate,width_stratum,HORIZONS
+from prebreakout_heartbeat_forward import evaluate,width_stratum,HORIZONS,score_strata
 
 class HeartbeatForwardTests(unittest.TestCase):
     def test_width_boundaries(self):
@@ -72,6 +72,34 @@ class HeartbeatForwardTests(unittest.TestCase):
         r=evaluate(c,b[:104])
         self.assertEqual(r["outcomes"]["5"]["status"],"pending")
         self.assertIsNone(r["outcomes"]["5"]["return_pct"])
+
+    def test_score_strata_excludes_immature_and_conflicted_events(self):
+        def row(score,status,event,mature,ret=None,failed=None):
+            return {"group":"small_caps","initial":{"setup_score":score},"anchor_status":status,
+                "outcomes":{"5":{"status":"observed_sessions_unverified_calendar" if ret is not None else "pending",
+                    "breakout":{"status":event,"horizon_matured":mature},
+                    "return_pct":ret,"drawdown_pct":-2 if ret is not None else None,
+                    "false_breakout_5_sessions":failed}}}
+        rows=[row(80,"reconciled","confirmed",True,8,False),
+              row(85,"reconciled","not_confirmed",True,-2),
+              row(90,"reconciled","confirmed",False),
+              row(95,"price_basis_or_resistance_conflict","confirmed",True,99),
+              row(70,"reconciled","pending",False),
+              row(59,"reconciled","pending",False)]
+        groups=score_strata(rows)["groups"]
+        high=groups["all"][">=80"]
+        self.assertEqual(high["published"],4)
+        self.assertEqual(high["reconciled"],3)
+        v=high["horizons"]["5"]
+        self.assertEqual(v["mature_event_count"],2)
+        self.assertEqual(v["observed_breakout_fraction"],.5)
+        self.assertEqual(v["median_return_pct"],3)
+        self.assertEqual(v["median_drawdown_pct"],-2)
+        self.assertEqual(v["unresolved_or_immature_events"],2)
+        self.assertEqual(v["durability_observed"],1)
+        self.assertEqual(v["false_breakouts"],0)
+        self.assertIsNone(groups["all"]["70-80"]["horizons"]["5"]["observed_breakout_fraction"])
+        self.assertEqual(groups["mid_large_caps"][">=80"]["published"],0)
 
 if __name__=="__main__":
     unittest.main()
