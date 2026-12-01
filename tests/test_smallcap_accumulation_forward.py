@@ -138,3 +138,32 @@ class AccumulationTests(unittest.TestCase):
         row["technical_evidence_shadow"]["chaikin_money_flow20"]=.1
         row["technical_base_anchor"]["observed_last_high"]=120
         self.assertIsNone(experimental_distance_band(row,self.now,atr_limit=1.0))
+
+    def test_incremental_atr_archive_keeps_strict_cohort_separate(self):
+        from copy import deepcopy
+        row=deepcopy(self.row)
+        row["technical_evidence_shadow"]["atr14_to_prior46"]=.9
+        row["technical_base_anchor"]["adjusted_pivot_high"]=110
+        row["technical_prebreakout_lineage"].update(unbroken_prebreakout_position=False,distance_to_pivot_pct=10)
+        history={"ABC":[["2026-11-26",100]]}
+        spy={"2026-11-26":200}
+        first=reconcile_accumulation({},{"observations":[row]},history,spy,self.now)
+        self.assertEqual(first["distance_band_episodes"],[])
+        self.assertEqual(first["accumulation_episodes"],[])
+        self.assertEqual(len(first["incremental_atr_episodes"]),1)
+        self.assertEqual(first["incremental_atr_episodes"][0]["anchor_band"],"early_8_15")
+        self.assertEqual(first["incremental_atr_episodes"][0]["anchor_atr_limit"],1.0)
+        audit=first["accumulation_audit"]["distance_band_experiment"]["paired_atr_experiment"]
+        self.assertEqual(audit["incremental_examples"][0]["ticker"],"ABC")
+        later=reconcile_accumulation(first,{"observations":[self.row]},history,spy,self.now+timedelta(hours=1))
+        self.assertEqual(len(later["incremental_atr_episodes"]),1)
+        self.assertEqual(len(later["distance_band_episodes"]),1)
+        self.assertEqual(later["incremental_atr_episodes"][0]["anchor_band"],"early_8_15")
+        dates=["2026-11-27","2026-11-30","2026-12-01","2026-12-02","2026-12-03"]
+        history["ABC"] += [[d,101+i] for i,d in enumerate(dates)]
+        spy.update({d:201+i for i,d in enumerate(dates)})
+        mature=reconcile_accumulation(later,{"observations":[]},history,spy,datetime(2026,12,4,tzinfo=timezone.utc))
+        report=mature["accumulation_audit"]["distance_band_experiment"]["paired_atr_experiment"]["incremental_prospective"]["by_band"]
+        self.assertEqual(report["early_8_15"]["horizons"]["5"]["observed"],1)
+        self.assertEqual(report["early_8_15"]["horizons"]["5"]["median_max_drawdown_pct"],0)
+        self.assertEqual(first["incremental_atr_episodes"][0]["outcomes"],{})
