@@ -466,9 +466,32 @@ def pick_research_tickers(names,slot,budget,previous,checked_at,ttl_hours=96,
     # guaranteeing independent continuous/phase geometry measurement.
     reserve=min(budget//3,sum(bool(needs_geometry.get(t)) for t in ordered))
     geometry=[t for t in ordered if needs_geometry.get(t)][:reserve]
+    # Reserve at most one eighth of each slot for due prospective follow-up.
+    # Calendar days are only a request scheduling lower bound, never evidence
+    # of completed exchange sessions. Actual outcomes still require bars.
+    from research.prebreakout.smallcap_watch_forward import HORIZONS
+    due={}
+    for key in ("accumulation_episodes","distance_band_episodes","incremental_atr_episodes"):
+        archive=previous.get(key,[])
+        for episode in archive if isinstance(archive,list) else []:
+            if not isinstance(episode,dict):continue
+            ticker=episode.get("ticker")
+            if ticker not in names or not isinstance(episode.get("outcomes"),dict):continue
+            try: anchor=datetime.fromisoformat(episode["anchor_session"]).date()
+            except (KeyError,ValueError,TypeError):continue
+            age=(checked_at.date()-anchor).days
+            if not 0<age<=150:continue
+            pending=[h for h in HORIZONS if str(h) not in episode["outcomes"]]
+            if not pending or age<=min(pending):continue
+            stamp=last_seen.get(ticker)
+            if stamp is not None and stamp>retry_cutoff:continue
+            due[ticker]=max(due.get(ticker,0),age-min(pending))
     reserved=set(geometry)
+    followup=sorted((t for t in due if t not in reserved),
+                    key=lambda t:(last_seen.get(t,cutoff),-due[t],t))[:budget//8]
+    reserved.update(followup)
     remaining=[t for t in ordered if t not in reserved]
-    chosen=geometry+remaining[:max(0,budget-len(geometry))]
+    chosen=geometry+followup+remaining[:max(0,budget-len(geometry)-len(followup))]
     positions={ticker:i for i,ticker in enumerate(ordered)}
     return sorted(chosen,key=lambda ticker:positions[ticker])
 

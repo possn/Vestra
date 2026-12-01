@@ -279,6 +279,28 @@ class ResearchCollectorTests(unittest.TestCase):
             ["FULL","LEGACY","ILLIQUID"],0,3,previous,now),
             ["LEGACY","FULL","ILLIQUID"])
 
+    def test_due_accumulation_followup_has_bounded_lane(self):
+        from datetime import timedelta
+        now=datetime(2026,12,1,12,tzinfo=timezone.utc)
+        names=[f"NEW{i}" for i in range(10)]+["DUE","RECENT","FUTURE","DONE"]
+        prior={"schema":"vestra_breakout_lab_smallcap_ohlcv_research_v1",
+            "generated_at":now.isoformat(),
+            "observations":[{"ticker":t,"status":"evaluable_ohlcv",
+                "observation_checked_at":(now-timedelta(hours=30 if t=="DUE" else 2)).isoformat()}
+                for t in names[-4:]],
+            "incremental_atr_episodes":[
+                {"ticker":"DUE","anchor_session":"2026-11-20","outcomes":{}},
+                {"ticker":"RECENT","anchor_session":"2026-11-20","outcomes":{}},
+                {"ticker":"FUTURE","anchor_session":"2026-12-02","outcomes":{}},
+                {"ticker":"DONE","anchor_session":"2026-09-01","outcomes":{"5":{},"10":{},"20":{},"60":{}}}]}
+        chosen=mod.pick_research_tickers(names,0,8,prior,now)
+        self.assertEqual(len(chosen),8)
+        self.assertIn("DUE",chosen)
+        self.assertEqual(sum(t.startswith("NEW") for t in chosen),7)
+        self.assertNotIn("RECENT",chosen)
+        self.assertNotIn("FUTURE",chosen)
+        self.assertNotIn("DONE",chosen)
+
     def test_universe_churn_requires_exact_prior_roster_not_only_hash(self):
         current={"universe_tickers":["A","B","C"]}
         prior={"universe_tickers_sha256":"hash_only","universe_100m_500m_count":2}
