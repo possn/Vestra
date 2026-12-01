@@ -286,7 +286,12 @@ class ResearchCollectorTests(unittest.TestCase):
         prior={"schema":"vestra_breakout_lab_smallcap_ohlcv_research_v1",
             "generated_at":now.isoformat(),
             "observations":[{"ticker":t,"status":"evaluable_ohlcv",
-                "observation_checked_at":(now-timedelta(hours=30 if t=="DUE" else 2)).isoformat()}
+                "observation_checked_at":(now-timedelta(hours=30 if t=="DUE" else 2)).isoformat(),
+                "average_dollar_volume_20_usd":2_000_000,
+                "last_adjusted_close":10.0,
+                "early_setup_policy_version":mod.EARLY_SETUP_POLICY_VERSION,
+                "technical_geometry_shadow":{k:10.0 for k in ("prior_width_pct","base_width_pct","w1_pct","w2_pct","w3_pct")},
+                "technical_geometry_phase_shadow":{"both_pass_count":0}}
                 for t in names[-4:]],
             "incremental_atr_episodes":[
                 {"ticker":"DUE","anchor_session":"2026-11-20","outcomes":{}},
