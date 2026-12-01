@@ -8,7 +8,7 @@ POLICY="accumulation_v2"
 def _num(v):
     return type(v) in (int,float) and math.isfinite(v)
 
-def candidate_rejection(row, now, *, experimental_max_distance=None):
+def candidate_rejection(row, now, *, experimental_max_distance=None, experimental_atr_limit=.8):
     """First exclusion, preserving the v2 selection policy."""
     if row.get("status")!="evaluable_ohlcv":
         return "ohlcv_not_evaluable"
@@ -67,7 +67,7 @@ def candidate_rejection(row, now, *, experimental_max_distance=None):
                        ("distance",dist),("close",close),("pivot",pivot),("high",high)):
         if not _num(value):
             return name+"_unknown"
-    if not 0<atr<.8:
+    if not 0<atr<experimental_atr_limit:
         return "atr_compression"
     if not 0<obv<=1:
         return "obv_accumulation"
@@ -86,11 +86,12 @@ def candidate_rejection(row, now, *, experimental_max_distance=None):
 def candidate(row, now):
     return candidate_rejection(row, now) is None
 
-def experimental_distance_band(row, now):
+def experimental_distance_band(row, now, *, atr_limit=.8):
     """Paired research comparison: change distance alone; no live eligibility."""
-    if candidate(row,now):
+    reason=candidate_rejection(row,now,experimental_atr_limit=atr_limit)
+    if reason is None:
         return "near_0_8"
-    if candidate_rejection(row,now)!="below_pivot_but_too_distant":
+    if reason!="below_pivot_but_too_distant":
         return None
     a=row.get("technical_base_anchor") or {}
     g=row.get("technical_prebreakout_lineage") or {}
@@ -101,7 +102,7 @@ def experimental_distance_band(row, now):
     reported=g.get("distance_to_pivot_pct")
     if not _num(reported) or abs(reported-dist)>=.002 or not 8<dist<=25:
         return None
-    if candidate_rejection(row,now,experimental_max_distance=25) is not None:
+    if candidate_rejection(row,now,experimental_max_distance=25,experimental_atr_limit=atr_limit) is not None:
         return None
     return "early_8_15" if dist<=15 else "emerging_15_25"
 
@@ -186,7 +187,17 @@ def reconcile_accumulation(previous,current,fresh_histories,spy_history,now):
     fresh_rows=current.get("observations",[])
     distance_bands=Counter({"near_0_8":0,"early_8_15":0,"emerging_15_25":0})
     distance_examples={k:[] for k in distance_bands}
+    atr_comparison={str(limit):Counter({k:0 for k in distance_bands}) for limit in (.8,1.0)}
+    extended_rejections=Counter()
     for row in fresh_rows:
+        for limit in (.8,1.0):
+            shadow=experimental_distance_band(row,now,atr_limit=limit)
+            if shadow is not None:
+                atr_comparison[str(limit)][shadow]+=1
+        reason=candidate_rejection(row,now)
+        if reason=="below_pivot_but_too_distant":
+            extended=candidate_rejection(row,now,experimental_max_distance=25)
+            extended_rejections[extended or "passed"]+=1
         band=experimental_distance_band(row,now)
         if band is not None:
             distance_bands[band]+=1
@@ -236,6 +247,9 @@ def reconcile_accumulation(previous,current,fresh_histories,spy_history,now):
             "fresh_rows_evaluated":len(fresh_rows),
             "distance_band_experiment":{"counts":dict(distance_bands),"example_tickers":distance_examples,
                 "fresh_rows":len(fresh_rows),"distance_only_hypothesis":True,"prospective":band_audit,
+                "paired_atr_experiment":{"counts_by_limit":{k:dict(v) for k,v in atr_comparison.items()},
+                    "same_fresh_rows":len(fresh_rows),"strict_less_than":True,"research_only_not_signal":True},
+                "extended_distance_first_rejections":dict(extended_rejections),
                 "research_only_not_signal":True,"no_forward_validation":True},
             "first_rejection_counts":dict(sorted(first_rejections.items())),
             "anchor_disposition_counts":dict(sorted(anchor_dispositions.items())),

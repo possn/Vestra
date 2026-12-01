@@ -118,3 +118,23 @@ class AccumulationTests(unittest.TestCase):
         self.assertEqual(report["emerging_15_25"]["horizons"]["5"]["observed"],1)
         self.assertEqual(report["near_0_8"]["episodes"],0)
         self.assertEqual(first["distance_band_episodes"][0]["outcomes"],{})
+
+    def test_paired_atr_experiment_changes_only_compression(self):
+        from copy import deepcopy
+        row=deepcopy(self.row)
+        row["technical_evidence_shadow"]["atr14_to_prior46"]=.9
+        self.assertIsNone(experimental_distance_band(row,self.now))
+        self.assertEqual(experimental_distance_band(row,self.now,atr_limit=1.0),"near_0_8")
+        row["technical_base_anchor"]["adjusted_pivot_high"]=120
+        row["technical_prebreakout_lineage"].update(unbroken_prebreakout_position=False,distance_to_pivot_pct=20)
+        result=reconcile_accumulation({},{"observations":[row]},{},{},self.now)
+        audit=result["accumulation_audit"]["distance_band_experiment"]
+        self.assertEqual(audit["paired_atr_experiment"]["counts_by_limit"]["1.0"]["emerging_15_25"],1)
+        self.assertEqual(audit["paired_atr_experiment"]["counts_by_limit"]["0.8"]["emerging_15_25"],0)
+        self.assertEqual(audit["extended_distance_first_rejections"],{"atr_compression":1})
+        self.assertEqual(result["distance_band_episodes"],[])
+        row["technical_evidence_shadow"]["chaikin_money_flow20"]=0
+        self.assertIsNone(experimental_distance_band(row,self.now,atr_limit=1.0))
+        row["technical_evidence_shadow"]["chaikin_money_flow20"]=.1
+        row["technical_base_anchor"]["observed_last_high"]=120
+        self.assertIsNone(experimental_distance_band(row,self.now,atr_limit=1.0))
