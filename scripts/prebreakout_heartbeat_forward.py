@@ -184,6 +184,83 @@ def score_strata(records):
         "descriptive_only":True,"probability_calibrated":False,
         "exchange_calendar_verified":False,"no_control_group_or_independent_validation":True}
 
+COMPONENT_WEIGHTS={"heartbeat":20,"ma150_recovery":25,"resistance_proximity":15,
+    "prior_decline":10,"compression":10,"volume_drying":5,"accumulation":10,"relative_strength":5}
+
+def component_ablation(records):
+    """Fixed leave-one-component-out rank experiments, not production scores.
+
+    Use the archived rounded components and require their original weight
+    coverage to reconcile. Compare baseline and ablated ranks on exactly the
+    same eligible records per component. No fitted weights or probabilities.
+    """
+    from statistics import mean, pstdev
+    def valid(v):
+        return type(v) in (int,float) and math.isfinite(v) and 0<=v<=100
+    def ranks(values):
+        order=sorted(range(len(values)),key=lambda i:values[i])
+        result=[0.0]*len(values)
+        i=0
+        while i<len(order):
+            j=i+1
+            while j<len(order) and values[order[j]]==values[order[i]]:j+=1
+            for k in range(i,j):result[order[k]]=(i+j-1)/2+1
+            i=j
+        return result
+    def auc(scores, labels):
+        positives=sum(labels); negatives=len(labels)-positives
+        if not positives or not negatives:return None
+        r=ranks(scores)
+        return (sum(x for x,y in zip(r,labels) if y)-positives*(positives+1)/2)/(positives*negatives)
+    groups={}
+    for group in ("all","small_caps","mid_large_caps"):
+        rows=[r for r in records if group=="all" or r.get("group")==group]
+        result={}
+        for key,weight in COMPONENT_WEIGHTS.items():
+            raw=[r.get("initial",{}).get("components",{}).get(key) for r in rows]
+            measured=[v for v in raw if valid(v)]
+            paired=[]
+            for row in rows:
+                initial=row.get("initial",{})
+                components=initial.get("components",{})
+                if not isinstance(components,dict) or not valid(components.get(key)):continue
+                if any(k not in COMPONENT_WEIGHTS or not valid(v) for k,v in components.items()):continue
+                coverage=sum(COMPONENT_WEIGHTS[k] for k in components)
+                baseline=initial.get("setup_score")
+                if coverage<85 or coverage!=initial.get("evidence_weight_pct") or not valid(baseline):continue
+                reconstructed=sum(COMPONENT_WEIGHTS[k]*v for k,v in components.items())/coverage
+                if abs(reconstructed-baseline)>.101:continue
+                alternative=sum(COMPONENT_WEIGHTS[k]*v for k,v in components.items() if k!=key)/(coverage-weight)
+                paired.append((row,baseline,alternative))
+            base_ranks=ranks([p[1] for p in paired])
+            alt_ranks=ranks([p[2] for p in paired])
+            out={"published":len(rows),"measured":len(measured),"missing_or_invalid":len(rows)-len(measured),
+                 "at_ceiling":sum(v==100 for v in measured),"at_floor":sum(v==0 for v in measured),
+                 "mean":mean(measured) if measured else None,
+                 "population_sd":pstdev(measured) if measured else None,
+                 "paired_rank_count":len(paired),
+                 "mean_absolute_rank_change":mean(abs(a-b) for a,b in zip(base_ranks,alt_ranks)) if paired else None,
+                 "horizons":{}}
+            for h in HORIZONS:
+                events=[]
+                for row,b,a in paired:
+                    if row.get("anchor_status")!="reconciled":continue
+                    event=row.get("outcomes",{}).get(str(h),{}).get("breakout",{})
+                    if event.get("horizon_matured") is True and event.get("status") in ("confirmed","not_confirmed"):
+                        events.append((b,a,event["status"]=="confirmed"))
+                labels=[e[2] for e in events]
+                baseline_auc=auc([e[0] for e in events],labels)
+                alternative_auc=auc([e[1] for e in events],labels)
+                out["horizons"][str(h)]={"paired_mature_events":len(events),"confirmed":sum(labels),
+                    "not_confirmed":len(labels)-sum(labels),"baseline_auc":baseline_auc,
+                    "ablated_auc":alternative_auc,
+                    "auc_delta":alternative_auc-baseline_auc if baseline_auc is not None and alternative_auc is not None else None}
+            result[key]=out
+        groups[group]=result
+    return {"policy":"fixed_leave_one_component_out_v1","groups":groups,
+        "research_only":True,"rounded_archived_components":True,"probability_calibrated":False,
+        "no_independent_validation_or_control_group":True,"exchange_calendar_verified":False}
+
 def report(cases,prices,benchmark):
     records=[evaluate(c,prices.get(c["ticker"]),benchmark) for c in cases]
     widths={k:sum(c["width_stratum"]==k for c in cases) for k in ("<=30","30-50","50-70",">70")}
@@ -192,4 +269,5 @@ def report(cases,prices,benchmark):
         "benchmark_note":"SPY price return comparison in local currency; not currency-adjusted or sector-relative",
         "cohort_count":len(cases),"width_counts":widths,"records":records,
         "score_strata":score_strata(records),
+        "component_ablation":component_ablation(records),
         "observed_by_horizon":{str(h):sum(r["outcomes"][str(h)]["status"]=="observed_sessions_unverified_calendar" for r in records) for h in HORIZONS}}
