@@ -299,6 +299,20 @@ class Low52IntelligenceTests(unittest.TestCase):
             row[field] = ["severe_dilution"]
             self.assertEqual(assess(row)["low52_status"], "structural_risk")
 
+    def test_risk_flags_cannot_evade_penalties_through_case_or_whitespace(self):
+        for field in ("risk_flags", "capital_structure_flags"):
+            for flag in ("severe_dilution", "SEVERE_DILUTION", " severe_dilution ", "\tSevere_Dilution\n"):
+                with self.subTest(field=field, flag=flag):
+                    row = quality_row(current_price=100.0)
+                    row[field] = [flag]
+                    result = assess(row)
+                    self.assertEqual(result["low52_status"], "structural_risk")
+                    self.assertEqual(result["low52_deterioration_penalty"], 14)
+            row = quality_row(current_price=100.0)
+            row[field] = [" MATERIAL_DILUTION ", "material_dilution"]
+            result = assess(row)
+            self.assertEqual(result["low52_deterioration_penalty"], 14)
+
     def test_severe_risk_gate_is_structural_risk_even_near_low(self):
         row = quality_row()
         row["risk_gate"] = "severe"
