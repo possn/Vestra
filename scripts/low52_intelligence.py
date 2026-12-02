@@ -240,7 +240,7 @@ def assess(row: dict, *, evaluate_outside_zone: bool = False) -> dict:
             not isinstance(flag, str) or not flag.strip() for flag in raw
         ):
             return _insufficient(pos, "Indicadores de risco malformados")
-        flags.update(raw)
+        flags.update(flag.strip().lower() for flag in raw)
 
     resilience_parts = [x for x in (quality, balance, cashflow, execution, confidence) if x is not None]
     if len(resilience_parts) < 3:
