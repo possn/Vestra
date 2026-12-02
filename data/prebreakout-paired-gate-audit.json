@@ -1,38 +1,38 @@
 {
   "schema": "vestra_prebreakout_paired_gate_audit_v1",
-  "observed_at": "2026-12-01T23:15:22.774436+00:00",
+  "observed_at": "2026-12-02T09:00:38.251069+00:00",
   "scope": "same_slot_same_ticker_as_observed_not_out_of_sample",
   "eligible_universe": 2153,
   "attempted": 500,
   "counts": {
-    "base_width_pass": 23,
-    "both_geometry_below_unbroken_pivot": 1,
+    "base_width_pass": 37,
+    "both_geometry_below_unbroken_pivot": 2,
     "both_geometry_pass": 2,
-    "evaluable": 419,
+    "evaluable": 458,
     "geometry_both_rejected_ma": 2,
-    "geometry_both_unbroken_rejected_ma": 1,
-    "ma_first_rejection": 369,
-    "not_evaluable": 81,
-    "paired_evaluable": 419,
-    "sequential_contractions_pass": 12,
+    "geometry_both_unbroken_rejected_ma": 2,
+    "ma_first_rejection": 380,
+    "not_evaluable": 42,
+    "paired_evaluable": 458,
+    "sequential_contractions_pass": 8,
     "strict_structural_pass": 0
   },
   "overlapping_ma_failed_checks": {
-    "ma150_above_ma200": 194,
-    "ma150_rising_10": 261,
-    "ma200_rising_10": 248,
-    "ma50_above_ma150": 282,
-    "ma50_rising_10": 297,
-    "price_above_ma50": 256
+    "ma150_above_ma200": 166,
+    "ma150_rising_10": 229,
+    "ma200_rising_10": 219,
+    "ma50_above_ma150": 261,
+    "ma50_rising_10": 278,
+    "price_above_ma50": 248
   },
   "independent_ma_geometry_matrix": {
     "counts": {
-      "geometry_fail_ma_fail": 368,
-      "geometry_fail_ma_pass": 50,
-      "geometry_pass_ma_fail": 1,
+      "geometry_fail_ma_fail": 378,
+      "geometry_fail_ma_pass": 78,
+      "geometry_pass_ma_fail": 2,
       "geometry_pass_ma_pass": 0,
       "missing_or_conflicting_ma_capture": 0,
-      "paired_rows": 419
+      "paired_rows": 458
     },
     "paired_coverage_of_evaluable": 1.0,
     "scope": "same_ticker_same_slot_completed_bars_only",
@@ -46,14 +46,14 @@
       "alternate_phase_only": 3,
       "both_fixed_and_swing_pass": 0,
       "fixed_pass_on_phase_sample": 2,
-      "fixed_pass_on_swing_sample": 1,
+      "fixed_pass_on_swing_sample": 2,
       "fixed_pass_phase_robust": 2,
       "phase_any_pass": 5,
-      "phase_comparable": 419,
+      "phase_comparable": 458,
       "phase_two_or_more_pass": 4,
-      "swing_comparable": 419,
-      "swing_only_pass": 1,
-      "swing_pass": 1
+      "swing_comparable": 458,
+      "swing_only_pass": 2,
+      "swing_pass": 2
     },
     "missing_or_unverifiable": {},
     "swing_geometry_is_independent_not_a_live_signal": true,
@@ -65,13 +65,26 @@
   "calibrated_probability": null,
   "sample_not_recommendations": [
     {
-      "ticker": "BWB",
+      "ticker": "DTE.DE",
       "first_rejection": "moving_average_structure",
       "ma_failed_checks": [
-        "ma50_rising_10",
+        "ma150_above_ma200",
+        "ma150_rising_10",
+        "ma200_rising_10",
+        "ma50_above_ma150",
+        "ma50_rising_10"
+      ],
+      "close_position20": 0.937,
+      "relative_strength_observed": false,
+      "research_only": true
+    },
+    {
+      "ticker": "TMO",
+      "first_rejection": "moving_average_structure",
+      "ma_failed_checks": [
         "price_above_ma50"
       ],
-      "close_position20": 0.251,
+      "close_position20": 0.233,
       "relative_strength_observed": false,
       "research_only": true
     }
