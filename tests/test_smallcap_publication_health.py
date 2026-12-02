@@ -234,7 +234,7 @@ class SmallcapPublishedHealthTests(unittest.TestCase):
         self.assertIn("github.event.workflow_run.conclusion == 'failure'", recovery)
         self.assertIn('actions: write', recovery)
         self.assertIn('contents: read', recovery)
-        self.assertIn('smallcap-prebreakout-research.yml --repo "$GITHUB_REPOSITORY" --ref main -f budget=30', recovery)
+        self.assertIn('smallcap-prebreakout-research.yml --repo "$GITHUB_REPOSITORY" --ref main -f budget=64', recovery)
         self.assertIn('status=="in_progress"', recovery)
         self.assertNotIn('yfinance', recovery)
 

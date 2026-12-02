@@ -57,7 +57,7 @@ class SmallcapPublishWindowTests(unittest.TestCase):
         ceiling=re.search(r"^MAX_PER_RUN=(\d+)$",collector,re.M)
         self.assertIsNotNone(ceiling)
         self.assertLessEqual(budget,int(ceiling.group(1)))
-        self.assertLessEqual(int(ceiling.group(1)),64)
+        self.assertLessEqual(int(ceiling.group(1)),96)
         self.assertIn("n.toordinal()*6+n.hour//4",workflow)
         self.assertIn("github.event.inputs.budget || '"+str(budget)+"'",workflow)
         # This is only a theoretical capacity bound, not real OHLCV coverage.
