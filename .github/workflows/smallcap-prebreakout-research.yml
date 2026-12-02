@@ -5,11 +5,11 @@ on:
       budget:
         description: 'Maximum independent OHLCV requests'
         required: false
-        default: '64'
+        default: '96'
   schedule:
     # Weekend collection covers still-unobserved Friday-close histories.
     # The scanner excludes unfinished bars and still enforces <=7-day freshness;
-    # this does not invent trading sessions; 64 requested series per 4h slot
+    # this does not invent trading sessions; 96 requested series per 4h slot
     # are capacity limits, not counted as successfully observed histories.
     - cron: '23 0,4,8,12,16,20 * * *'
   # GitHub's scheduled events may be delayed or skipped. Reuse independent
@@ -78,7 +78,7 @@ jobs:
       - name: Collect independent 100m-2b USD pre-breakout evidence
         if: steps.collection_due.outputs.collect == 'true'
         env:
-          BUDGET: ${{ github.event.inputs.budget || '64' }}
+          BUDGET: ${{ github.event.inputs.budget || '96' }}
         run: |
           set -euo pipefail
           SLOT=$(python -c 'import datetime; n=datetime.datetime.now(datetime.timezone.utc);print(n.toordinal()*6+n.hour//4)')

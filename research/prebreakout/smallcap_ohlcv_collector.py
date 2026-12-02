@@ -18,7 +18,7 @@ ROOT=Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:sys.path.insert(0,str(ROOT))
 from scripts.refresh_prebreakout_scanner import EARLY_SETUP_POLICY_VERSION
 DEFAULT_OUTPUT=ROOT/"data"/"breakout-lab-smallcap-ohlcv-research.json"
-MAX_PER_RUN=64
+MAX_PER_RUN=96
 MIN_BARS=220
 
 def cohort(rows):
