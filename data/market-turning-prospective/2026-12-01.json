@@ -1,0 +1,53 @@
+{
+  "schema": "vestra_turning_prospective_shadow_v1",
+  "model_version": "l2_stress_conditional_10s_v1_frozen_20261121",
+  "observation_date": "2026-12-01",
+  "created_at": "2026-12-02T04:34:49.540528+00:00",
+  "research_only": true,
+  "calibrated_probability": false,
+  "live_score_changed": false,
+  "eligible_horizon_sessions": 10,
+  "source": {
+    "provider": "yahoo_finance",
+    "retrieved_now_adjusted_history": true,
+    "original_daily_vintage_independently_verified": false,
+    "source_history_sha256": "8810e45f51e33ff11c2fc5ad2da3840db0964ebe2afb00c82d856b7aae8bd75c",
+    "spy_observed_close": 739.0499877929688
+  },
+  "features": {
+    "vix_percentile_126": 78.57142857142857,
+    "vix_1m_3m_ratio": 0.9268527234101336,
+    "rsi_daily_5": 63.650961813540306,
+    "rsi_weekly_14": 46.80693413364993,
+    "mfi_daily_14": 30.11495383421686,
+    "hyg_lqd_change_5_pct": 0.6803165000344391
+  },
+  "feature_coverage": {
+    "observed": 6,
+    "total": 6,
+    "complete": true
+  },
+  "training": {
+    "embargo_sessions": 20,
+    "forward_outcome_maturity_sessions": 10,
+    "max_training_anchor_index": 5734
+  },
+  "sides": {
+    "bottom": {
+      "eligible_contemporaneously": false,
+      "eligible_condition": "past_126_spy_drawdown_ge_7pct",
+      "model_output_uncalibrated_not_for_live_display": null,
+      "conditional_train_prevalence": null,
+      "train_eligible_rows": 0,
+      "reason": "market_not_eligible"
+    },
+    "top": {
+      "eligible_contemporaneously": true,
+      "eligible_condition": "past_126_spy_rally_ge_7pct",
+      "model_output_uncalibrated_not_for_live_display": 0.158023,
+      "conditional_train_prevalence": 0.075895,
+      "train_eligible_rows": 3966,
+      "reason": "research_forecast_frozen_no_future_outcome"
+    }
+  }
+}
