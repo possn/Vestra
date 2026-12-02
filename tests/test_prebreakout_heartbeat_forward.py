@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from datetime import date,timedelta
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
-from prebreakout_heartbeat_forward import evaluate,width_stratum,HORIZONS,score_strata
+from prebreakout_heartbeat_forward import evaluate,width_stratum,HORIZONS,score_strata,component_ablation,COMPONENT_WEIGHTS
 
 class HeartbeatForwardTests(unittest.TestCase):
     def test_width_boundaries(self):
@@ -100,6 +100,31 @@ class HeartbeatForwardTests(unittest.TestCase):
         self.assertEqual(v["false_breakouts"],0)
         self.assertIsNone(groups["all"]["70-80"]["horizons"]["5"]["observed_breakout_fraction"])
         self.assertEqual(groups["mid_large_caps"][">=80"]["published"],0)
+
+    def test_component_ablation_uses_matched_mature_rows_and_ties(self):
+        def row(heartbeat, other, label, mature=True, anchor="reconciled"):
+            parts={k:other for k in COMPONENT_WEIGHTS}
+            parts["heartbeat"]=heartbeat
+            score=sum(COMPONENT_WEIGHTS[k]*v for k,v in parts.items())/100
+            return {"group":"small_caps","anchor_status":anchor,
+                "initial":{"components":parts,"setup_score":score,"evidence_weight_pct":100},
+                "outcomes":{"5":{"breakout":{"status":"confirmed" if label else "not_confirmed",
+                    "horizon_matured":mature}}}}
+        rows=[row(100,50,False),row(60,55,True),row(100,55,True,False),
+              row(100,99,True,True,"price_basis_or_resistance_conflict")]
+        result=component_ablation(rows)["groups"]["all"]["heartbeat"]
+        self.assertEqual(result["measured"],4)
+        self.assertEqual(result["at_ceiling"],3)
+        self.assertEqual(result["paired_rank_count"],4)
+        v=result["horizons"]["5"]
+        self.assertEqual(v["paired_mature_events"],2)
+        self.assertEqual(v["baseline_auc"],0)
+        self.assertEqual(v["ablated_auc"],1)
+        self.assertEqual(v["auc_delta"],1)
+        self.assertIsNone(result["horizons"]["10"]["baseline_auc"])
+        self.assertIsNone(component_ablation([rows[0]])["groups"]["all"]["heartbeat"]["horizons"]["5"]["ablated_auc"])
+        rows[0]["initial"]["evidence_weight_pct"]=95
+        self.assertEqual(component_ablation(rows)["groups"]["all"]["heartbeat"]["paired_rank_count"],3)
 
 if __name__=="__main__":
     unittest.main()
