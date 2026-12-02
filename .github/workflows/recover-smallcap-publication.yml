@@ -51,6 +51,6 @@ jobs:
             echo "Collector already queued/running: recovery not dispatched." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          gh workflow run smallcap-prebreakout-research.yml --repo "$GITHUB_REPOSITORY" --ref main -f budget=30
-          echo "Independent check detected stale/invalid published data; dispatched bounded 30-ticker collector." >> "$GITHUB_STEP_SUMMARY"
+          gh workflow run smallcap-prebreakout-research.yml --repo "$GITHUB_REPOSITORY" --ref main -f budget=64
+          echo "Independent check detected stale/invalid published data; dispatched bounded 64-ticker collector." >> "$GITHUB_STEP_SUMMARY"
           echo "This is a recovery attempt, not verified financial data or a successful publication." >> "$GITHUB_STEP_SUMMARY"

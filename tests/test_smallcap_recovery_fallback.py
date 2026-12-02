@@ -16,7 +16,7 @@ class SmallcapRecoveryFallbackTests(unittest.TestCase):
         self.assertIn('status=="queued"', workflow)
         self.assertIn('status=="in_progress"', workflow)
         self.assertIn('if [ "$active" -gt 0 ]; then', workflow)
-        self.assertIn("budget=30", workflow)
+        self.assertIn("budget=64", workflow)
         self.assertIn("cancel-in-progress: false", workflow)
 
 
