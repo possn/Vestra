@@ -27,24 +27,22 @@ MAX_PER_TICKER = 100
 
 
 def _amount_mid(range_str: str | None) -> float | None:
-    if not range_str:
+    """Only estimate a midpoint for a fully specified, positive finite range."""
+    import math
+    if not isinstance(range_str, str):
         return None
-    nums = re.findall(r"\$?([\d,.]+)\s*([KMB])?", str(range_str), re.IGNORECASE)
-    vals: list[float] = []
-    for num, unit in nums[:2]:
-        try:
-            value = float(num.replace(",", ""))
-        except ValueError:
-            continue
-        unit = unit.upper()
-        if unit == "K":
-            value *= 1e3
-        elif unit == "M":
-            value *= 1e6
-        elif unit == "B":
-            value *= 1e9
-        vals.append(value)
-    return (sum(vals) / len(vals)) if vals else None
+    number = r"\$?\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?\s*([KMB])?"
+    match = re.fullmatch(number + r"\s*[-–—]\s*" + number, range_str.strip(), re.I)
+    if not match:
+        return None
+    def endpoint(integer, fraction, unit):
+        value = float(integer.replace(",", "") + ("." + fraction if fraction else ""))
+        return value * {"": 1, "K": 1e3, "M": 1e6, "B": 1e9}[(unit or "").upper()]
+    low = endpoint(*match.groups()[:3])
+    high = endpoint(*match.groups()[3:])
+    if not (math.isfinite(low) and math.isfinite(high) and 0 < low <= high):
+        return None
+    return low / 2 + high / 2
 
 
 def _slug(name: str) -> str:
