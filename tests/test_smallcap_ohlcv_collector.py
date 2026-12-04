@@ -541,6 +541,27 @@ class ResearchCollectorTests(unittest.TestCase):
         self.assertEqual(mod.pick_research_tickers(["A","B","C"],0,2,old,now),
                          ["B","C"])
 
+    def test_expiring_valid_history_precedes_due_failed_retry(self):
+        from datetime import timedelta
+        now=datetime(2026,12,4,12,tzinfo=timezone.utc)
+        def record(ticker,status,age):
+            return {"ticker":ticker,"status":status,
+                    "observation_checked_at":(now-timedelta(hours=age)).isoformat(),
+                    "average_dollar_volume_20_usd":500_000,
+                    "technical_first_rejection":"below_1m_usd_turnover"}
+        previous={"schema":"vestra_breakout_lab_smallcap_ohlcv_research_v1",
+                  "generated_at":now.isoformat(),
+                  "observations":[record("A","provider_error",48),
+                                  record("B","evaluable_ohlcv",92),
+                                  record("C","evaluable_ohlcv",20),
+                                  record("D","evaluable_ohlcv",89)]}
+        names=["A","B","C","D","E"]
+        self.assertEqual(set(mod.pick_research_tickers(names,0,3,previous,now)),
+                         {"E","B","D"})
+        self.assertEqual(set(mod.pick_research_tickers(names,0,4,previous,now)),
+                         {"E","B","D","A"})
+        self.assertEqual(mod.pick_research_tickers(names,0,1,previous,now),["E"])
+
     def test_recent_failures_do_not_starve_missing_geometry_diagnostics(self):
         from datetime import timedelta
         now=datetime(2026,11,15,12,tzinfo=timezone.utc)
