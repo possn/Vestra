@@ -490,7 +490,17 @@ def pick_research_tickers(names,slot,budget,previous,checked_at,ttl_hours=96,
     followup=sorted((t for t in due if t not in reserved),
                     key=lambda t:(last_seen.get(t,cutoff),-due[t],t))[:budget//8]
     reserved.update(followup)
-    remaining=[t for t in ordered if t not in reserved]
+    # Protect already-valid histories that would expire before the next
+    # nominal four-hour slot, ahead of repeated failed-provider requests.
+    # Eight hours allows one missed slot; unseen names still come first.
+    expiry_guard=cutoff+timedelta(hours=8)
+    def coverage_priority(ticker):
+        if ticker not in last_seen:return (0,cutoff)
+        if last_status.get(ticker)=="evaluable_ohlcv" and last_seen[ticker]<=expiry_guard:
+            return (1,last_seen[ticker])
+        return (2,positions_before[ticker])
+    positions_before={ticker:i for i,ticker in enumerate(ordered)}
+    remaining=sorted((t for t in ordered if t not in reserved),key=coverage_priority)
     chosen=geometry+followup+remaining[:max(0,budget-len(geometry)-len(followup))]
     positions={ticker:i for i,ticker in enumerate(ordered)}
     return sorted(chosen,key=lambda ticker:positions[ticker])
