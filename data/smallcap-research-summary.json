@@ -1,20 +1,22 @@
 {
   "schema": "vestra_smallcap_research_summary_v1",
-  "generated_at": "2026-12-05T16:00:28.066471+00:00",
+  "generated_at": "2026-12-06T00:08:49.225856+00:00",
   "universe": 593,
   "fresh_attempts": 96,
   "fresh_attempt_status_counts": {
-    "evaluable_ohlcv": 85,
+    "currency_not_verified_usd": 8,
+    "evaluable_ohlcv": 65,
     "insufficient_ohlcv": 9,
-    "zero_volume_interrupted_history": 2
+    "invalid_ohlcv": 4,
+    "zero_volume_interrupted_history": 10
   },
-  "rolling_evaluable": 460,
-  "rolling_coverage_pct": 77.57,
+  "rolling_evaluable": 509,
+  "rolling_coverage_pct": 85.83,
   "verified_prebreakout_setups": 0,
   "technical_first_rejection_counts": {
-    "base_width": 25,
-    "below_1m_usd_turnover": 21,
-    "moving_average_structure": 414
+    "base_width": 26,
+    "below_1m_usd_turnover": 23,
+    "moving_average_structure": 460
   },
   "accumulation_audit": {
     "policy": "accumulation_v2",
@@ -23,12 +25,14 @@
     "distance_band_experiment": {
       "counts": {
         "near_0_8": 0,
-        "early_8_15": 0,
+        "early_8_15": 1,
         "emerging_15_25": 0
       },
       "example_tickers": {
         "near_0_8": [],
-        "early_8_15": [],
+        "early_8_15": [
+          "AVO"
+        ],
         "emerging_15_25": []
       },
       "fresh_rows": 96,
@@ -66,7 +70,7 @@
             }
           },
           "early_8_15": {
-            "episodes": 0,
+            "episodes": 1,
             "horizons": {
               "5": {
                 "observed": 0,
@@ -124,7 +128,9 @@
             }
           }
         },
-        "anchor_dispositions": {},
+        "anchor_dispositions": {
+          "new_episode": 1
+        },
         "research_only_not_signal": true,
         "no_predictive_validation": true,
         "no_control_group_or_executable_entry_or_calendar_verification": true
@@ -133,12 +139,12 @@
         "counts_by_limit": {
           "0.8": {
             "near_0_8": 0,
-            "early_8_15": 0,
+            "early_8_15": 1,
             "emerging_15_25": 0
           },
           "1.0": {
             "near_0_8": 0,
-            "early_8_15": 0,
+            "early_8_15": 1,
             "emerging_15_25": 1
           }
         },
@@ -147,11 +153,11 @@
         "research_only_not_signal": true,
         "incremental_examples": [
           {
-            "ticker": "ARCO",
+            "ticker": "AVIR",
             "last_session": "2026-12-04",
             "band": "emerging_15_25",
-            "atr_ratio": 0.958,
-            "distance_pct": 17.986
+            "atr_ratio": 0.979,
+            "distance_pct": 23.934
           }
         ],
         "incremental_prospective": {
@@ -216,7 +222,7 @@
               }
             },
             "emerging_15_25": {
-              "episodes": 2,
+              "episodes": 3,
               "horizons": {
                 "5": {
                   "observed": 0,
@@ -254,25 +260,23 @@
         }
       },
       "extended_distance_first_rejections": {
-        "prior_breakout_before_base": 32,
-        "atr_compression": 14,
-        "obv_accumulation": 1,
-        "prebase_impulse": 2
+        "prior_breakout_before_base": 27,
+        "atr_compression": 8,
+        "pivot_distance": 2,
+        "passed": 1,
+        "obv_accumulation": 2,
+        "prebase_impulse": 1
       },
       "research_only_not_signal": true,
       "no_forward_validation": true
     },
     "first_rejection_counts": {
-      "atr_compression": 6,
-      "below_pivot_but_too_distant": 49,
-      "close_at_or_above_pivot": 2,
-      "intraday_pivot_touched": 3,
-      "liquidity_below_floor": 6,
-      "obv_accumulation": 1,
-      "ohlcv_not_evaluable": 11,
-      "prebase_impulse": 1,
-      "prior_breakout_before_base": 2,
-      "prior_breakout_in_base": 15
+      "atr_compression": 8,
+      "below_pivot_but_too_distant": 41,
+      "liquidity_below_floor": 4,
+      "ohlcv_not_evaluable": 31,
+      "prior_breakout_before_base": 7,
+      "prior_breakout_in_base": 5
     },
     "anchor_disposition_counts": {},
     "funnel_scope": "fresh_observations_only_first_exclusion_not_independent_gate_rates",
@@ -313,5 +317,5 @@
   },
   "no_predictive_validation": true,
   "no_control_group_or_executable_entry": true,
-  "source_sha256": "51a3dc0bf0ea460c0a87d62c10093c6f51c2bc26ac9a41baa93966a63fc6780c"
+  "source_sha256": "ea3f5efdef8d12cfdc5be315f0064160181af271123d592cece96499a9711fd9"
 }
