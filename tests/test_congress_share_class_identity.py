@@ -6,6 +6,17 @@ from scripts import congress
 
 
 class CongressShareClassTests(unittest.TestCase):
+    def test_congress_midpoint_requires_closed_ordered_positive_range(self):
+        for raw, expected in (("$1,001 - $15,000", 8000.5),
+                              ("$15,001 - $50,000", 32500.5),
+                              ("$1.5K–$2K", 1750),
+                              ("$100,001 - $250,000", 175000.5)):
+            self.assertEqual(congress._amount_mid(raw), expected)
+        for raw in ("Over $1,000,000", "$500+", "$500", "$50,000 - $15,001",
+                    "$0 - $100", "-$100 - $200", "$1,00 - $200",
+                    "2026 filing $100 - $200", None, True, "$1 - $" + "9"*400):
+            self.assertIsNone(congress._amount_mid(raw), raw)
+
     def test_us_market_suffix_is_removed_without_losing_share_class(self):
         self.assertEqual(congress._us_ticker_identity("brk.b.us"), "BRK.B")
         self.assertEqual(congress._us_ticker_identity("brk-b"), "BRK.B")
