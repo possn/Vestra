@@ -492,14 +492,16 @@ def _us_cap_range_screener(min_cap: float, max_cap: float, limit: int, sort_desc
     for a bigger `size` in one call."""
     tickers: list[str] = []
     try:
-        q = yf.EquityQuery(
-            "and",
-            [
-                yf.EquityQuery("eq", ["region", "us"]),
-                yf.EquityQuery("btwn", ["intradaymarketcap", min_cap, max_cap]),
-                yf.EquityQuery("gt", ["dayvolume", 100_000]),
-            ],
-        )
+        filters = [
+            yf.EquityQuery("eq", ["region", "us"]),
+            yf.EquityQuery("btwn", ["intradaymarketcap", min_cap, max_cap]),
+        ]
+        # Small-cap discovery must not depend on elapsed intraday volume:
+        # a morning/early-session rebuild can erase most of the universe.
+        # Completed-session USD turnover remains a downstream technical gate.
+        if sort_desc or max_cap > 2_000_000_000:
+            filters.append(yf.EquityQuery("gt", ["dayvolume", 100_000]))
+        q = yf.EquityQuery("and", filters)
         offset = 0
         page_size = 250
         while len(tickers) < limit:

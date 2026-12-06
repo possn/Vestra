@@ -20,6 +20,27 @@ def load_selector():
 
 
 class FundamentalsRotationTests(unittest.TestCase):
+    def test_source_contraction_blocks_destructive_rebuild(self):
+        tree = ast.parse(RUN_PATH.read_text(encoding="utf-8"))
+        fn = next(node for node in tree.body if isinstance(node, ast.FunctionDef)
+                  and node.name == "_validate_us_universe_continuity")
+        ns = {}
+        exec(compile(ast.Module(body=[fn], type_ignores=[]), str(RUN_PATH), "exec"), ns)
+        validate = ns["_validate_us_universe_continuity"]
+        with self.assertRaisesRegex(RuntimeError, "contracted"):
+            validate({"US": 2580}, {"US": list(range(1171))})
+        validate({"US": 2580}, {"US": list(range(2533))})
+        validate({}, {"US": []})
+
+    def test_unenriched_names_rotate_instead_of_repeating_first_alphabetical_slice(self):
+        select = load_selector()
+        names = list("ABCDEFGHIJ")
+        one = select(names, {}, 3, today=datetime.date(2026, 12, 6))
+        two = select(names, {}, 3, today=datetime.date(2026, 12, 7))
+        self.assertEqual(len(one), 3)
+        self.assertEqual(len(two), 3)
+        self.assertFalse(set(one) & set(two))
+
     def test_stale_recovery_shadow_only_prioritizes_fresh_observed_price_context(self):
         select=load_selector()
         today=datetime.date(2026,11,13)
