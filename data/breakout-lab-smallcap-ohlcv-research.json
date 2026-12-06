@@ -2,7 +2,7 @@
   "schema": "vestra_breakout_lab_smallcap_ohlcv_research_v1",
   "early_setup_policy_version": "initial_base_lineage_v2",
   "status": "observed_research_only_not_breakout_signals",
-  "generated_at": "2026-12-06T00:08:49.225856+00:00",
+  "generated_at": "2026-12-06T07:37:53.570871+00:00",
   "source": "yfinance",
   "universe_100m_2b_count": 593,
   "universe_cap_range_usd": [
@@ -606,51 +606,51 @@
     "ZENA",
     "ZUMZ"
   ],
-  "slot": 4439736,
+  "slot": 4439737,
   "budget": 96,
   "provider_tickers_attempted": 96,
   "provider_attempt_status_counts": {
-    "currency_not_verified_usd": 8,
-    "evaluable_ohlcv": 65,
-    "insufficient_ohlcv": 9,
-    "invalid_ohlcv": 4,
-    "zero_volume_interrupted_history": 10
+    "currency_not_verified_usd": 17,
+    "evaluable_ohlcv": 18,
+    "insufficient_ohlcv": 29,
+    "invalid_ohlcv": 8,
+    "zero_volume_interrupted_history": 24
   },
   "provider_error_type_counts": {},
-  "evaluable_ohlcv": 509,
-  "observed_incomplete": 84,
+  "evaluable_ohlcv": 511,
+  "observed_incomplete": 82,
   "technical_first_rejection_counts": {
     "base_width": 26,
     "below_1m_usd_turnover": 23,
-    "moving_average_structure": 460
+    "moving_average_structure": 462
   },
   "technical_structure_audit": {
-    "ma_rejected_rows": 460,
-    "diagnosed_ma_rejected_rows": 460,
+    "ma_rejected_rows": 462,
+    "diagnosed_ma_rejected_rows": 462,
     "nonexclusive_failed_check_counts": {
-      "ma150_above_ma200": 275,
-      "ma150_rising_10": 368,
-      "ma200_rising_10": 351,
-      "ma50_above_ma150": 392,
-      "ma50_rising_10": 399,
-      "price_above_ma50": 356
+      "ma150_above_ma200": 277,
+      "ma150_rising_10": 371,
+      "ma200_rising_10": 354,
+      "ma50_above_ma150": 394,
+      "ma50_rising_10": 401,
+      "price_above_ma50": 357
     },
     "not_independent_pass_rates": true
   },
   "independent_geometry_audit": {
     "scope": "evaluable_liquid_series_including_ma_rejections",
-    "liquid_evaluable_rows": 486,
-    "geometry_diagnosed_rows": 486,
-    "continuous_geometry_measurement_rows": 486,
+    "liquid_evaluable_rows": 488,
+    "geometry_diagnosed_rows": 488,
+    "continuous_geometry_measurement_rows": 488,
     "legacy_boolean_only_geometry_rows": 0,
-    "base_width_pass": 14,
+    "base_width_pass": 13,
     "contractions_pass": 8,
     "both_pass": 0,
     "not_eligibility_or_success_probability": true
   },
   "phase_robustness_audit": {
     "scope": "evaluable_liquid_series_with_11_historical_phases",
-    "measured_rows": 486,
+    "measured_rows": 488,
     "canonical_both_pass": 0,
     "any_phase_both_pass": 0,
     "alternate_phase_only_both_pass": 0,
@@ -659,8 +659,8 @@
   },
   "swing_geometry_audit": {
     "scope": "liquid_evaluable_series_with_confirmed_local_extrema",
-    "measured_rows": 486,
-    "three_pullbacks": 482,
+    "measured_rows": 488,
+    "three_pullbacks": 483,
     "sequential_contraction_pass": 16,
     "base_width_pass": 42,
     "all_geometry_pass": 0,
@@ -668,24 +668,24 @@
   },
   "technical_evidence_audit": {
     "scope": "liquid_evaluable_series_independent_of_first_rejection",
-    "eligible_rows": 486,
-    "measured_rows": 486,
+    "eligible_rows": 488,
+    "measured_rows": 488,
     "available_by_metric": {
-      "atr14_pct": 486,
-      "atr14_to_atr60": 486,
-      "realized_vol10_to_vol40": 486,
-      "volume9_to_prior40": 486,
-      "return20_pct": 486,
-      "return60_pct": 486,
-      "efficiency20": 486,
-      "close_position20": 486,
-      "atr14_to_prior46": 486,
-      "normalized_obv_change20": 486,
-      "chaikin_money_flow20": 485
+      "atr14_pct": 488,
+      "atr14_to_atr60": 488,
+      "realized_vol10_to_vol40": 488,
+      "volume9_to_prior40": 488,
+      "return20_pct": 488,
+      "return60_pct": 488,
+      "efficiency20": 488,
+      "close_position20": 488,
+      "atr14_to_prior46": 488,
+      "normalized_obv_change20": 488,
+      "chaikin_money_flow20": 487
     },
     "atr_contraction_below_0_8": 63,
-    "volume_dry_below_0_8": 107,
-    "relative_strength_observed_rows": 481,
+    "volume_dry_below_0_8": 105,
+    "relative_strength_observed_rows": 483,
     "not_independent_predictive_validation_or_signal": true
   },
   "cohort_churn_audit": {
@@ -694,12 +694,12 @@
     "removed": 0,
     "retained": 593,
     "newly_added_evaluable": 0,
-    "retained_evaluable": 509,
+    "retained_evaluable": 511,
     "newly_added_unobserved": 0,
     "not_market_cap_point_in_time_history": true
   },
   "not_observed": 0,
-  "universe_coverage_pct": 85.83,
+  "universe_coverage_pct": 86.17,
   "point_in_time_caveat": "market_caps_from_current_index_not_historical_asof_snapshots",
   "not_breakout_candidates": true,
   "no_success_probability": true,
@@ -4944,7 +4944,7 @@
       "ticker": "AVIO.MI",
       "status": "currency_not_verified_usd",
       "currency": "EUR",
-      "observation_checked_at": "2026-12-06T00:08:49.225856+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "BBAI",
@@ -5342,7 +5342,7 @@
       "ticker": "BDJ",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-05T08:04:12.599099+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "BDN",
@@ -5858,13 +5858,13 @@
       "ticker": "COR.LS",
       "status": "currency_not_verified_usd",
       "currency": "EUR",
-      "observation_checked_at": "2026-12-06T00:08:49.225856+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "CRBN.AS",
       "status": "currency_not_verified_usd",
       "currency": "EUR",
-      "observation_checked_at": "2026-12-06T00:08:49.225856+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "CTLDF",
@@ -5874,7 +5874,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-06T00:08:49.225856+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "BV",
@@ -6015,19 +6015,19 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-06T00:08:49.225856+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "BITF",
       "status": "currency_not_verified_usd",
       "currency": null,
-      "observation_checked_at": "2026-12-06T00:08:49.225856+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "BKKT",
       "status": "evaluable_ohlcv",
       "bars": 253,
-      "last_adjusted_close": 2.4,
+      "last_adjusted_close": 1.95,
       "zero_volume_sessions_before_contiguous_window": 0,
       "verified_prebreakout_setup": null,
       "technical_first_rejection": "moving_average_structure",
@@ -6036,10 +6036,10 @@
         "contractions_pass": false,
         "both_pass": false,
         "prior_width_pct": 34.396,
-        "base_width_pct": 304.663,
-        "w1_pct": 40.057,
-        "w2_pct": 79.954,
-        "w3_pct": 155.907,
+        "base_width_pct": 283.155,
+        "w1_pct": 43.759,
+        "w2_pct": 85.622,
+        "w3_pct": 158.824,
         "all_contraction_windows_nonflat": true,
         "research_only_not_eligibility": true
       },
@@ -6078,8 +6078,8 @@
           11
         ],
         "legs_found": 10,
-        "base_width_pct": 407.254,
-        "distance_to_resistance_pct": 307.917,
+        "base_width_pct": 423.529,
+        "distance_to_resistance_pct": 402.051,
         "sequential_contraction_pass": false,
         "base_width_pass": false,
         "below_pivot_pass": false,
@@ -6090,47 +6090,47 @@
       "technical_evidence_shadow": {
         "status": "measured",
         "research_only": true,
-        "atr14_to_prior46": 0.64,
-        "normalized_obv_change20": -0.3442,
-        "chaikin_money_flow20": -0.2742,
-        "atr14_pct": 14.074,
-        "atr14_to_atr60": 0.698,
-        "realized_vol10_to_vol40": 1.231,
-        "volume9_to_prior40": 1.249,
-        "return20_pct": -45.455,
-        "return60_pct": -71.188,
-        "efficiency20": 0.45,
-        "close_position20": 0.156,
+        "atr14_to_prior46": 0.6,
+        "normalized_obv_change20": -0.3815,
+        "chaikin_money_flow20": -0.2562,
+        "atr14_pct": 15.996,
+        "atr14_to_atr60": 0.662,
+        "realized_vol10_to_vol40": 1.321,
+        "volume9_to_prior40": 1.361,
+        "return20_pct": -53.237,
+        "return60_pct": -75.41,
+        "efficiency20": 0.561,
+        "close_position20": 0.027,
         "relative_strength_to_index": null,
         "missing_relative_strength_is_not_neutral_or_zero": true,
         "not_signal_or_backtest_or_calibrated_probability": true,
-        "relative_return_20_vs_spy_pct": -43.7194,
+        "relative_return_20_vs_spy_pct": -52.5662,
         "relative_strength_benchmark": "SPY",
         "relative_strength_sessions": 20,
         "relative_strength_price_basis": "yfinance_auto_adjusted",
         "relative_strength_research_only": true
       },
       "technical_prebreakout_lineage": {
-        "prebase_impulse_pct": -2.0000012715657545,
+        "prebase_impulse_pct": -7.5268808934492615,
         "prebase_volume_lineage_complete": true,
         "prior_confirmed_breakouts_before_base": 1,
         "prebase_breakout_lookback_sessions": 140,
-        "distance_to_pivot_pct": 225.417,
+        "distance_to_pivot_pct": 267.436,
         "prior_confirmed_breakouts_in_base": 0,
         "unbroken_prebreakout_position": false,
         "research_only_no_eligibility_or_score_effect": true
       },
       "technical_base_anchor": {
         "schema": "vestra_prebreakout_asof_base_anchor_v1",
-        "session": "2026-12-01",
-        "base_start_session": "2026-10-06",
+        "session": "2026-12-04",
+        "base_start_session": "2026-10-09",
         "reference_bars": 39,
         "window_bars": 40,
-        "adjusted_close": 2.4000000953674316,
-        "adjusted_pivot_high": 7.809999942779541,
-        "observed_last_high": 2.619999885559082,
+        "adjusted_close": 1.9500000476837158,
+        "adjusted_pivot_high": 7.164999961853027,
+        "observed_last_high": 2.117000102996826,
         "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-        "closed_bar_snapshot_sha256": "09393ba746c9dff178faa772af54b34d35da1dd7b9020210a9b5611e0d707cca",
+        "closed_bar_snapshot_sha256": "c8d7f0b4f7cc0670106dcf7a2cfe824060d4c1b522a68fe024f08df720b86839",
         "historical_adjustment_factor_verified": false,
         "research_only_no_eligibility_or_score_effect": true
       },
@@ -6142,23 +6142,23 @@
         "ma50_rising_10",
         "price_above_ma50"
       ],
-      "first_session": "2025-11-28",
-      "last_session": "2026-12-01",
-      "average_dollar_volume_20_usd": 4713485.53,
+      "first_session": "2025-12-03",
+      "last_session": "2026-12-04",
+      "average_dollar_volume_20_usd": 4402865.57,
       "liquidity_5m_usd_verified": false,
       "spread_verified": false,
       "gap_risk_not_assessed": true,
       "currency": "USD",
       "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-02T08:56:17.677070+00:00",
+      "ohlcv_observed_at": "2026-12-06T07:37:53.570871+00:00",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-02T08:56:17.677070+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "BKSY",
       "status": "evaluable_ohlcv",
       "bars": 253,
-      "last_adjusted_close": 18.639999,
+      "last_adjusted_close": 16.08,
       "zero_volume_sessions_before_contiguous_window": 0,
       "verified_prebreakout_setup": null,
       "technical_first_rejection": "moving_average_structure",
@@ -6169,7 +6169,7 @@
         "prior_width_pct": 60.744,
         "base_width_pct": 70.451,
         "w1_pct": 18.6,
-        "w2_pct": 41.538,
+        "w2_pct": 35.028,
         "w3_pct": 70.451,
         "all_contraction_windows_nonflat": true,
         "research_only_not_eligibility": true
@@ -6210,7 +6210,7 @@
         ],
         "legs_found": 6,
         "base_width_pct": 70.451,
-        "distance_to_resistance_pct": 33.691,
+        "distance_to_resistance_pct": 54.975,
         "sequential_contraction_pass": false,
         "base_width_pass": false,
         "below_pivot_pass": false,
@@ -6221,47 +6221,47 @@
       "technical_evidence_shadow": {
         "status": "measured",
         "research_only": true,
-        "atr14_to_prior46": 1.299,
-        "normalized_obv_change20": 0.0656,
-        "chaikin_money_flow20": 0.0179,
-        "atr14_pct": 10.003,
-        "atr14_to_atr60": 1.215,
-        "realized_vol10_to_vol40": 1.158,
-        "volume9_to_prior40": 1.11,
-        "return20_pct": 12.019,
-        "return60_pct": -9.073,
-        "efficiency20": 0.086,
-        "close_position20": 0.39,
+        "atr14_to_prior46": 1.213,
+        "normalized_obv_change20": -0.1664,
+        "chaikin_money_flow20": -0.191,
+        "atr14_pct": 10.908,
+        "atr14_to_atr60": 1.156,
+        "realized_vol10_to_vol40": 1.1,
+        "volume9_to_prior40": 1.086,
+        "return20_pct": -15.9,
+        "return60_pct": -22.506,
+        "efficiency20": 0.138,
+        "close_position20": 0.142,
         "relative_strength_to_index": null,
         "missing_relative_strength_is_not_neutral_or_zero": true,
         "not_signal_or_backtest_or_calibrated_probability": true,
-        "relative_return_20_vs_spy_pct": 13.7544,
+        "relative_return_20_vs_spy_pct": -15.2284,
         "relative_strength_benchmark": "SPY",
         "relative_strength_sessions": 20,
         "relative_strength_price_basis": "yfinance_auto_adjusted",
         "relative_strength_research_only": true
       },
       "technical_prebreakout_lineage": {
-        "prebase_impulse_pct": 3.659648740731125,
+        "prebase_impulse_pct": -3.8602947782737873,
         "prebase_volume_lineage_complete": true,
         "prior_confirmed_breakouts_before_base": 2,
         "prebase_breakout_lookback_sessions": 140,
-        "distance_to_pivot_pct": 33.691,
+        "distance_to_pivot_pct": 54.975,
         "prior_confirmed_breakouts_in_base": 1,
         "unbroken_prebreakout_position": false,
         "research_only_no_eligibility_or_score_effect": true
       },
       "technical_base_anchor": {
         "schema": "vestra_prebreakout_asof_base_anchor_v1",
-        "session": "2026-12-01",
-        "base_start_session": "2026-10-06",
+        "session": "2026-12-04",
+        "base_start_session": "2026-10-09",
         "reference_bars": 39,
         "window_bars": 40,
-        "adjusted_close": 18.639999389648438,
+        "adjusted_close": 16.079999923706055,
         "adjusted_pivot_high": 24.920000076293945,
-        "observed_last_high": 19.1299991607666,
+        "observed_last_high": 17.16900062561035,
         "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-        "closed_bar_snapshot_sha256": "105598496b9a333e8afba369ecfdcc9bdd3e2a670bd28b8805b4357ede1629e7",
+        "closed_bar_snapshot_sha256": "af86e5b5b9567d1087f7ab2b392fab1068735355537c4ba8f9ecb7817fb37df9",
         "historical_adjustment_factor_verified": false,
         "research_only_no_eligibility_or_score_effect": true
       },
@@ -6273,23 +6273,23 @@
         "ma50_rising_10",
         "price_above_ma50"
       ],
-      "first_session": "2025-11-28",
-      "last_session": "2026-12-01",
-      "average_dollar_volume_20_usd": 24389732.0,
+      "first_session": "2025-12-03",
+      "last_session": "2026-12-04",
+      "average_dollar_volume_20_usd": 22864417.96,
       "liquidity_5m_usd_verified": true,
       "spread_verified": false,
       "gap_risk_not_assessed": true,
       "currency": "USD",
       "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-02T08:56:17.677070+00:00",
+      "ohlcv_observed_at": "2026-12-06T07:37:53.570871+00:00",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-02T08:56:17.677070+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "BL",
       "status": "evaluable_ohlcv",
       "bars": 253,
-      "last_adjusted_close": 26.370001,
+      "last_adjusted_close": 26.059999,
       "zero_volume_sessions_before_contiguous_window": 0,
       "verified_prebreakout_setup": null,
       "technical_first_rejection": "moving_average_structure",
@@ -6299,9 +6299,9 @@
         "both_pass": false,
         "prior_width_pct": 27.714,
         "base_width_pct": 45.144,
-        "w1_pct": 25.154,
-        "w2_pct": 26.734,
-        "w3_pct": 44.074,
+        "w1_pct": 17.413,
+        "w2_pct": 21.621,
+        "w3_pct": 22.263,
         "all_contraction_windows_nonflat": true,
         "research_only_not_eligibility": true
       },
@@ -6341,7 +6341,7 @@
         ],
         "legs_found": 5,
         "base_width_pct": 45.144,
-        "distance_to_resistance_pct": 33.75,
+        "distance_to_resistance_pct": 35.342,
         "sequential_contraction_pass": false,
         "base_width_pass": false,
         "below_pivot_pass": false,
@@ -6352,47 +6352,47 @@
       "technical_evidence_shadow": {
         "status": "measured",
         "research_only": true,
-        "atr14_to_prior46": 1.101,
-        "normalized_obv_change20": 0.079,
-        "chaikin_money_flow20": -0.1419,
-        "atr14_pct": 5.877,
-        "atr14_to_atr60": 1.075,
-        "realized_vol10_to_vol40": 0.872,
-        "volume9_to_prior40": 0.952,
-        "return20_pct": -22.646,
-        "return60_pct": -19.382,
-        "efficiency20": 0.3,
-        "close_position20": 0.193,
+        "atr14_to_prior46": 1.169,
+        "normalized_obv_change20": 0.0843,
+        "chaikin_money_flow20": -0.1422,
+        "atr14_pct": 6.101,
+        "atr14_to_atr60": 1.124,
+        "realized_vol10_to_vol40": 0.672,
+        "volume9_to_prior40": 0.803,
+        "return20_pct": -22.602,
+        "return60_pct": -9.357,
+        "efficiency20": 0.305,
+        "close_position20": 0.325,
         "relative_strength_to_index": null,
         "missing_relative_strength_is_not_neutral_or_zero": true,
         "not_signal_or_backtest_or_calibrated_probability": true,
-        "relative_return_20_vs_spy_pct": -20.9108,
+        "relative_return_20_vs_spy_pct": -21.9305,
         "relative_strength_benchmark": "SPY",
         "relative_strength_sessions": 20,
         "relative_strength_price_basis": "yfinance_auto_adjusted",
         "relative_strength_research_only": true
       },
       "technical_prebreakout_lineage": {
-        "prebase_impulse_pct": 2.510919015835844,
+        "prebase_impulse_pct": 8.333336803763935,
         "prebase_volume_lineage_complete": true,
         "prior_confirmed_breakouts_before_base": 0,
         "prebase_breakout_lookback_sessions": 140,
-        "distance_to_pivot_pct": 33.75,
+        "distance_to_pivot_pct": 35.342,
         "prior_confirmed_breakouts_in_base": 0,
         "unbroken_prebreakout_position": false,
         "research_only_no_eligibility_or_score_effect": true
       },
       "technical_base_anchor": {
         "schema": "vestra_prebreakout_asof_base_anchor_v1",
-        "session": "2026-12-01",
-        "base_start_session": "2026-10-06",
+        "session": "2026-12-04",
+        "base_start_session": "2026-10-09",
         "reference_bars": 39,
         "window_bars": 40,
-        "adjusted_close": 26.3700008392334,
+        "adjusted_close": 26.059999465942383,
         "adjusted_pivot_high": 35.27000045776367,
         "observed_last_high": 27.559999465942383,
         "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-        "closed_bar_snapshot_sha256": "213402a78b314954f4062dd61dda112d2f0129d6752bc00d92f6740ed25648de",
+        "closed_bar_snapshot_sha256": "d7f32b445afb847d3d73c308b25f2524409bc93095041270bc95627cbc354673",
         "historical_adjustment_factor_verified": false,
         "research_only_no_eligibility_or_score_effect": true
       },
@@ -6404,35 +6404,35 @@
         "ma50_rising_10",
         "price_above_ma50"
       ],
-      "first_session": "2025-11-28",
-      "last_session": "2026-12-01",
-      "average_dollar_volume_20_usd": 32725425.64,
+      "first_session": "2025-12-03",
+      "last_session": "2026-12-04",
+      "average_dollar_volume_20_usd": 29648054.26,
       "liquidity_5m_usd_verified": true,
       "spread_verified": false,
       "gap_risk_not_assessed": true,
       "currency": "USD",
       "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-02T08:56:17.677070+00:00",
+      "ohlcv_observed_at": "2026-12-06T07:37:53.570871+00:00",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-02T08:56:17.677070+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "BLBD",
       "status": "evaluable_ohlcv",
       "bars": 253,
-      "last_adjusted_close": 58.209999,
+      "last_adjusted_close": 43.009998,
       "zero_volume_sessions_before_contiguous_window": 0,
       "verified_prebreakout_setup": null,
       "technical_first_rejection": "moving_average_structure",
       "technical_geometry_shadow": {
-        "base_width_pass": true,
+        "base_width_pass": false,
         "contractions_pass": false,
         "both_pass": false,
         "prior_width_pct": 45.329,
-        "base_width_pct": 16.22,
-        "w1_pct": 18.263,
-        "w2_pct": 8.416,
-        "w3_pct": 16.22,
+        "base_width_pct": 47.985,
+        "w1_pct": 16.633,
+        "w2_pct": 13.52,
+        "w3_pct": 45.194,
         "all_contraction_windows_nonflat": true,
         "research_only_not_eligibility": true
       },
@@ -6450,7 +6450,7 @@
           9,
           10
         ],
-        "base_width_pass_count": 11,
+        "base_width_pass_count": 9,
         "contractions_pass_count": 0,
         "both_pass_count": 0,
         "canonical_both_pass": false,
@@ -6471,11 +6471,11 @@
           10
         ],
         "legs_found": 8,
-        "base_width_pct": 16.22,
-        "distance_to_resistance_pct": 6.597,
+        "base_width_pct": 47.985,
+        "distance_to_resistance_pct": 44.269,
         "sequential_contraction_pass": false,
-        "base_width_pass": true,
-        "below_pivot_pass": true,
+        "base_width_pass": false,
+        "below_pivot_pass": false,
         "latest_pullback_recent": true,
         "all_geometry_pass": false,
         "not_a_signal_no_volume_liquidity_lineage_or_forward_validation": true
@@ -6483,72 +6483,74 @@
       "technical_evidence_shadow": {
         "status": "measured",
         "research_only": true,
-        "atr14_to_prior46": 1.151,
-        "normalized_obv_change20": -0.0878,
-        "chaikin_money_flow20": -0.0903,
-        "atr14_pct": 4.123,
-        "atr14_to_atr60": 1.112,
-        "realized_vol10_to_vol40": 1.153,
-        "volume9_to_prior40": 0.76,
-        "return20_pct": 0.77,
-        "return60_pct": -8.518,
-        "efficiency20": 0.017,
-        "close_position20": 0.557,
+        "atr14_to_prior46": 1.628,
+        "normalized_obv_change20": -0.6281,
+        "chaikin_money_flow20": -0.0947,
+        "atr14_pct": 7.858,
+        "atr14_to_atr60": 1.42,
+        "realized_vol10_to_vol40": 1.727,
+        "volume9_to_prior40": 2.27,
+        "return20_pct": -27.336,
+        "return60_pct": -30.685,
+        "efficiency20": 0.448,
+        "close_position20": 0.057,
         "relative_strength_to_index": null,
         "missing_relative_strength_is_not_neutral_or_zero": true,
         "not_signal_or_backtest_or_calibrated_probability": true,
-        "relative_return_20_vs_spy_pct": 2.5055,
+        "relative_return_20_vs_spy_pct": -26.6645,
         "relative_strength_benchmark": "SPY",
         "relative_strength_sessions": 20,
         "relative_strength_price_basis": "yfinance_auto_adjusted",
         "relative_strength_research_only": true
       },
       "technical_prebreakout_lineage": {
-        "prebase_impulse_pct": -5.369847617900536,
+        "prebase_impulse_pct": -4.963698547072415,
         "prebase_volume_lineage_complete": true,
         "prior_confirmed_breakouts_before_base": 0,
         "prebase_breakout_lookback_sessions": 140,
-        "distance_to_pivot_pct": 6.597,
+        "distance_to_pivot_pct": 44.269,
         "prior_confirmed_breakouts_in_base": 0,
-        "unbroken_prebreakout_position": true,
+        "unbroken_prebreakout_position": false,
         "research_only_no_eligibility_or_score_effect": true
       },
       "technical_base_anchor": {
         "schema": "vestra_prebreakout_asof_base_anchor_v1",
-        "session": "2026-12-01",
-        "base_start_session": "2026-10-06",
+        "session": "2026-12-04",
+        "base_start_session": "2026-10-09",
         "reference_bars": 39,
         "window_bars": 40,
-        "adjusted_close": 58.209999084472656,
+        "adjusted_close": 43.0099983215332,
         "adjusted_pivot_high": 62.04999923706055,
-        "observed_last_high": 58.900001525878906,
+        "observed_last_high": 43.869998931884766,
         "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-        "closed_bar_snapshot_sha256": "15790fb0ceab0f63514de371359df9a03f72a62e8fdf378854ee9d91b9fecaff",
+        "closed_bar_snapshot_sha256": "c15515cd2db4c41fb0a8125f537b4ad2c7ce019f36b30cee9e2fb9eb6f005b53",
         "historical_adjustment_factor_verified": false,
         "research_only_no_eligibility_or_score_effect": true
       },
       "technical_failed_ma_checks": [
         "ma150_rising_10",
+        "ma200_rising_10",
         "ma50_above_ma150",
-        "ma50_rising_10"
+        "ma50_rising_10",
+        "price_above_ma50"
       ],
-      "first_session": "2025-11-28",
-      "last_session": "2026-12-01",
-      "average_dollar_volume_20_usd": 27026854.41,
+      "first_session": "2025-12-03",
+      "last_session": "2026-12-04",
+      "average_dollar_volume_20_usd": 41945416.27,
       "liquidity_5m_usd_verified": true,
       "spread_verified": false,
       "gap_risk_not_assessed": true,
       "currency": "USD",
       "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-02T08:56:17.677070+00:00",
+      "ohlcv_observed_at": "2026-12-06T07:37:53.570871+00:00",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-02T08:56:17.677070+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "BLDP",
       "status": "evaluable_ohlcv",
       "bars": 253,
-      "last_adjusted_close": 1.22,
+      "last_adjusted_close": 1.18,
       "zero_volume_sessions_before_contiguous_window": 0,
       "verified_prebreakout_setup": null,
       "technical_first_rejection": "moving_average_structure",
@@ -6557,10 +6559,10 @@
         "contractions_pass": false,
         "both_pass": false,
         "prior_width_pct": 47.032,
-        "base_width_pct": 122.105,
-        "w1_pct": 27.778,
-        "w2_pct": 47.552,
-        "w3_pct": 81.053,
+        "base_width_pct": 107.368,
+        "w1_pct": 17.708,
+        "w2_pct": 40.714,
+        "w3_pct": 68.421,
         "all_contraction_windows_nonflat": true,
         "research_only_not_eligibility": true
       },
@@ -6600,7 +6602,7 @@
         ],
         "legs_found": 9,
         "base_width_pct": 137.895,
-        "distance_to_resistance_pct": 85.246,
+        "distance_to_resistance_pct": 91.525,
         "sequential_contraction_pass": false,
         "base_width_pass": false,
         "below_pivot_pass": false,
@@ -6611,47 +6613,47 @@
       "technical_evidence_shadow": {
         "status": "measured",
         "research_only": true,
-        "atr14_to_prior46": 1.136,
-        "normalized_obv_change20": -0.2625,
-        "chaikin_money_flow20": -0.0294,
-        "atr14_pct": 8.782,
-        "atr14_to_atr60": 1.101,
-        "realized_vol10_to_vol40": 1.22,
-        "volume9_to_prior40": 1.858,
-        "return20_pct": -18.667,
-        "return60_pct": -47.863,
-        "efficiency20": 0.23,
-        "close_position20": 0.351,
+        "atr14_to_prior46": 1.193,
+        "normalized_obv_change20": -0.3593,
+        "chaikin_money_flow20": -0.0029,
+        "atr14_pct": 9.14,
+        "atr14_to_atr60": 1.141,
+        "realized_vol10_to_vol40": 1.132,
+        "volume9_to_prior40": 1.679,
+        "return20_pct": -19.178,
+        "return60_pct": -46.847,
+        "efficiency20": 0.237,
+        "close_position20": 0.354,
         "relative_strength_to_index": null,
         "missing_relative_strength_is_not_neutral_or_zero": true,
         "not_signal_or_backtest_or_calibrated_probability": true,
-        "relative_return_20_vs_spy_pct": -16.9315,
+        "relative_return_20_vs_spy_pct": -18.5069,
         "relative_strength_benchmark": "SPY",
         "relative_strength_sessions": 20,
         "relative_strength_price_basis": "yfinance_auto_adjusted",
         "relative_strength_research_only": true
       },
       "technical_prebreakout_lineage": {
-        "prebase_impulse_pct": -8.035717231734662,
+        "prebase_impulse_pct": -13.574663635622198,
         "prebase_volume_lineage_complete": true,
         "prior_confirmed_breakouts_before_base": 5,
         "prebase_breakout_lookback_sessions": 140,
-        "distance_to_pivot_pct": 72.951,
+        "distance_to_pivot_pct": 66.949,
         "prior_confirmed_breakouts_in_base": 0,
         "unbroken_prebreakout_position": false,
         "research_only_no_eligibility_or_score_effect": true
       },
       "technical_base_anchor": {
         "schema": "vestra_prebreakout_asof_base_anchor_v1",
-        "session": "2026-12-01",
-        "base_start_session": "2026-10-06",
+        "session": "2026-12-04",
+        "base_start_session": "2026-10-09",
         "reference_bars": 39,
         "window_bars": 40,
-        "adjusted_close": 1.2200000286102295,
-        "adjusted_pivot_high": 2.109999895095825,
-        "observed_last_high": 1.2300000190734863,
+        "adjusted_close": 1.1799999475479126,
+        "adjusted_pivot_high": 1.9700000286102295,
+        "observed_last_high": 1.25,
         "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-        "closed_bar_snapshot_sha256": "ba0837a0febbe27e9cfb5de8235ccc8f4f53878b21feb2fcd82e9cfb820e70ac",
+        "closed_bar_snapshot_sha256": "784388f652d4a2cbccbbb193e9a58a7118ab9f74c9994fde71f59b16de19783a",
         "historical_adjustment_factor_verified": false,
         "research_only_no_eligibility_or_score_effect": true
       },
@@ -6662,23 +6664,23 @@
         "ma50_rising_10",
         "price_above_ma50"
       ],
-      "first_session": "2025-11-28",
-      "last_session": "2026-12-01",
-      "average_dollar_volume_20_usd": 4512402.72,
+      "first_session": "2025-12-03",
+      "last_session": "2026-12-04",
+      "average_dollar_volume_20_usd": 4197180.65,
       "liquidity_5m_usd_verified": false,
       "spread_verified": false,
       "gap_risk_not_assessed": true,
       "currency": "USD",
       "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-02T08:56:17.677070+00:00",
+      "ohlcv_observed_at": "2026-12-06T07:37:53.570871+00:00",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-02T08:56:17.677070+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "BLZE",
       "status": "evaluable_ohlcv",
       "bars": 253,
-      "last_adjusted_close": 8.32,
+      "last_adjusted_close": 9.53,
       "zero_volume_sessions_before_contiguous_window": 0,
       "verified_prebreakout_setup": null,
       "technical_first_rejection": "moving_average_structure",
@@ -6687,10 +6689,10 @@
         "contractions_pass": false,
         "both_pass": false,
         "prior_width_pct": 118.488,
-        "base_width_pct": 126.415,
+        "base_width_pct": 109.906,
         "w1_pct": 20.494,
-        "w2_pct": 115.569,
-        "w3_pct": 52.091,
+        "w2_pct": 99.85,
+        "w3_pct": 57.075,
         "all_contraction_windows_nonflat": true,
         "research_only_not_eligibility": true
       },
@@ -6730,7 +6732,7 @@
         ],
         "legs_found": 5,
         "base_width_pct": 130.189,
-        "distance_to_resistance_pct": 75.962,
+        "distance_to_resistance_pct": 53.62,
         "sequential_contraction_pass": false,
         "base_width_pass": false,
         "below_pivot_pass": false,
@@ -6741,47 +6743,47 @@
       "technical_evidence_shadow": {
         "status": "measured",
         "research_only": true,
-        "atr14_to_prior46": 0.908,
-        "normalized_obv_change20": 0.1804,
-        "chaikin_money_flow20": -0.1299,
-        "atr14_pct": 9.218,
-        "atr14_to_atr60": 0.928,
-        "realized_vol10_to_vol40": 1.055,
-        "volume9_to_prior40": 0.713,
-        "return20_pct": 12.432,
-        "return60_pct": -38.164,
-        "efficiency20": 0.088,
-        "close_position20": 0.592,
+        "atr14_to_prior46": 0.901,
+        "normalized_obv_change20": -0.019,
+        "chaikin_money_flow20": 0.0423,
+        "atr14_pct": 7.901,
+        "atr14_to_atr60": 0.922,
+        "realized_vol10_to_vol40": 1.121,
+        "volume9_to_prior40": 0.765,
+        "return20_pct": 25.56,
+        "return60_pct": -22.583,
+        "efficiency20": 0.182,
+        "close_position20": 0.873,
         "relative_strength_to_index": null,
         "missing_relative_strength_is_not_neutral_or_zero": true,
         "not_signal_or_backtest_or_calibrated_probability": true,
-        "relative_return_20_vs_spy_pct": 14.1676,
+        "relative_return_20_vs_spy_pct": 26.2312,
         "relative_strength_benchmark": "SPY",
         "relative_strength_sessions": 20,
         "relative_strength_price_basis": "yfinance_auto_adjusted",
         "relative_strength_research_only": true
       },
       "technical_prebreakout_lineage": {
-        "prebase_impulse_pct": 89.82118606520469,
+        "prebase_impulse_pct": 71.95121115990185,
         "prebase_volume_lineage_complete": true,
         "prior_confirmed_breakouts_before_base": 1,
         "prebase_breakout_lookback_sessions": 140,
-        "distance_to_pivot_pct": 73.077,
+        "distance_to_pivot_pct": 40.084,
         "prior_confirmed_breakouts_in_base": 0,
         "unbroken_prebreakout_position": false,
         "research_only_no_eligibility_or_score_effect": true
       },
       "technical_base_anchor": {
         "schema": "vestra_prebreakout_asof_base_anchor_v1",
-        "session": "2026-12-01",
-        "base_start_session": "2026-10-06",
+        "session": "2026-12-04",
+        "base_start_session": "2026-10-09",
         "reference_bars": 39,
         "window_bars": 40,
-        "adjusted_close": 8.319999694824219,
-        "adjusted_pivot_high": 14.399999618530273,
-        "observed_last_high": 8.335000038146973,
+        "adjusted_close": 9.529999732971191,
+        "adjusted_pivot_high": 13.350000381469727,
+        "observed_last_high": 9.90999984741211,
         "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-        "closed_bar_snapshot_sha256": "a8cff9cd625abec0a13fdcd53d9ac4b46e3b283778e2949b9ead0b1de2c69993",
+        "closed_bar_snapshot_sha256": "7cf66276e9dc90ff5feb357923bb6318fb7fcb2a20134e0a732cdb461f35c75c",
         "historical_adjustment_factor_verified": false,
         "research_only_no_eligibility_or_score_effect": true
       },
@@ -6790,23 +6792,23 @@
         "ma50_rising_10",
         "price_above_ma50"
       ],
-      "first_session": "2025-11-28",
-      "last_session": "2026-12-01",
-      "average_dollar_volume_20_usd": 19725094.96,
+      "first_session": "2025-12-03",
+      "last_session": "2026-12-04",
+      "average_dollar_volume_20_usd": 14802404.49,
       "liquidity_5m_usd_verified": true,
       "spread_verified": false,
       "gap_risk_not_assessed": true,
       "currency": "USD",
       "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-02T08:56:17.677070+00:00",
+      "ohlcv_observed_at": "2026-12-06T07:37:53.570871+00:00",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-02T08:56:17.677070+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "BMBL",
       "status": "evaluable_ohlcv",
       "bars": 253,
-      "last_adjusted_close": 6.01,
+      "last_adjusted_close": 6.0,
       "zero_volume_sessions_before_contiguous_window": 0,
       "verified_prebreakout_setup": null,
       "technical_first_rejection": "base_width",
@@ -6815,10 +6817,10 @@
         "contractions_pass": false,
         "both_pass": false,
         "prior_width_pct": 24.66,
-        "base_width_pct": 147.541,
-        "w1_pct": 25.703,
-        "w2_pct": 145.902,
-        "w3_pct": 1.342,
+        "base_width_pct": 141.6,
+        "w1_pct": 28.279,
+        "w2_pct": 140.0,
+        "w3_pct": 1.173,
         "all_contraction_windows_nonflat": true,
         "research_only_not_eligibility": true
       },
@@ -6856,9 +6858,9 @@
           5,
           17
         ],
-        "legs_found": 6,
+        "legs_found": 5,
         "base_width_pct": 147.541,
-        "distance_to_resistance_pct": 0.499,
+        "distance_to_resistance_pct": 0.667,
         "sequential_contraction_pass": false,
         "base_width_pass": false,
         "below_pivot_pass": true,
@@ -6869,68 +6871,68 @@
       "technical_evidence_shadow": {
         "status": "measured",
         "research_only": true,
-        "atr14_to_prior46": 0.163,
-        "normalized_obv_change20": 0.1846,
-        "chaikin_money_flow20": -0.4791,
-        "atr14_pct": 0.41,
-        "atr14_to_atr60": 0.203,
-        "realized_vol10_to_vol40": 0.017,
-        "volume9_to_prior40": 0.352,
-        "return20_pct": 0.67,
-        "return60_pct": 107.241,
-        "efficiency20": 0.2,
-        "close_position20": 0.625,
+        "atr14_to_prior46": 0.133,
+        "normalized_obv_change20": 0.107,
+        "chaikin_money_flow20": -0.5612,
+        "atr14_pct": 0.327,
+        "atr14_to_atr60": 0.166,
+        "realized_vol10_to_vol40": 0.019,
+        "volume9_to_prior40": 0.372,
+        "return20_pct": 0.334,
+        "return60_pct": 101.342,
+        "efficiency20": 0.111,
+        "close_position20": 0.429,
         "relative_strength_to_index": null,
         "missing_relative_strength_is_not_neutral_or_zero": true,
         "not_signal_or_backtest_or_calibrated_probability": true,
-        "relative_return_20_vs_spy_pct": 2.4052,
+        "relative_return_20_vs_spy_pct": 1.0057,
         "relative_strength_benchmark": "SPY",
         "relative_strength_sessions": 20,
         "relative_strength_price_basis": "yfinance_auto_adjusted",
         "relative_strength_research_only": true
       },
       "technical_prebreakout_lineage": {
-        "prebase_impulse_pct": -7.720589556547585,
+        "prebase_impulse_pct": -6.273065457600024,
         "prebase_volume_lineage_complete": true,
         "prior_confirmed_breakouts_before_base": 0,
         "prebase_breakout_lookback_sessions": 140,
-        "distance_to_pivot_pct": 0.499,
+        "distance_to_pivot_pct": 0.667,
         "prior_confirmed_breakouts_in_base": 1,
         "unbroken_prebreakout_position": false,
         "research_only_no_eligibility_or_score_effect": true
       },
       "technical_base_anchor": {
         "schema": "vestra_prebreakout_asof_base_anchor_v1",
-        "session": "2026-12-01",
-        "base_start_session": "2026-10-06",
+        "session": "2026-12-04",
+        "base_start_session": "2026-10-09",
         "reference_bars": 39,
         "window_bars": 40,
-        "adjusted_close": 6.010000228881836,
+        "adjusted_close": 6.0,
         "adjusted_pivot_high": 6.039999961853027,
-        "observed_last_high": 6.019999980926514,
+        "observed_last_high": 6.010000228881836,
         "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-        "closed_bar_snapshot_sha256": "78ed783ce87fffd42fe6865afa081efa3fd8bf59bce1758aec471e48ed8e8bdb",
+        "closed_bar_snapshot_sha256": "15503b7de73f2c8d03e4cbf9f3625c2a48450d029e9fbdab1835cf3d29501217",
         "historical_adjustment_factor_verified": false,
         "research_only_no_eligibility_or_score_effect": true
       },
       "technical_failed_ma_checks": null,
-      "first_session": "2025-11-28",
-      "last_session": "2026-12-01",
-      "average_dollar_volume_20_usd": 15038818.12,
+      "first_session": "2025-12-03",
+      "last_session": "2026-12-04",
+      "average_dollar_volume_20_usd": 14120962.6,
       "liquidity_5m_usd_verified": true,
       "spread_verified": false,
       "gap_risk_not_assessed": true,
       "currency": "USD",
       "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-02T08:56:17.677070+00:00",
+      "ohlcv_observed_at": "2026-12-06T07:37:53.570871+00:00",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-02T08:56:17.677070+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "BNC",
       "status": "evaluable_ohlcv",
       "bars": 253,
-      "last_adjusted_close": 3.04,
+      "last_adjusted_close": 2.58,
       "zero_volume_sessions_before_contiguous_window": 0,
       "verified_prebreakout_setup": null,
       "technical_first_rejection": "moving_average_structure",
@@ -6938,11 +6940,11 @@
         "base_width_pass": false,
         "contractions_pass": false,
         "both_pass": false,
-        "prior_width_pct": 53.509,
-        "base_width_pct": 125.0,
-        "w1_pct": 58.81,
-        "w2_pct": 35.354,
-        "w3_pct": 92.537,
+        "prior_width_pct": 144.737,
+        "base_width_pct": 132.565,
+        "w1_pct": 48.927,
+        "w2_pct": 31.291,
+        "w3_pct": 94.433,
         "all_contraction_windows_nonflat": true,
         "research_only_not_eligibility": true
       },
@@ -6981,8 +6983,8 @@
           20
         ],
         "legs_found": 7,
-        "base_width_pct": 158.955,
-        "distance_to_resistance_pct": 128.289,
+        "base_width_pct": 175.944,
+        "distance_to_resistance_pct": 168.992,
         "sequential_contraction_pass": false,
         "base_width_pass": false,
         "below_pivot_pass": false,
@@ -6993,72 +6995,73 @@
       "technical_evidence_shadow": {
         "status": "measured",
         "research_only": true,
-        "atr14_to_prior46": 0.644,
-        "normalized_obv_change20": -0.0259,
-        "chaikin_money_flow20": -0.3275,
-        "atr14_pct": 10.157,
-        "atr14_to_atr60": 0.702,
-        "realized_vol10_to_vol40": 0.971,
-        "volume9_to_prior40": 0.643,
-        "return20_pct": -35.181,
-        "return60_pct": -12.894,
-        "efficiency20": 0.395,
-        "close_position20": 0.145,
+        "atr14_to_prior46": 0.715,
+        "normalized_obv_change20": -0.1726,
+        "chaikin_money_flow20": -0.3403,
+        "atr14_pct": 11.622,
+        "atr14_to_atr60": 0.766,
+        "realized_vol10_to_vol40": 1.058,
+        "volume9_to_prior40": 0.804,
+        "return20_pct": -43.545,
+        "return60_pct": -48.297,
+        "efficiency20": 0.505,
+        "close_position20": 0.027,
         "relative_strength_to_index": null,
         "missing_relative_strength_is_not_neutral_or_zero": true,
         "not_signal_or_backtest_or_calibrated_probability": true,
-        "relative_return_20_vs_spy_pct": -33.4461,
+        "relative_return_20_vs_spy_pct": -42.8736,
         "relative_strength_benchmark": "SPY",
         "relative_strength_sessions": 20,
         "relative_strength_price_basis": "yfinance_auto_adjusted",
         "relative_strength_research_only": true
       },
       "technical_prebreakout_lineage": {
-        "prebase_impulse_pct": 134.9397543063039,
+        "prebase_impulse_pct": 111.24498830264838,
         "prebase_volume_lineage_complete": true,
         "prior_confirmed_breakouts_before_base": 0,
         "prebase_breakout_lookback_sessions": 140,
-        "distance_to_pivot_pct": 98.355,
+        "distance_to_pivot_pct": 126.705,
         "prior_confirmed_breakouts_in_base": 0,
         "unbroken_prebreakout_position": false,
         "research_only_no_eligibility_or_score_effect": true
       },
       "technical_base_anchor": {
         "schema": "vestra_prebreakout_asof_base_anchor_v1",
-        "session": "2026-12-01",
-        "base_start_session": "2026-10-06",
+        "session": "2026-12-04",
+        "base_start_session": "2026-10-09",
         "reference_bars": 39,
         "window_bars": 40,
-        "adjusted_close": 3.0399999618530273,
-        "adjusted_pivot_high": 6.03000020980835,
-        "observed_last_high": 3.065000057220459,
+        "adjusted_close": 2.5799999237060547,
+        "adjusted_pivot_high": 5.848999977111816,
+        "observed_last_high": 2.734999895095825,
         "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-        "closed_bar_snapshot_sha256": "e7bff59e4146d8326f4cea1feff231e99f7273915dde0786ffee1cac0ef50ab1",
+        "closed_bar_snapshot_sha256": "2418e3c1d0273fd91b0f27b817466f2b8c72a35d7a57e4c25173c963d0502497",
         "historical_adjustment_factor_verified": false,
         "research_only_no_eligibility_or_score_effect": true
       },
       "technical_failed_ma_checks": [
+        "ma150_rising_10",
         "ma200_rising_10",
         "ma50_rising_10",
         "price_above_ma50"
       ],
-      "first_session": "2025-11-28",
-      "last_session": "2026-12-01",
-      "average_dollar_volume_20_usd": 2584449.42,
+      "first_session": "2025-12-03",
+      "last_session": "2026-12-04",
+      "average_dollar_volume_20_usd": 2392853.26,
       "liquidity_5m_usd_verified": false,
       "spread_verified": false,
       "gap_risk_not_assessed": true,
       "currency": "USD",
       "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-02T08:56:17.677070+00:00",
+      "ohlcv_observed_at": "2026-12-06T07:37:53.570871+00:00",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-02T08:56:17.677070+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "BORR",
       "status": "evaluable_ohlcv",
       "bars": 253,
-      "last_adjusted_close": 4.39,
+      "last_adjusted_close": 4.61,
       "zero_volume_sessions_before_contiguous_window": 0,
       "verified_prebreakout_setup": null,
       "technical_first_rejection": "moving_average_structure",
@@ -7068,9 +7071,9 @@
         "both_pass": false,
         "prior_width_pct": 31.467,
         "base_width_pct": 68.71,
-        "w1_pct": 19.689,
-        "w2_pct": 43.288,
-        "w3_pct": 44.355,
+        "w1_pct": 21.425,
+        "w2_pct": 68.167,
+        "w3_pct": 52.903,
         "all_contraction_windows_nonflat": true,
         "research_only_not_eligibility": true
       },
@@ -7110,7 +7113,7 @@
         ],
         "legs_found": 5,
         "base_width_pct": 68.71,
-        "distance_to_resistance_pct": 19.134,
+        "distance_to_resistance_pct": 13.449,
         "sequential_contraction_pass": false,
         "base_width_pass": false,
         "below_pivot_pass": false,
@@ -7121,47 +7124,47 @@
       "technical_evidence_shadow": {
         "status": "measured",
         "research_only": true,
-        "atr14_to_prior46": 1.004,
-        "normalized_obv_change20": 0.3228,
-        "chaikin_money_flow20": -0.0072,
-        "atr14_pct": 5.761,
-        "atr14_to_atr60": 1.003,
-        "realized_vol10_to_vol40": 0.685,
-        "volume9_to_prior40": 1.365,
-        "return20_pct": 19.293,
-        "return60_pct": -3.304,
-        "efficiency20": 0.285,
-        "close_position20": 0.938,
+        "atr14_to_prior46": 1.016,
+        "normalized_obv_change20": 0.6404,
+        "chaikin_money_flow20": 0.1811,
+        "atr14_pct": 5.505,
+        "atr14_to_atr60": 1.012,
+        "realized_vol10_to_vol40": 0.661,
+        "volume9_to_prior40": 1.211,
+        "return20_pct": 47.756,
+        "return60_pct": 5.492,
+        "efficiency20": 0.693,
+        "close_position20": 0.921,
         "relative_strength_to_index": null,
         "missing_relative_strength_is_not_neutral_or_zero": true,
         "not_signal_or_backtest_or_calibrated_probability": true,
-        "relative_return_20_vs_spy_pct": 21.0286,
+        "relative_return_20_vs_spy_pct": 48.4276,
         "relative_strength_benchmark": "SPY",
         "relative_strength_sessions": 20,
         "relative_strength_price_basis": "yfinance_auto_adjusted",
         "relative_strength_research_only": true
       },
       "technical_prebreakout_lineage": {
-        "prebase_impulse_pct": 2.433087624915964,
+        "prebase_impulse_pct": 16.301704489752346,
         "prebase_volume_lineage_complete": true,
         "prior_confirmed_breakouts_before_base": 0,
         "prebase_breakout_lookback_sessions": 140,
-        "distance_to_pivot_pct": 19.134,
+        "distance_to_pivot_pct": 13.449,
         "prior_confirmed_breakouts_in_base": 0,
         "unbroken_prebreakout_position": false,
         "research_only_no_eligibility_or_score_effect": true
       },
       "technical_base_anchor": {
         "schema": "vestra_prebreakout_asof_base_anchor_v1",
-        "session": "2026-12-01",
-        "base_start_session": "2026-10-06",
+        "session": "2026-12-04",
+        "base_start_session": "2026-10-09",
         "reference_bars": 39,
         "window_bars": 40,
-        "adjusted_close": 4.389999866485596,
+        "adjusted_close": 4.610000133514404,
         "adjusted_pivot_high": 5.230000019073486,
-        "observed_last_high": 4.474999904632568,
+        "observed_last_high": 4.739999771118164,
         "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-        "closed_bar_snapshot_sha256": "4e5ef8a4a857041280c26274e070a8142d5870ca2aeddf1cb7e3fd1191f55889",
+        "closed_bar_snapshot_sha256": "827d66386b2c0f0c23000acc2c3cf1048ca061c8a24bf37e797de7944b27b027",
         "historical_adjustment_factor_verified": false,
         "research_only_no_eligibility_or_score_effect": true
       },
@@ -7172,17 +7175,17 @@
         "ma50_above_ma150",
         "ma50_rising_10"
       ],
-      "first_session": "2025-11-28",
-      "last_session": "2026-12-01",
-      "average_dollar_volume_20_usd": 36713757.25,
+      "first_session": "2025-12-03",
+      "last_session": "2026-12-04",
+      "average_dollar_volume_20_usd": 36586692.48,
       "liquidity_5m_usd_verified": true,
       "spread_verified": false,
       "gap_risk_not_assessed": true,
       "currency": "USD",
       "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-02T08:56:17.677070+00:00",
+      "ohlcv_observed_at": "2026-12-06T07:37:53.570871+00:00",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-02T08:56:17.677070+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "BOW",
@@ -7192,7 +7195,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-06T00:08:49.225856+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "BRAI",
@@ -7202,13 +7205,13 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-06T00:08:49.225856+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "BRBR",
       "status": "evaluable_ohlcv",
       "bars": 253,
-      "last_adjusted_close": 16.299999,
+      "last_adjusted_close": 16.780001,
       "zero_volume_sessions_before_contiguous_window": 0,
       "verified_prebreakout_setup": null,
       "technical_first_rejection": "moving_average_structure",
@@ -7216,11 +7219,11 @@
         "base_width_pass": false,
         "contractions_pass": false,
         "both_pass": false,
-        "prior_width_pct": 40.486,
-        "base_width_pct": 120.63,
-        "w1_pct": 44.57,
-        "w2_pct": 32.967,
-        "w3_pct": 80.989,
+        "prior_width_pct": 55.342,
+        "base_width_pct": 119.192,
+        "w1_pct": 30.286,
+        "w2_pct": 33.586,
+        "w3_pct": 90.769,
         "all_contraction_windows_nonflat": true,
         "research_only_not_eligibility": true
       },
@@ -7259,8 +7262,8 @@
           5
         ],
         "legs_found": 5,
-        "base_width_pct": 124.693,
-        "distance_to_resistance_pct": -0.184,
+        "base_width_pct": 136.835,
+        "distance_to_resistance_pct": 1.013,
         "sequential_contraction_pass": false,
         "base_width_pass": false,
         "below_pivot_pass": false,
@@ -7271,47 +7274,47 @@
       "technical_evidence_shadow": {
         "status": "measured",
         "research_only": true,
-        "atr14_to_prior46": 2.117,
-        "normalized_obv_change20": 0.3533,
-        "chaikin_money_flow20": 0.2153,
-        "atr14_pct": 6.382,
-        "atr14_to_atr60": 1.679,
-        "realized_vol10_to_vol40": 1.423,
-        "volume9_to_prior40": 1.696,
-        "return20_pct": 72.487,
-        "return60_pct": 56.882,
-        "efficiency20": 0.631,
-        "close_position20": 0.977,
+        "atr14_to_prior46": 2.378,
+        "normalized_obv_change20": 0.3312,
+        "chaikin_money_flow20": 0.258,
+        "atr14_pct": 6.842,
+        "atr14_to_atr60": 1.799,
+        "realized_vol10_to_vol40": 0.548,
+        "volume9_to_prior40": 0.956,
+        "return20_pct": 71.05,
+        "return60_pct": 80.43,
+        "efficiency20": 0.654,
+        "close_position20": 0.93,
         "relative_strength_to_index": null,
         "missing_relative_strength_is_not_neutral_or_zero": true,
         "not_signal_or_backtest_or_calibrated_probability": true,
-        "relative_return_20_vs_spy_pct": 74.2219,
+        "relative_return_20_vs_spy_pct": 71.7212,
         "relative_strength_benchmark": "SPY",
         "relative_strength_sessions": 20,
         "relative_strength_price_basis": "yfinance_auto_adjusted",
         "relative_strength_research_only": true
       },
       "technical_prebreakout_lineage": {
-        "prebase_impulse_pct": -12.314713160443901,
+        "prebase_impulse_pct": -0.9269979449037069,
         "prebase_volume_lineage_complete": true,
         "prior_confirmed_breakouts_before_base": 0,
         "prebase_breakout_lookback_sessions": 140,
-        "distance_to_pivot_pct": -0.184,
+        "distance_to_pivot_pct": 1.013,
         "prior_confirmed_breakouts_in_base": 1,
         "unbroken_prebreakout_position": false,
         "research_only_no_eligibility_or_score_effect": true
       },
       "technical_base_anchor": {
         "schema": "vestra_prebreakout_asof_base_anchor_v1",
-        "session": "2026-12-01",
-        "base_start_session": "2026-10-06",
+        "session": "2026-12-04",
+        "base_start_session": "2026-10-09",
         "reference_bars": 39,
         "window_bars": 40,
-        "adjusted_close": 16.299999237060547,
-        "adjusted_pivot_high": 16.270000457763672,
-        "observed_last_high": 16.469999313354492,
+        "adjusted_close": 16.780000686645508,
+        "adjusted_pivot_high": 16.950000762939453,
+        "observed_last_high": 17.360000610351562,
         "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-        "closed_bar_snapshot_sha256": "9e1916b4775393b4c115f1ad026c5b77813e35234111410562aee75bc922fbaa",
+        "closed_bar_snapshot_sha256": "22dc45952d2aba1ff911f8834c213ba7a129f473ebf4ae0169b81576ebf2e335",
         "historical_adjustment_factor_verified": false,
         "research_only_no_eligibility_or_score_effect": true
       },
@@ -7321,17 +7324,17 @@
         "ma200_rising_10",
         "ma50_above_ma150"
       ],
-      "first_session": "2025-11-28",
-      "last_session": "2026-12-01",
-      "average_dollar_volume_20_usd": 65321674.23,
+      "first_session": "2025-12-03",
+      "last_session": "2026-12-04",
+      "average_dollar_volume_20_usd": 68681182.93,
       "liquidity_5m_usd_verified": true,
       "spread_verified": false,
       "gap_risk_not_assessed": true,
       "currency": "USD",
       "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-02T08:56:17.677070+00:00",
+      "ohlcv_observed_at": "2026-12-06T07:37:53.570871+00:00",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-02T08:56:17.677070+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "BRSP",
@@ -7345,11 +7348,11 @@
         "base_width_pass": false,
         "contractions_pass": false,
         "both_pass": false,
-        "prior_width_pct": 20.91,
-        "base_width_pct": 29.096,
-        "w1_pct": 21.784,
-        "w2_pct": 15.205,
-        "w3_pct": 23.362,
+        "prior_width_pct": 25.112,
+        "base_width_pct": 27.785,
+        "w1_pct": 17.943,
+        "w2_pct": 14.37,
+        "w3_pct": 15.334,
         "all_contraction_windows_nonflat": true,
         "research_only_not_eligibility": true
       },
@@ -7400,47 +7403,47 @@
       "technical_evidence_shadow": {
         "status": "measured",
         "research_only": true,
-        "atr14_to_prior46": 1.047,
-        "normalized_obv_change20": -0.1537,
-        "chaikin_money_flow20": -0.0383,
-        "atr14_pct": 4.277,
-        "atr14_to_atr60": 1.036,
-        "realized_vol10_to_vol40": 0.906,
-        "volume9_to_prior40": 1.265,
-        "return20_pct": -8.403,
-        "return60_pct": -27.239,
-        "efficiency20": 0.185,
-        "close_position20": 0.306,
+        "atr14_to_prior46": 1.15,
+        "normalized_obv_change20": -0.1229,
+        "chaikin_money_flow20": 0.0102,
+        "atr14_pct": 4.762,
+        "atr14_to_atr60": 1.111,
+        "realized_vol10_to_vol40": 0.812,
+        "volume9_to_prior40": 0.996,
+        "return20_pct": -5.491,
+        "return60_pct": -24.16,
+        "efficiency20": 0.135,
+        "close_position20": 0.466,
         "relative_strength_to_index": null,
         "missing_relative_strength_is_not_neutral_or_zero": true,
         "not_signal_or_backtest_or_calibrated_probability": true,
-        "relative_return_20_vs_spy_pct": -6.6682,
+        "relative_return_20_vs_spy_pct": -4.8201,
         "relative_strength_benchmark": "SPY",
         "relative_strength_sessions": 20,
         "relative_strength_price_basis": "yfinance_auto_adjusted",
         "relative_strength_research_only": true
       },
       "technical_prebreakout_lineage": {
-        "prebase_impulse_pct": -12.100382565759604,
+        "prebase_impulse_pct": -10.439740519959905,
         "prebase_volume_lineage_complete": true,
         "prior_confirmed_breakouts_before_base": 0,
         "prebase_breakout_lookback_sessions": 140,
-        "distance_to_pivot_pct": 20.489,
+        "distance_to_pivot_pct": 19.266,
         "prior_confirmed_breakouts_in_base": 0,
         "unbroken_prebreakout_position": false,
         "research_only_no_eligibility_or_score_effect": true
       },
       "technical_base_anchor": {
         "schema": "vestra_prebreakout_asof_base_anchor_v1",
-        "session": "2026-12-01",
-        "base_start_session": "2026-10-06",
+        "session": "2026-12-04",
+        "base_start_session": "2026-10-09",
         "reference_bars": 39,
         "window_bars": 40,
         "adjusted_close": 3.2699999809265137,
-        "adjusted_pivot_high": 3.940000057220459,
-        "observed_last_high": 3.299999952316284,
+        "adjusted_pivot_high": 3.9000000953674316,
+        "observed_last_high": 3.4000000953674316,
         "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-        "closed_bar_snapshot_sha256": "9a14feffe2cbbc0461b6ad44a521d1e5ebd52022ed60fc71ff41c55bdd340213",
+        "closed_bar_snapshot_sha256": "1ddba2024ce45f3c14dc28905c3c95d141c837861e5610470df2a30285f19263",
         "historical_adjustment_factor_verified": false,
         "research_only_no_eligibility_or_score_effect": true
       },
@@ -7452,23 +7455,23 @@
         "ma50_rising_10",
         "price_above_ma50"
       ],
-      "first_session": "2025-11-28",
-      "last_session": "2026-12-01",
-      "average_dollar_volume_20_usd": 6729451.45,
+      "first_session": "2025-12-03",
+      "last_session": "2026-12-04",
+      "average_dollar_volume_20_usd": 6729921.63,
       "liquidity_5m_usd_verified": true,
       "spread_verified": false,
       "gap_risk_not_assessed": true,
       "currency": "USD",
       "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-02T08:56:17.677070+00:00",
+      "ohlcv_observed_at": "2026-12-06T07:37:53.570871+00:00",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-02T08:56:17.677070+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "BRUN",
       "status": "evaluable_ohlcv",
       "bars": 253,
-      "last_adjusted_close": 4.51,
+      "last_adjusted_close": 4.38,
       "zero_volume_sessions_before_contiguous_window": 0,
       "verified_prebreakout_setup": null,
       "technical_first_rejection": "moving_average_structure",
@@ -7476,11 +7479,11 @@
         "base_width_pass": false,
         "contractions_pass": false,
         "both_pass": false,
-        "prior_width_pct": 76.285,
-        "base_width_pct": 385.68,
-        "w1_pct": 43.694,
-        "w2_pct": 145.038,
-        "w3_pct": 132.287,
+        "prior_width_pct": 72.879,
+        "base_width_pct": 295.516,
+        "w1_pct": 52.458,
+        "w2_pct": 145.0,
+        "w3_pct": 131.54,
         "all_contraction_windows_nonflat": true,
         "research_only_not_eligibility": true
       },
@@ -7520,7 +7523,7 @@
         ],
         "legs_found": 10,
         "base_width_pct": 421.973,
-        "distance_to_resistance_pct": 287.14,
+        "distance_to_resistance_pct": 298.63,
         "sequential_contraction_pass": false,
         "base_width_pass": false,
         "below_pivot_pass": false,
@@ -7531,47 +7534,47 @@
       "technical_evidence_shadow": {
         "status": "measured",
         "research_only": true,
-        "atr14_to_prior46": 0.736,
-        "normalized_obv_change20": -0.2811,
-        "chaikin_money_flow20": -0.0569,
-        "atr14_pct": 20.125,
-        "atr14_to_atr60": 0.784,
-        "realized_vol10_to_vol40": 0.994,
-        "volume9_to_prior40": 0.999,
-        "return20_pct": -32.987,
-        "return60_pct": -74.433,
-        "efficiency20": 0.195,
-        "close_position20": 0.263,
+        "atr14_to_prior46": 0.557,
+        "normalized_obv_change20": -0.2865,
+        "chaikin_money_flow20": -0.0375,
+        "atr14_pct": 15.644,
+        "atr14_to_atr60": 0.621,
+        "realized_vol10_to_vol40": 1.08,
+        "volume9_to_prior40": 0.94,
+        "return20_pct": -21.223,
+        "return60_pct": -73.39,
+        "efficiency20": 0.123,
+        "close_position20": 0.235,
         "relative_strength_to_index": null,
         "missing_relative_strength_is_not_neutral_or_zero": true,
         "not_signal_or_backtest_or_calibrated_probability": true,
-        "relative_return_20_vs_spy_pct": -31.2515,
+        "relative_return_20_vs_spy_pct": -20.5518,
         "relative_strength_benchmark": "SPY",
         "relative_strength_sessions": 20,
         "relative_strength_price_basis": "yfinance_auto_adjusted",
         "relative_strength_research_only": true
       },
       "technical_prebreakout_lineage": {
-        "prebase_impulse_pct": -8.116293967360189,
+        "prebase_impulse_pct": -20.16959344361914,
         "prebase_volume_lineage_complete": true,
         "prior_confirmed_breakouts_before_base": 5,
         "prebase_breakout_lookback_sessions": 140,
-        "distance_to_pivot_pct": 260.222,
+        "distance_to_pivot_pct": 202.055,
         "prior_confirmed_breakouts_in_base": 0,
         "unbroken_prebreakout_position": false,
         "research_only_no_eligibility_or_score_effect": true
       },
       "technical_base_anchor": {
         "schema": "vestra_prebreakout_asof_base_anchor_v1",
-        "session": "2026-12-01",
-        "base_start_session": "2026-10-06",
+        "session": "2026-12-04",
+        "base_start_session": "2026-10-09",
         "reference_bars": 39,
         "window_bars": 40,
-        "adjusted_close": 4.510000228881836,
-        "adjusted_pivot_high": 16.246000289916992,
-        "observed_last_high": 4.849999904632568,
+        "adjusted_close": 4.380000114440918,
+        "adjusted_pivot_high": 13.229999542236328,
+        "observed_last_high": 4.610000133514404,
         "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-        "closed_bar_snapshot_sha256": "d93b4633a964e43444a9f063fe5e4aba17eb1dc9796732d54f8d378281d2c947",
+        "closed_bar_snapshot_sha256": "b0b2ff3532150b779e5bbbbf904400c4c4ed6cbc26c3a08b02eb555ea8f6879e",
         "historical_adjustment_factor_verified": false,
         "research_only_no_eligibility_or_score_effect": true
       },
@@ -7582,23 +7585,23 @@
         "ma50_rising_10",
         "price_above_ma50"
       ],
-      "first_session": "2025-11-28",
-      "last_session": "2026-12-01",
-      "average_dollar_volume_20_usd": 19406913.84,
+      "first_session": "2025-12-03",
+      "last_session": "2026-12-04",
+      "average_dollar_volume_20_usd": 17191633.0,
       "liquidity_5m_usd_verified": true,
       "spread_verified": false,
       "gap_risk_not_assessed": true,
       "currency": "USD",
       "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-02T08:56:17.677070+00:00",
+      "ohlcv_observed_at": "2026-12-06T07:37:53.570871+00:00",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-02T08:56:17.677070+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "BTBT",
       "status": "evaluable_ohlcv",
       "bars": 253,
-      "last_adjusted_close": 0.622,
+      "last_adjusted_close": 0.57,
       "zero_volume_sessions_before_contiguous_window": 0,
       "verified_prebreakout_setup": null,
       "technical_first_rejection": "moving_average_structure",
@@ -7607,10 +7610,10 @@
         "contractions_pass": false,
         "both_pass": false,
         "prior_width_pct": 49.153,
-        "base_width_pct": 279.433,
-        "w1_pct": 33.333,
-        "w2_pct": 120.77,
-        "w3_pct": 107.329,
+        "base_width_pct": 230.969,
+        "w1_pct": 43.402,
+        "w2_pct": 102.899,
+        "w3_pct": 98.345,
         "all_contraction_windows_nonflat": true,
         "research_only_not_eligibility": true
       },
@@ -7650,7 +7653,7 @@
         ],
         "legs_found": 9,
         "base_width_pct": 344.444,
-        "distance_to_resistance_pct": 202.251,
+        "distance_to_resistance_pct": 229.825,
         "sequential_contraction_pass": false,
         "base_width_pass": false,
         "below_pivot_pass": false,
@@ -7661,47 +7664,47 @@
       "technical_evidence_shadow": {
         "status": "measured",
         "research_only": true,
-        "atr14_to_prior46": 0.796,
-        "normalized_obv_change20": -0.1662,
-        "chaikin_money_flow20": -0.2099,
-        "atr14_pct": 13.585,
-        "atr14_to_atr60": 0.835,
-        "realized_vol10_to_vol40": 1.212,
-        "volume9_to_prior40": 1.049,
-        "return20_pct": -15.489,
-        "return60_pct": -62.073,
-        "efficiency20": 0.109,
-        "close_position20": 0.438,
+        "atr14_to_prior46": 0.836,
+        "normalized_obv_change20": -0.2294,
+        "chaikin_money_flow20": -0.2553,
+        "atr14_pct": 15.276,
+        "atr14_to_atr60": 0.869,
+        "realized_vol10_to_vol40": 1.283,
+        "volume9_to_prior40": 1.36,
+        "return20_pct": -19.263,
+        "return60_pct": -63.462,
+        "efficiency20": 0.143,
+        "close_position20": 0.353,
         "relative_strength_to_index": null,
         "missing_relative_strength_is_not_neutral_or_zero": true,
         "not_signal_or_backtest_or_calibrated_probability": true,
-        "relative_return_20_vs_spy_pct": -13.754,
+        "relative_return_20_vs_spy_pct": -18.5922,
         "relative_strength_benchmark": "SPY",
         "relative_strength_sessions": 20,
         "relative_strength_price_basis": "yfinance_auto_adjusted",
         "relative_strength_research_only": true
       },
       "technical_prebreakout_lineage": {
-        "prebase_impulse_pct": 6.293708858726066,
+        "prebase_impulse_pct": -9.154929518344924,
         "prebase_volume_lineage_complete": true,
         "prior_confirmed_breakouts_before_base": 3,
         "prebase_breakout_lookback_sessions": 140,
-        "distance_to_pivot_pct": 158.039,
+        "distance_to_pivot_pct": 145.614,
         "prior_confirmed_breakouts_in_base": 0,
         "unbroken_prebreakout_position": false,
         "research_only_no_eligibility_or_score_effect": true
       },
       "technical_base_anchor": {
         "schema": "vestra_prebreakout_asof_base_anchor_v1",
-        "session": "2026-12-01",
-        "base_start_session": "2026-10-06",
+        "session": "2026-12-04",
+        "base_start_session": "2026-10-09",
         "reference_bars": 39,
         "window_bars": 40,
-        "adjusted_close": 0.621999979019165,
-        "adjusted_pivot_high": 1.6050000190734863,
-        "observed_last_high": 0.6690000295639038,
+        "adjusted_close": 0.5699999928474426,
+        "adjusted_pivot_high": 1.399999976158142,
+        "observed_last_high": 0.6299999952316284,
         "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-        "closed_bar_snapshot_sha256": "a85b26dbafcbb9aa99bf5fc136555a6ef82be29047a56416381d67415f7d99e2",
+        "closed_bar_snapshot_sha256": "bbbaf01201bfdd84627b489d1dda751d1c07164e141481c75fd93fb57c90c25c",
         "historical_adjustment_factor_verified": false,
         "research_only_no_eligibility_or_score_effect": true
       },
@@ -7713,23 +7716,23 @@
         "ma50_rising_10",
         "price_above_ma50"
       ],
-      "first_session": "2025-11-28",
-      "last_session": "2026-12-01",
-      "average_dollar_volume_20_usd": 15595538.07,
+      "first_session": "2025-12-03",
+      "last_session": "2026-12-04",
+      "average_dollar_volume_20_usd": 16156368.6,
       "liquidity_5m_usd_verified": true,
       "spread_verified": false,
       "gap_risk_not_assessed": true,
       "currency": "USD",
       "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-02T08:56:17.677070+00:00",
+      "ohlcv_observed_at": "2026-12-06T07:37:53.570871+00:00",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-02T08:56:17.677070+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "BTDR",
       "status": "evaluable_ohlcv",
       "bars": 253,
-      "last_adjusted_close": 3.94,
+      "last_adjusted_close": 3.22,
       "zero_volume_sessions_before_contiguous_window": 0,
       "verified_prebreakout_setup": null,
       "technical_first_rejection": "moving_average_structure",
@@ -7737,10 +7740,10 @@
         "base_width_pass": false,
         "contractions_pass": false,
         "both_pass": false,
-        "prior_width_pct": 56.872,
-        "base_width_pct": 332.63,
-        "w1_pct": 35.765,
-        "w2_pct": 88.147,
+        "prior_width_pct": 53.673,
+        "base_width_pct": 284.261,
+        "w1_pct": 44.3,
+        "w2_pct": 99.006,
         "w3_pct": 178.311,
         "all_contraction_windows_nonflat": true,
         "research_only_not_eligibility": true
@@ -7781,7 +7784,7 @@
         ],
         "legs_found": 9,
         "base_width_pct": 353.935,
-        "distance_to_resistance_pct": 200.127,
+        "distance_to_resistance_pct": 267.236,
         "sequential_contraction_pass": false,
         "base_width_pass": false,
         "below_pivot_pass": false,
@@ -7792,47 +7795,47 @@
       "technical_evidence_shadow": {
         "status": "measured",
         "research_only": true,
-        "atr14_to_prior46": 0.92,
-        "normalized_obv_change20": -0.1425,
-        "chaikin_money_flow20": -0.1971,
-        "atr14_pct": 18.524,
-        "atr14_to_atr60": 0.937,
-        "realized_vol10_to_vol40": 1.268,
-        "volume9_to_prior40": 1.966,
-        "return20_pct": -36.143,
-        "return60_pct": -68.174,
-        "efficiency20": 0.207,
-        "close_position20": 0.287,
+        "atr14_to_prior46": 0.817,
+        "normalized_obv_change20": -0.162,
+        "chaikin_money_flow20": -0.1887,
+        "atr14_pct": 20.304,
+        "atr14_to_atr60": 0.853,
+        "realized_vol10_to_vol40": 1.254,
+        "volume9_to_prior40": 1.734,
+        "return20_pct": -39.36,
+        "return60_pct": -72.073,
+        "efficiency20": 0.221,
+        "close_position20": 0.132,
         "relative_strength_to_index": null,
         "missing_relative_strength_is_not_neutral_or_zero": true,
         "not_signal_or_backtest_or_calibrated_probability": true,
-        "relative_return_20_vs_spy_pct": -34.4075,
+        "relative_return_20_vs_spy_pct": -38.6885,
         "relative_strength_benchmark": "SPY",
         "relative_strength_sessions": 20,
         "relative_strength_price_basis": "yfinance_auto_adjusted",
         "relative_strength_research_only": true
       },
       "technical_prebreakout_lineage": {
-        "prebase_impulse_pct": 2.2492949334778745,
+        "prebase_impulse_pct": -8.460078941022676,
         "prebase_volume_lineage_complete": true,
         "prior_confirmed_breakouts_before_base": 3,
         "prebase_breakout_lookback_sessions": 140,
-        "distance_to_pivot_pct": 186.041,
+        "distance_to_pivot_pct": 210.87,
         "prior_confirmed_breakouts_in_base": 0,
         "unbroken_prebreakout_position": false,
         "research_only_no_eligibility_or_score_effect": true
       },
       "technical_base_anchor": {
         "schema": "vestra_prebreakout_asof_base_anchor_v1",
-        "session": "2026-12-01",
-        "base_start_session": "2026-10-06",
+        "session": "2026-12-04",
+        "base_start_session": "2026-10-09",
         "reference_bars": 39,
         "window_bars": 40,
-        "adjusted_close": 3.940000057220459,
-        "adjusted_pivot_high": 11.270000457763672,
-        "observed_last_high": 4.230000019073486,
+        "adjusted_close": 3.2200000286102295,
+        "adjusted_pivot_high": 10.010000228881836,
+        "observed_last_high": 3.6600000858306885,
         "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-        "closed_bar_snapshot_sha256": "363b41785ec11a6d2d0a133423159de6ef6d20edc7abf6b6c5bd25efb08b7901",
+        "closed_bar_snapshot_sha256": "7256c2c6701ea957599b6b41135350ba1e4f40f4518f35f1b5225f480e18e6b8",
         "historical_adjustment_factor_verified": false,
         "research_only_no_eligibility_or_score_effect": true
       },
@@ -7843,23 +7846,23 @@
         "ma50_rising_10",
         "price_above_ma50"
       ],
-      "first_session": "2025-11-28",
-      "last_session": "2026-12-01",
-      "average_dollar_volume_20_usd": 76795844.12,
+      "first_session": "2025-12-03",
+      "last_session": "2026-12-04",
+      "average_dollar_volume_20_usd": 75465352.7,
       "liquidity_5m_usd_verified": true,
       "spread_verified": false,
       "gap_risk_not_assessed": true,
       "currency": "USD",
       "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-02T08:56:17.677070+00:00",
+      "ohlcv_observed_at": "2026-12-06T07:37:53.570871+00:00",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-02T08:56:17.677070+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "BTQ",
       "status": "evaluable_ohlcv",
       "bars": 253,
-      "last_adjusted_close": 2.07,
+      "last_adjusted_close": 2.49,
       "zero_volume_sessions_before_contiguous_window": 0,
       "verified_prebreakout_setup": null,
       "technical_first_rejection": "moving_average_structure",
@@ -7867,11 +7870,11 @@
         "base_width_pass": false,
         "contractions_pass": false,
         "both_pass": false,
-        "prior_width_pct": 57.931,
-        "base_width_pct": 235.5,
-        "w1_pct": 25.0,
-        "w2_pct": 84.848,
-        "w3_pct": 110.0,
+        "prior_width_pct": 69.316,
+        "base_width_pct": 253.0,
+        "w1_pct": 31.055,
+        "w2_pct": 79.697,
+        "w3_pct": 253.0,
         "all_contraction_windows_nonflat": true,
         "research_only_not_eligibility": true
       },
@@ -7910,8 +7913,8 @@
           9
         ],
         "legs_found": 7,
-        "base_width_pct": 235.5,
-        "distance_to_resistance_pct": 62.077,
+        "base_width_pct": 253.0,
+        "distance_to_resistance_pct": 41.767,
         "sequential_contraction_pass": false,
         "base_width_pass": false,
         "below_pivot_pass": false,
@@ -7922,47 +7925,47 @@
       "technical_evidence_shadow": {
         "status": "measured",
         "research_only": true,
-        "atr14_to_prior46": 1.132,
-        "normalized_obv_change20": 0.1091,
-        "chaikin_money_flow20": 0.218,
-        "atr14_pct": 10.442,
-        "atr14_to_atr60": 1.098,
-        "realized_vol10_to_vol40": 1.478,
-        "volume9_to_prior40": 1.569,
-        "return20_pct": 7.254,
-        "return60_pct": -31.57,
-        "efficiency20": 0.053,
-        "close_position20": 0.973,
+        "atr14_to_prior46": 1.734,
+        "normalized_obv_change20": 0.4273,
+        "chaikin_money_flow20": -0.1039,
+        "atr14_pct": 13.285,
+        "atr14_to_atr60": 1.481,
+        "realized_vol10_to_vol40": 1.497,
+        "volume9_to_prior40": 4.468,
+        "return20_pct": 49.102,
+        "return60_pct": -8.456,
+        "efficiency20": 0.229,
+        "close_position20": 0.589,
         "relative_strength_to_index": null,
         "missing_relative_strength_is_not_neutral_or_zero": true,
         "not_signal_or_backtest_or_calibrated_probability": true,
-        "relative_return_20_vs_spy_pct": 8.989,
+        "relative_return_20_vs_spy_pct": 49.773,
         "relative_strength_benchmark": "SPY",
         "relative_strength_sessions": 20,
         "relative_strength_price_basis": "yfinance_auto_adjusted",
         "relative_strength_research_only": true
       },
       "technical_prebreakout_lineage": {
-        "prebase_impulse_pct": 14.385968405270777,
+        "prebase_impulse_pct": -5.96490679171735,
         "prebase_volume_lineage_complete": true,
         "prior_confirmed_breakouts_before_base": 1,
         "prebase_breakout_lookback_sessions": 140,
-        "distance_to_pivot_pct": 62.077,
+        "distance_to_pivot_pct": 41.767,
         "prior_confirmed_breakouts_in_base": 0,
         "unbroken_prebreakout_position": false,
         "research_only_no_eligibility_or_score_effect": true
       },
       "technical_base_anchor": {
         "schema": "vestra_prebreakout_asof_base_anchor_v1",
-        "session": "2026-12-01",
-        "base_start_session": "2026-10-06",
+        "session": "2026-12-04",
+        "base_start_session": "2026-10-09",
         "reference_bars": 39,
         "window_bars": 40,
-        "adjusted_close": 2.069999933242798,
-        "adjusted_pivot_high": 3.3550000190734863,
-        "observed_last_high": 2.0999999046325684,
+        "adjusted_close": 2.490000009536743,
+        "adjusted_pivot_high": 3.5299999713897705,
+        "observed_last_high": 2.9000000953674316,
         "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-        "closed_bar_snapshot_sha256": "79adf58f4faa90fdfe61e04b063d7567fb89936ad2beea6bc58ab77055f520f9",
+        "closed_bar_snapshot_sha256": "91df95525ddb9661c5a805cfbc5cd801cc0381b0269a0260053f6d658570e272",
         "historical_adjustment_factor_verified": false,
         "research_only_no_eligibility_or_score_effect": true
       },
@@ -7970,26 +7973,25 @@
         "ma150_rising_10",
         "ma200_rising_10",
         "ma50_above_ma150",
-        "ma50_rising_10",
-        "price_above_ma50"
+        "ma50_rising_10"
       ],
-      "first_session": "2025-11-28",
-      "last_session": "2026-12-01",
-      "average_dollar_volume_20_usd": 4217322.65,
-      "liquidity_5m_usd_verified": false,
+      "first_session": "2025-12-03",
+      "last_session": "2026-12-04",
+      "average_dollar_volume_20_usd": 11295349.43,
+      "liquidity_5m_usd_verified": true,
       "spread_verified": false,
       "gap_risk_not_assessed": true,
       "currency": "USD",
       "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-02T08:56:17.677070+00:00",
+      "ohlcv_observed_at": "2026-12-06T07:37:53.570871+00:00",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-02T08:56:17.677070+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "EU",
       "status": "evaluable_ohlcv",
       "bars": 253,
-      "last_adjusted_close": 0.6,
+      "last_adjusted_close": 0.59,
       "zero_volume_sessions_before_contiguous_window": 0,
       "verified_prebreakout_setup": null,
       "technical_first_rejection": "moving_average_structure",
@@ -7998,10 +8000,10 @@
         "contractions_pass": false,
         "both_pass": false,
         "prior_width_pct": 45.631,
-        "base_width_pct": 195.0,
+        "base_width_pct": 157.5,
         "w1_pct": 67.532,
-        "w2_pct": 78.788,
-        "w3_pct": 82.5,
+        "w2_pct": 63.492,
+        "w3_pct": 75.0,
         "all_contraction_windows_nonflat": true,
         "research_only_not_eligibility": true
       },
@@ -8039,9 +8041,9 @@
           14,
           19
         ],
-        "legs_found": 9,
+        "legs_found": 8,
         "base_width_pct": 222.5,
-        "distance_to_resistance_pct": 115.0,
+        "distance_to_resistance_pct": 118.644,
         "sequential_contraction_pass": false,
         "base_width_pass": false,
         "below_pivot_pass": false,
@@ -8052,47 +8054,47 @@
       "technical_evidence_shadow": {
         "status": "measured",
         "research_only": true,
-        "atr14_to_prior46": 0.629,
-        "normalized_obv_change20": -0.123,
-        "chaikin_money_flow20": -0.1905,
-        "atr14_pct": 9.643,
-        "atr14_to_atr60": 0.689,
-        "realized_vol10_to_vol40": 0.87,
-        "volume9_to_prior40": 1.002,
-        "return20_pct": -13.043,
-        "return60_pct": -51.613,
-        "efficiency20": 0.148,
-        "close_position20": 0.606,
+        "atr14_to_prior46": 0.62,
+        "normalized_obv_change20": -0.1073,
+        "chaikin_money_flow20": -0.0901,
+        "atr14_pct": 9.564,
+        "atr14_to_atr60": 0.68,
+        "realized_vol10_to_vol40": 0.794,
+        "volume9_to_prior40": 0.948,
+        "return20_pct": -6.349,
+        "return60_pct": -48.696,
+        "efficiency20": 0.077,
+        "close_position20": 0.633,
         "relative_strength_to_index": null,
         "missing_relative_strength_is_not_neutral_or_zero": true,
         "not_signal_or_backtest_or_calibrated_probability": true,
-        "relative_return_20_vs_spy_pct": -11.3083,
+        "relative_return_20_vs_spy_pct": -5.678,
         "relative_strength_benchmark": "SPY",
         "relative_strength_sessions": 20,
         "relative_strength_price_basis": "yfinance_auto_adjusted",
         "relative_strength_research_only": true
       },
       "technical_prebreakout_lineage": {
-        "prebase_impulse_pct": 0.8849549119871458,
+        "prebase_impulse_pct": -11.009174412262679,
         "prebase_volume_lineage_complete": true,
         "prior_confirmed_breakouts_before_base": 0,
         "prebase_breakout_lookback_sessions": 140,
-        "distance_to_pivot_pct": 96.667,
+        "distance_to_pivot_pct": 74.576,
         "prior_confirmed_breakouts_in_base": 0,
         "unbroken_prebreakout_position": false,
         "research_only_no_eligibility_or_score_effect": true
       },
       "technical_base_anchor": {
         "schema": "vestra_prebreakout_asof_base_anchor_v1",
-        "session": "2026-12-01",
-        "base_start_session": "2026-10-06",
+        "session": "2026-12-04",
+        "base_start_session": "2026-10-09",
         "reference_bars": 39,
         "window_bars": 40,
-        "adjusted_close": 0.6000000238418579,
-        "adjusted_pivot_high": 1.1799999475479126,
-        "observed_last_high": 0.6200000047683716,
+        "adjusted_close": 0.5899999737739563,
+        "adjusted_pivot_high": 1.0299999713897705,
+        "observed_last_high": 0.6000000238418579,
         "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-        "closed_bar_snapshot_sha256": "ddf94686c81cb94b85fc08f7da8df182e190ead8c5f68649dd0bed41fa7ad221",
+        "closed_bar_snapshot_sha256": "9386cd1b46f943735cd098bd9ae83c9000c0584450f35b28981263df6d7a9926",
         "historical_adjustment_factor_verified": false,
         "research_only_no_eligibility_or_score_effect": true
       },
@@ -8104,17 +8106,17 @@
         "ma50_rising_10",
         "price_above_ma50"
       ],
-      "first_session": "2025-11-28",
-      "last_session": "2026-12-01",
-      "average_dollar_volume_20_usd": 1909619.2,
+      "first_session": "2025-12-03",
+      "last_session": "2026-12-04",
+      "average_dollar_volume_20_usd": 1809747.1,
       "liquidity_5m_usd_verified": false,
       "spread_verified": false,
       "gap_risk_not_assessed": true,
       "currency": "USD",
       "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-02T08:56:17.677070+00:00",
+      "ohlcv_observed_at": "2026-12-06T07:37:53.570871+00:00",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-02T08:56:17.677070+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "EVGO",
@@ -10719,7 +10721,7 @@
       "ticker": "GEST.MC",
       "status": "currency_not_verified_usd",
       "currency": "EUR",
-      "observation_checked_at": "2026-12-05T08:04:12.599099+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "GEVO",
@@ -11043,7 +11045,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-05T08:04:12.599099+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "GMRS",
@@ -11053,7 +11055,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-05T08:04:12.599099+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "GO",
@@ -11575,13 +11577,13 @@
       "ticker": "GRA.TO",
       "status": "currency_not_verified_usd",
       "currency": "CAD",
-      "observation_checked_at": "2026-12-05T08:04:12.599099+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "GRFFF",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-05T08:04:12.599099+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "GRNT",
@@ -13561,7 +13563,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-05T08:04:12.599099+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "IAUX",
@@ -13698,7 +13700,7 @@
       "ticker": "ICAD.PA",
       "status": "currency_not_verified_usd",
       "currency": "EUR",
-      "observation_checked_at": "2026-12-05T08:04:12.599099+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "IDT",
@@ -15246,7 +15248,7 @@
       "ticker": "ISO.TO",
       "status": "currency_not_verified_usd",
       "currency": "CAD",
-      "observation_checked_at": "2026-12-05T08:04:12.599099+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "ITRG",
@@ -15513,7 +15515,7 @@
       "ticker": "IVR",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-05T08:04:12.599099+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "IVVD",
@@ -15910,7 +15912,7 @@
       "ticker": "JMGI.L",
       "status": "currency_not_verified_usd",
       "currency": "GBp",
-      "observation_checked_at": "2026-12-05T08:04:12.599099+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "JMIA",
@@ -19426,7 +19428,7 @@
       "ticker": "NEO.TO",
       "status": "currency_not_verified_usd",
       "currency": "CAD",
-      "observation_checked_at": "2026-12-05T08:04:12.599099+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "NEOV",
@@ -21510,7 +21512,7 @@
       "ticker": "PBIIF",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-05T08:04:12.599099+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "PCT",
@@ -22293,7 +22295,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-05T08:04:12.599099+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "PGY",
@@ -23616,11 +23618,11 @@
       "ticker": "PSNL",
       "status": "zero_volume_interrupted_history",
       "bars": 0,
-      "zero_volume_sessions": 2,
+      "zero_volume_sessions": 3,
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-05T08:04:12.599099+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "PSNY",
@@ -23761,7 +23763,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-05T08:04:12.599099+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "PTLO",
@@ -24669,7 +24671,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-05T08:04:12.599099+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "QSI",
@@ -24932,7 +24934,7 @@
       "ticker": "RAM.LS",
       "status": "currency_not_verified_usd",
       "currency": "EUR",
-      "observation_checked_at": "2026-12-05T08:04:12.599099+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "RCAT",
@@ -26755,7 +26757,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-05T08:04:12.599099+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "SANA",
@@ -27155,7 +27157,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-05T08:04:12.599099+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "SEDG",
@@ -27941,7 +27943,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-05T08:04:12.599099+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "SHLS",
@@ -28729,7 +28731,7 @@
       "ticker": "SMHN.DE",
       "status": "currency_not_verified_usd",
       "currency": "EUR",
-      "observation_checked_at": "2026-12-05T08:04:12.599099+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "SMNUF",
@@ -28739,7 +28741,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-05T08:04:12.599099+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "OMH",
@@ -28879,7 +28881,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-05T08:04:12.599099+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "OPEN",
@@ -30078,7 +30080,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-05T08:04:12.599099+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "SMR",
@@ -30342,7 +30344,7 @@
       "ticker": "SNGSF",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-05T08:04:12.599099+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "SOC",
@@ -31394,7 +31396,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-05T08:04:12.599099+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "SVM",
@@ -31790,13 +31792,13 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-05T08:04:12.599099+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "SWP.PA",
       "status": "currency_not_verified_usd",
       "currency": "EUR",
-      "observation_checked_at": "2026-12-05T08:04:12.599099+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "TDUP",
@@ -32582,12 +32584,12 @@
     {
       "ticker": "TOUBF",
       "status": "zero_volume_interrupted_history",
-      "bars": 2,
-      "zero_volume_sessions": 152,
+      "bars": 0,
+      "zero_volume_sessions": 153,
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-05T08:04:12.599099+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "TRIP",
@@ -33377,7 +33379,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-05T08:04:12.599099+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "TTEC",
@@ -33510,7 +33512,7 @@
       "ticker": "TXT.WA",
       "status": "currency_not_verified_usd",
       "currency": "PLN",
-      "observation_checked_at": "2026-12-05T08:04:12.599099+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "TY",
@@ -34164,7 +34166,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-05T08:04:12.599099+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "UNIT",
@@ -35083,7 +35085,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-05T08:04:12.599099+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "UUUU",
@@ -35478,7 +35480,7 @@
       "ticker": "VIB3.DE",
       "status": "currency_not_verified_usd",
       "currency": "EUR",
-      "observation_checked_at": "2026-12-05T08:04:12.599099+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "VISN",
@@ -37419,7 +37421,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-05T08:04:12.599099+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "XRAY",
@@ -37560,7 +37562,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-05T08:04:12.599099+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "YSS",
@@ -37570,7 +37572,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-06T00:08:49.225856+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "ZENA",
@@ -38895,9 +38897,133 @@
     },
     {
       "ticker": "VNDA",
-      "status": "provider_error",
-      "error_type": "OperationalError",
-      "observation_checked_at": "2026-12-04T23:21:37.166833+00:00"
+      "status": "evaluable_ohlcv",
+      "bars": 253,
+      "last_adjusted_close": 4.36,
+      "zero_volume_sessions_before_contiguous_window": 0,
+      "verified_prebreakout_setup": null,
+      "technical_first_rejection": "moving_average_structure",
+      "technical_geometry_shadow": {
+        "base_width_pass": false,
+        "contractions_pass": false,
+        "both_pass": false,
+        "prior_width_pct": 30.787,
+        "base_width_pct": 38.507,
+        "w1_pct": 22.529,
+        "w2_pct": 29.972,
+        "w3_pct": 34.328,
+        "all_contraction_windows_nonflat": true,
+        "research_only_not_eligibility": true
+      },
+      "technical_geometry_phase_shadow": {
+        "phase_offsets_sessions": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "base_width_pass_count": 0,
+        "contractions_pass_count": 0,
+        "both_pass_count": 0,
+        "canonical_both_pass": false,
+        "research_only_no_eligibility_or_score_effect": true
+      },
+      "technical_swing_geometry_shadow": {
+        "status": "measured",
+        "research_only": true,
+        "method": "confirmed_radius3_local_extrema_last120_closed_bars",
+        "leg_depths_pct": [
+          14.17,
+          49.3,
+          25.373
+        ],
+        "leg_durations_sessions": [
+          9,
+          31,
+          8
+        ],
+        "legs_found": 5,
+        "base_width_pct": 68.358,
+        "distance_to_resistance_pct": 29.358,
+        "sequential_contraction_pass": false,
+        "base_width_pass": false,
+        "below_pivot_pass": false,
+        "latest_pullback_recent": true,
+        "all_geometry_pass": false,
+        "not_a_signal_no_volume_liquidity_lineage_or_forward_validation": true
+      },
+      "technical_evidence_shadow": {
+        "status": "measured",
+        "research_only": true,
+        "atr14_to_prior46": 1.14,
+        "normalized_obv_change20": 0.3555,
+        "chaikin_money_flow20": 0.1883,
+        "atr14_pct": 5.619,
+        "atr14_to_atr60": 1.104,
+        "realized_vol10_to_vol40": 1.072,
+        "volume9_to_prior40": 1.27,
+        "return20_pct": 21.448,
+        "return60_pct": -13.492,
+        "efficiency20": 0.284,
+        "close_position20": 0.878,
+        "relative_strength_to_index": null,
+        "missing_relative_strength_is_not_neutral_or_zero": true,
+        "not_signal_or_backtest_or_calibrated_probability": true,
+        "relative_return_20_vs_spy_pct": 22.1197,
+        "relative_strength_benchmark": "SPY",
+        "relative_strength_sessions": 20,
+        "relative_strength_price_basis": "yfinance_auto_adjusted",
+        "relative_strength_research_only": true
+      },
+      "technical_prebreakout_lineage": {
+        "prebase_impulse_pct": -9.504950513747168,
+        "prebase_volume_lineage_complete": true,
+        "prior_confirmed_breakouts_before_base": 0,
+        "prebase_breakout_lookback_sessions": 140,
+        "distance_to_pivot_pct": 6.422,
+        "prior_confirmed_breakouts_in_base": 0,
+        "unbroken_prebreakout_position": true,
+        "research_only_no_eligibility_or_score_effect": true
+      },
+      "technical_base_anchor": {
+        "schema": "vestra_prebreakout_asof_base_anchor_v1",
+        "session": "2026-12-04",
+        "base_start_session": "2026-10-09",
+        "reference_bars": 39,
+        "window_bars": 40,
+        "adjusted_close": 4.360000133514404,
+        "adjusted_pivot_high": 4.639999866485596,
+        "observed_last_high": 4.369999885559082,
+        "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
+        "closed_bar_snapshot_sha256": "4638b009f39425a3c009e804d83a4aee08e4739be7501f409cc00cbaa5dcf662",
+        "historical_adjustment_factor_verified": false,
+        "research_only_no_eligibility_or_score_effect": true
+      },
+      "technical_failed_ma_checks": [
+        "ma150_above_ma200",
+        "ma150_rising_10",
+        "ma200_rising_10",
+        "ma50_above_ma150",
+        "ma50_rising_10"
+      ],
+      "first_session": "2025-12-03",
+      "last_session": "2026-12-04",
+      "average_dollar_volume_20_usd": 4961700.12,
+      "liquidity_5m_usd_verified": false,
+      "spread_verified": false,
+      "gap_risk_not_assessed": true,
+      "currency": "USD",
+      "price_basis": "yfinance_auto_adjusted",
+      "ohlcv_observed_at": "2026-12-06T07:37:53.570871+00:00",
+      "early_setup_policy_version": "initial_base_lineage_v2",
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "VNET",
@@ -39930,7 +40056,7 @@
       "ticker": "AIV",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-06T00:08:49.225856+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "ARAFF",
@@ -40620,7 +40746,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-06T00:08:49.225856+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "CCCC",
@@ -41269,7 +41395,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-06T00:08:49.225856+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "CHPT",
@@ -43120,7 +43246,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-06T00:08:49.225856+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "ECC",
@@ -44164,7 +44290,7 @@
       "ticker": "EQS.PA",
       "status": "currency_not_verified_usd",
       "currency": "EUR",
-      "observation_checked_at": "2026-12-06T00:08:49.225856+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "LE",
@@ -44305,7 +44431,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-04T23:21:37.166833+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "LND",
@@ -44916,7 +45042,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-04T23:21:37.166833+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "METC",
@@ -45183,7 +45309,7 @@
       "ticker": "MGAM.L",
       "status": "currency_not_verified_usd",
       "currency": "GBp",
-      "observation_checked_at": "2026-12-04T23:21:37.166833+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "MLCO",
@@ -46637,12 +46763,12 @@
     {
       "ticker": "NWCL",
       "status": "zero_volume_interrupted_history",
-      "bars": 135,
+      "bars": 136,
       "zero_volume_sessions": 41,
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-04T23:21:37.166833+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "NXDR",
@@ -47164,7 +47290,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-05T16:00:28.066471+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "AAT",
@@ -47690,7 +47816,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-05T16:00:28.066471+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "ACB",
@@ -49136,7 +49262,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-05T16:00:28.066471+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "ADCT",
@@ -49275,7 +49401,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-05T16:00:28.066471+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "ADNT",
@@ -49416,7 +49542,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-05T16:00:28.066471+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "ADUR",
@@ -50203,7 +50329,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-05T16:00:28.066471+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "AGCC",
@@ -51114,7 +51240,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-05T16:00:28.066471+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "AII",
@@ -54034,7 +54160,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-05T16:00:28.066471+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "AMSF",
@@ -56121,7 +56247,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-05T16:00:28.066471+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "APEI",
@@ -56289,7 +56415,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-05T16:00:28.066471+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "ARCO",
@@ -57588,7 +57714,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-05T16:00:28.066471+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "ASC",
@@ -59310,7 +59436,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-06T00:08:49.225856+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "AUC",
@@ -59320,7 +59446,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-06T00:08:49.225856+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "AUNA",
@@ -59740,7 +59866,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-06T00:08:49.225856+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "AVIR",
@@ -60011,7 +60137,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-06T00:08:49.225856+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "AVNW",
@@ -60538,7 +60664,7 @@
       "ticker": "AVZO",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-06T00:08:49.225856+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "AWF",
@@ -60679,7 +60805,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-06T00:08:49.225856+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "AZ",
@@ -60820,7 +60946,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-06T00:08:49.225856+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "BACC",
@@ -60830,7 +60956,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-06T00:08:49.225856+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "BAK",
@@ -61229,19 +61355,142 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-06T00:08:49.225856+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "BBDC",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-06T00:08:49.225856+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "BBN",
-      "status": "invalid_ohlcv",
+      "status": "evaluable_ohlcv",
+      "bars": 253,
+      "last_adjusted_close": 14.28,
+      "zero_volume_sessions_before_contiguous_window": 0,
+      "verified_prebreakout_setup": null,
+      "technical_first_rejection": "moving_average_structure",
+      "technical_geometry_shadow": {
+        "base_width_pass": false,
+        "contractions_pass": false,
+        "both_pass": false,
+        "prior_width_pct": 4.931,
+        "base_width_pct": 6.014,
+        "w1_pct": 8.327,
+        "w2_pct": 5.983,
+        "w3_pct": 5.662,
+        "all_contraction_windows_nonflat": true,
+        "research_only_not_eligibility": true
+      },
+      "technical_geometry_phase_shadow": {
+        "phase_offsets_sessions": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "base_width_pass_count": 0,
+        "contractions_pass_count": 0,
+        "both_pass_count": 0,
+        "canonical_both_pass": false,
+        "research_only_no_eligibility_or_score_effect": true
+      },
+      "technical_swing_geometry_shadow": {
+        "status": "measured",
+        "research_only": true,
+        "method": "confirmed_radius3_local_extrema_last120_closed_bars",
+        "leg_depths_pct": [
+          10.818,
+          6.014
+        ],
+        "leg_durations_sessions": [
+          19,
+          11
+        ],
+        "legs_found": 2,
+        "base_width_pct": 11.835,
+        "distance_to_resistance_pct": 9.374,
+        "sequential_contraction_pass": false,
+        "base_width_pass": true,
+        "below_pivot_pass": false,
+        "latest_pullback_recent": true,
+        "all_geometry_pass": false,
+        "not_a_signal_no_volume_liquidity_lineage_or_forward_validation": true
+      },
+      "technical_evidence_shadow": {
+        "status": "measured",
+        "research_only": true,
+        "atr14_to_prior46": 1.029,
+        "normalized_obv_change20": -0.1869,
+        "chaikin_money_flow20": -0.0752,
+        "atr14_pct": 1.256,
+        "atr14_to_atr60": 1.022,
+        "realized_vol10_to_vol40": 1.228,
+        "volume9_to_prior40": 0.806,
+        "return20_pct": -2.842,
+        "return60_pct": -4.621,
+        "efficiency20": 0.241,
+        "close_position20": 0.264,
+        "relative_strength_to_index": null,
+        "missing_relative_strength_is_not_neutral_or_zero": true,
+        "not_signal_or_backtest_or_calibrated_probability": true,
+        "relative_return_20_vs_spy_pct": -2.1711,
+        "relative_strength_benchmark": "SPY",
+        "relative_strength_sessions": 20,
+        "relative_strength_price_basis": "yfinance_auto_adjusted",
+        "relative_strength_research_only": true
+      },
+      "technical_prebreakout_lineage": {
+        "prebase_impulse_pct": -3.864092061182145,
+        "prebase_volume_lineage_complete": true,
+        "prior_confirmed_breakouts_before_base": 0,
+        "prebase_breakout_lookback_sessions": 140,
+        "distance_to_pivot_pct": 4.455,
+        "prior_confirmed_breakouts_in_base": 0,
+        "unbroken_prebreakout_position": true,
+        "research_only_no_eligibility_or_score_effect": true
+      },
+      "technical_base_anchor": {
+        "schema": "vestra_prebreakout_asof_base_anchor_v1",
+        "session": "2026-12-04",
+        "base_start_session": "2026-10-09",
+        "reference_bars": 39,
+        "window_bars": 40,
+        "adjusted_close": 14.279999732971191,
+        "adjusted_pivot_high": 14.91623308214312,
+        "observed_last_high": 14.369999885559082,
+        "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
+        "closed_bar_snapshot_sha256": "5afdb15fd92a65a8fb386a12e8edcb8ef1b4916c100f09378cd7e308f295bbf0",
+        "historical_adjustment_factor_verified": false,
+        "research_only_no_eligibility_or_score_effect": true
+      },
+      "technical_failed_ma_checks": [
+        "ma150_above_ma200",
+        "ma150_rising_10",
+        "ma200_rising_10",
+        "ma50_above_ma150",
+        "ma50_rising_10",
+        "price_above_ma50"
+      ],
+      "first_session": "2025-12-03",
+      "last_session": "2026-12-04",
+      "average_dollar_volume_20_usd": 4880035.92,
+      "liquidity_5m_usd_verified": false,
+      "spread_verified": false,
+      "gap_risk_not_assessed": true,
+      "currency": "USD",
+      "price_basis": "yfinance_auto_adjusted",
+      "ohlcv_observed_at": "2026-12-06T07:37:53.570871+00:00",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-06T00:08:49.225856+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "BBNX",
@@ -61378,7 +61627,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-06T00:08:49.225856+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "BCAL",
@@ -63322,7 +63571,7 @@
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-06T00:08:49.225856+00:00"
+      "observation_checked_at": "2026-12-06T07:37:53.570871+00:00"
     },
     {
       "ticker": "BGT",
@@ -66353,7 +66602,17 @@
       },
       "anchor_base_width_pass": true,
       "anchor_contractions_pass": false,
-      "outcomes": {},
+      "outcomes": {
+        "5": {
+          "last_session": "2026-12-03",
+          "return_pct": -22.6638,
+          "spy_return_pct": 3.1366,
+          "excess_return_pct_points": -25.8004,
+          "max_drawdown_pct": -24.7896,
+          "completed_aligned_sessions": 5,
+          "price_basis": "yfinance_auto_adjusted_rechecked_within_0_1pct"
+        }
+      },
       "research_only_not_signal": true
     },
     {
@@ -67339,13 +67598,13 @@
   "prospective_watch_audit": {
     "episodes": 49,
     "matured_by_horizon": {
-      "5": 17,
+      "5": 18,
       "10": 1,
       "20": 0,
       "60": 0
     },
     "pending_by_horizon": {
-      "5": 32,
+      "5": 31,
       "10": 48,
       "20": 49,
       "60": 49
@@ -67602,14 +67861,12 @@
     "distance_band_experiment": {
       "counts": {
         "near_0_8": 0,
-        "early_8_15": 1,
+        "early_8_15": 0,
         "emerging_15_25": 0
       },
       "example_tickers": {
         "near_0_8": [],
-        "early_8_15": [
-          "AVO"
-        ],
+        "early_8_15": [],
         "emerging_15_25": []
       },
       "fresh_rows": 96,
@@ -67705,9 +67962,7 @@
             }
           }
         },
-        "anchor_dispositions": {
-          "new_episode": 1
-        },
+        "anchor_dispositions": {},
         "research_only_not_signal": true,
         "no_predictive_validation": true,
         "no_control_group_or_executable_entry_or_calendar_verification": true
@@ -67716,27 +67971,19 @@
         "counts_by_limit": {
           "0.8": {
             "near_0_8": 0,
-            "early_8_15": 1,
+            "early_8_15": 0,
             "emerging_15_25": 0
           },
           "1.0": {
             "near_0_8": 0,
-            "early_8_15": 1,
-            "emerging_15_25": 1
+            "early_8_15": 0,
+            "emerging_15_25": 0
           }
         },
         "same_fresh_rows": 96,
         "strict_less_than": true,
         "research_only_not_signal": true,
-        "incremental_examples": [
-          {
-            "ticker": "AVIR",
-            "last_session": "2026-12-04",
-            "band": "emerging_15_25",
-            "atr_ratio": 0.979,
-            "distance_pct": 23.934
-          }
-        ],
+        "incremental_examples": [],
         "incremental_prospective": {
           "policy": "accumulation_atr_incremental_v1",
           "by_band": {
@@ -67828,32 +68075,26 @@
               }
             }
           },
-          "anchor_dispositions": {
-            "new_episode": 1
-          },
+          "anchor_dispositions": {},
           "research_only_not_signal": true,
           "no_predictive_validation": true,
           "no_control_group_or_executable_entry_or_calendar_verification": true
         }
       },
       "extended_distance_first_rejections": {
-        "prior_breakout_before_base": 27,
-        "atr_compression": 8,
-        "pivot_distance": 2,
-        "passed": 1,
-        "obv_accumulation": 2,
-        "prebase_impulse": 1
+        "prior_breakout_before_base": 7,
+        "atr_compression": 4,
+        "prebase_impulse": 1,
+        "obv_accumulation": 1
       },
       "research_only_not_signal": true,
       "no_forward_validation": true
     },
     "first_rejection_counts": {
-      "atr_compression": 8,
-      "below_pivot_but_too_distant": 41,
-      "liquidity_below_floor": 4,
-      "ohlcv_not_evaluable": 31,
-      "prior_breakout_before_base": 7,
-      "prior_breakout_in_base": 5
+      "atr_compression": 2,
+      "below_pivot_but_too_distant": 13,
+      "ohlcv_not_evaluable": 78,
+      "prior_breakout_in_base": 3
     },
     "anchor_disposition_counts": {},
     "funnel_scope": "fresh_observations_only_first_exclusion_not_independent_gate_rates",
