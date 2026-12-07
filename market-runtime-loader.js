@@ -166,7 +166,7 @@
       document.removeEventListener?.('click', captureEarlyModeIntent, true);
       return;
     }
-    const button = event.target?.closest?.('[data-market-mode], [data-market-tool]');
+    const button = event.target?.closest?.('[data-market-mode]') || event.target?.closest?.('[data-market-tool]');
     if (!button) return;
     pendingMode = String(button.dataset.marketMode || '').trim();
     pendingTool = String(button.dataset.marketTool || '').trim();
