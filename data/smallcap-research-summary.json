@@ -1,21 +1,22 @@
 {
   "schema": "vestra_smallcap_research_summary_v1",
-  "generated_at": "2026-12-07T20:06:24.407488+00:00",
-  "universe": 814,
+  "generated_at": "2026-12-07T23:51:55.753139+00:00",
+  "universe": 474,
   "fresh_attempts": 96,
   "fresh_attempt_status_counts": {
-    "evaluable_ohlcv": 88,
-    "insufficient_ohlcv": 4,
-    "zero_volume_interrupted_history": 4
+    "evaluable_ohlcv": 49,
+    "insufficient_ohlcv": 5,
+    "invalid_ohlcv": 7,
+    "provider_error": 1,
+    "zero_volume_interrupted_history": 34
   },
-  "rolling_evaluable": 649,
-  "rolling_coverage_pct": 79.73,
+  "rolling_evaluable": 344,
+  "rolling_coverage_pct": 72.57,
   "verified_prebreakout_setups": 0,
   "technical_first_rejection_counts": {
-    "base_width": 46,
-    "below_1m_usd_turnover": 32,
-    "moving_average_structure": 569,
-    "sequential_vcp_contractions": 2
+    "base_width": 17,
+    "below_1m_usd_turnover": 25,
+    "moving_average_structure": 302
   },
   "accumulation_audit": {
     "policy": "accumulation_v2",
@@ -148,18 +149,18 @@
         "research_only_not_signal": true,
         "incremental_examples": [
           {
-            "ticker": "EVMN",
+            "ticker": "DHF",
             "last_session": "2026-12-04",
             "band": "near_0_8",
-            "atr_ratio": 0.978,
-            "distance_pct": 6.132
+            "atr_ratio": 0.899,
+            "distance_pct": 2.703
           }
         ],
         "incremental_prospective": {
           "policy": "accumulation_atr_incremental_v1",
           "by_band": {
             "near_0_8": {
-              "episodes": 1,
+              "episodes": 2,
               "horizons": {
                 "5": {
                   "observed": 0,
@@ -255,23 +256,21 @@
         }
       },
       "extended_distance_first_rejections": {
-        "prior_breakout_before_base": 22,
-        "obv_accumulation": 2,
-        "atr_compression": 17,
-        "prebase_impulse": 1
+        "atr_compression": 10,
+        "prior_breakout_before_base": 15,
+        "obv_accumulation": 1,
+        "relative_strength": 1
       },
       "research_only_not_signal": true,
       "no_forward_validation": true
     },
     "first_rejection_counts": {
-      "atr_compression": 12,
-      "below_pivot_but_too_distant": 42,
-      "close_at_or_above_pivot": 1,
-      "intraday_pivot_touched": 1,
-      "liquidity_below_floor": 8,
-      "ohlcv_not_evaluable": 8,
-      "prior_breakout_before_base": 5,
-      "prior_breakout_in_base": 19
+      "atr_compression": 4,
+      "below_pivot_but_too_distant": 27,
+      "liquidity_below_floor": 11,
+      "ohlcv_not_evaluable": 47,
+      "prior_breakout_before_base": 3,
+      "prior_breakout_in_base": 4
     },
     "anchor_disposition_counts": {},
     "funnel_scope": "fresh_observations_only_first_exclusion_not_independent_gate_rates",
@@ -312,5 +311,5 @@
   },
   "no_predictive_validation": true,
   "no_control_group_or_executable_entry": true,
-  "source_sha256": "dc1b9fca875561e9e6af33bdce5ab196af2aabb2a34b3d392f4ead43dd11be9f"
+  "source_sha256": "a8ec46661964441f6590bb739171fef0e9af9020dbd167bc6ad927a8aeedfab9"
 }
