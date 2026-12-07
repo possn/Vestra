@@ -133,7 +133,7 @@
       const group=b.dataset.vpuTab, cards=[...c.querySelectorAll('.vpu-section-card')].filter(el=>el.dataset.vpuGroup===group);
       // The tab label is the navigation target. Counts are metadata, never competing text.
       b.querySelector('.vpu-tab-count')?.remove();
-      b.setAttribute('aria-label',`${GROUPS[group].label}: ${cards.length} análises`);
+      b.setAttribute('aria-label',group==='positions'?'Posições da carteira':`${GROUPS[group].label}: ${cards.length} análises`);
     });
     c.querySelectorAll('.vpu-section-card').forEach(el=>{
       let cue=el.querySelector(':scope > .vpu-card-cue');
@@ -145,7 +145,7 @@
       const countable=['research','reinforce','review'].includes(kind);
       const pending=kind==='research'?num(el.dataset.queuePending):null;
       cue.textContent=kind==='research'&&pending!=null?`Fila de revisão · ${pending} pendentes`:countable&&rows?`${labels[kind]} · ${rows}`:labels[kind];
-      el.classList.toggle('vpu-support-start',active==='optimize'&&kind==='overlap');
+      el.classList.toggle('vpu-support-start',active==='optimize'&&kind==='map');
     });
     const intro=tabs.querySelector('.vpu-tab-intro');if(intro)intro.dataset.vpuMode=active;
   }
@@ -177,7 +177,8 @@
     let more=tabs.querySelector('[data-vpu-support]');
     if(!more){more=document.createElement('button');more.type='button';more.dataset.vpuSupport='1';more.className='vpu-support-toggle';tabs.appendChild(more);}
     more.hidden=!expanded||supportCount===0;
-    more.textContent=showSupport?'Ocultar análises de apoio':`Ver mais análises (${supportCount})`;
+    const supportLabel=showSupport?'Ocultar análises de apoio':`Ver mais análises (${supportCount})`;
+    if(more.textContent!==supportLabel)more.textContent=supportLabel;
     more.setAttribute('aria-expanded',showSupport?'true':'false');
     syncGroupScan(c,tabs);
     syncOptimizeGuide(c,null);
@@ -224,7 +225,7 @@
     return null;
   }
   function jump(kind){ const c=root(), target=card(kind,c); if(!target)return; c.dataset.vpuExpanded='1'; if(SUPPORT_KINDS.has(kind))c.dataset.vpuShowSupport='1'; active=classify(target)||active; try{localStorage.setItem('vestra.portfolio.analysisTab',active);}catch{} apply(); focusCard(c,target); setTimeout(()=>target.scrollIntoView({behavior:'smooth',block:'start'}),30); }
-  function style(){ if(document.querySelector('link[rel="stylesheet"][href*="vestra-portfolio-ui.css"]') || document.getElementById('vestra-portfolio-ui-style'))return; const link=document.createElement('link'); link.id='vestra-portfolio-ui-style'; link.rel='stylesheet'; link.href='vestra-portfolio-ui.css?v=4.0'; document.head.appendChild(link); }
+  function style(){ if(document.querySelector('link[rel="stylesheet"][href*="vestra-portfolio-ui.css"]') || document.getElementById('vestra-portfolio-ui-style'))return; const link=document.createElement('link'); link.id='vestra-portfolio-ui-style'; link.rel='stylesheet'; link.href='vestra-portfolio-ui.css?v=3.5-guided-v4'; document.head.appendChild(link); }
   document.addEventListener('click',e=>{
     const toggle=e.target.closest?.('[data-collapse-toggle]');
     if(toggle&&!focusing){
