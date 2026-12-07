@@ -643,3 +643,13 @@ body.modal-open #viewMarket{
 #marketSheet[data-tool="portfolio"] .vpu-tabs-head>button[hidden]{display:none!important}
 #marketSheet[data-tool="portfolio"] .vpu-overview{box-shadow:none;border-radius:18px}
 @media(max-width:620px){#marketSheet[data-tool="portfolio"] .vpu-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Portfolio close is a direct child of the scrolling sheet. Sticky anchoring avoids WebKit fixed-child scroll drift; reserve no extra title row. */
+#marketSheet[data-tool="portfolio"] > .market-close-persistent{
+  position:sticky!important;
+  top:max(calc(env(safe-area-inset-top,0px) + 10px),14px)!important;
+  right:auto!important;
+  margin:0 max(calc(env(safe-area-inset-right,0px) + 14px),14px) -44px auto!important;
+  z-index:9999!important;
+  flex:none;
+}
