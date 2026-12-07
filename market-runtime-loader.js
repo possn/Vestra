@@ -9,6 +9,7 @@
   let enhancementsPromise = null;
   let loadPromise = null;
   let pendingMode = '';
+  let pendingTool = '';
 
   function loadHelper(globalName, src) {
     if (window[globalName]) return Promise.resolve(window[globalName]);
@@ -147,9 +148,13 @@
 
   function replayPendingMode() {
     const mode = pendingMode;
+    const tool = pendingTool;
     pendingMode = '';
-    if (!mode) return;
-    const button = document.querySelector?.(`[data-market-mode="${mode}"]`);
+    pendingTool = '';
+    if (!mode && !tool) return;
+    const button = tool
+      ? document.querySelector?.(`[data-market-tool="${tool}"]`)
+      : document.querySelector?.(`[data-market-mode="${mode}"]`);
     if (!button) return;
     try { button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); } catch (_) {
       try { button.click(); } catch (_) {}
@@ -161,10 +166,11 @@
       document.removeEventListener?.('click', captureEarlyModeIntent, true);
       return;
     }
-    const button = event.target?.closest?.('[data-market-mode]');
+    const button = event.target?.closest?.('[data-market-mode], [data-market-tool]');
     if (!button) return;
     pendingMode = String(button.dataset.marketMode || '').trim();
-    if (pendingMode) ensure({ loadData: true }).catch(() => {});
+    pendingTool = String(button.dataset.marketTool || '').trim();
+    if (pendingMode || pendingTool) ensure({ loadData: true }).catch(() => {});
   }
 
   document.addEventListener?.('click', captureEarlyModeIntent, true);
