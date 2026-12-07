@@ -40,7 +40,9 @@ test('iPhone/WebKit: portrait topbar exposes the sidebar and More keeps key shor
 
 test('iPhone/WebKit: fixed navigation uses the low-compositing fast path and switches view synchronously', async ({ page }) => {
   await page.goto('/index.html');
-  await page.waitForFunction(() => typeof window.setView === 'function');
+  // setView is declared before asynchronous storage hydration and wire().
+  // Measure navigation only after the actual application readiness boundary.
+  await page.waitForFunction(() => window.__vestraAppHydrated === true && typeof window.setView === 'function');
 
   const chrome = await page.evaluate(() => {
     const top = getComputedStyle(document.querySelector('.topbar'));
