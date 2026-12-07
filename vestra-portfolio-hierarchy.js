@@ -6,8 +6,8 @@
 
   const ORDER=[
     {id:'decide',title:'Decidir agora',sub:'As ações que podem exigir atenção.',kinds:['research','priority','reinforce','review']},
-    {id:'optimize',title:'Otimizar a carteira',sub:'Trocas, overlap e eficiência da alocação.',kinds:['swap','etfopt','scenario','rebalance','overlap','map','plan']},
-    {id:'monitor',title:'Monitorizar',sub:'Saúde, objetivos e resistência da carteira.',kinds:['target','history','risk','stress','inflation']}
+    {id:'optimize',title:'Otimizar a carteira',sub:'Trocas e eficiência da alocação.',kinds:['swap','etfopt','scenario','rebalance','map','plan']},
+    {id:'monitor',title:'Monitorizar',sub:'Saúde, objetivos e resistência da carteira.',kinds:['target','history','risk','stress','inflation','overlap']}
   ];
   const PURPOSES={
     research:'Pendências de research',priority:'O que merece atenção',map:'Como está distribuída',reinforce:'Onde colocar capital novo',review:'O que reavaliar',
