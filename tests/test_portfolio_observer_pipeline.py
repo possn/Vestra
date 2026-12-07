@@ -54,7 +54,7 @@ class PortfolioObserverPipelineTests(unittest.TestCase):
         self.assertIn("window.VestraPortfolioDiagnostics=Object.freeze({refresh:apply",diagnostics)
         self.assertIn("window.VestraPortfolioDossierRouting={version:VERSION,tickerFrom,decorate,openTicker}",routing)
         self.assertIn("version:'1.2'",swap)
-        self.assertIn("version:'3.5'",ui)
+        self.assertIn("version:'4.0'",ui)
         self.assertIn("version:'1.2'",diagnostics)
         self.assertIn("const VERSION='1.5'",routing)
 
@@ -134,7 +134,7 @@ class PortfolioObserverPipelineTests(unittest.TestCase):
 
     def test_exploration_avoids_repeated_header_copy(self):
         ui = (ROOT / "vestra-portfolio-ui.js").read_text(encoding="utf-8")
-        self.assertIn("<strong>Escolhe o foco</strong>", ui)
+        self.assertIn("<strong>Explorar a carteira</strong>", ui)
         self.assertEqual(ui.count("<small>ANÁLISE DAS POSIÇÕES</small>"), 1)
         self.assertIn("active==='optimize'?'Segue os três passos abaixo.':''", ui)
 

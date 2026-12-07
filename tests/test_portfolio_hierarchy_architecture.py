@@ -46,8 +46,8 @@ class PortfolioHierarchyArchitectureTests(unittest.TestCase):
         classifier=read('portfolio-card-classifier.js')
         ui=read('vestra-portfolio-ui.js')
         self.assertIn("{q:'Aderência desta carteira aos objetivos',kind:'target'", classifier)
-        self.assertIn("monitor:{label:'Explorar'", ui)
-        self.assertIn("kinds:['target','history','risk','stress','inflation']", ui)
+        self.assertIn("monitor:{label:'Risco e exposição'", ui)
+        self.assertIn("kinds:['target','history','risk','stress','inflation','overlap']", ui)
         self.assertIn("{q:'Evolução da carteira',kind:'history'", classifier)
         self.assertIn("{q:'Como reage a parte analisável?',kind:'stress'", classifier)
         self.assertIn("{q:'Como reage a parte classificável à inflação?',kind:'inflation'", classifier)
@@ -62,18 +62,27 @@ class PortfolioHierarchyArchitectureTests(unittest.TestCase):
             "{q:'Como reage a parte classificável à inflação?',kind:'inflation'",
         ):
             self.assertIn(token, classifier)
-        self.assertIn("kinds:['target','history','risk','stress','inflation']", ui)
+        self.assertIn("kinds:['target','history','risk','stress','inflation','overlap']", ui)
         self.assertIn("evolução da carteira", ui)
         self.assertIn("como reage a parte analisável", ui)
         self.assertIn("como reage a parte classificável à inflação", ui)
         self.assertIn("el.classList.toggle('vpu-hidden',!expanded||g!==active||(secondary&&!showSupport))", ui)
 
+    def test_four_areas_keep_holdings_and_overlap_reachable(self):
+        ui=read('vestra-portfolio-ui.js')
+        for label in ('Prioridades','Posições','Risco e exposição','Otimização'):
+            self.assertIn("label:'"+label+"'", ui)
+        self.assertIn("tabs.hidden=false", ui)
+        self.assertIn("c.dataset.vpuExpanded=active==='positions'?'0':'1'", ui)
+        self.assertIn("if(/concentração e overlap/.test(x))return'monitor'", ui)
+        self.assertIn(".market-portfolio-section", ui)
+
     def test_hierarchy_preserves_final_card_order_and_swap_hooks(self):
         s=read('vestra-portfolio-hierarchy.js')
         for token in (
             "['research','priority','reinforce','review']",
-            "['swap','etfopt','scenario','rebalance','overlap','map','plan']",
-            "['target','history','risk','stress','inflation']",
+            "['swap','etfopt','scenario','rebalance','map','plan']",
+            "['target','history','risk','stress','inflation','overlap']",
             'ux454-swap-head','ux454-overlap-head','ux455-swap-summary','ux455-overlap-note',
             "rebalance:'Redistribuir capital'","plan:'Plano multi-movimento'",
         ):

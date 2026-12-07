@@ -74,7 +74,7 @@ test('iPhone/WebKit: expanded portfolio explorer hides base market and keeps clo
     await sheet.evaluate(el => { el.scrollTop = el.scrollHeight; });
   }
 
-  const closeExplorer = sheet.locator('.vpu-tabs-head [data-vpu-toggle]');
+  const closeExplorer = sheet.locator('.market-close-persistent');
   await expect(closeExplorer).toBeVisible();
   const box = await closeExplorer.boundingBox();
   const viewport = page.viewportSize();
@@ -83,7 +83,8 @@ test('iPhone/WebKit: expanded portfolio explorer hides base market and keeps clo
   expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
 
   await closeExplorer.click();
-  await expect(explorer).toBeHidden();
+  await expect(sheet).toBeHidden();
+  await expect(page.locator('#viewMarket')).toBeVisible();
 });
 
 

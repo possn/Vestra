@@ -146,7 +146,7 @@
 .vpu-portfolio .vpu-section-card{margin-top:10px}.vpu-portfolio .vpu-section-card.is-collapsed{opacity:.78;background:color-mix(in srgb,var(--card) 96%,var(--soft))}
 .vpu-portfolio .vpu-section-card:not(.is-collapsed){opacity:1}
 @media(min-width:900px){
- .vpu-reveal{padding:18px 20px}.vpu-tabs-shell{padding:16px}.vpu-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .vpu-reveal{padding:18px 20px}.vpu-tabs-shell{padding:16px}.vpu-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}
  .vpu-tabs button{min-height:78px}.vpu-tab-intro{max-width:760px}
 }
 @media(max-width:620px){
@@ -456,7 +456,7 @@ body.modal-open #viewMarket{
 }
 
 /* v3.5 — portfolio focus: one action at a time and clearly separated detail. */
-.vpu-portfolio .vpu-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+.vpu-portfolio .vpu-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}
 .vpu-portfolio .vpu-tabs button{min-width:0;min-height:50px;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px 6px}
 .vpu-portfolio .vpu-tabs button strong{font-size:clamp(12px,3.6vw,15px);line-height:1.2;overflow-wrap:normal;word-break:normal}
 .vpu-portfolio .vpu-tabs button span,.vpu-portfolio .vpu-tab-count{display:none!important}
@@ -635,3 +635,11 @@ body.modal-open #viewMarket{
 .vpu-portfolio .vpu-next-step span{font-size:13px;line-height:1.45;opacity:.83;max-width:56ch}
 .vpu-portfolio .vpu-evidence{margin:7px 0!important;font-size:11px!important;line-height:1.35!important}
 @media(max-width:620px){.vpu-portfolio .vpu-next-step{padding:10px 0}.vpu-portfolio .vpu-next-step strong{font-size:20px}}
+
+/* v4 — direct portfolio navigation; two columns on narrow screens, no secondary close control. */
+#marketSheet[data-tool="portfolio"] .vpu-tabs{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#marketSheet[data-tool="portfolio"] .vpu-tabs button{min-height:48px;box-shadow:none;padding:8px 10px}
+#marketSheet[data-tool="portfolio"] .vpu-tabs button strong{font-size:14px;line-height:1.3}
+#marketSheet[data-tool="portfolio"] .vpu-tabs-head>button[hidden]{display:none!important}
+#marketSheet[data-tool="portfolio"] .vpu-overview{box-shadow:none;border-radius:18px}
+@media(max-width:620px){#marketSheet[data-tool="portfolio"] .vpu-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
