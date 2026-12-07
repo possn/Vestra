@@ -106,10 +106,29 @@ class ScoreForwardReturnOutlierAuditTests(unittest.TestCase):
         )
         ctva_rows = [row for row in self.outcomes if row.get("ticker") == "CTVA"]
         self.assertTrue(ctva_rows)
+        # The spin-off correction applies only to windows crossing its effective
+        # date. Subsequent genuine price losses must remain in the sample.
+        crossing = [row for row in ctva_rows
+                    if row["cohort_date"] < "2026-10-01" <= row["evaluated_date"]]
+        self.assertTrue(crossing)
         self.assertTrue(all(
             row.get("validation_eligible") is False or abs(finite(row.get("return_pct")) or 0) < 25
-            for row in ctva_rows
+            for row in crossing
         ))
+        post_action = [row for row in ctva_rows if row["cohort_date"] >= "2026-10-01"]
+        for row in post_action:
+            self.assertFalse(row.get("corporate_action_adjusted", False))
+            self.assertAlmostEqual(
+                row["return_pct"], (row["end_price"] / row["start_price"] - 1) * 100,
+                places=5,
+            )
+        # A large, currency-comparable post-distribution loss is not evidence
+        # of a split and must not be excluded merely for its magnitude.
+        observed = next((row for row in post_action
+                         if row["cohort_date"] == "2026-11-09"), None)
+        if observed is not None:
+            self.assertIs(observed.get("validation_eligible"), True)
+            self.assertLess(observed["return_pct"], -25)
         for ticker, factor in (("GOSS", 80.0), ("NFE", 50.0), ("ALCPB.PA", 10.0)):
             self.assertIn(ticker, repaired_by_ticker)
             self.assertEqual(repaired_by_ticker[ticker]["split_adjustment_factor"], factor)
