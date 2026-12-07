@@ -214,7 +214,11 @@ def _select_nonpriority_refresh(tickers, previous_rows, budget, *, today=None, s
     ]
     # Preserve new-name coverage and reserve only a bounded part of the
     # remaining cached rotation for observed near-low evidence gaps.
-    selected = shadow + list(missing[:budget-len(shadow)])
+    missing_slots = budget - len(shadow)
+    if len(missing) > missing_slots > 0:
+        start = (today.toordinal() * missing_slots) % len(missing)
+        missing = missing[start:] + missing[:start]
+    selected = shadow + list(missing[:missing_slots])
     gap_slots = min(max(0, budget-len(selected)), budget//6) if shadow_slots else 0
     def gap_context(ticker):
         row = previous_rows.get(ticker) or {}
@@ -336,16 +340,31 @@ def _invalidate_carried_insider_evidence(row):
     return row
 
 
+def _validate_us_universe_continuity(previous_counts, universe):
+    """Refuse an abrupt source contraction before replacing canonical data.
+
+    Counts are source membership, not verified market-cap/price observations.
+    A legitimate major universe change requires explicit review rather than
+    silently discarding previously published research coverage.
+    """
+    prior = previous_counts.get("US") if isinstance(previous_counts, dict) else None
+    current = len(set(universe.get("US", [])))
+    if type(prior) is int and prior >= 500 and current * 10 < prior * 7:
+        raise RuntimeError(f"US source universe contracted from {prior} to {current}; refusing destructive rebuild")
+
+
 def main():
     # Preserve previously enriched ETF catalogue rows. The wider fund universe is
     # refreshed in rotation, so a name not fetched today should keep yesterday's
     # observed TER/AUM/holdings rather than falling back to metadata-only.
     previous_etfs = {}
     previous_equities = {}
+    previous_counts = {}
     try:
         if os.path.exists(OUT_PATH):
             with open(OUT_PATH, "r", encoding="utf-8") as _f:
                 _prev = json.load(_f)
+            previous_counts = _prev.get("universe_counts") or {}
             _prev_rows = _prev.get("stocks") or []
             previous_etfs = {
                 str(r.get("ticker") or ""): r
@@ -363,6 +382,7 @@ def main():
         previous_equities = {}
 
     universe = build_universe()
+    _validate_us_universe_continuity(previous_counts, universe)
     all_tickers = sorted({t for tickers in universe.values() for t in tickers})
     portfolio_tickers = list(dict.fromkeys(universe.get("EXTRA", [])))
     portfolio_set = set(portfolio_tickers)

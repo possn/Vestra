@@ -25,6 +25,20 @@ _spec.loader.exec_module(universe)
 
 
 class SmallcapUniverseExpansionTests(unittest.TestCase):
+    def test_smallcap_discovery_does_not_depend_on_intraday_volume(self):
+        calls = []
+        def query(op, args):
+            return (op, args)
+        def screen(q, **kwargs):
+            calls.append(q)
+            return {"quotes": [{"symbol": "AAA"}]}
+        with patch.object(universe.yf, "EquityQuery", side_effect=query, create=True), \
+             patch.object(universe.yf, "screen", side_effect=screen, create=True):
+            universe._us_cap_range_screener(50_000_000, 150_000_000, 100)
+            universe._us_cap_range_screener(2_000_000_000, 750_000_000_000, 100, sort_desc=True)
+        self.assertNotIn(("gt", ["dayvolume", 100_000]), calls[0][1])
+        self.assertIn(("gt", ["dayvolume", 100_000]), calls[1][1])
+
     def test_four_cap_bands_prevent_global_first_500_truncation(self):
         calls = []
 
