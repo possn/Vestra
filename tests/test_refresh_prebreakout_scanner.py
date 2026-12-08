@@ -790,6 +790,35 @@ class EarningsCoverageTests(unittest.TestCase):
             path.unlink()
             self.assertEqual(mod.earnings_event_diagnostic(path,date(2026,10,25),["AAA"])["status"],"unavailable")
 
+class AnticipatoryBaseTests(unittest.TestCase):
+    def test_missing_volume_or_features_fail_closed(self):
+        bars=[{"date":str(i),"close":100.0,"high":101.0,"low":99.0,"volume":0} for i in range(250)]
+        self.assertEqual(mod.anticipatory_base(bars,{}, {})["reason"],"volume_history_incomplete")
+    def test_constructive_base_can_pass_without_classic_ma_alignment(self):
+        bars=[]
+        for i in range(260):
+            if i<180:
+                c=90+i*.04
+                amp=1
+            elif i<240:
+                c=100+5*math.sin((i-180)*math.pi/10)
+                amp=.8
+            else:
+                c=103+(i-240)*.025
+                amp=.25
+            bars.append({"date":str(i),"close":c,"high":c+amp,"low":c-amp,"volume":100000})
+        evidence={"atr14_to_prior46":.7,"normalized_obv_change20":.2,"chaikin_money_flow20":.2,"volume9_to_prior40":.6}
+        setup=mod.anticipatory_base(bars,evidence,{})
+        self.assertEqual(setup["status"],"observed",setup)
+        self.assertIsNone(setup["probability"])
+        bars[-1]["high"]=110
+        self.assertEqual(mod.anticipatory_base(bars,evidence,{})["status"],"rejected")
+
+    def test_preexisting_breakout_does_not_qualify(self):
+        bars=[{"date":str(i),"close":100+i*.1,"high":101+i*.1,"low":99+i*.1,"volume":100000} for i in range(260)]
+        evidence={"atr14_to_prior46":.7,"normalized_obv_change20":.2,"chaikin_money_flow20":.2,"volume9_to_prior40":.6}
+        self.assertEqual(mod.anticipatory_base(bars,evidence,{})["status"],"rejected")
+
 class PrebreakoutDataTests(unittest.TestCase):
     def bars(self,trend=True):
         today=date.today()

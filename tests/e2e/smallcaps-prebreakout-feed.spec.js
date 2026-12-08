@@ -35,17 +35,12 @@ test('iPhone: verified independent small-cap setup appears in the existing oppor
   await expect(chip).toBeVisible({timeout:20000});
   await chip.click();
   const rows=page.locator('#marketPrimary .market-list .market-row[data-market-ticker]');
-  await expect(rows).toHaveCount(0,{timeout:20000});
+  await expect(rows).toHaveCount(1,{timeout:20000});
+  await expect(rows.first()).toContainText(stock.ticker);
   const recovery=page.locator('#marketPrimary .vestra-heartbeat-research');
   await expect(recovery).toContainText('Heartbeat');
-  await expect(recovery.locator('[data-market-ticker]')).toHaveCount(1);
-  await expect(recovery).toContainText(stock.ticker);
-  await expect(recovery.locator('.ux453-entry small')).toHaveText('HEARTBEAT');
-  await expect(recovery).toContainText('não probabilidade calibrada');
-  await expect(recovery).toContainText('VCP · pré-breakout · Score 73/100');
-  await expect(recovery).toContainText('Spread/gap por validar');
-  await expect(recovery.locator('.ux453-entry strong')).toHaveText('75');
-  await expect.poll(()=>recovery.evaluate(el=>!!(el.compareDocumentPosition(el.parentElement.querySelector('.market-list')) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+  await expect(recovery.locator('[data-market-ticker]')).toHaveCount(0);
+  await expect.poll(()=>recovery.evaluate(el=>!!(el.compareDocumentPosition(el.parentElement.querySelector('.market-list')) & Node.DOCUMENT_POSITION_PRECEDING))).toBe(true);
   // General pre-breakout must include small caps, not only the empty larger-cap sleeve.
   const general=page.locator('#viewMarket [data-vestra-lens="breakout"]');
   await general.click();

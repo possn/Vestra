@@ -1383,6 +1383,57 @@ def relative_strength_shadow(bars, benchmark):
     return result
 
 
+def anticipatory_base(bars, technical, relative):
+    """Separate experimental early-base radar on validated closed bars."""
+    def reject(reason):
+        return {"status":"rejected","reason":reason}
+    if len(bars)<220:
+        return reject("insufficient_history")
+    bars=bars[-300:]
+    c=[b["close"] for b in bars]
+    if not all(type(b.get("volume")) in (int,float) and math.isfinite(b["volume"]) and b["volume"]>0 for b in bars[-80:]):
+        return reject("volume_history_incomplete")
+    def ma(end,span):
+        return sum(c[end-span:end])/span
+    n=len(c)
+    if not (c[-1]>ma(n,50) and ma(n,50)>ma(n-10,50) and ma(n,150)>=ma(n-20,150)):
+        return reject("trend_transition")
+    atr,obv,cmf,vr=(technical.get(k) for k in ("atr14_to_prior46","normalized_obv_change20","chaikin_money_flow20","volume9_to_prior40"))
+    if not all(type(v) in (int,float) and math.isfinite(v) for v in (atr,obv,cmf,vr)):
+        return reject("missing_accumulation_evidence")
+    if not (0<atr<=.85 and 0<obv<=1 and 0<cmf<=1 and 0<vr<=.9):
+        return reject("compression_or_accumulation")
+    if c[-1]/c[-21]-1>.15:
+        return reject("recent_extension")
+    choices=[]
+    for span in (80,100,120,150,180,220,240):
+        if n<span+20:continue
+        base=bars[-span:]
+        reference=base[:-20]
+        pivot=max(b["high"] for b in reference)
+        floor=min(b["low"] for b in base)
+        if not 0<floor<pivot or pivot/floor-1>.35:continue
+        if any(b["high"]>=pivot for b in base[-20:]):continue
+        distance=100*(pivot/c[-1]-1)
+        if not 0<distance<=12:continue
+        if (c[-1]-floor)/(pivot-floor)<.65:continue
+        if any(bars[i]["close"]>max(b["high"] for b in bars[i-40:i]) for i in range(n-20,n)):continue
+        recent=base[-20:]
+        previous=base[-60:-20]
+        recent_width=max(b["high"] for b in recent)/min(b["low"] for b in recent)-1
+        previous_width=max(b["high"] for b in previous)/min(b["low"] for b in previous)-1
+        if not 0<recent_width<=.8*previous_width:continue
+        choices.append((span,pivot,distance,100*(pivot/floor-1),100*recent_width))
+    if not choices:return reject("no_unbroken_contracting_base")
+    span,pivot,distance,width,recent_width=choices[-1]
+    rs=relative.get("return20_relative_pct")
+    return {"status":"observed","policy":"anticipatory_base_v1","research_only":True,
+            "probability":None,"base_sessions":span,"pivot":pivot,"close":c[-1],
+            "distance_pct":round(distance,3),"base_width_pct":round(width,3),
+            "recent_width_pct":round(recent_width,3),"atr_ratio":atr,"obv":obv,"cmf":cmf,
+            "relative_strength_pct":rs if type(rs) in (int,float) and math.isfinite(rs) else None,
+            "last_session":str(bars[-1]["date"]),"unbroken_recent_pivot":True}
+
 def main():
     from prebreakout_recovery_setup import recovery_setup
     import yfinance as yf
@@ -1565,7 +1616,18 @@ def main():
                 # opportunity to test subsequent false negatives. No score or
                 # success outcome is assigned at capture time.
                 last=bars[-1] if evaluable else None
+                early=anticipatory_base(validated,trace.get("technical_evidence_shadow",{}),
+                    relative_strength_shadow(bars,benchmark_bars)) if evaluable and validated else {"status":"rejected","reason":"ohlcv_not_evaluable"}
+                if early["status"]=="observed":
+                    turnover=sum(b["close"]*b["volume"] for b in validated[-20:])/20
+                    usd=verified_usd_liquidity(turnover,safe_quote_currency(yf,ticker),fx,now.date())
+                    if usd is None or usd<(1_000_000 if small else 5_000_000):
+                        early={"status":"rejected","reason":"usd_liquidity_unverified_or_below_floor"}
+                    else:
+                        early["usd_turnover20"]=round(usd,2)
+                        early["cap_group_index_units"]=group
                 research_rows.append({"ticker":ticker,"evaluable":evaluable,
+                    "anticipatory_base":early,
                     "last_session":last["date"] if last else None,
                     "adjusted_close":round(float(last["close"]),6) if last else None,
                     "price_basis":"yahoo_auto_adjusted_daily_close" if last else None,
