@@ -9,7 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, date, timedelta, timezone
 from pathlib import Path
 from build_prebreakout_forward_cohorts import cohorts, build, research_anchor_cases
 from prebreakout_negative_controls_forward import archived_cases, compare as compare_negative_controls
@@ -157,7 +157,24 @@ def gather(archive:Path, downloader, now=None):
                 heartbeat_prices[ticker]=ohlcv
         except Exception as exc:
             heartbeat_failures[ticker]=type(exc).__name__
+    from prebreakout_anticipatory_forward import select as select_early, report as report_early
+    early,early_total=select_early(archive)
+    early_prices={}
+    early_failures={}
+    for case in early:
+        ticker=case["ticker"]
+        anchor_date=date.fromisoformat(case["initial"]["last_session"])
+        try:
+            frame=downloader(ticker,start=(anchor_date-timedelta(days=430)).isoformat(),end=end,
+                auto_adjust=True,progress=False,threads=False,multi_level_index=False)
+            ohlcv=completed_ohlcv(frame,today)
+            if ohlcv is None:early_failures[ticker]="incomplete_adjusted_ohlcv"
+            else:early_prices[ticker]=ohlcv
+        except Exception as exc:
+            early_failures[ticker]=type(exc).__name__
     results=build(archive,prices,prices["SPY"],event_prices=event_prices)
+    results["anticipatory_forward"]=report_early(early,early_total,early_prices)
+    results["anticipatory_forward"]["download_failures"]=early_failures
     results["heartbeat_forward"]=report_heartbeat(heartbeat,heartbeat_prices,prices["SPY"])
     results["heartbeat_forward"]["download_failures"]=heartbeat_failures
     results["negative_controls_forward"]=compare_negative_controls(archive,event_prices,per_group=16)
