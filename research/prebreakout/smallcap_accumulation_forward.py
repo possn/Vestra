@@ -106,10 +106,18 @@ def experimental_distance_band(row, now, *, atr_limit=.8):
         return None
     return "early_8_15" if dist<=15 else "emerging_15_25"
 
-def reconcile_distance_episodes(previous, fresh_rows, fresh_histories, spy_history, now, *, incremental_atr=False):
+def atr_comparator_band(row, now):
+    """Research comparator: same other gates, ATR ratio in [1, 2)."""
+    return (experimental_distance_band(row, now, atr_limit=2.0)
+            if experimental_distance_band(row, now, atr_limit=1.0) is None else None)
+
+def reconcile_distance_episodes(previous, fresh_rows, fresh_histories, spy_history, now, *, incremental_atr=False, atr_comparator=False):
     """Separate prospective cohort; first observed band remains immutable."""
     policy="accumulation_atr_incremental_v1" if incremental_atr else "accumulation_distance_bands_v1"
     archive_key="incremental_atr_episodes" if incremental_atr else "distance_band_episodes"
+    if atr_comparator:
+        policy="accumulation_atr_comparator_v1"
+        archive_key="atr_comparator_episodes"
     cutoff=(now-timedelta(days=150)).date().isoformat()
     bands=("near_0_8","early_8_15","emerging_15_25")
     prior=previous.get(archive_key,[]) if isinstance(previous,dict) else []
@@ -124,7 +132,7 @@ def reconcile_distance_episodes(previous, fresh_rows, fresh_histories, spy_histo
             episodes[e["episode_id"]]={**e,"outcomes":dict(e["outcomes"])}
     dispositions=Counter()
     for row in fresh_rows:
-        band=experimental_distance_band(row,now,atr_limit=1.0 if incremental_atr else .8)
+        band=atr_comparator_band(row,now) if atr_comparator else experimental_distance_band(row,now,atr_limit=1.0 if incremental_atr else .8)
         if band is None or (incremental_atr and experimental_distance_band(row,now) is not None): continue
         ticker,day=row["ticker"],row["last_session"]
         history=fresh_histories.get(ticker)
@@ -141,7 +149,7 @@ def reconcile_distance_episodes(previous, fresh_rows, fresh_histories, spy_histo
             continue
         key=f"{policy}:{ticker}:{day}"
         episodes[key]={"episode_id":key,"policy":policy,"ticker":ticker,
-            "anchor_atr_limit":1.0 if incremental_atr else .8,
+            "anchor_atr_limit":2.0 if atr_comparator else (1.0 if incremental_atr else .8),
             "anchor_band":band,"anchor_session":day,"captured_at":now.isoformat(),
             "anchor_close":close,"anchor_spy_close":spy,"anchor_pivot":a["adjusted_pivot_high"],
             "anchor_lineage":dict(row["technical_prebreakout_lineage"]),
@@ -255,7 +263,10 @@ def reconcile_accumulation(previous,current,fresh_histories,spy_history,now):
     ordered=sorted(episodes.values(),key=lambda e:(e["anchor_session"],e["ticker"]))[-400:]
     band_episodes,band_audit=reconcile_distance_episodes(previous,fresh_rows,fresh_histories,spy_history,now)
     atr_episodes,atr_audit=reconcile_distance_episodes(previous,fresh_rows,fresh_histories,spy_history,now,incremental_atr=True)
-    return {"accumulation_episodes":ordered,"distance_band_episodes":band_episodes,
+    comparator_episodes,comparator_audit=reconcile_distance_episodes(
+        previous,fresh_rows,fresh_histories,spy_history,now,atr_comparator=True)
+    return {"atr_comparator_episodes":comparator_episodes,
+            "accumulation_episodes":ordered,"distance_band_episodes":band_episodes,
             "incremental_atr_episodes":atr_episodes,
             "accumulation_audit":{"policy":POLICY,"matched_tickers":sorted(set(matched)),
             "fresh_rows_evaluated":len(fresh_rows),
@@ -263,7 +274,10 @@ def reconcile_accumulation(previous,current,fresh_histories,spy_history,now):
                 "fresh_rows":len(fresh_rows),"distance_only_hypothesis":True,"prospective":band_audit,
                 "paired_atr_experiment":{"counts_by_limit":{k:dict(v) for k,v in atr_comparison.items()},
                     "same_fresh_rows":len(fresh_rows),"strict_less_than":True,"research_only_not_signal":True,
-                    "incremental_examples":incremental_examples,"incremental_prospective":atr_audit},
+                    "incremental_examples":incremental_examples,"incremental_prospective":atr_audit,
+                    "noncontracting_comparator":comparator_audit,
+                    "comparator_atr_interval":"[1,2)",
+                    "not_matched_or_causal":True},
                 "extended_distance_first_rejections":dict(extended_rejections),
                 "research_only_not_signal":True,"no_forward_validation":True},
             "first_rejection_counts":dict(sorted(first_rejections.items())),

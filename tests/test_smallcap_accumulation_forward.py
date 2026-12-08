@@ -119,6 +119,24 @@ class AccumulationTests(unittest.TestCase):
         self.assertEqual(report["near_0_8"]["episodes"],0)
         self.assertEqual(first["distance_band_episodes"][0]["outcomes"],{})
 
+    def test_noncontracting_comparator_is_separate_and_keeps_other_gates(self):
+        from copy import deepcopy
+        from research.prebreakout.smallcap_accumulation_forward import atr_comparator_band
+        row=deepcopy(self.row)
+        row["technical_evidence_shadow"]["atr14_to_prior46"]=1.2
+        self.assertEqual(atr_comparator_band(row,self.now),"near_0_8")
+        self.assertFalse(candidate(row,self.now))
+        result=reconcile_accumulation({},{"observations":[row]},
+            {"ABC":[["2026-11-26",100]]},{"2026-11-26":200},self.now)
+        self.assertEqual(result["accumulation_episodes"],[])
+        self.assertEqual(result["incremental_atr_episodes"],[])
+        self.assertEqual(len(result["atr_comparator_episodes"]),1)
+        row["technical_evidence_shadow"]["chaikin_money_flow20"]=0
+        self.assertIsNone(atr_comparator_band(row,self.now))
+        row["technical_evidence_shadow"]["chaikin_money_flow20"]=.1
+        row["technical_evidence_shadow"]["atr14_to_prior46"]=2.0
+        self.assertIsNone(atr_comparator_band(row,self.now))
+
     def test_paired_atr_experiment_changes_only_compression(self):
         from copy import deepcopy
         row=deepcopy(self.row)
