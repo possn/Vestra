@@ -950,7 +950,7 @@
     section.classList.toggle('vestra-breakout-contrast',activeLens==='breakout'||activeLens==='smallcap_breakout');
     const list=section.querySelector('.market-list');if(!list)return[];
     if(!universe.length&&activeLens!=='smallcap_breakout'){
-      section.querySelectorAll('.vestra-heartbeat-research').forEach(el=>el.remove());
+      section.querySelectorAll('.vestra-heartbeat-research,.vestra-anticipatory-base').forEach(el=>el.remove());
       list.innerHTML='';
       list.dataset.ux453=`empty-universe:${activeLens}`;
       decorate(section);
@@ -989,11 +989,11 @@
       }
     }
     decorate(section);
-    // Heartbeat is the primary pre-breakout ranking. Keep qualified classical
-    // candidates and their own provenance separate, with rejected research collapsed.
+    // Classical candidates retain ownership of their cards. Recovery is a
+    // distinct secondary section and never duplicates a qualified VCP.
     section.querySelectorAll('.vestra-heartbeat-research').forEach(el=>el.remove());
     if(heartbeatSource!==null){
-      const candidates=displayedHeartbeat;
+      const candidates=displayedHeartbeat.filter(x=>!overlap.has(t(x.ticker).toUpperCase()));
       const panel=document.createElement('div');
       panel.className='vestra-heartbeat-research';
       panel.innerHTML='<h4>Heartbeat · Recuperação estrutural</h4><div class="heartbeat-source">'+esc(prebreakoutProvenanceLabel())+'</div>'+'<div class="market-empty">Ranking técnico de observações recentes (até 36h). Score de configuração, não probabilidade calibrada. Risco fundamental por avaliar.</div>'+
@@ -1002,7 +1002,7 @@
     }
     section.querySelectorAll('.vestra-anticipatory-base').forEach(el=>el.remove());
     if(isBreakout&&prebreakoutFeedStatus==='ready'){
-      const early=anticipatoryRows.filter(r=>(activeLens!=='smallcap_breakout'||r.anticipatory_base.cap_group_index_units==='small_caps')&&(sec==='all'||universe.some(s=>t(s.ticker).toUpperCase()===r.ticker&&t(s.sector)===sec))).slice(0,12);
+      const early=anticipatoryRows.filter(r=>!qualifiedRows.some(s=>t(s.ticker).toUpperCase()===r.ticker)&&(activeLens!=='smallcap_breakout'||r.anticipatory_base.cap_group_index_units==='small_caps')&&(sec==='all'||universe.some(s=>t(s.ticker).toUpperCase()===r.ticker&&t(s.sector)===sec))).slice(0,12);
       const panel=document.createElement('div');
       panel.className='vestra-anticipatory-base';
       panel.innerHTML='<h4>Acumulação antecipada · Experimental</h4><div class="market-empty">Bases em formação, resistência intacta nas últimas 20 sessões. Não são sinais validados.</div>'+ (early.length?early.map(r=>{const a=r.anticipatory_base;return '<div class="market-row ux453-opp" data-market-ticker="'+esc(r.ticker)+'" tabindex="0"><div class="ux453-opp-body"><div class="market-row__title">'+esc(r.ticker)+'</div><div class="market-row__description">Base '+esc(a.base_sessions)+' sessões · '+esc(a.distance_pct)+'% da resistência · ATR '+esc(a.atr_ratio)+'</div><div class="ux453-opportunity-type">Dados '+esc(a.last_session)+' · Investigação, sem probabilidade calibrada</div></div></div>';}).join(''):'<div class="market-empty">Sem observações elegíveis neste ciclo.</div>');
