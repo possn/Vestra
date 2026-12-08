@@ -804,12 +804,12 @@ class AnticipatoryBaseTests(unittest.TestCase):
                 c=100+5*math.sin((i-180)*math.pi/10)
                 amp=.8
             else:
-                c=102+(i-240)*.025
+                c=103+(i-240)*.025
                 amp=.25
             bars.append({"date":str(i),"close":c,"high":c+amp,"low":c-amp,"volume":100000})
         evidence={"atr14_to_prior46":.7,"normalized_obv_change20":.2,"chaikin_money_flow20":.2,"volume9_to_prior40":.6}
         setup=mod.anticipatory_base(bars,evidence,{})
-        self.assertEqual(setup["status"],"observed")
+        self.assertEqual(setup["status"],"observed",setup)
         self.assertIsNone(setup["probability"])
         bars[-1]["high"]=110
         self.assertEqual(mod.anticipatory_base(bars,evidence,{})["status"],"rejected")
