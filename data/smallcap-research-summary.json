@@ -1,22 +1,22 @@
 {
   "schema": "vestra_smallcap_research_summary_v1",
-  "generated_at": "2026-12-08T07:45:45.341519+00:00",
+  "generated_at": "2026-12-08T14:22:53.561036+00:00",
   "universe": 474,
   "fresh_attempts": 96,
   "fresh_attempt_status_counts": {
-    "currency_not_verified_usd": 13,
-    "evaluable_ohlcv": 53,
-    "insufficient_ohlcv": 2,
-    "invalid_ohlcv": 11,
-    "zero_volume_interrupted_history": 17
+    "currency_not_verified_usd": 7,
+    "evaluable_ohlcv": 43,
+    "insufficient_ohlcv": 13,
+    "invalid_ohlcv": 9,
+    "zero_volume_interrupted_history": 24
   },
-  "rolling_evaluable": 363,
-  "rolling_coverage_pct": 76.58,
+  "rolling_evaluable": 364,
+  "rolling_coverage_pct": 76.79,
   "verified_prebreakout_setups": 0,
   "technical_first_rejection_counts": {
     "base_width": 17,
     "below_1m_usd_turnover": 30,
-    "moving_average_structure": 316
+    "moving_average_structure": 317
   },
   "accumulation_audit": {
     "policy": "accumulation_v2",
@@ -139,7 +139,7 @@
             "emerging_15_25": 0
           },
           "1.0": {
-            "near_0_8": 0,
+            "near_0_8": 1,
             "early_8_15": 0,
             "emerging_15_25": 0
           }
@@ -147,12 +147,20 @@
         "same_fresh_rows": 96,
         "strict_less_than": true,
         "research_only_not_signal": true,
-        "incremental_examples": [],
+        "incremental_examples": [
+          {
+            "ticker": "ORC",
+            "last_session": "2026-12-07",
+            "band": "near_0_8",
+            "atr_ratio": 0.952,
+            "distance_pct": 5.398
+          }
+        ],
         "incremental_prospective": {
           "policy": "accumulation_atr_incremental_v1",
           "by_band": {
             "near_0_8": {
-              "episodes": 2,
+              "episodes": 3,
               "horizons": {
                 "5": {
                   "observed": 0,
@@ -239,27 +247,30 @@
               }
             }
           },
-          "anchor_dispositions": {},
+          "anchor_dispositions": {
+            "new_episode": 1
+          },
           "research_only_not_signal": true,
           "no_predictive_validation": true,
           "no_control_group_or_executable_entry_or_calendar_verification": true
         }
       },
       "extended_distance_first_rejections": {
-        "atr_compression": 10,
-        "prior_breakout_before_base": 24,
-        "cmf_accumulation": 1
+        "prior_breakout_before_base": 22,
+        "atr_compression": 7,
+        "prebase_impulse": 2,
+        "obv_accumulation": 2
       },
       "research_only_not_signal": true,
       "no_forward_validation": true
     },
     "first_rejection_counts": {
-      "atr_compression": 1,
-      "below_pivot_but_too_distant": 35,
-      "close_at_or_above_pivot": 1,
-      "liquidity_below_floor": 6,
-      "ohlcv_not_evaluable": 43,
-      "prior_breakout_in_base": 10
+      "atr_compression": 4,
+      "below_pivot_but_too_distant": 33,
+      "intraday_pivot_touched": 1,
+      "liquidity_below_floor": 1,
+      "ohlcv_not_evaluable": 53,
+      "prior_breakout_in_base": 4
     },
     "anchor_disposition_counts": {},
     "funnel_scope": "fresh_observations_only_first_exclusion_not_independent_gate_rates",
@@ -300,5 +311,5 @@
   },
   "no_predictive_validation": true,
   "no_control_group_or_executable_entry": true,
-  "source_sha256": "6fa9dfd77122eba82e70fcc1606e27c13e2ed09e57593a0a1b5b12c4d3bcdd10"
+  "source_sha256": "bacfb730808bfa98f7f77b50e1a4fdf97a34de6cb3d2d20af8858e75c7201881"
 }
