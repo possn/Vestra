@@ -226,6 +226,18 @@
   }
   function jump(kind){ const c=root(), target=card(kind,c); if(!target)return; c.dataset.vpuExpanded='1'; if(SUPPORT_KINDS.has(kind))c.dataset.vpuShowSupport='1'; active=classify(target)||active; try{localStorage.setItem('vestra.portfolio.analysisTab',active);}catch{} apply(); focusCard(c,target); setTimeout(()=>target.scrollIntoView({behavior:'smooth',block:'start'}),30); }
   function style(){ if(document.querySelector('link[rel="stylesheet"][href*="vestra-portfolio-ui.css"]') || document.getElementById('vestra-portfolio-ui-style'))return; const link=document.createElement('link'); link.id='vestra-portfolio-ui-style'; link.rel='stylesheet'; link.href='vestra-portfolio-ui.css?v=3.5-guided-v4'; document.head.appendChild(link); }
+  // Keep navigation inside the sheet; scrollIntoView can also scroll the
+  // document viewport in mobile WebKit, hiding the persistent close control.
+  function scrollAnalysisIntoView(target, block='nearest'){
+    const sheet=document.getElementById('marketSheet');
+    if(!target||!sheet||!sheet.contains(target))return;
+    const rect=target.getBoundingClientRect(), bounds=sheet.getBoundingClientRect();
+    const top=bounds.top+64, bottom=bounds.bottom-12;
+    let delta=0;
+    if(block==='start'||rect.top<top)delta=rect.top-top;
+    else if(rect.bottom>bottom)delta=Math.min(rect.bottom-bottom,rect.top-top);
+    if(delta)sheet.scrollTop+=delta;
+  }
   document.addEventListener('click',e=>{
     const toggle=e.target.closest?.('[data-collapse-toggle]');
     if(toggle&&!focusing){
@@ -249,11 +261,11 @@
     const support=e.target.closest?.('[data-vpu-support]');if(support){const c=root();if(!c)return;e.preventDefault();const opening=c.dataset.vpuShowSupport!=='1';c.dataset.vpuShowSupport=opening?'1':'0';apply();if(opening)collapseActive(c);return;}
     const exit=e.target.closest?.('[data-vpu-exit]'); if(exit){const c=root();if(!c)return;e.preventDefault();c.dataset.vpuExpanded='0';apply();setTimeout(()=>c.querySelector(':scope > .market-portfolio-section,:scope > details.market-detail-disclosure')?.scrollIntoView({behavior:'smooth',block:'start'}),20);return;}
     const positions=e.target.closest?.('[data-vpu-positions]'); if(positions){const c=root();if(!c)return;e.preventDefault();c.dataset.vpuExpanded='0';apply();const base=c.querySelector(':scope > .market-portfolio-section,:scope > details.market-detail-disclosure');if(base){if(base.tagName==='DETAILS')base.open=true;base.scrollIntoView({behavior:'smooth',block:'start'});}return;}
-    const openAnalysis=e.target.closest?.('[data-vpu-open-analysis]'); if(openAnalysis){const c=root();if(!c)return;e.preventDefault();c.dataset.vpuExpanded='1';apply();collapseActive(c);c.querySelector('.vpu-tabs-shell')?.scrollIntoView({behavior:'smooth',block:'start'});return;}
+    const openAnalysis=e.target.closest?.('[data-vpu-open-analysis]'); if(openAnalysis){const c=root();if(!c)return;e.preventDefault();c.dataset.vpuExpanded='1';apply();collapseActive(c);scrollAnalysisIntoView(c.querySelector('.vpu-tabs-shell'),'start');return;}
     const detail=e.target.closest?.('[data-vpu-detail]'); if(detail){const c=root();if(!c)return;e.preventDefault();const snapshot=c.querySelector('.vpu-snapshot');if(snapshot){snapshot.open=true;snapshot.scrollIntoView({behavior:'smooth',block:'nearest'});}return;}
     const j=e.target.closest?.('[data-vpu-jump]'); if(j){e.preventDefault();jump(j.dataset.vpuJump);return;}
-    const q=e.target.closest?.('[data-vpu-toggle]'); if(q){const c=root();if(!c)return;const opening=c.dataset.vpuExpanded!=='1';c.dataset.vpuExpanded=opening?'1':'0';apply();if(opening){collapseActive(c);setTimeout(()=>c.querySelector('.vpu-tabs-shell')?.scrollIntoView({behavior:'smooth',block:'start'}),20);}return;}
-    const tab=e.target.closest?.('[data-vpu-tab]'); if(tab){active=tab.dataset.vpuTab||'decide';const c=root();if(c){c.dataset.vpuShowSupport='0';c.dataset.vpuExpanded=active==='positions'?'0':'1';}try{localStorage.setItem('vestra.portfolio.analysisTab',active);}catch{}apply();if(c){collapseActive(c);setTimeout(()=>c.querySelector('.vpu-tab-intro')?.scrollIntoView({behavior:'smooth',block:'nearest'}),30);}return;}
+    const q=e.target.closest?.('[data-vpu-toggle]'); if(q){const c=root();if(!c)return;const opening=c.dataset.vpuExpanded!=='1';c.dataset.vpuExpanded=opening?'1':'0';apply();if(opening){collapseActive(c);setTimeout(()=>scrollAnalysisIntoView(c.querySelector('.vpu-tabs-shell'),'start'),20);}return;}
+    const tab=e.target.closest?.('[data-vpu-tab]'); if(tab){active=tab.dataset.vpuTab||'decide';const c=root();if(c){c.dataset.vpuShowSupport='0';c.dataset.vpuExpanded=active==='positions'?'0':'1';}try{localStorage.setItem('vestra.portfolio.analysisTab',active);}catch{}apply();if(c){collapseActive(c);setTimeout(()=>scrollAnalysisIntoView(c.querySelector('.vpu-tab-intro')),30);}return;}
     const guide=e.target.closest?.('[data-vpu-guide]'); if(guide){const c=root();if(!c)return;const target=optimizeTarget(c,guide.dataset.vpuGuide);if(!target)return;focusCard(c,target);syncOptimizeGuide(c,target);setTimeout(()=>target.scrollIntoView({behavior:'smooth',block:'start'}),30);return;}
   },true);
   function start(){style();try{const saved=localStorage.getItem('vestra.portfolio.analysisTab');if(GROUPS[saved]&&saved!=='positions')active=saved;}catch{}}
