@@ -506,6 +506,46 @@ def pick_research_tickers(names,slot,budget,previous,checked_at,ttl_hours=96,
     return sorted(chosen,key=lambda ticker:positions[ticker])
 
 
+def verify_zero_volume_recheck(original, replacement, checked_at):
+    """Require the same closed dates and prices, and matching positive volume.
+
+    A second same-provider retrieval is not independent exchange evidence.
+    Only explicit positive replacement volume on an observed zero-volume
+    date can resolve the discrepancy; no missing dates may be bridged.
+    """
+    from collections import deque
+    def closed(frame):
+        result={}
+        for timestamp,row in deque(frame.iterrows(),maxlen=253):
+            day=timestamp.date().isoformat()
+            if day>=checked_at.date().isoformat():continue
+            if day in result or (result and day<=next(reversed(result))):
+                raise ValueError("unordered_sessions")
+            raw=[row[k] for k in ("Open","High","Low","Close","Volume")]
+            if any(isinstance(v,bool) or type(v).__name__ in ("bool","bool_") for v in raw):
+                raise ValueError("boolean_ohlcv")
+            values=tuple(map(float,raw))
+            o,h,l,c,v=values
+            if not all(map(math.isfinite,values)) or not 0<l<=min(o,c)<=max(o,c)<=h or v<0:
+                raise ValueError("invalid_ohlcv")
+            result[day]=values
+        return result
+    try:
+        old,new=closed(original),closed(replacement)
+        if not old or set(old)!=set(new):
+            return "session_mismatch"
+        corrected=0
+        for day,a in old.items():
+            b=new[day]
+            if any(abs(x-y)>max(1e-6,1e-4*max(abs(x),abs(y))) for x,y in zip(a[:4],b[:4])):
+                return "price_conflict"
+            if a[4]>0 and abs(a[4]-b[4])>max(1e-6,1e-4*max(a[4],b[4])):
+                return "positive_volume_conflict"
+            if a[4]==0 and b[4]>0:corrected+=1
+        return "verified" if corrected else "zero_volume_unresolved"
+    except (AttributeError,KeyError,TypeError,ValueError,OverflowError):
+        return "invalid_recheck"
+
 def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch_prices=False):
     if type(slot)!=int or slot<0 or type(budget)!=int or not 1<=budget<=MAX_PER_RUN:
         raise ValueError(f"slot must be >=0 and budget between 1 and {MAX_PER_RUN}")
@@ -518,6 +558,10 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
     selected=pick_research_tickers(names,slot,budget,previous,checked_at)
     observed=[]
     fresh_histories={}
+    volume_recheck_budget=8
+    volume_recheck_needed=0
+    volume_recheck_attempted=0
+    volume_recheck_results=Counter()
     cap_by_ticker={str(row.get("ticker") or "").strip().upper():row.get("market_cap")
                    for row in rows if isinstance(row,dict)}
     # Resolve currency independently before fetching prices. Parallelise only
@@ -577,6 +621,26 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
                 frame=provider.download(ticker,period="18mo",interval="1d",auto_adjust=True,
                                         threads=False,progress=False,timeout=20,multi_level_index=False)
             result=inspect(ticker,frame,currency,checked_at,spy_closes=spy_closes)
+            if result["status"]=="zero_volume_interrupted_history":
+                volume_recheck_needed+=1
+                if volume_recheck_attempted<volume_recheck_budget:
+                    volume_recheck_attempted+=1
+                    try:
+                        alternative=provider.Ticker(ticker).history(
+                            period="18mo",interval="1d",auto_adjust=True,
+                            repair=False,timeout=10)
+                        verdict=verify_zero_volume_recheck(frame,alternative,checked_at)
+                        if verdict=="verified":
+                            revised=inspect(ticker,alternative,currency,checked_at,spy_closes=spy_closes)
+                            if revised["status"]=="evaluable_ohlcv":
+                                result=revised
+                                result["volume_recheck_verified"]=True
+                            else:
+                                verdict="replacement_not_evaluable"
+                    except Exception:
+                        verdict="retrieval_failed"
+                    volume_recheck_results[verdict]+=1
+                    result["volume_recheck_status"]=verdict
             history=result.pop("__closed_history",None)
             if isinstance(history,list):fresh_histories[ticker]=history
             result["early_setup_policy_version"]=EARLY_SETUP_POLICY_VERSION
@@ -610,6 +674,10 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
             "provider_tickers_attempted":len(observed),
             "provider_attempt_status_counts":attempt_status_counts,
             "provider_error_type_counts":provider_error_type_counts,
+            "volume_recheck_audit":{"needed":volume_recheck_needed,
+                "attempted":volume_recheck_attempted,"max_per_slot":volume_recheck_budget,
+                "not_attempted":volume_recheck_needed-volume_recheck_attempted,
+                "results":dict(volume_recheck_results),"same_provider_not_exchange_confirmation":True},
             "evaluable_ohlcv":evaluable,"observed_incomplete":len(observed)-evaluable,
             "technical_first_rejection_counts":technical_rejections,
             "technical_structure_audit":technical_structure_audit(observed),

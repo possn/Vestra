@@ -30,6 +30,25 @@ class Provider:
         return FakeFrame()
 
 class ResearchCollectorTests(unittest.TestCase):
+    def test_volume_recheck_requires_same_sessions_prices_and_existing_volume(self):
+        from datetime import timedelta
+        now=datetime(2026,7,12,tzinfo=timezone.utc)
+        class Frame:
+            def __init__(self,zero=False,conflict=False,missing=False):
+                self.zero=zero;self.conflict=conflict;self.missing=missing
+            def iterrows(self):
+                for i in range(250):
+                    if self.missing and i==240:continue
+                    yield now-timedelta(days=250-i),{
+                        "Open":10,"High":11,"Low":9,
+                        "Close":10.5 if self.conflict and i==240 else 10,
+                        "Volume":0 if self.zero and i==240 else 600000}
+        original=Frame(zero=True)
+        self.assertEqual(mod.verify_zero_volume_recheck(original,Frame(),now),"verified")
+        self.assertEqual(mod.verify_zero_volume_recheck(original,Frame(zero=True),now),"zero_volume_unresolved")
+        self.assertEqual(mod.verify_zero_volume_recheck(original,Frame(conflict=True),now),"price_conflict")
+        self.assertEqual(mod.verify_zero_volume_recheck(original,Frame(missing=True),now),"session_mismatch")
+
     def test_batch_symbol_isolation_without_optional_dependencies(self):
         class Columns:
             nlevels=2
