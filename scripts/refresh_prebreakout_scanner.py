@@ -1284,6 +1284,36 @@ def fetch_ohlcv_batch(provider, group):
             failures.append(type(exc).__name__)
     raise RuntimeError('ohlcv_batch_failed_after_retry:'+','.join(failures))
 
+def recover_independent_history(provider, ticker, bars, today, audit):
+    """Try separate single-symbol history path if batch download cannot recover.
+    
+    Both routes use the same adjusted daily price basis. Acceptance still
+    requires complete history and agreement with every observed batch bar.
+    """
+    for route in ("download", "ticker_history"):
+        try:
+            if route == "download":
+                data,_=fetch_ohlcv_batch(provider,[ticker])
+                frame=single_ticker_ohlcv_frame(data,ticker)
+            else:
+                frame=provider.Ticker(ticker).history(
+                    period="18mo",interval="1d",auto_adjust=True,
+                    repair=False,timeout=10)
+            replacement=completed_sessions(dataframe_bars(frame),today)
+            replacement,_=trim_leading_provider_padding(replacement)
+            replacement,_=trim_trailing_provider_padding(replacement)
+            result=verified_standalone_recovery(bars,replacement,today,audit=audit)
+            if result is not None:
+                audit["verified_route"]=route
+                return result
+            # A contradiction is evidence, not a reason to shop for a
+            # different answer. Only an unusable independent history permits retry.
+            if audit.get("rejection_reason")!="independent_history_not_evaluable":
+                return None
+        except (RuntimeError,ValueError,TypeError,KeyError,AttributeError) as exc:
+            audit["rejection_reason"]="standalone_exception_"+type(exc).__name__
+    return None
+
 def provider_calendar_batches(tickers, batch_size=15):
     """Avoid mixing Yahoo quoted-suffix calendars within a batch outer join.
 
@@ -1417,6 +1447,8 @@ def main():
     # Shadow evaluation only; never route legacy candidates to public signals.
     # Re-query only a bounded number of suspect ticker histories per slot.
     recovery_budget=12
+    recovery_routes={}
+    recovery_needed=0
     recovery_attempted=0
     recovery_verified=0
     recovery_rejected=0
@@ -1450,16 +1482,13 @@ def main():
                 gap_profile=interior_all_null_gap_diagnostic(bars)
                 terminal_unpriced=bool(bars and all(bars[-1].get(k) is None
                     for k in ("close","high","low")))
-                if (gap_profile["gap_runs"] or terminal_unpriced) and recovery_attempted<recovery_budget:
+                needs_recovery=bool(gap_profile["gap_runs"] or terminal_unpriced) and not evaluable_recheck(bars,now.date())
+                recovery_needed+=int(needs_recovery)
+                if needs_recovery and recovery_attempted<recovery_budget:
                     recovery_attempted+=1
                     recovery_trace={}
                     try:
-                        independent,_=fetch_ohlcv_batch(yf,[ticker])
-                        independent_frame=single_ticker_ohlcv_frame(independent,ticker)
-                        replacement=completed_sessions(dataframe_bars(independent_frame),now.date())
-                        replacement,_=trim_leading_provider_padding(replacement)
-                        replacement,_=trim_trailing_provider_padding(replacement)
-                        verified=verified_standalone_recovery(bars,replacement,now.date(),audit=recovery_trace)
+                        verified=recover_independent_history(yf,ticker,bars,now.date(),recovery_trace)
                     except (RuntimeError,ValueError,TypeError,KeyError) as exc:
                         verified=None
                         recovery_trace["rejection_reason"]="standalone_exception_"+type(exc).__name__
@@ -1467,6 +1496,8 @@ def main():
                     if verified is not None:
                         bars=verified
                         recovery_verified+=1
+                        route=recovery_trace.get("verified_route","unknown")
+                        recovery_routes[route]=recovery_routes.get(route,0)+1
                     else:
                         recovery_rejected+=1
                         reason=recovery_trace.get("rejection_reason","unclassified_rejection")
@@ -1718,6 +1749,8 @@ def main():
              "standalone_gap_recovery_audit":{"method":"independent_single_ticker_ohlcv_with_exact_overlap_checks",
                  "attempted":recovery_attempted,"verified":recovery_verified,
                  "rejected":recovery_rejected,"max_per_slot":recovery_budget,
+                 "needed":recovery_needed,"not_attempted":recovery_needed-recovery_attempted,
+                 "verified_by_route":recovery_routes,
                  "rejection_reason_counts":dict(sorted(recovery_rejection_reasons.items())),
                  "no_imputation":True,"not_signal_or_performance":True},
              "interior_all_null_gap_audit":{"scope":"all_observed_slot_series_diagnostic_only",

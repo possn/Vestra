@@ -26,6 +26,37 @@ def empty(day):
 
 
 class LeadingPaddingTests(unittest.TestCase):
+    def test_alternate_history_route_only_after_unusable_download(self):
+        from unittest.mock import patch, Mock
+        observed=rows()
+        provider=Mock()
+        provider.Ticker.return_value.history.return_value="alternate_frame"
+        with patch.object(scanner,"fetch_ohlcv_batch",return_value=("download_frame",0)), \
+             patch.object(scanner,"single_ticker_ohlcv_frame",return_value="download_frame"), \
+             patch.object(scanner,"dataframe_bars",side_effect=[[],observed]):
+            trace={}
+            result=scanner.recover_independent_history(
+                provider,"ABC",observed,date(2026,11,12),trace)
+        self.assertEqual(result,observed)
+        self.assertEqual(trace["verified_route"],"ticker_history")
+        provider.Ticker.assert_called_once_with("ABC")
+
+    def test_alternate_history_not_used_to_override_conflicting_prices(self):
+        from unittest.mock import patch, Mock
+        observed=rows()
+        conflicting=[dict(b) for b in observed]
+        conflicting[100]["close"]+=0.25
+        provider=Mock()
+        with patch.object(scanner,"fetch_ohlcv_batch",return_value=("download_frame",0)), \
+             patch.object(scanner,"single_ticker_ohlcv_frame",return_value="download_frame"), \
+             patch.object(scanner,"dataframe_bars",return_value=conflicting):
+            trace={}
+            result=scanner.recover_independent_history(
+                provider,"ABC",observed,date(2026,11,12),trace)
+        self.assertIsNone(result)
+        self.assertEqual(trace["rejection_reason"],"conflicting_observed_ohlcv")
+        provider.Ticker.assert_not_called()
+
     def test_independent_complete_history_can_resolve_terminal_unpriced_volume(self):
         observed=rows()
         ambiguous=empty("2026-11-11")
