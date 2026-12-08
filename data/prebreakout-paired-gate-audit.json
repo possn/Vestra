@@ -1,38 +1,38 @@
 {
   "schema": "vestra_prebreakout_paired_gate_audit_v1",
-  "observed_at": "2026-12-07T14:37:52.145245+00:00",
+  "observed_at": "2026-12-08T03:34:22.863551+00:00",
   "scope": "same_slot_same_ticker_as_observed_not_out_of_sample",
-  "eligible_universe": 1592,
+  "eligible_universe": 1372,
   "attempted": 400,
   "counts": {
-    "base_width_pass": 16,
-    "both_geometry_below_unbroken_pivot": 1,
+    "base_width_pass": 28,
+    "both_geometry_below_unbroken_pivot": 2,
     "both_geometry_pass": 2,
-    "evaluable": 371,
-    "geometry_both_rejected_ma": 2,
-    "geometry_both_unbroken_rejected_ma": 1,
-    "ma_first_rejection": 333,
-    "not_evaluable": 29,
-    "paired_evaluable": 371,
-    "sequential_contractions_pass": 8,
+    "evaluable": 284,
+    "geometry_both_rejected_ma": 0,
+    "geometry_both_unbroken_rejected_ma": 0,
+    "ma_first_rejection": 228,
+    "not_evaluable": 116,
+    "paired_evaluable": 284,
+    "sequential_contractions_pass": 7,
     "strict_structural_pass": 0
   },
   "overlapping_ma_failed_checks": {
-    "ma150_above_ma200": 180,
-    "ma150_rising_10": 248,
-    "ma200_rising_10": 235,
-    "ma50_above_ma150": 270,
-    "ma50_rising_10": 279,
-    "price_above_ma50": 254
+    "ma150_above_ma200": 114,
+    "ma150_rising_10": 138,
+    "ma200_rising_10": 142,
+    "ma50_above_ma150": 152,
+    "ma50_rising_10": 136,
+    "price_above_ma50": 139
   },
   "independent_ma_geometry_matrix": {
     "counts": {
-      "geometry_fail_ma_fail": 332,
-      "geometry_fail_ma_pass": 38,
-      "geometry_pass_ma_fail": 1,
-      "geometry_pass_ma_pass": 0,
+      "geometry_fail_ma_fail": 228,
+      "geometry_fail_ma_pass": 54,
+      "geometry_pass_ma_fail": 0,
+      "geometry_pass_ma_pass": 2,
       "missing_or_conflicting_ma_capture": 0,
-      "paired_rows": 371
+      "paired_rows": 284
     },
     "paired_coverage_of_evaluable": 1.0,
     "scope": "same_ticker_same_slot_completed_bars_only",
@@ -46,14 +46,14 @@
       "alternate_phase_only": 3,
       "both_fixed_and_swing_pass": 0,
       "fixed_pass_on_phase_sample": 2,
-      "fixed_pass_on_swing_sample": 1,
+      "fixed_pass_on_swing_sample": 2,
       "fixed_pass_phase_robust": 1,
       "phase_any_pass": 5,
-      "phase_comparable": 371,
+      "phase_comparable": 284,
       "phase_two_or_more_pass": 3,
-      "swing_comparable": 371,
-      "swing_only_pass": 0,
-      "swing_pass": 0
+      "swing_comparable": 284,
+      "swing_only_pass": 2,
+      "swing_pass": 2
     },
     "missing_or_unverifiable": {},
     "swing_geometry_is_independent_not_a_live_signal": true,
@@ -63,18 +63,6 @@
   "research_only_not_signal": true,
   "forecast_performance_validated": false,
   "calibrated_probability": null,
-  "sample_not_recommendations": [
-    {
-      "ticker": "CEPF",
-      "first_rejection": "moving_average_structure",
-      "ma_failed_checks": [
-        "ma200_rising_10",
-        "ma50_above_ma150"
-      ],
-      "close_position20": 0.833,
-      "relative_strength_observed": false,
-      "research_only": true
-    }
-  ],
+  "sample_not_recommendations": [],
   "interpretation": "Structural comparison only; no forward returns, no changed gates or rank."
 }
