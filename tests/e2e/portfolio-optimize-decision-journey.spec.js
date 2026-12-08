@@ -58,9 +58,9 @@ test('iPhone/WebKit: Portfolio Optimize follows one canonical decision journey',
   await expect(visibleCards).toHaveCount(3);
   await expect(sheet.locator('[data-vpu-tab="optimize"] .vpu-tab-count')).toHaveCount(0);
   await sheet.locator('[data-vpu-support]').click();
-  await expect(visibleCards).toHaveCount(6);
+  await expect(visibleCards).toHaveCount(5);
   expect(await visibleCards.evaluateAll(nodes => nodes.map(n => n.dataset.uxKind))).toEqual([
-    'swap', 'scenario', 'rebalance', 'overlap', 'map', 'plan'
+    'swap', 'scenario', 'rebalance', 'map', 'plan'
   ]);
 
   const guide = sheet.locator('.vpu-optimize-guide');
@@ -95,12 +95,21 @@ test('iPhone/WebKit: Portfolio Optimize follows one canonical decision journey',
   await expect(rebalance).not.toHaveClass(/is-collapsed/);
   await expect(scenario).toHaveClass(/is-collapsed/);
 
-  await expect(sheet.locator('[data-ux-kind="overlap"]')).toHaveClass(/vpu-support-start/);
+  await expect(sheet.locator('[data-ux-kind="map"]')).toHaveClass(/vpu-support-start/);
+  await expect(sheet.locator('[data-ux-kind="overlap"]')).toBeHidden();
+  await sheet.locator('[data-vpu-tab="monitor"]').click();
+  await expect(sheet.locator('[data-ux-kind="overlap"]')).toBeVisible();
+  await expect(sheet.locator('[data-ux-kind="overlap"]')).toHaveClass(/is-collapsed/);
+  await sheet.locator('[data-ux-kind="overlap"] > [data-collapse-toggle]').click();
+  await expect(sheet.locator('[data-ux-kind="overlap"]')).not.toHaveClass(/is-collapsed/);
   await expect(sheet.locator('#e2eBaseHoldings')).toBeHidden();
 
   await sheet.locator('[data-vpu-exit]').click();
   await expect(sheet.locator('#e2eBaseHoldings')).toBeVisible();
-  await expect(sheet.locator('.vpu-tabs-shell')).toBeHidden();
+  await expect(sheet.locator('.vpu-tabs-shell')).toBeVisible();
+  await expect(sheet.locator('[data-vpu-tab="positions"]')).toHaveAttribute('aria-selected','true');
+  await sheet.locator('[data-vpu-tab="optimize"]').click();
+  await expect(sheet.locator('#e2eBaseHoldings')).toBeHidden();
 
   expect(pageErrors, `Browser page errors: ${pageErrors.join(' | ')}`).toEqual([]);
 });

@@ -3,11 +3,12 @@
   'use strict';
 
   const GROUPS = {
-    decide: {label:'Atenção', title:'O que merece atenção', sub:'Research, reforços e posições que merecem atenção.', kinds:['research','priority','reinforce','review']},
-    monitor:{label:'Explorar', title:'Como está a carteira', sub:'Saúde, objetivos, concentração e resistência da carteira.', kinds:['target','history','risk','stress','inflation']},
-    optimize:{label:'Melhorar', title:'Onde posso melhorar', sub:'Compara, simula e só depois decide onde redistribuir.', kinds:['swap','etfopt','scenario','rebalance','overlap','map','plan']}
+    decide: {label:'Prioridades', title:'O que merece atenção', sub:'Research, reforços e posições que merecem atenção.', kinds:['research','priority','reinforce','review']},
+    positions:{label:'Posições', title:'As posições da carteira', sub:'Ações, ETFs, fundos e outros ativos.', kinds:[]},
+    monitor:{label:'Risco e exposição', title:'Risco e exposição da carteira', sub:'Saúde, objetivos, concentração e resistência da carteira.', kinds:['target','history','risk','stress','inflation','overlap']},
+    optimize:{label:'Otimização', title:'Onde posso melhorar', sub:'Compara, simula e só depois decide onde redistribuir.', kinds:['swap','etfopt','scenario','rebalance','map','plan']}
   };
-  const SUPPORT_KINDS=new Set(['overlap','map','plan','stress','inflation']);
+  const SUPPORT_KINDS=new Set(['map','plan','stress','inflation']);
   const t=v=>String(v??'').trim();
   const num=v=>{const m=t(v).replace(',','.').match(/-?\d+(?:\.\d+)?/);return m?Number(m[0]):null;};
   let active='decide', focusing=false;
@@ -100,19 +101,20 @@
     return hero;
   }
   function classify(cardEl){
-    const tagged=t(cardEl.dataset.ux455Group||cardEl.dataset.ux454GroupCard); if(tagged&&GROUPS[tagged]) return tagged;
     const kind=t(cardEl.dataset.uxKind); for(const [g,meta] of Object.entries(GROUPS)) if(meta.kinds.includes(kind)) return g;
+    const tagged=t(cardEl.dataset.ux455Group||cardEl.dataset.ux454GroupCard); if(tagged&&GROUPS[tagged]&&tagged!=='positions') return tagged;
     const x=t(cardEl.textContent).toLowerCase();
     if(/fila de revisão|prioridades da carteira|candidatos a reforço|posições a rever|capital novo.*reforçar/.test(x))return'decide';
     if(/aderência aos objetivos|evolução da carteira|diversificação da carteira|como reage a parte analisável|como reage a parte classificável à inflação|objetivos da carteira/.test(x))return'monitor';
-    if(/alternativas no mesmo setor|substituíres pelo mesmo valor|concentração e overlap|mapa da carteira|onde melhora mais este capital|plano de rebalanceamento|trocas inteligentes/.test(x))return'optimize';
+    if(/concentração e overlap/.test(x))return'monitor';
+    if(/alternativas no mesmo setor|substituíres pelo mesmo valor|mapa da carteira|onde melhora mais este capital|plano de rebalanceamento|trocas inteligentes/.test(x))return'optimize';
     return'';
   }
   function ensureExplore(c,hero){
     let reveal=c.querySelector('.vpu-reveal'); if(!reveal){ reveal=document.createElement('div'); reveal.className='vpu-reveal'; reveal.innerHTML='<div><small>ANÁLISE DAS POSIÇÕES</small><strong>O que queres investigar?</strong><span>Prioridades, monitorização ou alternativas — uma área de cada vez.</span></div><button type="button" data-vpu-toggle>Abrir análise</button>'; hero.insertAdjacentElement('afterend',reveal); } return reveal;
   }
   function ensureTabs(c,reveal){
-    let shell=c.querySelector('.vpu-tabs-shell'); if(!shell){ shell=document.createElement('section'); shell.className='vpu-tabs-shell'; shell.innerHTML=`<div class="vpu-tabs-head"><div><strong>Escolhe o foco</strong></div><button type="button" data-vpu-toggle aria-label="Fechar análise">×</button></div><div class="vpu-tabs" role="tablist" aria-label="Análise da carteira">${Object.entries(GROUPS).map(([id,g])=>`<button type="button" role="tab" data-vpu-tab="${id}"><strong>${g.label}</strong><span>${g.sub}</span></button>`).join('')}</div><div class="vpu-tab-intro"><strong></strong><span></span></div><div class="vpu-optimize-guide" hidden><button type="button" data-vpu-guide="swap"><small>1</small><span><b>Encontrar alternativa</b><em>Comparar opções melhores</em></span><i class="vpu-step-state">Comparar</i></button><button type="button" data-vpu-guide="scenario"><small>2</small><span><b>Simular impacto</b><em>Ver antes de trocar</em></span><i class="vpu-step-state">Simular</i></button><button type="button" data-vpu-guide="rebalance"><small>3</small><span><b>Redistribuir capital</b><em>Escolher onde melhora mais</em></span><i class="vpu-step-state">Decidir</i></button></div>`; reveal.insertAdjacentElement('afterend',shell); } return shell;
+    let shell=c.querySelector('.vpu-tabs-shell'); if(!shell){ shell=document.createElement('section'); shell.className='vpu-tabs-shell'; shell.innerHTML=`<div class="vpu-tabs-head"><div><strong>Explorar a carteira</strong></div><button type="button" data-vpu-toggle aria-label="Fechar análise" hidden>×</button></div><div class="vpu-tabs" role="tablist" aria-label="Análise da carteira">${Object.entries(GROUPS).map(([id,g])=>`<button type="button" role="tab" data-vpu-tab="${id}"><strong>${g.label}</strong><span>${g.sub}</span></button>`).join('')}</div><div class="vpu-tab-intro"><strong></strong><span></span></div><div class="vpu-optimize-guide" hidden><button type="button" data-vpu-guide="swap"><small>1</small><span><b>Encontrar alternativa</b><em>Comparar opções melhores</em></span><i class="vpu-step-state">Comparar</i></button><button type="button" data-vpu-guide="scenario"><small>2</small><span><b>Simular impacto</b><em>Ver antes de trocar</em></span><i class="vpu-step-state">Simular</i></button><button type="button" data-vpu-guide="rebalance"><small>3</small><span><b>Redistribuir capital</b><em>Escolher onde melhora mais</em></span><i class="vpu-step-state">Decidir</i></button></div>`; reveal.insertAdjacentElement('afterend',shell); } return shell;
   }
   function cardCount(el){return countRows(el)||null;}
   function ensureExit(c){
@@ -131,7 +133,7 @@
       const group=b.dataset.vpuTab, cards=[...c.querySelectorAll('.vpu-section-card')].filter(el=>el.dataset.vpuGroup===group);
       // The tab label is the navigation target. Counts are metadata, never competing text.
       b.querySelector('.vpu-tab-count')?.remove();
-      b.setAttribute('aria-label',`${GROUPS[group].label}: ${cards.length} análises`);
+      b.setAttribute('aria-label',group==='positions'?'Posições da carteira':`${GROUPS[group].label}: ${cards.length} análises`);
     });
     c.querySelectorAll('.vpu-section-card').forEach(el=>{
       let cue=el.querySelector(':scope > .vpu-card-cue');
@@ -143,17 +145,21 @@
       const countable=['research','reinforce','review'].includes(kind);
       const pending=kind==='research'?num(el.dataset.queuePending):null;
       cue.textContent=kind==='research'&&pending!=null?`Fila de revisão · ${pending} pendentes`:countable&&rows?`${labels[kind]} · ${rows}`:labels[kind];
-      el.classList.toggle('vpu-support-start',active==='optimize'&&kind==='overlap');
+      el.classList.toggle('vpu-support-start',active==='optimize'&&kind==='map');
     });
     const intro=tabs.querySelector('.vpu-tab-intro');if(intro)intro.dataset.vpuMode=active;
   }
   function apply(){
     const c=root(); if(!c)return; c.classList.add('vpu-portfolio');
     const hero=ensureHero(c), reveal=ensureExplore(c,hero), tabs=ensureTabs(c,reveal), exit=ensureExit(c);
+    if(c.dataset.vpuExpanded===undefined)c.dataset.vpuExpanded='1';
+    if(c.dataset.vpuExpanded!=='1')active='positions';
+    else if(active==='positions')active='decide';
     const expanded=c.dataset.vpuExpanded==='1';
     const showSupport=c.dataset.vpuShowSupport==='1';
     exit.hidden=!expanded;
-    tabs.hidden=!expanded;
+    tabs.hidden=false;
+    tabs.querySelector('[data-vpu-toggle]').hidden=true;
     const meta=GROUPS[active]||GROUPS.decide;
     tabs.querySelectorAll('[data-vpu-tab]').forEach(b=>{const on=b.dataset.vpuTab===active;b.classList.toggle('is-active',on);b.setAttribute('aria-selected',on?'true':'false');});
     const introTitle=tabs.querySelector('.vpu-tab-intro strong'),introSub=tabs.querySelector('.vpu-tab-intro span');
@@ -171,7 +177,8 @@
     let more=tabs.querySelector('[data-vpu-support]');
     if(!more){more=document.createElement('button');more.type='button';more.dataset.vpuSupport='1';more.className='vpu-support-toggle';tabs.appendChild(more);}
     more.hidden=!expanded||supportCount===0;
-    more.textContent=showSupport?'Ocultar análises de apoio':`Ver mais análises (${supportCount})`;
+    const supportLabel=showSupport?'Ocultar análises de apoio':`Ver mais análises (${supportCount})`;
+    if(more.textContent!==supportLabel)more.textContent=supportLabel;
     more.setAttribute('aria-expanded',showSupport?'true':'false');
     syncGroupScan(c,tabs);
     syncOptimizeGuide(c,null);
@@ -218,7 +225,19 @@
     return null;
   }
   function jump(kind){ const c=root(), target=card(kind,c); if(!target)return; c.dataset.vpuExpanded='1'; if(SUPPORT_KINDS.has(kind))c.dataset.vpuShowSupport='1'; active=classify(target)||active; try{localStorage.setItem('vestra.portfolio.analysisTab',active);}catch{} apply(); focusCard(c,target); setTimeout(()=>target.scrollIntoView({behavior:'smooth',block:'start'}),30); }
-  function style(){ if(document.querySelector('link[rel="stylesheet"][href*="vestra-portfolio-ui.css"]') || document.getElementById('vestra-portfolio-ui-style'))return; const link=document.createElement('link'); link.id='vestra-portfolio-ui-style'; link.rel='stylesheet'; link.href='vestra-portfolio-ui.css?v=2.3'; document.head.appendChild(link); }
+  function style(){ if(document.querySelector('link[rel="stylesheet"][href*="vestra-portfolio-ui.css"]') || document.getElementById('vestra-portfolio-ui-style'))return; const link=document.createElement('link'); link.id='vestra-portfolio-ui-style'; link.rel='stylesheet'; link.href='vestra-portfolio-ui.css?v=3.5-guided-v4'; document.head.appendChild(link); }
+  // Keep navigation inside the sheet; scrollIntoView can also scroll the
+  // document viewport in mobile WebKit, hiding the persistent close control.
+  function scrollAnalysisIntoView(target, block='nearest'){
+    const sheet=document.getElementById('marketSheet');
+    if(!target||!sheet||!sheet.contains(target))return;
+    const rect=target.getBoundingClientRect(), bounds=sheet.getBoundingClientRect();
+    const top=bounds.top+64, bottom=bounds.bottom-12;
+    let delta=0;
+    if(block==='start'||rect.top<top)delta=rect.top-top;
+    else if(rect.bottom>bottom)delta=Math.min(rect.bottom-bottom,rect.top-top);
+    if(delta)sheet.scrollTop+=delta;
+  }
   document.addEventListener('click',e=>{
     const toggle=e.target.closest?.('[data-collapse-toggle]');
     if(toggle&&!focusing){
@@ -242,14 +261,14 @@
     const support=e.target.closest?.('[data-vpu-support]');if(support){const c=root();if(!c)return;e.preventDefault();const opening=c.dataset.vpuShowSupport!=='1';c.dataset.vpuShowSupport=opening?'1':'0';apply();if(opening)collapseActive(c);return;}
     const exit=e.target.closest?.('[data-vpu-exit]'); if(exit){const c=root();if(!c)return;e.preventDefault();c.dataset.vpuExpanded='0';apply();setTimeout(()=>c.querySelector(':scope > .market-portfolio-section,:scope > details.market-detail-disclosure')?.scrollIntoView({behavior:'smooth',block:'start'}),20);return;}
     const positions=e.target.closest?.('[data-vpu-positions]'); if(positions){const c=root();if(!c)return;e.preventDefault();c.dataset.vpuExpanded='0';apply();const base=c.querySelector(':scope > .market-portfolio-section,:scope > details.market-detail-disclosure');if(base){if(base.tagName==='DETAILS')base.open=true;base.scrollIntoView({behavior:'smooth',block:'start'});}return;}
-    const openAnalysis=e.target.closest?.('[data-vpu-open-analysis]'); if(openAnalysis){const c=root();if(!c)return;e.preventDefault();c.dataset.vpuExpanded='1';apply();collapseActive(c);c.querySelector('.vpu-tabs-shell')?.scrollIntoView({behavior:'smooth',block:'start'});return;}
+    const openAnalysis=e.target.closest?.('[data-vpu-open-analysis]'); if(openAnalysis){const c=root();if(!c)return;e.preventDefault();c.dataset.vpuExpanded='1';apply();collapseActive(c);scrollAnalysisIntoView(c.querySelector('.vpu-tabs-shell'),'start');return;}
     const detail=e.target.closest?.('[data-vpu-detail]'); if(detail){const c=root();if(!c)return;e.preventDefault();const snapshot=c.querySelector('.vpu-snapshot');if(snapshot){snapshot.open=true;snapshot.scrollIntoView({behavior:'smooth',block:'nearest'});}return;}
     const j=e.target.closest?.('[data-vpu-jump]'); if(j){e.preventDefault();jump(j.dataset.vpuJump);return;}
-    const q=e.target.closest?.('[data-vpu-toggle]'); if(q){const c=root();if(!c)return;const opening=c.dataset.vpuExpanded!=='1';c.dataset.vpuExpanded=opening?'1':'0';apply();if(opening){collapseActive(c);setTimeout(()=>c.querySelector('.vpu-tabs-shell')?.scrollIntoView({behavior:'smooth',block:'start'}),20);}return;}
-    const tab=e.target.closest?.('[data-vpu-tab]'); if(tab){active=tab.dataset.vpuTab||'decide';const c=root();if(c)c.dataset.vpuShowSupport='0';try{localStorage.setItem('vestra.portfolio.analysisTab',active);}catch{}apply();if(c){collapseActive(c);setTimeout(()=>c.querySelector('.vpu-tab-intro')?.scrollIntoView({behavior:'smooth',block:'nearest'}),30);}return;}
+    const q=e.target.closest?.('[data-vpu-toggle]'); if(q){const c=root();if(!c)return;const opening=c.dataset.vpuExpanded!=='1';c.dataset.vpuExpanded=opening?'1':'0';apply();if(opening){collapseActive(c);setTimeout(()=>scrollAnalysisIntoView(c.querySelector('.vpu-tabs-shell'),'start'),20);}return;}
+    const tab=e.target.closest?.('[data-vpu-tab]'); if(tab){active=tab.dataset.vpuTab||'decide';const c=root();if(c){c.dataset.vpuShowSupport='0';c.dataset.vpuExpanded=active==='positions'?'0':'1';}try{localStorage.setItem('vestra.portfolio.analysisTab',active);}catch{}apply();if(c){collapseActive(c);setTimeout(()=>scrollAnalysisIntoView(c.querySelector('.vpu-tab-intro')),30);}return;}
     const guide=e.target.closest?.('[data-vpu-guide]'); if(guide){const c=root();if(!c)return;const target=optimizeTarget(c,guide.dataset.vpuGuide);if(!target)return;focusCard(c,target);syncOptimizeGuide(c,target);setTimeout(()=>target.scrollIntoView({behavior:'smooth',block:'start'}),30);return;}
   },true);
-  function start(){style();try{const saved=localStorage.getItem('vestra.portfolio.analysisTab');if(GROUPS[saved])active=saved;}catch{}}
-  window.VestraPortfolioUI=Object.freeze({refresh:apply,version:'3.5'});
+  function start(){style();try{const saved=localStorage.getItem('vestra.portfolio.analysisTab');if(GROUPS[saved]&&saved!=='positions')active=saved;}catch{}}
+  window.VestraPortfolioUI=Object.freeze({refresh:apply,version:'4.0'});
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true}); else start();
 })();
