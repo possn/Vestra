@@ -471,7 +471,7 @@ def pick_research_tickers(names,slot,budget,previous,checked_at,ttl_hours=96,
     # of completed exchange sessions. Actual outcomes still require bars.
     from research.prebreakout.smallcap_watch_forward import HORIZONS
     due={}
-    for key in ("accumulation_episodes","distance_band_episodes","incremental_atr_episodes"):
+    for key in ("accumulation_episodes","distance_band_episodes","incremental_atr_episodes","atr_comparator_episodes"):
         archive=previous.get(key,[])
         for episode in archive if isinstance(archive,list) else []:
             if not isinstance(episode,dict):continue
