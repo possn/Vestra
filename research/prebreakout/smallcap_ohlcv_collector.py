@@ -11,7 +11,7 @@ import json
 from collections import Counter
 import math
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[2]
@@ -349,6 +349,10 @@ def inspect(ticker,frame,currency,checked_at,*,spy_closes=None):
         return {"ticker":ticker,
                 "status":"zero_volume_interrupted_history" if zero_volume_sessions else "insufficient_ohlcv",
                 "bars":len(clean),"zero_volume_sessions":zero_volume_sessions,
+                "closed_bars":len(full_bars),
+                "zero_volume_window_sha256":hashlib.sha256(json.dumps(
+                    full_bars,separators=(",",":"),allow_nan=False).encode("utf-8")).hexdigest()
+                    if zero_volume_sessions else None,
                 "research_only":True,"setup_blocked":True}
     if zero_volume_sessions:
         # The previous segment is not allowed to create an artificial
@@ -574,6 +578,50 @@ def verify_zero_volume_recheck(original, replacement, checked_at):
     except (AttributeError,KeyError,TypeError,ValueError,OverflowError):
         return "invalid_recheck"
 
+def plan_zero_volume_rechecks(pending, observations, previous, checked_at, budget):
+    """Retry histories with fewer gaps first; skip known-futile identical inputs."""
+    prior_rows=previous.get("observations",[]) if isinstance(previous,dict) else []
+    prior={row.get("ticker"):row for row in prior_rows
+           if isinstance(row,dict)} if isinstance(prior_rows,list) else {}
+    skipped=Counter()
+    eligible=[]
+    for job in pending:
+        row=observations[job[0]]
+        last=prior.get(row["ticker"],{})
+        # The alternate route must match exactly the observed dates. It cannot
+        # supply a history of 220 dates from an original window with fewer.
+        if row.get("closed_bars",0)<MIN_BARS:
+            row["volume_recheck_status"]="too_few_observed_sessions"
+            skipped["too_few_observed_sessions"]+=1
+            continue
+        last_attempt=last.get("volume_recheck_last_attempt_at")
+        try:
+            last_stamp=datetime.fromisoformat(last_attempt)
+            age=checked_at-last_stamp
+        except (TypeError,ValueError,OverflowError):
+            age=None
+        if (row.get("zero_volume_window_sha256")
+                and row["zero_volume_window_sha256"]==last.get("zero_volume_window_sha256")
+                and last.get("volume_recheck_last_result")=="zero_volume_unresolved"
+                and age is not None and timedelta(0)<=age<timedelta(hours=24)):
+            row.update(volume_recheck_status="unchanged_recently_rechecked_window",
+                       volume_recheck_last_attempt_at=last_attempt,
+                       volume_recheck_last_result="zero_volume_unresolved")
+            skipped["unchanged_recently_rechecked_window"]+=1
+            continue
+        eligible.append(job)
+    # Magnitude of missing volume, then evidence already contiguous near the
+    # present. These rank *requests*, not companies, signals or probabilities.
+    def key(job):
+        row=observations[job[0]]
+        return (row["zero_volume_sessions"],-row["bars"],row["ticker"])
+    eligible.sort(key=key)
+    for job in eligible[budget:]:
+        observations[job[0]]["volume_recheck_status"]="retry_budget_exhausted"
+        skipped["retry_budget_exhausted"]+=1
+    return eligible[:budget],dict(sorted(skipped.items()))
+
+
 def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch_prices=False):
     if type(slot)!=int or slot<0 or type(budget)!=int or not 1<=budget<=MAX_PER_RUN:
         raise ValueError(f"slot must be >=0 and budget between 1 and {MAX_PER_RUN}")
@@ -588,8 +636,7 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
     observed=[]
     fresh_histories={}
     volume_recheck_budget=8
-    volume_recheck_needed=0
-    volume_recheck_attempted=0
+    volume_recheck_pending=[]
     volume_recheck_results=Counter()
     cap_by_ticker={str(row.get("ticker") or "").strip().upper():row.get("market_cap")
                    for row in rows if isinstance(row,dict)}
@@ -651,25 +698,7 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
                                         threads=False,progress=False,timeout=20,multi_level_index=False)
             result=inspect(ticker,frame,currency,checked_at,spy_closes=spy_closes)
             if result["status"]=="zero_volume_interrupted_history":
-                volume_recheck_needed+=1
-                if volume_recheck_attempted<volume_recheck_budget:
-                    volume_recheck_attempted+=1
-                    try:
-                        alternative=provider.Ticker(ticker).history(
-                            period="18mo",interval="1d",auto_adjust=True,
-                            repair=False,timeout=10)
-                        verdict=verify_zero_volume_recheck(frame,alternative,checked_at)
-                        if verdict=="verified":
-                            revised=inspect(ticker,alternative,currency,checked_at,spy_closes=spy_closes)
-                            if revised["status"]=="evaluable_ohlcv":
-                                result=revised
-                                result["volume_recheck_verified"]=True
-                            else:
-                                verdict="replacement_not_evaluable"
-                    except Exception:
-                        verdict="retrieval_failed"
-                    volume_recheck_results[verdict]+=1
-                    result["volume_recheck_status"]=verdict
+                volume_recheck_pending.append((len(observed),frame,currency))
             history=result.pop("__closed_history",None)
             if isinstance(history,list):fresh_histories[ticker]=history
             result["early_setup_policy_version"]=EARLY_SETUP_POLICY_VERSION
@@ -680,6 +709,41 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
         except Exception as exc:
             observed.append({"ticker":ticker,"status":"provider_error",
                              "error_type":type(exc).__name__})
+    volume_rechecks,volume_recheck_skipped=plan_zero_volume_rechecks(
+        volume_recheck_pending,observed,previous,checked_at,volume_recheck_budget)
+    for index,frame,currency in volume_rechecks:
+        result=observed[index]
+        ticker=result["ticker"]
+        try:
+            instrument=provider.Ticker(ticker)
+            alternative=instrument.history(period="18mo",interval="1d",
+                                           auto_adjust=True,repair=False,timeout=10)
+            meta=instrument.get_history_metadata()
+            if meta.get("symbol")!=ticker or meta.get("currency")!=currency:
+                verdict="alternative_identity_or_quote_currency_conflict"
+            else:
+                verdict=verify_zero_volume_recheck(frame,alternative,checked_at)
+            if verdict=="verified":
+                revised=inspect(ticker,alternative,currency,checked_at,spy_closes=spy_closes)
+                if revised["status"]=="evaluable_ohlcv":
+                    history=revised.pop("__closed_history",None)
+                    if isinstance(history,list):fresh_histories[ticker]=history
+                    revised["early_setup_policy_version"]=EARLY_SETUP_POLICY_VERSION
+                    if revised.get("verified_prebreakout_setup"):
+                        revised["verified_prebreakout_setup"]["marketCapUSD"]=cap_by_ticker[ticker]
+                        revised["verified_prebreakout_setup"]["early_setup_policy_version"]=EARLY_SETUP_POLICY_VERSION
+                    revised.update(volume_recheck_verified=True,
+                                   zero_volume_window_sha256=result["zero_volume_window_sha256"],
+                                   zero_volume_sessions_in_original=result["zero_volume_sessions"])
+                    observed[index]=result=revised
+                else:
+                    verdict="replacement_not_evaluable"
+        except Exception:
+            verdict="retrieval_failed"
+        result.update(volume_recheck_status=verdict,
+                      volume_recheck_last_attempt_at=checked_at.isoformat(),
+                      volume_recheck_last_result=verdict)
+        volume_recheck_results[verdict]+=1
     evaluable=sum(x["status"]=="evaluable_ohlcv" for x in observed)
     technical_rejections=dict(sorted(Counter(
         x.get("technical_first_rejection","not_recorded_legacy")
@@ -708,9 +772,10 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
                 "fresh_attempts":len(observed),"provider_usd_quote_gate_unchanged":True},
             "provider_attempt_status_counts":attempt_status_counts,
             "provider_error_type_counts":provider_error_type_counts,
-            "volume_recheck_audit":{"needed":volume_recheck_needed,
-                "attempted":volume_recheck_attempted,"max_per_slot":volume_recheck_budget,
-                "not_attempted":volume_recheck_needed-volume_recheck_attempted,
+            "volume_recheck_audit":{"needed":len(volume_recheck_pending),
+                "attempted":len(volume_rechecks),"max_per_slot":volume_recheck_budget,
+                "not_attempted":len(volume_recheck_pending)-len(volume_rechecks),
+                "skipped":volume_recheck_skipped,
                 "results":dict(volume_recheck_results),"same_provider_not_exchange_confirmation":True},
             "evaluable_ohlcv":evaluable,"observed_incomplete":len(observed)-evaluable,
             "technical_first_rejection_counts":technical_rejections,
