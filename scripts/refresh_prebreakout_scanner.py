@@ -1462,6 +1462,27 @@ def provider_calendar_batches(tickers, batch_size=15):
             for start in range(0,len(members),batch_size)]
 
 
+def slot_ohlcv_integrity_audit(attempted, first_rejections):
+    """Count first hard bar-integrity exclusions, with all attempted rows as denominator."""
+    hard_reasons=("invalid_ohlcv_or_date","nonfinite_ohlc","inconsistent_ohlc",
+                  "duplicate_or_out_of_order_sessions")
+    by_reason={reason:first_rejections.get(reason,0) for reason in hard_reasons}
+    hard_invalid=sum(by_reason.values())
+    pct=lambda rows: round(100*rows/attempted,2) if attempted else None
+    # Keep historical invalid-or-missing field and its alert contract. The
+    # broader count is separate; unobserved, short and stale are not corrupt bars.
+    legacy_pct=pct(by_reason["invalid_ohlcv_or_date"])
+    legacy_alert=legacy_pct is not None and legacy_pct>10
+    return {"hard_invalid_ohlcv_slot_rows":hard_invalid,
+            "hard_invalid_ohlcv_slot_pct":pct(hard_invalid),
+            "hard_invalid_ohlcv_first_rejection_counts":by_reason,
+            "hard_invalid_ohlcv_denominator":"attempted_slot_tickers",
+            "invalid_ohlcv_slot_pct":legacy_pct,
+            "ohlcv_integrity_alert":legacy_alert,
+            "ohlcv_integrity_alert_reason":(
+                "more_than_10_pct_invalid_ohlcv_in_current_slot" if legacy_alert else None)}
+
+
 def slot_quality_audit(telemetry:dict, coverage:dict)->dict:
     """Assess observed scan quality, never claim complete coverage from capacity."""
     attempted=telemetry["rows_attempted"]
@@ -2139,15 +2160,7 @@ def main():
         "ma_failed_checks":[],"no_future_outcome_at_capture":True}
         for ticker in tickers if ticker not in observed_names)
     scan_quality=slot_quality_audit(slot_telemetry,audit)
-    # Data-provider failures must be visible independently of pattern scarcity.
-    # No missing prices are patched or interpreted as negative setups.
-    invalid_rows=gate_exclusions.get("invalid_ohlcv_or_date",0)
-    invalid_pct=round(100*invalid_rows/len(tickers),2) if tickers else None
-    scan_quality["invalid_ohlcv_slot_pct"]=invalid_pct
-    scan_quality["ohlcv_integrity_alert"]=bool(invalid_pct is not None and invalid_pct>10)
-    scan_quality["ohlcv_integrity_alert_reason"]=(
-        "more_than_10_pct_invalid_ohlcv_in_current_slot"
-        if scan_quality["ohlcv_integrity_alert"] else None)
+    scan_quality.update(slot_ohlcv_integrity_audit(len(tickers),gate_exclusions))
     observed_features=[r["technical_evidence_shadow"] for r in research_rows
         if r.get("evaluable") is True and isinstance(r.get("technical_evidence_shadow"),dict)
         and r["technical_evidence_shadow"].get("status")=="measured"]

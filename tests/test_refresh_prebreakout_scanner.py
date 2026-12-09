@@ -410,6 +410,29 @@ class ProviderBatchRetryTests(unittest.TestCase):
 
 
 class SlotQualityAuditTests(unittest.TestCase):
+    def test_integrity_counts_inconsistent_rows_without_changing_legacy_guard(self):
+        # Published 2026-12-09 22:25 UTC first-exclusion counts (400 attempted).
+        exclusions={"base_width":42,"inconsistent_ohlc":18,"insufficient_daily_sessions":30,
+                    "moving_average_structure":302,"sequential_vcp_contractions":8}
+        value=mod.slot_ohlcv_integrity_audit(400,exclusions)
+        self.assertEqual(value["hard_invalid_ohlcv_slot_rows"],18)
+        self.assertEqual(value["hard_invalid_ohlcv_slot_pct"],4.5)
+        self.assertEqual(value["hard_invalid_ohlcv_first_rejection_counts"]["inconsistent_ohlc"],18)
+        self.assertEqual(value["invalid_ohlcv_slot_pct"],0)
+        self.assertFalse(value["ohlcv_integrity_alert"])
+
+    def test_integrity_separates_hard_rejections_from_unobserved_and_stale(self):
+        exclusions={"invalid_ohlcv_or_date":10,"nonfinite_ohlc":1,"inconsistent_ohlc":5,
+                    "duplicate_or_out_of_order_sessions":2,"provider_batch_unobserved":30,
+                    "stale_or_future_daily_session":3}
+        value=mod.slot_ohlcv_integrity_audit(100,exclusions)
+        self.assertEqual(value["hard_invalid_ohlcv_slot_rows"],18)
+        self.assertEqual(value["hard_invalid_ohlcv_slot_pct"],18)
+        self.assertEqual(value["invalid_ohlcv_slot_pct"],10)
+        self.assertFalse(value["ohlcv_integrity_alert"])
+        self.assertTrue(mod.slot_ohlcv_integrity_audit(99,exclusions)["ohlcv_integrity_alert"])
+        self.assertIsNone(mod.slot_ohlcv_integrity_audit(0,{})["hard_invalid_ohlcv_slot_pct"])
+
     def test_quality_is_observed_and_missing_not_implicitly_complete(self):
         t={"rows_attempted":300,"rows_evaluable":220,"rows_without_ohlcv":35,
            "rows_with_processing_error":3,"batches_failed":2,"batches_attempted":20}
