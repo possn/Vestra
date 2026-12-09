@@ -8,9 +8,12 @@ on:
     branches: [main]
     paths:
       - 'scripts/market_turning_prospective_shadow.py'
+      - 'scripts/restore_market_turning_prospective.py'
+      - 'tests/test_restore_market_turning_prospective.py'
       - 'tests/test_market_turning_prospective_shadow.py'
       - '.github/workflows/market-turning-prospective-shadow.yml'
 permissions:
+  actions: read # Read this workflow's previous immutable evidence artifact.
   contents: write
   pull-requests: read
 concurrency:
@@ -29,14 +32,20 @@ jobs:
           python-version: '3.12'
       - name: Install historical data dependencies
         run: pip install 'yfinance>=0.2.65' pandas
-      - name: Verify append-only and maturity guard
-        run: python tests/test_market_turning_prospective_shadow.py
+      - name: Verify append-only and maturity guards
+        run: |
+          python tests/test_market_turning_prospective_shadow.py
+          python tests/test_restore_market_turning_prospective.py
+      - name: Restore exact forecasts and outcomes from deferred runs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python scripts/restore_market_turning_prospective.py
       - name: Freeze research-only dated forecast and assess previously matured observations
         run: python scripts/market_turning_prospective_shadow.py
       - name: Attach frozen evidence to workflow
         uses: actions/upload-artifact@v7
         with:
-          name: turning-prospective-frozen-shadow
+          name: turning-prospective-frozen-shadow-v2-${{ github.run_attempt }}
           path: |
             data/market-turning-prospective/
             data/market-turning-prospective-outcomes.json
