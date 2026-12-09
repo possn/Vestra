@@ -791,6 +791,29 @@ class EarningsCoverageTests(unittest.TestCase):
             self.assertEqual(mod.earnings_event_diagnostic(path,date(2026,10,25),["AAA"])["status"],"unavailable")
 
 class AnticipatoryBaseTests(unittest.TestCase):
+    def test_geometry_shadow_independent_of_missing_technical_features(self):
+        bars=[]
+        for i in range(260):
+            if i<180:
+                c=90+i*.04
+                amp=1
+            elif i<240:
+                c=100+5*math.sin((i-180)*math.pi/10)
+                amp=.8
+            else:
+                c=103+(i-240)*.025
+                amp=.25
+            bars.append({"date":str(i),"close":c,"high":c+amp,"low":c-amp,"volume":100000})
+        shadow=mod.anticipatory_geometry_shadow(bars,{})
+        self.assertTrue(shadow["geometry_pass"],shadow)
+        self.assertFalse(shadow["alternative_pass"])
+        evidence={"atr14_to_prior46":.95,"normalized_obv_change20":.2,"chaikin_money_flow20":-.01,"volume9_to_prior40":.95}
+        shadow=mod.anticipatory_geometry_shadow(bars,evidence)
+        self.assertTrue(shadow["alternative_pass"],shadow)
+        self.assertEqual(mod.anticipatory_base(bars,evidence,{})["status"],"rejected")
+        bars[-1]["high"]=110
+        self.assertFalse(mod.anticipatory_geometry_shadow(bars,evidence)["geometry_pass"])
+
     def test_missing_volume_or_features_fail_closed(self):
         bars=[{"date":str(i),"close":100.0,"high":101.0,"low":99.0,"volume":0} for i in range(250)]
         self.assertEqual(mod.anticipatory_base(bars,{}, {})["reason"],"volume_history_incomplete")
