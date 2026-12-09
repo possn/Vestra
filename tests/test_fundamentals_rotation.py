@@ -1,6 +1,8 @@
 import ast
 import datetime
 import math
+import logging
+from types import SimpleNamespace
 from pathlib import Path
 import unittest
 
@@ -17,6 +19,59 @@ def load_selector():
     ns = {"datetime": datetime, "math": math}
     exec(compile(ast.fix_missing_locations(module), str(RUN_PATH), "exec"), ns)
     return ns["_select_nonpriority_refresh"]
+
+
+def load_continuity_helpers():
+    tree = ast.parse(RUN_PATH.read_text(encoding="utf-8"))
+    names = {"_published_us_smallcap_roster", "_fresh_smallcap_continuity_matches",
+             "_validate_published_smallcap_continuity"}
+    functions = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in names]
+    ns = {"math": math, "log": logging.getLogger("test-smallcap-continuity")}
+    exec(compile(ast.Module(body=functions, type_ignores=[]), str(RUN_PATH), "exec"), ns)
+    return ns
+
+
+class SmallCapRosterContinuityTests(unittest.TestCase):
+    def setUp(self):
+        self.helpers = load_continuity_helpers()
+
+    def test_expanding_source_does_not_hide_loss_of_published_names(self):
+        prior = {f"P{i}": {"quote_type": "EQUITY", "currency": "USD", "market_cap": 500_000_000}
+                 for i in range(814)}
+        roster = self.helpers["_published_us_smallcap_roster"](prior)
+        kept = {f"P{i}" for i in range(367)}
+        substitutions = {f"N{i}" for i in range(2812)}
+        rows = [{"ticker": symbol, "quote_type": "EQUITY", "market_cap": 550_000_000}
+                for symbol in kept | substitutions]
+        with self.assertRaisesRegex(RuntimeError, "447/814"):
+            self.helpers["_validate_published_smallcap_continuity"](roster, kept | substitutions, rows)
+
+    def test_cap_migration_is_not_loss_but_catalogue_shell_is(self):
+        validate = self.helpers["_validate_published_smallcap_continuity"]
+        roster = {f"P{i}" for i in range(400)}
+        rows = [{"ticker": symbol, "quote_type": "EQUITY", "market_cap": 3_000_000_000}
+                for symbol in roster]
+        validate(roster, roster, rows)
+        for row in rows[:121]:
+            row["market_cap"] = None
+        with self.assertRaisesRegex(RuntimeError, "121/400"):
+            validate(roster, roster, rows)
+
+    def test_recovery_requires_fresh_matching_usd_equity_and_no_successor(self):
+        matches = self.helpers["_fresh_smallcap_continuity_matches"]
+        common = dict(ticker="ABC", name="Example Corporation", error=None,
+                      retrieval_ticker=None, quote_type="EQUITY", currency="USD",
+                      market_cap_quote_currency="USD", market_cap_source="yahoo_info_marketCap",
+                      market_cap=450_000_000, current_price=5.0)
+        prior = {"ABC": {"name": "example  corporation"}}
+        accepted = SimpleNamespace(**common)
+        self.assertEqual(matches([accepted], prior), {"ABC": accepted})
+        for rejected in ({"currency": "CAD"}, {"market_cap_quote_currency": None},
+                         {"name": "Replacement Company"}, {"retrieval_ticker": "NEW"},
+                         {"quote_type": "ETF"}, {"current_price": None}, {"error": "throttle"},
+                         {"market_cap_source": None}, {"market_cap": float("nan")}):
+            with self.subTest(rejected=rejected):
+                self.assertEqual(matches([SimpleNamespace(**(common | rejected))], prior), {})
 
 
 class FundamentalsRotationTests(unittest.TestCase):

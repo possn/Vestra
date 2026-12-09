@@ -30,9 +30,27 @@ assert.equal(inputs.factors.length,4);
 assert.equal(inputs.creditContext.observed,false,'credit data missing is not a neutral or favorable observation');
 assert.equal(inputs.date,days.at(-2),'today is an unfinished bar and must be excluded');
 const reading=api.turningPointReading(inputs,{source:'cnn',score:15,timestamp:'2026-11-18T23:00:00Z'},null,asOf);
-assert.equal(reading.available,5);
+assert.equal(reading.available,4,'CNN does not inflate independent evidence coverage');
 assert.equal(reading.direction,null,'extreme fear alone does not qualify a bottom');
-assert.equal(reading.factors[4].bottom,true);
+assert.equal(reading.factors[4].bottom,null);
+assert.match(reading.sentimentContext,/CNN Fear & Greed 15 · contexto, sem voto/);
+const twoFamilies={...inputs,factors:inputs.factors.map((f,i)=>({...f,bottom:i===0||i===2,top:false}))};
+const fear={source:'cnn',score:15,timestamp:'2026-11-18T23:00:00Z'};
+const survey={weeks:[{date:'2026-11-12',bullish:17,bearish:56}]};
+const fearOnly=api.turningPointReading(twoFamilies,fear,null,asOf);
+const noSurvey=api.turningPointReading(twoFamilies,null,null,asOf);
+assert.equal(fearOnly.bottom,2,'CNN cannot supply the third vote');
+assert.equal(fearOnly.proximity.bottom,noSurvey.proximity.bottom,'CNN cannot add heuristic points');
+assert.equal(fearOnly.direction,null);
+const withSurvey=api.turningPointReading(twoFamilies,fear,survey,asOf);
+assert.equal(withSurvey.available,5);
+assert.equal(withSurvey.bottom,3);
+assert.equal(withSurvey.direction,'bottom','same dated independent AAII survey can contribute');
+assert.match(withSurvey.sentimentContext,/sem voto/);
+const afterAnchor=api.turningPointReading({...twoFamilies,date:'2026-11-17'},fear,
+  {weeks:[{...survey.weeks[0],date:'2026-11-18'}]},asOf);
+assert.equal(afterAnchor.factors[4].bottom,null,'survey published after price anchor cannot vote');
+assert.equal(afterAnchor.sentimentContext,null,'do not blend newer CNN with dated context');
 assert.equal(reading.unvalidated,true);
 assert.equal(Object.hasOwn(reading,'probability'),false);
 assert.equal(reading.priceStructure.state,'declining',
@@ -48,6 +66,7 @@ assert.equal(recoveryReading.bottom,api.turningPointReading(inputs,null,null,asO
 const stale=api.turningPointReading(inputs,{source:'cnn',score:5,timestamp:'2026-10-01T00:00:00Z'},null,asOf);
 assert.equal(stale.available,4,'stale fear score is missing evidence, not neutral or positive');
 assert.equal(stale.factors[4].bottom,null);
+assert.equal(stale.sentimentContext,null);
 
 // No NYSE observations are inferred from ETF prices or from a provider label alone.
 assert.equal(reading.nyseBreadth.bottom,null);

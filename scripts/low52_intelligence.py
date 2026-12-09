@@ -32,8 +32,8 @@ def _clamp(v, lo=0.0, hi=100.0):
     return max(lo, min(hi, float(v)))
 
 
-def _price_position(row: dict):
-    import math
+def price_position(row: dict):
+    """Return the validated price window shared by low52 and Discovery."""
 
     hist = row.get("price_history_1y") or []
     if not isinstance(hist, list):
@@ -165,7 +165,7 @@ def assess(row: dict, *, evaluate_outside_zone: bool = False) -> dict:
     if str(row.get("quote_type") or "").upper() in ("ETF", "CRYPTO", "CRYPTOCURRENCY", "FUND", "MUTUALFUND"):
         return {}
 
-    pos = _price_position(row)
+    pos = price_position(row)
     if not pos:
         return _insufficient(None, "Histórico de preço insuficiente")
 

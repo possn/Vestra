@@ -1,4 +1,4 @@
-/* Vestra broker parsing core v1.4 — canonical broker identity and idempotent import keys. */
+/* Vestra broker parsing core v1.7 — canonical broker identity and idempotent import keys. */
 (() => {
   'use strict';
 
@@ -460,6 +460,8 @@ function brokerEventKey(evt) {
 
 function brokerPositionKey(pos) {
   return [
+    // Identical snapshots on distinct brokers are distinct holdings, not reimports.
+    String(pos.broker || "").trim().toUpperCase(),
     makeBrokerSecurityKey(pos),
     Math.round(parseNum(pos.qty) * 1e8) / 1e8,
     Math.round(parseNum(pos.costBasisEUR) * 100) / 100,
