@@ -30,6 +30,56 @@ class Provider:
         return FakeFrame()
 
 class ResearchCollectorTests(unittest.TestCase):
+    def test_zero_volume_retry_budget_prefers_fewer_gaps_and_skips_identical_recent_checks(self):
+        from datetime import timedelta
+        now=datetime(2026,7,12,tzinfo=timezone.utc)
+        rows=[{"ticker":ticker,"zero_volume_sessions":zeros,"closed_bars":closed,
+               "bars":bars,"zero_volume_window_sha256":ticker}
+              for ticker,zeros,closed,bars in (
+                  ("DENSE",240,252,0),("ONE",1,252,26),("NEAR",3,252,177),
+                  ("SHORT",1,219,218),("UNCHANGED",1,252,190),("REPRICE",2,252,20))]
+        points=[(i,None,"USD") for i in range(len(rows))]
+        prior={"observations":[{"ticker":ticker,"zero_volume_window_sha256":fingerprint,
+                                 "volume_recheck_last_attempt_at":(now-timedelta(hours=4)).isoformat(),
+                                 "volume_recheck_last_result":"zero_volume_unresolved"}
+                               for ticker,fingerprint in [("UNCHANGED","UNCHANGED"),
+                                                           ("REPRICE","old-fingerprint")]]}
+        plan,skipped=mod.plan_zero_volume_rechecks(points,rows,prior,now,3)
+        self.assertEqual([rows[i]["ticker"] for i,_,_ in plan],["ONE","REPRICE","NEAR"])
+        self.assertEqual(skipped,{"retry_budget_exhausted":1,"too_few_observed_sessions":1,
+                                  "unchanged_recently_rechecked_window":1})
+        self.assertEqual(rows[4]["volume_recheck_last_attempt_at"],prior["observations"][0]["volume_recheck_last_attempt_at"])
+        later,_=mod.plan_zero_volume_rechecks(points,rows,prior,now+timedelta(days=1),3)
+        self.assertEqual(rows[later[0][0]]["ticker"],"UNCHANGED")
+
+    def test_retry_recovery_requires_same_exact_provider_identity_and_preserves_input_evidence(self):
+        class LastGapFrame(FakeFrame):
+            def iterrows(self):
+                for i,(stamp,row) in enumerate(super().iterrows()):
+                    yield stamp,{**row,"Volume":0} if i==249 else row
+        class RetryProvider(Provider):
+            def Ticker(self,ticker):
+                super().Ticker(ticker)
+                class Instrument(Ticker):
+                    def history(self,**kwargs):
+                        return FakeFrame()
+                    def get_history_metadata(self):
+                        return {"symbol":("WRONG" if ticker=="B" else ticker),"currency":"USD"}
+                return Instrument()
+            def download(self,ticker,**kwargs):
+                super().download(ticker,**kwargs)
+                return FakeFrame() if ticker=="SPY" else LastGapFrame()
+        rows=[{"ticker":ticker,"market_cap":200e6,"quote_type":"EQUITY"} for ticker in ("A","B")]
+        report=mod.collect(rows,RetryProvider(),budget=2,checked_at=datetime(2026,7,12,tzinfo=timezone.utc))
+        observed={row["ticker"]:row for row in report["observations"]}
+        self.assertEqual(observed["A"]["status"],"evaluable_ohlcv")
+        self.assertTrue(observed["A"]["volume_recheck_verified"])
+        self.assertEqual(observed["A"]["zero_volume_sessions_in_original"],1)
+        self.assertTrue(observed["A"]["zero_volume_window_sha256"])
+        self.assertEqual(observed["B"]["status"],"zero_volume_interrupted_history")
+        self.assertEqual(observed["B"]["volume_recheck_status"],"alternative_identity_or_quote_currency_conflict")
+        self.assertEqual(report["volume_recheck_audit"]["attempted"],2)
+
     def test_known_non_usd_does_not_spend_slots_or_change_nominal_roster(self):
         class MixedProvider(Provider):
             def Ticker(self,ticker):
