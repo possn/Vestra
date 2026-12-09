@@ -1383,6 +1383,76 @@ def relative_strength_shadow(bars, benchmark):
     return result
 
 
+def anticipatory_geometry(bars):
+    """Geometry first, independent of MA/volume/ATR. Shared v1 definition."""
+    n=len(bars)
+    c=[b["close"] for b in bars]
+    choices=[]
+    rejected={}
+    for span in (80,100,120,150,180,220,240):
+        if n<span+20:continue
+        base=bars[-span:]
+        reference=base[:-20]
+        pivot=max(b["high"] for b in reference)
+        floor=min(b["low"] for b in base)
+        if not 0<floor<pivot or pivot/floor-1>.35:
+            rejected[str(span)]="base_width"
+            continue
+        if any(b["high"]>=pivot for b in base[-20:]):
+            rejected[str(span)]="recent_pivot_touch"
+            continue
+        distance=100*(pivot/c[-1]-1)
+        if not 0<distance<=12:
+            rejected[str(span)]="pivot_distance"
+            continue
+        if (c[-1]-floor)/(pivot-floor)<.65:
+            rejected[str(span)]="base_position"
+            continue
+        if any(bars[i]["close"]>max(b["high"] for b in bars[i-40:i]) for i in range(n-20,n)):
+            rejected[str(span)]="recent_local_breakout"
+            continue
+        recent=base[-20:]
+        previous=base[-60:-20]
+        recent_width=max(b["high"] for b in recent)/min(b["low"] for b in recent)-1
+        previous_width=max(b["high"] for b in previous)/min(b["low"] for b in previous)-1
+        if not 0<recent_width<=.8*previous_width:
+            rejected[str(span)]="range_contraction"
+            continue
+        choices.append((span,pivot,distance,100*(pivot/floor-1),100*recent_width))
+    return choices,rejected
+
+
+def anticipatory_geometry_shadow(bars, technical):
+    """Predeclared alternative for prospective research, never a live signal."""
+    if len(bars)<220:
+        return {"status":"unavailable","reason":"insufficient_history"}
+    bars=bars[-300:]
+    choices,rejected=anticipatory_geometry(bars)
+    result={"policy":"geometry_first_v1","research_only":True,"probability":None,
+            "status":"measured","geometry_pass":bool(choices),"window_rejections":rejected,
+            "eligible_windows":[x[0] for x in choices],"alternative_pass":False}
+    if not choices:return result
+    span,pivot,distance,width,recent_width=choices[-1]
+    result.update(base_sessions=span,pivot=pivot,close=bars[-1]["close"],
+                  distance_pct=round(distance,3),base_width_pct=round(width,3),
+                  recent_width_pct=round(recent_width,3),last_session=str(bars[-1]["date"]))
+    atr,obv,cmf,vr=(technical.get(k) for k in ("atr14_to_prior46","normalized_obv_change20","chaikin_money_flow20","volume9_to_prior40"))
+    complete=all(type(v) in (float,int) and math.isfinite(v) for v in (atr,obv,cmf,vr))
+    volume_complete=all(type(b.get("volume")) in (float,int) and math.isfinite(b["volume"]) and b["volume"]>0 for b in bars[-80:])
+    c=[b["close"] for b in bars]
+    checks={"features_complete":complete,"volume_complete":volume_complete,
+            "price_above_ma50":c[-1]>sum(c[-50:])/50,
+            "ma150_not_falling_materially":sum(c[-150:])/sum(c[-170:-20])>=.98,
+            "recent_extension_pass":c[-1]/c[-21]-1<=.15}
+    if complete:
+        checks.update(atr_not_expanding=0<atr<=1,
+                      accumulation_evidence=(0<obv<=1 and -.05<=cmf<=1) or (0<cmf<=1 and -.05<=obv<=1),
+                      volume_not_expanding=0<vr<=1)
+    result["checks"]=checks
+    result["alternative_pass"]=all(checks.values())
+    return result
+
+
 def anticipatory_base(bars, technical, relative):
     """Separate experimental early-base radar on validated closed bars."""
     def reject(reason):
@@ -1405,25 +1475,7 @@ def anticipatory_base(bars, technical, relative):
         return reject("compression_or_accumulation")
     if c[-1]/c[-21]-1>.15:
         return reject("recent_extension")
-    choices=[]
-    for span in (80,100,120,150,180,220,240):
-        if n<span+20:continue
-        base=bars[-span:]
-        reference=base[:-20]
-        pivot=max(b["high"] for b in reference)
-        floor=min(b["low"] for b in base)
-        if not 0<floor<pivot or pivot/floor-1>.35:continue
-        if any(b["high"]>=pivot for b in base[-20:]):continue
-        distance=100*(pivot/c[-1]-1)
-        if not 0<distance<=12:continue
-        if (c[-1]-floor)/(pivot-floor)<.65:continue
-        if any(bars[i]["close"]>max(b["high"] for b in bars[i-40:i]) for i in range(n-20,n)):continue
-        recent=base[-20:]
-        previous=base[-60:-20]
-        recent_width=max(b["high"] for b in recent)/min(b["low"] for b in recent)-1
-        previous_width=max(b["high"] for b in previous)/min(b["low"] for b in previous)-1
-        if not 0<recent_width<=.8*previous_width:continue
-        choices.append((span,pivot,distance,100*(pivot/floor-1),100*recent_width))
+    choices,_=anticipatory_geometry(bars)
     if not choices:return reject("no_unbroken_contracting_base")
     span,pivot,distance,width,recent_width=choices[-1]
     rs=relative.get("return20_relative_pct")
@@ -1628,6 +1680,7 @@ def main():
                         early["cap_group_index_units"]=group
                 research_rows.append({"ticker":ticker,"evaluable":evaluable,
                     "anticipatory_base":early,
+                    "anticipatory_geometry_shadow":anticipatory_geometry_shadow(validated,trace.get("technical_evidence_shadow",{})) if evaluable and validated else {"status":"unavailable","reason":"ohlcv_not_evaluable"},
                     "last_session":last["date"] if last else None,
                     "adjusted_close":round(float(last["close"]),6) if last else None,
                     "price_basis":"yahoo_auto_adjusted_daily_close" if last else None,
