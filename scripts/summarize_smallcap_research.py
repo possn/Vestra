@@ -23,6 +23,7 @@ def summarize(report):
             "universe":report.get("universe_100m_2b_count"),
             "fresh_attempts":report.get("provider_tickers_attempted"),
             "fresh_attempt_status_counts":report.get("provider_attempt_status_counts"),
+            "quote_unit_allocation_audit":report.get("quote_unit_allocation_audit"),
             "rolling_evaluable":report.get("evaluable_ohlcv"),
             "rolling_coverage_pct":report.get("universe_coverage_pct"),
             "verified_prebreakout_setups":report.get("validated_prebreakout_setups"),
