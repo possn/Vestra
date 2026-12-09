@@ -7,6 +7,8 @@ import unittest
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 from prebreakout_joint_outcome_forward import ACTIVE, assess, match_pairs, report, _spy_identity_verified
+from prebreakout_ma_geometry_forward import select
+from build_prebreakout_forward_cohorts import build
 
 
 def fixture():
@@ -33,6 +35,68 @@ def breakout(bars):
 
 
 class JointOutcomeTests(unittest.TestCase):
+    def test_selects_first_qualified_capture_and_contemporaneous_control_before_prices(self):
+        digest = "a"*64
+        def row(ticker, day, *, passed, identity=False, pivot=104.0):
+            return {
+                "ticker":ticker,"evaluable":True,"last_session":day,
+                "first_rejection":"passed_structural_gates" if passed else "sequential_vcp_contractions",
+                "geometry_shadow":{"base_width_pass":passed,"contractions_pass":passed},
+                "research_prebreakout_lineage":{"unbroken_prebreakout_position":True},
+                "technical_evidence_shadow":{"status":"measured","atr14_pct":2.0,"volume9_to_prior40":1.1},
+                "ma_structure_shadow":{"status":"measured","all_pass":True,"price_order_pass":True,
+                                       "three_slopes_rising":True,"research_only_no_eligibility_or_score_effect":True},
+                "asof_base_price_anchor":{"schema":"vestra_prebreakout_asof_base_anchor_v1",
+                    "session":day,"adjusted_close":100.0,"adjusted_pivot_high":pivot,
+                    "window_bars":40,"reference_bars":39,"historical_adjustment_factor_verified":False,
+                    "research_only_no_eligibility_or_score_effect":True},
+                **({"prebreakout_validation_benchmark_identity":{
+                    "policy":"geometry_watch_us_usd_broad_market_v1","ticker":ticker,
+                    "benchmark":"SPY","quote_currency":"USD","canonical_region":"United States",
+                    "quote_type":"EQUITY","provider_chart_listing_exchange":"NMS",
+                    "price_basis":"yahoo_auto_adjusted_daily_close","source_index_sha256":digest}}
+                    if identity else {}),
+            }
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = Path(tmp)
+            slots = archive/"2026"/"slots"
+            slots.mkdir(parents=True)
+            def capture(day, rows):
+                (slots/f"{day}-slot3.json").write_text(json.dumps({
+                    "schema":"vestra_prebreakout_v1","scan_slot_utc":3,"generated_at":day+"T22:00:00Z",
+                    "universe_provenance_audit":{"source_index_sha256":digest},
+                    "research_observations":{"point_in_time_capture_not_historical_reconstruction":True,
+                                             "rows":rows}}))
+            early, first, last = "2026-11-24", "2026-11-25", "2026-11-26"
+            capture(early,[row("CAND",early,passed=False),row("NEAR",early,passed=False),
+                           *[row(f"OLD{i}",early,passed=False) for i in range(40)]])
+            capture(first,[row("CAND",first,passed=True),row("NEAR",first,passed=False),
+                           row("ALT",first,passed=False,identity=True,pivot=104.5)])
+            capture(last,[row("CAND",last,passed=True,identity=True),
+                          row("NEAR",last,passed=True,identity=True)])
+            classic = select(archive,per_group=32,at_risk_only=True)
+            self.assertEqual(classic["groups"]["geometry_pass_ma_pass"],[])
+            cohort = select(archive,per_group=32,at_risk_only=True,joint_only=True)
+            self.assertEqual([(r["ticker"],r["signal_session"]) for r in cohort["groups"]["geometry_pass_ma_pass"]],
+                             [("CAND",first),("NEAR",last)])
+            self.assertEqual({r["ticker"] for r in cohort["groups"]["geometry_fail_ma_pass"]},{"NEAR","ALT"})
+
+            # Only the alternate control has prices available in the existing
+            # download budget. Never add requests or replace the frozen match.
+            _, bars, benchmark = fixture()
+            output = build(archive,{},benchmark,event_prices={"ALT":bars})["pre_pivot_joint_outcome_forward"]
+            self.assertEqual(output["matched_pairs_before_outcomes"],1)
+            self.assertEqual(output["matched_pairs_final_jointly_evaluable"],0)
+            pair=output["pairs"][0]
+            self.assertEqual((pair["candidate"]["ticker"],pair["control"]["ticker"]),("CAND","NEAR"))
+            self.assertEqual(pair["control"]["signal_session"],first)
+            self.assertEqual(pair["control"]["reason"],"missing_asset_ohlcv")
+            candidates=output["candidate_records"]
+            self.assertEqual([x["signal_session"] for x in candidates],[first,last])
+            self.assertFalse(candidates[0]["verified_us_usd_benchmark"])
+            self.assertTrue(candidates[1]["verified_us_usd_benchmark"])
+            self.assertEqual(output["selected_candidates_missing_frozen_benchmark_identity"],1)
+
     def test_sustained_requires_absolute_rise_relative_at_both_dates_and_pivot_hold(self):
         c,b,m=fixture()
         breakout(b)

@@ -29,12 +29,18 @@ def _position(case):
     return None
 
 
-def _match_key(case):
+def matching_key(case):
     position = _position(case)
     if (case.get("unbroken_at_capture") is not True or position is None
         or case.get("activity_quality_at_capture") != ACTIVE):
         return None
     return (case["observed_at"], case["signal_session"], position[0])
+
+
+def qualifies_candidate(case):
+    return (case.get("group", "geometry_pass_ma_pass") == "geometry_pass_ma_pass"
+            and case.get("canonical_quality_at_capture") == "canonical_structural_gates_passed"
+            and matching_key(case) is not None)
 
 
 def match_pairs(selection, verified=None):
@@ -46,16 +52,14 @@ def match_pairs(selection, verified=None):
     groups = selection["groups"]
     controls = {}
     for control in groups["geometry_fail_ma_pass"]:
-        key = _match_key(control)
+        key = matching_key(control)
         if key is not None:
             controls.setdefault(key, []).append(control)
-    candidates = [case for case in groups["geometry_pass_ma_pass"]
-                  if case.get("canonical_quality_at_capture") == "canonical_structural_gates_passed"
-                  and _match_key(case) is not None]
+    candidates = [case for case in groups["geometry_pass_ma_pass"] if qualifies_candidate(case)]
     pairs = []
     used = set()
     for case in sorted(candidates, key=lambda row: (row["observed_at"], row["ticker"])):
-        key = _match_key(case)
+        key = matching_key(case)
         possible = [c for c in controls.get(key, [])
                     if c["ticker"] != case["ticker"] and c["ticker"] not in used]
         if case["ticker"] in used or not possible:
@@ -142,7 +146,7 @@ def _close_path(rows):
 def assess(case, bars, benchmark, identity_verified=False):
     """Strictly pre-pivot label. Unknown histories or relative identity abstain."""
     out = {"technical_label": None, "joint_label": None}
-    if _match_key(case) is None:
+    if matching_key(case) is None:
         return {**out, "reason": "not_verified_pre_pivot_capture"}
     if not bars:
         return {**out, "reason": "missing_asset_ohlcv"}
@@ -224,8 +228,8 @@ def report(archive, selection, event_prices, benchmark):
     groups = selection["groups"]
     eligible_candidates, _ = match_pairs(selection)
     if eligible_candidates:
-        keys = {_match_key(case) for case in eligible_candidates}
-        potential = eligible_candidates + [c for c in groups["geometry_fail_ma_pass"] if _match_key(c) in keys]
+        keys = {matching_key(case) for case in eligible_candidates}
+        potential = eligible_candidates + [c for c in groups["geometry_fail_ma_pass"] if matching_key(c) in keys]
         verified = _frozen_identities(archive, potential)
     else:
         verified = {}
@@ -237,10 +241,12 @@ def report(archive, selection, event_prices, benchmark):
         label = assess(case, (event_prices or {}).get(case["ticker"]), benchmark, proof)
         return {"ticker": case["ticker"], "observed_at": case["observed_at"],
                 "signal_session": case["signal_session"], "verified_us_usd_benchmark": proof, **label}
-    grades = {case["ticker"]: grade(case) for case in chosen}
+    def capture_key(case):
+        return case["observed_at"], case["ticker"]
+    grades = {capture_key(case): grade(case) for case in chosen}
     records = []
     for case, control in pairs:
-        left, right = grades[case["ticker"]], grades[control["ticker"]]
+        left, right = grades[capture_key(case)], grades[capture_key(control)]
         # No pair is numerically usable without point-in-time proof for both arms.
         complete = all(x["verified_us_usd_benchmark"] and x["joint_label"] is not None for x in (left, right))
         records.append({"candidate": left, "control": right, "pair_jointly_evaluable": complete})
@@ -249,16 +255,19 @@ def report(archive, selection, event_prices, benchmark):
         "schema": "vestra_prebreakout_joint_outcome_research_v1",
         "trigger_sessions": TRIGGER, "followthrough_sessions": FOLLOW, "minimum_full_reference_sessions": TOTAL,
         "success_rule": "existing_confirmed_trigger_then_hold_pivot_all_10_positive_asset_10_and_spy_relative_5_and_10",
-        "candidate_rule": "first_at_risk_capture_canonical_structural_pass_and_geometry_ma_pass",
+        "candidate_rule": selection.get("selection_policy", "first_at_risk_capture_canonical_structural_pass_and_geometry_ma_pass"),
+        "available_same_slot_control_captures": len(groups["geometry_fail_ma_pass"]),
+        "selected_candidates_missing_frozen_benchmark_identity": sum(
+            grades[capture_key(c)]["verified_us_usd_benchmark"] is not True for c in candidates),
         "source_geometry_and_ma_pass_captures": len(groups["geometry_pass_ma_pass"]),
         "excluded_candidate_capture_reasons": dict(Counter(
             reason for case in groups["geometry_pass_ma_pass"] for reason in (
                 "canonical_structure_not_passed" if case.get("canonical_quality_at_capture")
                 != "canonical_structural_gates_passed" else None,
-                "pre_pivot_position_or_activity_unverified" if _match_key(case) is None else None
+                "pre_pivot_position_or_activity_unverified" if matching_key(case) is None else None
             ) if reason is not None)),
         "control_preference": "verified_benchmark_identity_if_both_available_then_nearest_frozen_pivot_distance",
-        "control_rule": "first_at_risk_same_slot_and_session_nonflat_activity_ma_pass_geometry_fail_same_pivot_distance_band",
+        "control_rule": "same_frozen_slot_and_session_nonflat_activity_ma_pass_geometry_fail_same_pivot_distance_band",
         "distance_bands_upper_fraction": list(DISTANCE_BREAKS),
         "matching_uses_future_outcome": False,
         "matched_tickers_not_independent_or_randomized": True,
@@ -267,15 +276,15 @@ def report(archive, selection, event_prices, benchmark):
         "calendar_is_exact_observed_spy_sessions_not_independently_verified": True,
         "research_only": True, "probability_calibrated": False, "predictive_validity_established": False,
         "candidate_technical_observation_counts": dict(Counter(
-            grades[c["ticker"]]["technical_label"] or "abstain" for c in candidates)),
+            grades[capture_key(c)]["technical_label"] or "abstain" for c in candidates)),
         "candidate_unknown_reasons": dict(Counter(
-            grades[c["ticker"]]["reason"] for c in candidates if grades[c["ticker"]].get("reason"))),
+            grades[capture_key(c)]["reason"] for c in candidates if grades[capture_key(c)].get("reason"))),
         "eligible_candidates_in_bounded_existing_cohort": len(candidates),
         "matched_pairs_before_outcomes": len(records),
         "matched_pairs_final_jointly_evaluable": len(complete),
         "jointly_evaluable_distinct_capture_dates": len({p["candidate"]["observed_at"][:10] for p in complete}),
         "unmatched_candidates": len(candidates) - len(records),
         "calibrated_success_probability": None,
-        "candidate_records": [grades[c["ticker"]] for c in candidates],
+        "candidate_records": [grades[capture_key(c)] for c in candidates],
         "pairs": records,
     }

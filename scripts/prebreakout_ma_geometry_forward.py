@@ -14,6 +14,7 @@ import math
 from pathlib import Path
 
 from prebreakout_forward_events import breakout_event
+from prebreakout_joint_outcome_forward import matching_key, qualifies_candidate
 
 GROUPS = (
     "geometry_pass_ma_pass",
@@ -75,10 +76,14 @@ def asof_canonical_quality(row: dict) -> str:
 AT_RISK_COHORT_START = "2026-11-24T02:00:00+00:00"
 
 
-def select(archive: Path, per_group: int = 32, *, at_risk_only: bool = False) -> dict:
+def select(archive: Path, per_group: int = 32, *, at_risk_only: bool = False,
+           joint_only: bool = False) -> dict:
     if type(per_group) is not int or not 1 <= per_group <= 100:
         raise ValueError("invalid predeclared research cohort budget")
+    if joint_only and not at_risk_only:
+        raise ValueError("joint selection requires the prospective at-risk archive")
     first = {}
+    joint_controls = []
     excluded = Counter()
     start_at = datetime.fromisoformat(AT_RISK_COHORT_START) if at_risk_only else None
     instrumented_slots = 0
@@ -114,17 +119,22 @@ def select(archive: Path, per_group: int = 32, *, at_risk_only: bool = False) ->
             instrumented_evaluable_rows += slot_instrumented_rows
             latest_instrumented_capture = stamp.isoformat()
         seen_in_slot = set()
+        duplicates = (Counter(row.get("ticker") for row in block["rows"]
+                              if isinstance(row, dict) and isinstance(row.get("ticker"), str))
+                      if joint_only else {})
+        slot_candidate_keys = set()
+        slot_controls = []
         for row in block["rows"]:
             if not isinstance(row, dict):
                 excluded["invalid_row"] += 1
                 continue
             ticker = row.get("ticker")
             if (not isinstance(ticker, str) or not ticker or len(ticker) > 20
-                or ticker in seen_in_slot):
+                or ticker in seen_in_slot or duplicates.get(ticker, 0) > 1):
                 excluded["invalid_or_duplicate_ticker"] += 1
                 continue
             seen_in_slot.add(ticker)
-            if ticker in first or row.get("evaluable") is not True:
+            if (not joint_only and ticker in first) or row.get("evaluable") is not True:
                 continue
             geometry = row.get("geometry_shadow")
             lineage = row.get("research_prebreakout_lineage")
@@ -171,7 +181,7 @@ def select(archive: Path, per_group: int = 32, *, at_risk_only: bool = False) ->
             passed = base and vcp and unbroken
             group = ("geometry_pass_" if passed else "geometry_fail_") + (
                 "ma_pass" if ma["all_pass"] else "ma_fail")
-            first[ticker] = {
+            case = {
                 "ticker": ticker, "group": group,
                 "observed_at": stamp.isoformat(), "signal_session": session,
                 "signalClose": close, "resistance": pivot,
@@ -184,6 +194,18 @@ def select(archive: Path, per_group: int = 32, *, at_risk_only: bool = False) ->
                     "canonical_quality_at_capture": asof_canonical_quality(row),
                 } if at_risk_only else {}),
             }
+            if not joint_only:
+                first[ticker] = case
+            elif qualifies_candidate(case) and ticker not in first:
+                # The earlier ineligible capture never fills this ticker's
+                # candidate slot; the first eligible capture is immutable.
+                first[ticker] = case
+                slot_candidate_keys.add(matching_key(case))
+            elif group == "geometry_fail_ma_pass" and matching_key(case) is not None:
+                slot_controls.append(case)
+        if joint_only and slot_candidate_keys:
+            joint_controls.extend(case for case in slot_controls
+                                  if matching_key(case) in slot_candidate_keys)
     groups = {name: [] for name in GROUPS}
     # Precommitted, result-independent SHA-256 ordering within one immutable
     # capture prevents the first 32 alphabetical symbols dominating a group.
@@ -196,6 +218,13 @@ def select(archive: Path, per_group: int = 32, *, at_risk_only: bool = False) ->
     for case in sorted(first.values(), key=lambda x: (x["observed_at"], same_slot_priority(x), x["ticker"])):
         if len(groups[case["group"]]) < per_group:
             groups[case["group"]].append(case)
+    if joint_only:
+        selected_keys = {matching_key(case) for case in groups["geometry_pass_ma_pass"]}
+        # Do not let an earlier unrelated comparison consume the control pool.
+        # The report will choose at most one exact-slot control per candidate;
+        # this selection does not allocate any extra price fetches.
+        groups["geometry_fail_ma_pass"] = [
+            case for case in joint_controls if matching_key(case) in selected_keys]
     return {
         "instrumented_slots_observed": instrumented_slots,
         "instrumented_evaluable_rows_observed": instrumented_evaluable_rows,
@@ -208,8 +237,9 @@ def select(archive: Path, per_group: int = 32, *, at_risk_only: bool = False) ->
         "eligible_unique_first_observations": dict(sorted(Counter(x["group"] for x in first.values()).items())),
         "excluded_reasons": dict(sorted(excluded.items())),
         "selection_policy": (
-            "first_at_risk_prospective_complete_ma_shadow_per_ticker_v2"
-            if at_risk_only else "first_complete_prospective_ma_shadow_and_asof_anchor_per_ticker"),
+            "first_qualifying_frozen_pre_pivot_capture_per_ticker_v2" if joint_only else
+            "first_at_risk_prospective_complete_ma_shadow_per_ticker_v2" if at_risk_only else
+            "first_complete_prospective_ma_shadow_and_asof_anchor_per_ticker"),
         "at_risk_baseline_only": at_risk_only,
         "not_before_instrumented_utc": AT_RISK_COHORT_START if at_risk_only else None,
         "within_publication_selection_order": "sha256_vestra_ma_vcp_2026_v1_ticker_not_alphabetical",

@@ -914,7 +914,7 @@ def build(archive:Path,prices:dict,benchmark_bars:list[dict],event_prices:dict|N
             "price_basis_audit":price_basis_audit,
             "unvalidated_probability":True,"coverage_by_horizon":event_coverage,"events":events},
         "pre_pivot_joint_outcome_forward":joint_outcome_report(
-            archive,select_ma_geometry(archive,per_group=32,at_risk_only=True),
+            archive,select_ma_geometry(archive,per_group=32,at_risk_only=True,joint_only=True),
             event_prices if joint_event_prices is None else joint_event_prices,benchmark_bars),
         "evaluation_method":"adjusted_daily_close_after_publication",
         "cohort_policy":"first_immutable_publication_per_ticker_stage_and_verified_base_start",
