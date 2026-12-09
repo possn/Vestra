@@ -2,6 +2,7 @@ import json
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from datetime import date,timedelta
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
@@ -80,6 +81,19 @@ class ImmutableCohortTests(unittest.TestCase):
             self.assertEqual(result["outcomes"][0]["entry"],"2026-10-16")
             self.assertEqual(result["stage_evidence"]["stages"]["compressão"]["5"]["n"],1)
             self.assertNotIn("hit_rate",result["stage_evidence"]["stages"]["compressão"]["5"])
+
+    def test_joint_prices_are_optional_and_explicit_empty_is_not_legacy_fallback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive=Path(tmp)
+            self.fixture(archive)
+            event_prices={"LEGACY":[]}
+            with patch("build_prebreakout_forward_cohorts.joint_outcome_report",return_value={}) as report:
+                default=build(archive,{},[],event_prices)
+                self.assertIs(report.call_args.args[2],event_prices)
+                scoped={}
+                isolated=build(archive,{},[],event_prices,joint_event_prices=scoped)
+                self.assertIs(report.call_args.args[2],scoped)
+            self.assertEqual(default["breakout_event_evidence"],isolated["breakout_event_evidence"])
 
     def test_age_evidence_uses_calendar_days_and_explicit_denominators(self):
         anchored={"base_start_date":"2026-09-01","signal_date":"2026-10-15"}
