@@ -18,8 +18,6 @@ import time
 import json
 import os
 from dataclasses import dataclass
-from datetime import datetime, timezone
-from itertools import zip_longest
 from io import StringIO
 
 import pandas as pd
@@ -487,7 +485,7 @@ MARKETS = {
 }
 
 
-def _us_cap_range_screener(min_cap: float, max_cap: float, limit: int, sort_desc: bool = False, *, stratified: bool = False) -> list[str]:
+def _us_cap_range_screener(min_cap: float, max_cap: float, limit: int, sort_desc: bool = False) -> list[str]:
     """Generic Yahoo screener call for a US market-cap band. Yahoo's
     screener API caps each individual response at 250 rows, so reaching
     a higher `limit` means paginating with `offset` rather than asking
@@ -504,26 +502,15 @@ def _us_cap_range_screener(min_cap: float, max_cap: float, limit: int, sort_desc
         if sort_desc or max_cap > 2_000_000_000:
             filters.append(yf.EquityQuery("gt", ["dayvolume", 100_000]))
         q = yf.EquityQuery("and", filters)
+        offset = 0
         page_size = 250
-        offsets = list(range(0, limit, page_size))
-        for page_number, offset in enumerate(offsets):
+        while len(tickers) < limit:
             result = yf.screen(q, sortField="intradaymarketcap", sortAsc=not sort_desc, size=page_size, offset=offset)
             quotes = result.get("quotes", [])
             if not quotes:
                 break
             tickers.extend(qq["symbol"] for qq in quotes if "symbol" in qq)
-            if page_number == 0 and stratified and len(offsets) in (2, 3):
-                # If Yahoo reports total matches, cover the far end of a
-                # saturated band too. A third page samples the middle when
-                # all three full pages can be non-overlapping.
-                total = result.get("total")
-                if type(total) is int and total > limit:
-                    tail = total - page_size
-                    if len(offsets) == 2:
-                        offsets[1] = tail
-                    elif tail >= 2 * page_size:
-                        offsets[1] = max(page_size, tail // 2)
-                        offsets[2] = tail
+            offset += page_size
             if len(quotes) < page_size:
                 break
         return tickers[:limit]
@@ -532,45 +519,36 @@ def _us_cap_range_screener(min_cap: float, max_cap: float, limit: int, sort_desc
         return tickers
 
 
-def us_small_micro_cap(limit: int = 2500, *, prior_observed=(), as_of=None) -> list[str]:
-    """Discover across cap bands without using prior capitalization as live evidence."""
+def us_small_micro_cap(limit: int = 2500) -> list[str]:
+    """Discover the US $50M-$2B cohort across independent cap bands.
+
+    One ascending Yahoo query truncated at 500 symbols systematically omits
+    the upper part of the range. Screening is *discovery*, not validation:
+    downstream fundamentals must still confirm issuer type and market cap
+    before the OHLCV research collector can count an eligible security.
+    """
     if type(limit) is not int or limit < 0:
         raise ValueError("limit must be a nonnegative integer")
-    if not limit:
-        return []
     bands = ((50_000_000, 150_000_000),
              (150_000_000, 400_000_000),
              (400_000_000, 900_000_000),
              (900_000_000, 2_000_000_000))
-    # Two pages per band, plus one extra for three bands on a rotating basis:
-    # at most 11 calls. An early saturated band cannot take a later band's quota.
-    short_band = (as_of or datetime.now(timezone.utc).date()).toordinal() % len(bands)
-    pools = []
-    observed = set()
-    for i, (low, high) in enumerate(bands):
-        allowance = min(limit, 500 if i == short_band else 750)
-        fetched = _us_cap_range_screener(low, high, allowance, stratified=True)[:allowance]
-        unique = list(dict.fromkeys(symbol for symbol in fetched if symbol))
-        before = len(observed)
-        observed.update(unique)
-        pools.append(unique)
+    found = set()
+    for low, high in bands:
+        # Avoid a single global top-N market-cap ordering. Each cap band gets
+        # an independent, bounded allowance, with deterministic de-duplication.
+        allowance = min(750, max(0, limit - len(found)))
+        if not allowance:
+            break
+        fetched = _us_cap_range_screener(low, high, allowance)
+        before = len(found)
+        found.update(fetched)
         log.info("US cap-band %.0fM–%.0fM: provider returned %d, new unique %d, cumulative %d; discovery only",
-                 low / 1_000_000, high / 1_000_000, len(fetched), len(observed) - before, len(observed))
-
-    # Interleave the current pools. A previously observed symbol must still be
-    # returned by Yahoo today; membership does not renew its old cap or price.
-    ranked = list(dict.fromkeys(symbol for group in zip_longest(*pools)
-                                for symbol in group if symbol is not None))
-    prior = set(prior_observed) & observed
-    retained = [symbol for symbol in ranked if symbol in prior]
-    new = [symbol for symbol in ranked if symbol not in prior]
-    reserve = min(len(new), max(1, limit // 5))
-    retained_count = min(len(retained), limit - reserve)
-    selected = retained[:retained_count] + new[:limit - retained_count]
-    log.info("US small/micro-cap candidate symbols: %d (unverified; %d cap bands; "
-             "retained in current provider output=%d; new to prior observed roster=%d)",
-             len(selected), len(bands), retained_count, len(selected) - retained_count)
-    return sorted(selected)
+                 low / 1_000_000, high / 1_000_000, len(fetched), len(found) - before, len(found))
+    tickers = sorted(found)[:limit]
+    log.info("US small/micro-cap candidate symbols: %d (unverified; %d cap bands)",
+             len(tickers), len(bands))
+    return tickers
 
 
 def us_mid_large_cap(limit: int = 500) -> list[str]:
@@ -731,11 +709,11 @@ def extra_portfolio_tickers() -> list[str]:
         log.warning("Could not load extra_tickers.json (%s)", e)
         return []
 
-def build_universe(*, prior_us_smallcaps=()) -> dict[str, list[str]]:
+def build_universe() -> dict[str, list[str]]:
     """Returns {market_code: [tickers]}. Each leg is independent — one
     source failing does not block the others."""
     universe = {
-        "US": sorted(set(us_small_micro_cap(prior_observed=prior_us_smallcaps)) | set(sp500_constituents()) | set(us_mid_large_cap())),
+        "US": sorted(set(us_small_micro_cap()) | set(sp500_constituents()) | set(us_mid_large_cap())),
     }
     time.sleep(1)
     universe["UK"] = ftse_constituents()

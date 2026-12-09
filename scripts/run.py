@@ -451,8 +451,7 @@ def main():
         previous_etfs = {}
         previous_equities = {}
 
-    prior_smallcaps = _published_us_smallcap_roster(previous_equities)
-    universe = build_universe(prior_us_smallcaps=prior_smallcaps)
+    universe = build_universe()
     _validate_us_universe_continuity(previous_counts, universe)
     all_tickers = sorted({t for tickers in universe.values() for t in tickers})
     portfolio_tickers = list(dict.fromkeys(universe.get("EXTRA", [])))
@@ -478,6 +477,7 @@ def main():
         shadow_priority_slots=min(24, portfolio_budget//6),
     )
     current_source = set(all_tickers)
+    prior_smallcaps = _published_us_smallcap_roster(previous_equities)
     recovery_identities = _load_smallcap_recovery_seed()
     continuity_candidates = sorted((prior_smallcaps | recovery_identities.keys()) - current_source)
     # A more recent row wins over the historical identity. If it is outside

@@ -2,7 +2,6 @@
 import sys
 import types
 import unittest
-from datetime import date, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
@@ -43,54 +42,17 @@ class SmallcapUniverseExpansionTests(unittest.TestCase):
     def test_four_cap_bands_prevent_global_first_500_truncation(self):
         calls = []
 
-        def screen(low, high, limit, **kwargs):
+        def screen(low, high, limit, sort_desc=False):
             calls.append((low, high, limit))
-            return [f"B{len(calls)}_{i}" for i in range(min(limit, 600))]
+            return [f"B{len(calls)}_{i}" for i in range(600)]
 
         with patch.object(universe, "_us_cap_range_screener", side_effect=screen):
             symbols = universe.us_small_micro_cap()
         self.assertEqual(len(calls), 4)
-        self.assertEqual(len(symbols), 2300)
+        self.assertEqual(len(symbols), 2400)
         self.assertEqual(len(symbols), len(set(symbols)))
         self.assertEqual(calls[0][:2], (50_000_000, 150_000_000))
         self.assertEqual(calls[-1][:2], (900_000_000, 2_000_000_000))
-
-    def test_saturated_bands_still_sample_upper_band_with_eleven_calls(self):
-        calls = []
-        def screen(query, **kwargs):
-            low = query[1][1][1][1]
-            offset = kwargs["offset"]
-            calls.append((low, offset))
-            return {"total": 1400,
-                    "quotes": [{"symbol": f"{low}:{i}"} for i in range(offset, offset+250)]}
-
-        baseline = date(2026, 12, 9)
-        for day in (baseline + timedelta(days=i) for i in range(4)):
-            calls.clear()
-            with patch.object(universe.yf, "EquityQuery", side_effect=lambda op, args: (op, args), create=True), \
-                 patch.object(universe.yf, "screen", side_effect=screen, create=True):
-                out = universe.us_small_micro_cap(as_of=day)
-            self.assertEqual(len(calls), 11)
-            self.assertEqual(len(out), 2500)
-            for low in (50_000_000, 150_000_000, 400_000_000, 900_000_000):
-                offsets = [offset for band, offset in calls if band == low]
-                self.assertIn(0, offsets)
-                self.assertIn(1150, offsets)
-                if len(offsets) == 3:
-                    self.assertIn(575, offsets)
-                self.assertGreaterEqual(sum(t.startswith(f"{low}:") for t in out), 500)
-
-    def test_prior_identity_needs_current_membership_and_new_names_have_capacity(self):
-        prior = {f"B{band}_{i}" for band in range(4) for i in range(10)} | {"STALE_ONLY"}
-        def screen(low, high, limit, **kwargs):
-            band = (50_000_000, 150_000_000, 400_000_000, 900_000_000).index(low)
-            return [f"B{band}_{i}" for i in range(limit - 1)] + [f"NEW_{band}"]
-        with patch.object(universe, "_us_cap_range_screener", side_effect=screen):
-            out = universe.us_small_micro_cap(limit=6, prior_observed=prior)
-        self.assertEqual(len(out), 6)
-        self.assertNotIn("STALE_ONLY", out)
-        self.assertEqual(sum(name.startswith("NEW_") for name in out), 1)
-        self.assertEqual(sum(name in prior for name in out), 5)
 
     def test_overlap_is_deduplicated_and_budget_respected(self):
         with patch.object(universe, "_us_cap_range_screener", return_value=["AAA", "BBB"]):
