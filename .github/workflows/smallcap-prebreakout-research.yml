@@ -26,6 +26,7 @@ on:
       - 'scripts/refresh_prebreakout_scanner.py'
       - 'scripts/summarize_smallcap_research.py'
       - 'scripts/check_smallcap_publication.py'
+      - 'scripts/smallcap_collection_due.py'
       - '.github/workflows/smallcap-prebreakout-research.yml'
 permissions:
   contents: write
@@ -43,28 +44,11 @@ jobs:
         with:
           ref: main
           persist-credentials: true
-      - name: Check actual collection freshness to avoid duplicate provider requests
+      - name: Match available collection budget to canonical index
         id: collection_due
-        env:
-          COLLECTION_EVENT: ${{ github.event_name }}
         run: |
-          python - <<'PY'
-          import datetime,json,os
-          from pathlib import Path
-          due=True
-          if os.environ.get("COLLECTION_EVENT") not in {"push","workflow_dispatch"}:
-              try:
-                  report=json.loads(Path("data/breakout-lab-smallcap-ohlcv-research.json").read_text())
-                  stamp=datetime.datetime.fromisoformat(report["generated_at"].replace("Z","+00:00"))
-                  now=datetime.datetime.now(datetime.timezone.utc)
-                  if stamp.tzinfo is not None and stamp<=now:
-                      due=now-stamp>=datetime.timedelta(hours=3,minutes=30)
-              except (OSError,ValueError,KeyError,TypeError):
-                  due=True
-          with open(os.environ["GITHUB_OUTPUT"],"a",encoding="utf-8") as out:
-              out.write(f"collect={str(due).lower()}\n")
-          print("Independent OHLCV collection due:",due)
-          PY
+          python -m unittest discover -s tests -p 'test_smallcap_collection_due.py'
+          python scripts/smallcap_collection_due.py
       - uses: actions/setup-python@v5
         if: steps.collection_due.outputs.collect == 'true'
         with:
@@ -79,14 +63,30 @@ jobs:
         if: steps.collection_due.outputs.collect == 'true'
         env:
           BUDGET: ${{ github.event.inputs.budget || '96' }}
+          SLOT: ${{ steps.collection_due.outputs.slot }}
+          EXPECTED_INDEX_SHA256: ${{ steps.collection_due.outputs.index_sha256 }}
+          INDEX_GENERATED_AT: ${{ steps.collection_due.outputs.index_generated_at }}
         run: |
           set -euo pipefail
-          SLOT=$(python -c 'import datetime; n=datetime.datetime.now(datetime.timezone.utc);print(n.toordinal()*6+n.hour//4)')
           python research/prebreakout/smallcap_ohlcv_collector.py --slot "$SLOT" --budget "$BUDGET"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          report_path = Path("data/breakout-lab-smallcap-ohlcv-research.json")
+          report = json.loads(report_path.read_text())
+          if (report.get("universe_source_index_sha256") != os.environ["EXPECTED_INDEX_SHA256"]
+              or report.get("slot") != int(os.environ["SLOT"])):
+              raise SystemExit("Small Caps report does not match the exact selected canonical input and slot")
+          report["universe_source_index_generated_at"] = os.environ["INDEX_GENERATED_AT"]
+          report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          PY
           python -m unittest discover -s tests -p 'test_smallcap_ohlcv_collector.py'
           python -m unittest discover -s tests -p 'test_smallcap_publish_window.py'
       - name: Record observed research evidence
         if: steps.collection_due.outputs.collect == 'true'
+        env:
+          COLLECTION_REASON: ${{ steps.collection_due.outputs.reason }}
+          INDEX_GENERATED_AT: ${{ steps.collection_due.outputs.index_generated_at }}
         run: |
           python - <<'PY'
           import json
@@ -100,6 +100,9 @@ jobs:
               "### Smallcap OHLCV — collected, not yet published",
               f"- Collected at (UTC): `{report.get('generated_at')}`",
               f"- Previous published at (UTC): `{prior.get('generated_at', 'unknown')}`",
+              f"- Collection decision: `{os.environ['COLLECTION_REASON']}`",
+              f"- Canonical input generated at: `{os.environ['INDEX_GENERATED_AT']}`",
+              f"- Exact canonical input SHA-256: `{report['universe_source_index_sha256']}`",
               f"- Current universe 100m-2b USD: {report.get('universe_100m_2b_count')}",
               f"- Subset 100m-500m USD: {report.get('universe_100m_500m_count')}",
               f"- Fresh provider attempts: {report.get('provider_tickers_attempted')}",

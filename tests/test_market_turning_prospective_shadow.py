@@ -5,9 +5,61 @@ import tempfile
 import unittest
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
-from market_turning_prospective_shadow import freeze,matured_shadow_assessment,eligible,freeze_matured_outcomes
+from market_turning_prospective_shadow import (
+    freeze,matured_shadow_assessment,eligible,freeze_matured_outcomes,prospective_paired_summary,
+)
 
 class ProspectiveTurningTests(unittest.TestCase):
+    @staticmethod
+    def paired(anchor, maturity, label, side="bottom", model=0.16, baseline=0.36):
+        return {"observation_date":anchor,"matured_asof":maturity,"sides":{side:{
+            "observed_event_label":label,"frozen_model_squared_error":model,
+            "frozen_baseline_squared_error":baseline,
+        }}}
+
+    def test_overlap_preserves_raw_rows_but_not_double_counted_evidence(self):
+        rows = [
+            self.paired("2026-11-20","2026-12-07",1),
+            self.paired("2026-11-23","2026-12-08",0),
+            self.paired("2026-12-07","2026-12-21",0),
+            self.paired("2026-12-08","2026-12-22",0),
+            self.paired("2026-11-23","2026-12-08",0,side="top"),
+        ]
+        out=prospective_paired_summary(list(reversed(rows)))
+        self.assertFalse(out["nonoverlap_proves_independent_episodes"])
+        self.assertFalse(out["predictive_validity_established"])
+        b=out["sides"]["bottom"]
+        self.assertEqual((b["raw_paired_windows"],b["nonoverlapping_paired_windows"]), (4,2))
+        self.assertEqual(b["overlapping_windows_excluded"],2)
+        self.assertEqual(b["observed_events_nonoverlapping"],1)
+        self.assertIsNone(b["model_mean_squared_error_descriptive"])
+        self.assertEqual(out["sides"]["top"]["nonoverlapping_paired_windows"],1)
+
+    def test_paired_descriptions_use_the_same_windows_for_each_source(self):
+        from datetime import date,timedelta
+        start=date(2026,1,1)
+        rows=[self.paired((start+timedelta(days=20*i)).isoformat(),
+                          (start+timedelta(days=20*i+15)).isoformat(),i%2,
+                          model=.12+i*.01,baseline=.45-i*.01) for i in range(8)]
+        out=prospective_paired_summary(rows)["sides"]["bottom"]
+        self.assertEqual(out["status"],"descriptive_only")
+        self.assertEqual(out["observed_events_nonoverlapping"],4)
+        self.assertAlmostEqual(out["model_mean_squared_error_descriptive"],.155)
+        self.assertAlmostEqual(out["baseline_mean_squared_error_descriptive"],.415)
+        short=prospective_paired_summary(rows[:-1])["sides"]["bottom"]
+        self.assertEqual(short["status"],"insufficient_nonoverlapping_outcomes")
+        self.assertIsNone(short["baseline_mean_squared_error_descriptive"])
+        no_events = [self.paired(row["observation_date"],row["matured_asof"],0) for row in rows]
+        degenerate = prospective_paired_summary(no_events)["sides"]["bottom"]
+        self.assertEqual(degenerate["nonoverlapping_paired_windows"],8)
+        self.assertEqual(degenerate["status"],"insufficient_event_diversity")
+        self.assertIsNone(degenerate["model_mean_squared_error_descriptive"])
+
+    def test_invalid_frozen_loss_fails_closed(self):
+        row=self.paired("2026-11-20","2026-12-07",1,model=float("nan"))
+        with self.assertRaisesRegex(ValueError,"invalid paired"):
+            prospective_paired_summary([row])
+
     def test_ineligible_and_missing_data_fail_closed(self):
         from datetime import datetime, timezone
         short={"SPY":[{"date":"2026-11-20","close":100.}]}
@@ -44,6 +96,11 @@ class ProspectiveTurningTests(unittest.TestCase):
             self.assertEqual(first["records"],later["records"])
             self.assertFalse(later["calibrated_probability"])
             self.assertTrue(later["outcomes_append_only"])
+            path=forecast_archive/(day+".json")
+            path.write_bytes(path.read_bytes()+b" ")
+            with self.assertRaisesRegex(ValueError,"frozen_outcome_forecast_hash_mismatch"):
+                freeze_matured_outcomes(forecast_archive,revised,outcome_archive,now)
+            self.assertEqual((outcome_archive/(day+".json")).read_bytes(),immutable)
 
     def test_unmatured_forecast_never_creates_outcome(self):
         from datetime import date,timedelta,datetime,timezone
