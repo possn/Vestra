@@ -17,6 +17,10 @@ test('iPhone/WebKit: turning evidence opens by touch and survives market-card re
         ]},
     }}));
   });
+  await page.route('**/data/cnn-fear-greed.json',route=>route.fulfill({
+    json:{source:'cnn',score:15,timestamp:new Date(Date.now()-86400000).toISOString()},
+  }));
+  await page.route('**/data/aaii-sentiment.json',route=>route.fulfill({status:503}));
   // Isolate the actual companion from other Dashboard refreshers: the user
   // interaction must not depend on loading the entire portfolio application.
   await page.route('**/turning-fixture.html',route=>route.fulfill({
@@ -39,6 +43,8 @@ test('iPhone/WebKit: turning evidence opens by touch and survives market-card re
   await expect(toggle).toHaveAttribute('aria-expanded','true');
   await expect(evidence).toBeVisible();
   await expect(evidence).toContainText('RSI semanal');
+  await expect(evidence).toContainText('CNN Fear & Greed 15 · contexto, sem voto');
+  await expect(evidence).toContainText('4/5 famílias disponíveis');
   await page.evaluate(()=>window.VestraDashboardMarketSentiment.render());
   await expect(toggle).toHaveAttribute('aria-expanded','true');
   await expect(evidence).toBeVisible();

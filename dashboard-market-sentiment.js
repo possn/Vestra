@@ -411,15 +411,25 @@
       method:'experimental_unvalidated_not_probability'};
   }
 
-  function turningSentiment(cnn,aaii,asOf=new Date()){
-    const age=iso=>{const t=Date.parse(iso||'');return Number.isFinite(t)?(asOf.getTime()-t)/86400000:Infinity;};
-    const score=num(cnn?.score);
-    if(cnn?.source==='cnn'&&score!=null&&score>=0&&score<=100&&age(cnn.timestamp)>=0&&age(cnn.timestamp)<=3)
-      return {name:'Sentimento · CNN',value:`Fear & Greed ${Math.round(score)}`,bottom:score<=25,top:score>=75};
+  function turningSentiment(aaii,anchor,asOf=new Date()){
     const latest=aaii?.weeks?.[0],spread=aaiiSpread(latest);
-    if(spread!=null&&age(`${latest.date}T23:59:59Z`)>=0&&age(`${latest.date}T23:59:59Z`)<=8)
+    const surveyTime=Date.parse(`${latest?.date}T23:59:59Z`);
+    const age=(asOf.getTime()-surveyTime)/86400000;
+    if(spread!=null&&Number.isFinite(surveyTime)&&latest.date<=anchor&&age>=0&&age<=8)
       return {name:'Sentimento · AAII',value:`Bull−Bear ${spread.toFixed(1)} pp`,bottom:spread<=-20,top:spread>=20};
-    return {name:'Sentimento',value:'Sem observação recente',bottom:null,top:null};
+    return {name:'Sentimento · AAII',value:'Sem inquérito recente à data da leitura',bottom:null,top:null};
+  }
+
+  // CNN aggregates market inputs already represented by other families. Keep
+  // it visible without treating the same information as an independent vote.
+  function turningSentimentContext(cnn,anchor,asOf){
+    const score=num(cnn?.score);
+    const time=Date.parse(cnn?.timestamp||'');
+    const age=(asOf.getTime()-time)/86400000;
+    if(cnn?.source==='cnn'&&score!=null&&score>=0&&score<=100&&age>=0&&age<=3&&
+       new Date(time).toISOString().slice(0,10)<=anchor)
+      return `CNN Fear & Greed ${Math.round(score)} · contexto, sem voto`;
+    return null;
   }
 
   // NYSE advancing minus declining *listed common shares*, never ETF-proxy breadth.
@@ -433,6 +443,8 @@
       return unavailable('Fonte NYSE verificável indisponível');
     const spy=new Map((spyDaily||[]).map(row=>[row.date,row.close]));
     const sessions=payload.sessions;
+    const expectedDates=Array.from(spy.keys()).filter(date=>date<=anchor).sort().slice(-41);
+    const allowedDates=new Set(expectedDates);
     if(sessions.length<60||sessions.length>1500) return unavailable('Série NYSE insuficiente');
     let prev='',cumulative=0;
     const aligned=[];
@@ -442,7 +454,12 @@
          !Number.isSafeInteger(advancers)||!Number.isSafeInteger(decliners)||
          advancers<0||decliners<0||advancers+decliners<100||advancers+decliners>10000)
         return unavailable('Série NYSE inválida');
-      prev=date;cumulative+=advancers-decliners;
+      prev=date;
+      // Reject extra dates as well as gaps. An off-calendar row must not
+      // change the cumulative line between two otherwise matched SPY dates.
+      if(date>=expectedDates[0]&&!allowedDates.has(date))
+        return unavailable('NYSE com sessões sem correspondência no S&P 500');
+      cumulative+=advancers-decliners;
       if(spy.has(date)) aligned.push({date,price:spy.get(date),ad:cumulative});
     }
     if(prev!==anchor||aligned.length<45||aligned.at(-1)?.date!==anchor)
@@ -450,7 +467,6 @@
     const recent=aligned.slice(-41);
     if(recent.length<41) return unavailable('NYSE sem janela de divergência');
     // Missing sessions distort both the cumulative A-D line and the 5-session change.
-    const expectedDates=Array.from(spy.keys()).filter(date=>date<=anchor).sort().slice(-41);
     if(expectedDates.length!==41||recent.some((row,i)=>row.date!==expectedDates[i]))
       return unavailable('NYSE com lacunas na janela de divergência');
     const prior=recent.slice(0,20),last=recent.slice(20);
@@ -501,7 +517,7 @@
     // NYSE breadth supersedes, rather than double-counts, the six-ETF proxy.
     const factors=[...base.factors];
     if(typeof breadth.bottom==='boolean') factors[3]=breadth;
-    factors.push(turningSentiment(cnn,aaii,asOf));
+    factors.push(turningSentiment(aaii,base.date,asOf));
     const available=factors.filter(f=>typeof f.bottom==='boolean').length;
     const bottom=factors.filter(f=>f.bottom===true).length,top=factors.filter(f=>f.top===true).length;
     const ageDays=(asOf.getTime()-Date.parse(`${base.date}T23:59:59Z`))/86400000;
@@ -515,6 +531,7 @@
     const priceStructure=turningPriceStructure(base.spyDaily);
     const phase=turningPhase(base.capitulation,priceStructure,factors);
     return {direction,bottom,top,available,factors,nyseBreadth:breadth,asOf:base.date,phase,
+      sentimentContext:turningSentimentContext(cnn,base.date,asOf),
       correlation:base.impliedCorrelation||{observed:false,value:'COR1M indisponível'},
       proximity:turningProximityScales(factors,base.impliedCorrelation,base.date,asOf),
       capitulation:base.capitulation||{available:false,reason:'Dados em falta'},
@@ -593,6 +610,7 @@
         <ul class="dms-turning-extra">${detailedSupport}</ul>
         <p>Confirmadores de estrutura e breadth: ${r.bottom}/${r.available} pistas de recuperação e ${r.top}/${r.available} de fragilidade. ${esc(r.nyseBreadth.value)}. ${r.nyseBreadth.sourceUrl?`<a href="${esc(r.nyseBreadth.sourceUrl)}" target="_blank" rel="noopener noreferrer">NYSE</a>`:''}</p>
         <ul>${factors}</ul>
+        ${r.sentimentContext?`<p>${esc(r.sentimentContext)}</p>`:''}
         <p><strong>Crédito:</strong> ${esc(S.data?.turningInputs?.creditContext?.value||'Sem dados')}. COR1M: ${esc(r.correlation.value)}. HYG/LQD é apenas proxy de preços. Dados até ${esc(r.asOf)}. Pontuações não calibradas nem utilizáveis como sinais automáticos.</p>
       </div>
     </section>`;

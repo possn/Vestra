@@ -79,3 +79,9 @@ assert.equal(typeof api.nyseBreadthFactor(payload,spyRows,anchor).bottom,'boolea
 const gap={...payload,sessions:nyseRows.filter((_,i)=>i!==nyseRows.length-3)};
 assert.equal(api.nyseBreadthFactor(gap,spyRows,anchor).bottom,null);
 assert.match(api.nyseBreadthFactor(gap,spyRows,anchor).value,/lacunas/);
+const offCalendar={...payload,sessions:[...nyseRows,{date:'2026-11-14',advancers:8000,decliners:100}]
+  .sort((a,b)=>a.date.localeCompare(b.date))};
+const mismatch=api.nyseBreadthFactor(offCalendar,spyRows,anchor);
+assert.equal(mismatch.bottom,null);
+assert.equal(mismatch.top,null);
+assert.match(mismatch.value,/sem correspondência/);
