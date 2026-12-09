@@ -1453,6 +1453,68 @@ def anticipatory_geometry_shadow(bars, technical):
     return result
 
 
+def geometry_persistence_evidence(bars, shadow):
+    """Describe persistence and supply absorption on closed bars, not a score.
+    All thresholds are fixed research hypotheses; missing evidence stays null.
+    """
+    if shadow.get("geometry_pass") is not True:
+        return None
+    span=shadow["base_sessions"]
+    pivot=shadow["pivot"]
+    if len(bars)<max(span,61):
+        return None
+    base=bars[-span:]
+    reference=base[:-20]
+    # Distinct episodes, not repeated bars during a single resistance visit.
+    # A new episode needs five intervening sessions below the 3% band.
+    contacts=[]
+    last_contact=None
+    for i,b in enumerate(reference):
+        if b["high"]>=.97*pivot:
+            if last_contact is None or i-last_contact>=6:
+                contacts.append(i)
+            last_contact=i
+    windows=[]
+    for end in (-40,-20,0):
+        stop=len(bars)+end
+        block=bars[stop-20:stop]
+        prior=bars[stop-21]["close"]
+        volumes=[b.get("volume") for b in block]
+        if not all(type(v) in (float,int) and math.isfinite(v) and v>0 for v in volumes):
+            windows.append({"obv":None,"cmf":None,"down_up_mean_volume_ratio":None})
+            continue
+        total=sum(volumes)
+        signed=0
+        up=[]
+        down=[]
+        for b,v in zip(block,volumes):
+            close=b["close"]
+            signed+=v*((close>prior)-(close<prior))
+            if close>prior:up.append(v)
+            elif close<prior:down.append(v)
+            prior=close
+        cmf=(sum(v*(2*b["close"]-b["high"]-b["low"])/(b["high"]-b["low"])
+                 for b,v in zip(block,volumes))/total
+             if all(b["high"]>b["low"] for b in block) else None)
+        ratio=(sum(down)/len(down))/(sum(up)/len(up)) if up and down else None
+        windows.append({"obv":round(signed/total,4),
+                        "cmf":round(cmf,4) if cmf is not None else None,
+                        "down_up_mean_volume_ratio":round(ratio,4) if ratio is not None else None})
+    complete=all(w["obv"] is not None and w["cmf"] is not None for w in windows)
+    concordant=sum(w["obv"]>=.10 and w["cmf"]>=.05 for w in windows) if complete else None
+    absorption=[w["down_up_mean_volume_ratio"] for w in windows]
+    return {"policy":"geometry_persistence_v1","research_only":True,"probability":None,
+            "contact_band_pct":3,"contact_separation_sessions":5,
+            "resistance_contact_episodes":len(contacts),
+            "contact_span_sessions":contacts[-1]-contacts[0] if len(contacts)>1 else None,
+            "last_contact_age_sessions":len(base)-1-last_contact if last_contact is not None else None,
+            "three_disjoint_20_session_windows":windows,
+            "concordant_windows":concordant,
+            "down_volume_declining":(absorption[2]<absorption[1]<absorption[0]
+                                     if all(v is not None for v in absorption) else None),
+            "not_institutional_flow_measurement":True}
+
+
 def geometry_watch_quality(shadow, technical, relative, turnover_usd, group):
     """Research watch only; ordinal evidence, never a calibrated probability."""
     if shadow.get("alternative_pass") is not True:
@@ -1708,13 +1770,21 @@ def main():
                         early["cap_group_index_units"]=group
                 geometry_early=anticipatory_geometry_shadow(validated,trace.get("technical_evidence_shadow",{})) if evaluable and validated else {"status":"unavailable","reason":"ohlcv_not_evaluable"}
                 geometry_watch=None
+                geometry_persistence=geometry_persistence_evidence(validated,geometry_early) if evaluable and validated else None
+                geometry_liquidity_status="not_alternative_candidate"
+                if geometry_early.get("alternative_pass") is True:
+                    geometry_liquidity_status="unknown_cap" if not cap_known else "unverified"
                 if geometry_early.get("alternative_pass") is True and cap_known:
                     local_turnover=sum(b["close"]*b["volume"] for b in validated[-20:])/20
                     geometry_usd=verified_usd_liquidity(local_turnover,safe_quote_currency(yf,ticker),fx,now.date())
+                    if geometry_usd is not None:
+                        geometry_liquidity_status="verified_above_floor" if geometry_usd>=(1_000_000 if small else 5_000_000) else "below_floor"
                     geometry_watch=geometry_watch_quality(geometry_early,trace.get("technical_evidence_shadow",{}),
                         relative_strength_shadow(bars,benchmark_bars),geometry_usd,group)
                 research_rows.append({"ticker":ticker,"evaluable":evaluable,
                     "geometry_watch":geometry_watch,
+                    "geometry_persistence_shadow":geometry_persistence,
+                    "geometry_liquidity_status":geometry_liquidity_status,
                     "anticipatory_base":early,
                     "anticipatory_geometry_shadow":geometry_early,
                     "last_session":last["date"] if last else None,

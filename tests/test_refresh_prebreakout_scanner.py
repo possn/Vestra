@@ -791,6 +791,22 @@ class EarningsCoverageTests(unittest.TestCase):
             self.assertEqual(mod.earnings_event_diagnostic(path,date(2026,10,25),["AAA"])["status"],"unavailable")
 
 class AnticipatoryBaseTests(unittest.TestCase):
+    def test_persistence_counts_distinct_contacts_and_missing_volume(self):
+        bars=[{"close":99.0,"high":100.0,"low":98.0,"volume":100000} for _ in range(80)]
+        for i in (0,1,2,10,11,30):
+            bars[i].update(high=105.0)
+        shadow={"geometry_pass":True,"base_sessions":80,"pivot":105.0}
+        result=mod.geometry_persistence_evidence(bars,shadow)
+        self.assertEqual(result["resistance_contact_episodes"],3)
+        self.assertEqual(result["contact_span_sessions"],30)
+        self.assertEqual(result["last_contact_age_sessions"],49)
+        self.assertEqual(result["concordant_windows"],0)
+        self.assertIsNone(result["down_volume_declining"])
+        bars[-1]["volume"]=0
+        result=mod.geometry_persistence_evidence(bars,shadow)
+        self.assertIsNone(result["concordant_windows"])
+        self.assertIsNone(result["three_disjoint_20_session_windows"][-1]["obv"])
+
     def test_geometry_watch_requires_liquidity_and_distinguishes_accumulation(self):
         shadow={"alternative_pass":True,"geometry_pass":True}
         evidence={"normalized_obv_change20":.18,"chaikin_money_flow20":.22,
