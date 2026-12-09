@@ -791,6 +791,21 @@ class EarningsCoverageTests(unittest.TestCase):
             self.assertEqual(mod.earnings_event_diagnostic(path,date(2026,10,25),["AAA"])["status"],"unavailable")
 
 class AnticipatoryBaseTests(unittest.TestCase):
+    def test_geometry_watch_requires_liquidity_and_distinguishes_accumulation(self):
+        shadow={"alternative_pass":True,"geometry_pass":True}
+        evidence={"normalized_obv_change20":.18,"chaikin_money_flow20":.22,
+                  "atr14_to_prior46":.89,"realized_vol10_to_vol40":.52}
+        for usd in (None,999999,float("nan")):
+            self.assertIsNone(mod.geometry_watch_quality(shadow,evidence,{},usd,"small_caps"))
+        self.assertIsNone(mod.geometry_watch_quality(shadow,evidence,{},2_000_000,"mid_large_caps"))
+        result=mod.geometry_watch_quality(shadow,evidence,{},6_000_000,"mid_large_caps")
+        self.assertEqual(result["accumulation_strength"],"concordant")
+        self.assertIsNone(result.get("relative_strength_pct"))
+        evidence.update(normalized_obv_change20=.007,chaikin_money_flow20=-.002)
+        result=mod.geometry_watch_quality(shadow,evidence,{},6_000_000,"mid_large_caps")
+        self.assertEqual(result["accumulation_strength"],"marginal")
+        self.assertIsNone(mod.geometry_watch_quality(shadow,evidence,{},6_000_000,"unknown_cap"))
+
     def test_geometry_shadow_independent_of_missing_technical_features(self):
         bars=[]
         for i in range(260):

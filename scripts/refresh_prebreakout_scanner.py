@@ -1453,6 +1453,34 @@ def anticipatory_geometry_shadow(bars, technical):
     return result
 
 
+def geometry_watch_quality(shadow, technical, relative, turnover_usd, group):
+    """Research watch only; ordinal evidence, never a calibrated probability."""
+    if shadow.get("alternative_pass") is not True:
+        return None
+    if group not in ("small_caps","mid_large_caps"):
+        return None
+    floor=1_000_000 if group=="small_caps" else 5_000_000
+    if type(turnover_usd) not in (int,float) or not math.isfinite(turnover_usd) or turnover_usd<floor:
+        return None
+    obv=technical.get("normalized_obv_change20")
+    cmf=technical.get("chaikin_money_flow20")
+    atr=technical.get("atr14_to_prior46")
+    rv=technical.get("realized_vol10_to_vol40")
+    if not all(type(v) in (int,float) and math.isfinite(v) for v in (obv,cmf,atr,rv)):
+        return None
+    # Fixed exploratory categories, not fitted to realized future returns.
+    accumulation=("concordant" if obv>=.10 and cmf>=.05 else
+                  "one_sided" if obv>=.10 or cmf>=.05 else "marginal")
+    rs=relative.get("return20_relative_pct")
+    return {**shadow,"policy":"geometry_watch_v1","status":"observed",
+            "unbroken_recent_pivot":True,"usd_turnover20":round(turnover_usd,2),
+            "cap_group_index_units":group,"atr_ratio":atr,"realized_vol_ratio":rv,
+            "obv":obv,"cmf":cmf,"accumulation_strength":accumulation,
+            "relative_strength_pct":rs if type(rs) in (int,float) and math.isfinite(rs) else None,
+            "quality_policy":"ordinal_experimental_not_calibrated",
+            "risk_gate":"unknown"}
+
+
 def anticipatory_base(bars, technical, relative):
     """Separate experimental early-base radar on validated closed bars."""
     def reject(reason):
@@ -1678,9 +1706,17 @@ def main():
                     else:
                         early["usd_turnover20"]=round(usd,2)
                         early["cap_group_index_units"]=group
+                geometry_early=anticipatory_geometry_shadow(validated,trace.get("technical_evidence_shadow",{})) if evaluable and validated else {"status":"unavailable","reason":"ohlcv_not_evaluable"}
+                geometry_watch=None
+                if geometry_early.get("alternative_pass") is True and cap_known:
+                    local_turnover=sum(b["close"]*b["volume"] for b in validated[-20:])/20
+                    geometry_usd=verified_usd_liquidity(local_turnover,safe_quote_currency(yf,ticker),fx,now.date())
+                    geometry_watch=geometry_watch_quality(geometry_early,trace.get("technical_evidence_shadow",{}),
+                        relative_strength_shadow(bars,benchmark_bars),geometry_usd,group)
                 research_rows.append({"ticker":ticker,"evaluable":evaluable,
+                    "geometry_watch":geometry_watch,
                     "anticipatory_base":early,
-                    "anticipatory_geometry_shadow":anticipatory_geometry_shadow(validated,trace.get("technical_evidence_shadow",{})) if evaluable and validated else {"status":"unavailable","reason":"ohlcv_not_evaluable"},
+                    "anticipatory_geometry_shadow":geometry_early,
                     "last_session":last["date"] if last else None,
                     "adjusted_close":round(float(last["close"]),6) if last else None,
                     "price_basis":"yahoo_auto_adjusted_daily_close" if last else None,

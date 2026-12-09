@@ -23,10 +23,15 @@ test('iPhone: verified independent small-cap setup appears in the existing oppor
     score_kind:'heuristic_not_calibrated',setup_score:75,evidence_weight_pct:100,
     close:10,ma150:9,resistance:11,ma150_slope10_pct:1,sessions_since_cross:5,
     verified_at:stamp,last_session:date,heartbeat_turns:5,distance_pct:10};
+  const geometry={policy:'geometry_watch_v1',status:'observed',research_only:true,probability:null,
+    geometry_pass:true,alternative_pass:true,quality_policy:'ordinal_experimental_not_calibrated',
+    accumulation_strength:'concordant',realized_vol_ratio:.55,unbroken_recent_pivot:true,
+    close:10,pivot:11,distance_pct:10,base_sessions:120,atr_ratio:.91,usd_turnover20:2000000,
+    cap_group_index_units:'small_caps',last_session:date};
   await page.route('**/data/prebreakout-signals.json',route=>route.fulfill({
     status:200,contentType:'application/json',body:JSON.stringify({
       schema:'vestra_prebreakout_v1',early_setup_policy_version:'initial_base_lineage_v2',
-      generated_at:stamp,signals:[],recovery_setup_rankings:{scope:'rolling_36h_last_observation',
+      generated_at:stamp,signals:[],research_observations:{rows:[{ticker:stock.ticker,evaluable:true,last_session:date,geometry_watch:geometry}]},recovery_setup_rankings:{scope:'rolling_36h_last_observation',
       probability_calibrated:false,small_caps:[heartbeat],mid_large_caps:[]}})}));
   await page.goto('/index.html');
   await page.waitForFunction(()=>typeof window.setView==='function');
@@ -44,8 +49,11 @@ test('iPhone: verified independent small-cap setup appears in the existing oppor
   // General pre-breakout must include small caps, not only the empty larger-cap sleeve.
   const general=page.locator('#viewMarket [data-vestra-lens="breakout"]');
   await general.click();
-  await expect(recovery.locator('[data-market-ticker]')).toHaveCount(1);
-  await expect(recovery).toContainText(stock.ticker);
+  const early=page.locator('#marketPrimary .vestra-anticipatory-base');
+  await expect(early.locator('[data-market-ticker]')).toHaveCount(1);
+  await expect(early).toContainText(stock.ticker);
+  await expect(early).toContainText('Acumulação concordante');
+  await expect(recovery.locator('[data-market-ticker]')).toHaveCount(0);
   await expect(page.locator('#marketPrimary .vestra-rejected-research[open]')).toHaveCount(0);
   await expect(page.locator('#viewMarket [data-market-mode="smallcaps"]')).toHaveCount(0);
 });
