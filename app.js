@@ -825,7 +825,8 @@ function setView(view) {
   }
   _initViewCache();
   // Phase 1 (sync): switch visible section immediately — user sees tab change at once
-  for (const s of _viewEls) s.hidden = s.dataset.view !== view;
+  // Native toggleAttribute leaves already-correct sections untouched on WebKit.
+  for (const s of _viewEls) s.toggleAttribute("hidden", s.dataset.view !== view);
   // "import" merged into cashflow — highlight cashflow when on import pane
   const _navView = view === "import" ? "cashflow" : view;
   for (const b of _navEls) b.classList.toggle("navbtn--active", b.dataset.view === _navView);
