@@ -54,6 +54,7 @@ from asset_types import is_equity_candidate
 from thesis import classify as classify_thesis, evolve as evolve_thesis
 import thesis_history as thesis_history_mod
 from universe import build_universe, ETF_UNIVERSE, STOCK_DISCOVERY_CATALOG, region_for_equity
+import smallcap_identity_ledger as smallcap_ledger
 # v1.1 (auditoria): estes 6 módulos já existiam no repositório mas não eram
 # chamados por ninguém — construídos, nunca ligados. gap_retrieval e
 # quarterly_gap_retrieval dizem no seu próprio docstring quando devem correr
@@ -430,11 +431,13 @@ def main():
     previous_etfs = {}
     previous_equities = {}
     previous_counts = {}
+    previous_snapshot = {}
     try:
         if os.path.exists(OUT_PATH):
             with open(OUT_PATH, "r", encoding="utf-8") as _f:
                 _prev = json.load(_f)
             previous_counts = _prev.get("universe_counts") or {}
+            previous_snapshot = _prev
             _prev_rows = _prev.get("stocks") or []
             previous_etfs = {
                 str(r.get("ticker") or ""): r
@@ -479,19 +482,21 @@ def main():
     current_source = set(all_tickers)
     prior_smallcaps = _published_us_smallcap_roster(previous_equities)
     recovery_identities = _load_smallcap_recovery_seed()
-    continuity_candidates = sorted((prior_smallcaps | recovery_identities.keys()) - current_source)
-    # A more recent row wins over the historical identity. If it is outside
-    # the cohort, do not resurrect that symbol from the historical queue.
-    continuity_candidates = [symbol for symbol in continuity_candidates
-                             if symbol not in previous_rows or symbol in prior_smallcaps]
+    now_utc = datetime.datetime.now(datetime.timezone.utc)
+    bootstrap = smallcap_ledger.load_bootstrap(
+        os.path.join(os.path.dirname(__file__), "smallcap_recent_identity_bootstrap.json"))
+    recent_records, expired_identities = smallcap_ledger.maintain_ledger(
+        previous_snapshot.get(smallcap_ledger.KEY), bootstrap, previous_rows, prior_smallcaps,
+        previous_snapshot.get("generated_at"), current_source, recovery_identities, now_utc)
+    # A newer canonical observation outside the qualifying cohort supersedes
+    # the historical seed; source members stay in the normal refresh lane.
+    legacy_candidates = {symbol for symbol in (prior_smallcaps | recovery_identities.keys()) - current_source
+                         if symbol not in previous_rows or symbol in prior_smallcaps}
+    recent_refresh, legacy_refresh, recent_candidate_count, legacy_candidate_count = smallcap_ledger.plan_refresh(
+        legacy_candidates, recent_records, current_source, nonpriority_budget, now_utc)
+    continuity_refresh = recent_refresh + legacy_refresh
     recovery_identities.update(previous_equities)
-    continuity_budget = min(24, nonpriority_budget // 6, len(continuity_candidates))
-    if continuity_budget:
-        start = (datetime.date.today().toordinal() * continuity_budget) % len(continuity_candidates)
-        window = continuity_candidates[start:] + continuity_candidates[:start]
-        continuity_refresh = window[:continuity_budget]
-    else:
-        continuity_refresh = []
+    recovery_identities.update({symbol: recent_records[symbol] for symbol in recent_refresh})
     ordinary_budget = nonpriority_budget - len(continuity_refresh)
     remainder_refresh = _select_nonpriority_refresh(
         remainder_tickers,
@@ -523,13 +528,26 @@ def main():
     raw_by_symbol = {r.ticker: r for r in raw_remainder}
     raw_by_symbol.update({r.ticker: r for r in raw_portfolio})
     raw_by_symbol.update({r.ticker: r for r in raw_learned})
+    attempted_symbols = set()
+    restored = {}
     if continuity_refresh:
-        rechecked = fetch_many(continuity_refresh, workers_override=1, retries=0)
+        selected_symbols = set(continuity_refresh)
+        rechecked = [row for row in fetch_many(continuity_refresh, workers_override=1, retries=0)
+                     if row.ticker in selected_symbols]
+        attempted_symbols = {row.ticker for row in rechecked}
         restored = _fresh_smallcap_continuity_matches(rechecked, recovery_identities)
+        smallcap_ledger.record_attempts(recent_records, attempted_symbols,
+                                        datetime.datetime.now(datetime.timezone.utc))
         raw_by_symbol.update(restored)
         all_tickers = sorted(current_source | restored.keys())
-        log.info("Small Cap continuity refresh: candidates=%d attempted=%d restored=%d",
-                 len(continuity_candidates), len(continuity_refresh), len(restored))
+    recent_selected = set(recent_refresh)
+    recent_attempted = recent_selected & attempted_symbols
+    recent_validated = recent_selected & restored.keys()
+    log.info("Small Cap continuity refresh: candidates=%d attempted=%d restored=%d selected=%d "
+             "recent_candidates=%d recent_selected=%d recent_attempted=%d recent_restored=%d expired=%d",
+             recent_candidate_count + legacy_candidate_count, len(attempted_symbols), len(restored),
+             len(continuity_refresh), recent_candidate_count, len(recent_selected),
+             len(recent_attempted), len(recent_validated), expired_identities)
     raw = [raw_by_symbol[t] for t in all_tickers if t in raw_by_symbol]
     _stage_done("fundamentals", _stage)
 
@@ -936,6 +954,10 @@ def main():
 
     payload = {
         "schema_version": 521,
+        smallcap_ledger.KEY: smallcap_ledger.payload(
+            recent_records, expired=expired_identities, selected=recent_selected,
+            attempted=recent_attempted, restored=recent_validated,
+            emitted=recent_validated & {row.get("ticker") for row in rows}),
         "generated_at": datetime.datetime.utcnow().isoformat() + "Z",
         "data_quality": {
             "portfolio_extra_requested": len(portfolio_extra),

@@ -1556,6 +1556,25 @@ def anticipatory_geometry_shadow(bars, technical):
     return result
 
 
+def geometry_watch_benchmark_identity(ticker, canonical_row, quote_currency, source_index_sha256,
+                                      chart_metadata):
+    """Freeze the independently observed USD unit and exact index identity."""
+    if (not isinstance(canonical_row,dict) or canonical_row.get("ticker")!=ticker
+            or canonical_row.get("quote_type")!="EQUITY" or canonical_row.get("region")!="United States"
+            or canonical_row.get("currency")!="USD" or quote_currency!="USD"
+            or not isinstance(chart_metadata,dict) or chart_metadata.get("symbol")!=ticker
+            or chart_metadata.get("currency")!="USD" or chart_metadata.get("instrumentType")!="EQUITY"
+            or chart_metadata.get("exchangeName") not in ("NYQ","NMS","NGM","NCM","ASE","PCX","BTS")
+            or not isinstance(source_index_sha256,str) or len(source_index_sha256)!=64
+            or any(c not in "0123456789abcdef" for c in source_index_sha256)):
+        return None
+    return {"policy":"geometry_watch_us_usd_broad_market_v1","ticker":ticker,
+            "benchmark":"SPY","quote_currency":"USD","quote_type":"EQUITY",
+            "canonical_region":"United States","source_index_sha256":source_index_sha256,
+            "provider_chart_listing_exchange":chart_metadata["exchangeName"],
+            "price_basis":"yahoo_auto_adjusted_daily_close"}
+
+
 def geometry_watch_quality(shadow, technical, relative, turnover_usd, group):
     """Research watch only; ordinal evidence, never a calibrated probability."""
     if shadow.get("alternative_pass") is not True:
@@ -1623,6 +1642,12 @@ def main():
     now=datetime.now(timezone.utc)
     index_bytes=INDEX.read_bytes()
     stocks=json.loads(index_bytes).get("stocks",[])
+    benchmark_identity_rows={}
+    for stock in stocks:
+        if not isinstance(stock,dict):continue
+        symbol=stock.get("ticker")
+        if isinstance(symbol,str) and symbol:
+            benchmark_identity_rows[symbol]=stock if symbol not in benchmark_identity_rows else None
     caps={str(s.get("ticker") or "").strip().upper():s.get("market_cap") for s in stocks}
     quote_currencies={str(s.get("ticker") or "").strip().upper():s.get("currency") for s in stocks}
     recovery_rankings={"small_caps":[],"mid_large_caps":[]}
@@ -1827,9 +1852,27 @@ def main():
                 geometry_watch=None
                 if geometry_early.get("alternative_pass") is True and cap_known:
                     local_turnover=sum(b["close"]*b["volume"] for b in validated[-20:])/20
-                    geometry_usd=verified_usd_liquidity(local_turnover,safe_quote_currency(yf,ticker),fx,now.date())
+                    geometry_currency=None
+                    try:
+                        geometry_instrument=yf.Ticker(ticker)
+                        geometry_currency=geometry_instrument.fast_info.get("currency")
+                    except Exception:
+                        pass
+                    geometry_usd=verified_usd_liquidity(local_turnover,geometry_currency,fx,now.date())
                     geometry_watch=geometry_watch_quality(geometry_early,trace.get("technical_evidence_shadow",{}),
                         relative_strength_shadow(bars,benchmark_bars),geometry_usd,group)
+                    if geometry_watch is not None and geometry_currency=="USD":
+                        # FastInfo.currency already reads and caches chart metadata
+                        # on this same Ticker. Don't use FastInfo.exchange, whose
+                        # distinct accessor can request an extra one-year series.
+                        try:
+                            chart_metadata=geometry_instrument.get_history_metadata()
+                        except Exception:
+                            chart_metadata=None
+                        identity=geometry_watch_benchmark_identity(ticker,benchmark_identity_rows.get(ticker),
+                            geometry_currency,universe_provenance["source_index_sha256"],chart_metadata)
+                        if identity is not None:
+                            geometry_watch["benchmark_identity"]=identity
                 research_rows.append({"ticker":ticker,"evaluable":evaluable,
                     "geometry_watch":geometry_watch,
                     "anticipatory_base":early,

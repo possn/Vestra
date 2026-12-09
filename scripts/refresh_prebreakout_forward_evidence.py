@@ -203,7 +203,7 @@ def gather(archive:Path, downloader, now=None):
     results=build(archive,prices,prices["SPY"],event_prices=event_prices)
     results["geometry_first_forward"]=report_geometry_comparison(geometry_groups,geometry_totals,geometry_prices)
     results["geometry_first_forward"]["download_failures"]=geometry_failures
-    results["geometry_watch_forward"]=report_published_geometry_watch(watch,watch_total,watch_prices)
+    results["geometry_watch_forward"]=report_published_geometry_watch(watch,watch_total,watch_prices,benchmark=prices["SPY"])
     results["geometry_watch_forward"]["download_failures"]=watch_failures
     results["anticipatory_forward"]=report_early(early,early_total,early_prices)
     results["anticipatory_forward"]["download_failures"]=early_failures

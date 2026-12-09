@@ -32,7 +32,7 @@ def select(archive, limit=64):
         except (OSError,ValueError,TypeError,KeyError,AttributeError):continue
     return list(selected.values())[:limit],len(selected)
 
-def evaluate(case,bars):
+def evaluate(case,bars, *, include_sessions=False):
     out={**case,"anchor_status":"unverified","outcomes":{}}
     if not bars:return out
     a=case["initial"]
@@ -56,14 +56,16 @@ def evaluate(case,bars):
                 window=future[1:h+1]
                 result["return_pct"]=100*(window[-1]["close"]/entry-1)
                 result["mae_pct"]=100*min(0,min(b["low"]/entry-1 for b in window))
+                if include_sessions:
+                    result["observed_session_dates"]=[future[0]["date"],*(b["date"] for b in window)]
             out["outcomes"][str(h)]=result
     except (ValueError,TypeError,KeyError,ZeroDivisionError,OverflowError):
         out["anchor_status"]="unverified"
         out["outcomes"]={}
     return out
 
-def report(cases,total,prices):
-    records=[evaluate(c,prices.get(c["ticker"])) for c in cases]
+def report(cases,total,prices, *, include_sessions=False):
+    records=[evaluate(c,prices.get(c["ticker"]),include_sessions=include_sessions) for c in cases]
     horizons={}
     for h in HORIZONS:
         rows=[r["outcomes"].get(str(h),{}) for r in records]
@@ -192,9 +194,25 @@ def select_published_geometry_watch(archive, limit=PUBLISHED_GEOMETRY_WATCH_LIMI
                 if (watch["last_session"]!=row["last_session"]
                     or date.fromisoformat(watch["last_session"])>stamp.date()):
                     continue
+                identity=watch.get("benchmark_identity")
+                if not isinstance(identity,dict):identity={}
+                source=(snap.get("universe_provenance_audit") or {}).get("source_index_sha256")
+                eligible_benchmark=(
+                    isinstance(source,str) and len(source)==64
+                    and all(c in "0123456789abcdef" for c in source)
+                    and identity.get("source_index_sha256")==source
+                    and identity.get("ticker")==ticker
+                    and identity.get("policy")=="geometry_watch_us_usd_broad_market_v1"
+                    and identity.get("benchmark")=="SPY" and identity.get("quote_currency")=="USD"
+                    and identity.get("quote_type")=="EQUITY"
+                    and identity.get("canonical_region")=="United States"
+                    and identity.get("provider_chart_listing_exchange") in ("NYQ","NMS","NGM","NCM","ASE","PCX","BTS")
+                    and identity.get("price_basis")==row.get("price_basis")=="yahoo_auto_adjusted_daily_close"
+                )
                 selected[ticker]={"ticker":ticker,"published_at":stamp.isoformat(),
                     "snapshot":path.name,"initial":watch,
-                    "capture_type":"usd_liquidity_gated_geometry_watch"}
+                    "capture_type":"usd_liquidity_gated_geometry_watch",
+                    "frozen_benchmark_identity":identity if eligible_benchmark else None}
             except (TypeError,ValueError,KeyError,AttributeError):continue
     frozen=list(selected.values())
     if len(frozen)>limit:
@@ -207,11 +225,59 @@ def select_published_geometry_watch(archive, limit=PUBLISHED_GEOMETRY_WATCH_LIMI
     return frozen[:limit],len(frozen)
 
 
-def report_published_geometry_watch(cases,total,prices, *, limit=PUBLISHED_GEOMETRY_WATCH_LIMIT):
-    return {**report(cases,total,prices),
+def _geometry_watch_benchmark(record, prices, benchmark):
+    """Keep the original asset entry/exit. Never intersect away a missing session."""
+    from prebreakout_forward_evaluation import evaluate as evaluate_matched
+    for horizon,outcome in record["outcomes"].items():
+        outcome.update(benchmark_return_pct=None, benchmark_excess_return_pct_points=None)
+        if not record.get("frozen_benchmark_identity"):
+            outcome["benchmark_alignment"]="frozen_us_usd_identity_unverified"
+            continue
+        observed=outcome.get("observed_session_dates")
+        if not observed:
+            outcome["benchmark_alignment"]="asset_outcome_pending_or_unverified"
+            continue
+        try:
+            if len(observed)!=int(horizon)+1 or sorted(set(observed))!=observed:
+                raise ValueError("invalid observed asset sessions")
+            first,last=observed[0],observed[-1]
+            spy=[b for b in (benchmark or []) if first<=b["date"]<=last]
+            if [b["date"] for b in spy]!=observed:
+                outcome["benchmark_alignment"]="closed_sessions_not_exactly_matched"
+                continue
+            asset=[b for b in prices if first<=b["date"]<=last]
+            if [b["date"] for b in asset]!=observed:
+                raise ValueError("changed asset session window")
+            evaluated=evaluate_matched(
+                {"ticker":record["ticker"],"date":record["published_at"][:10]},
+                asset,spy,horizons=(int(horizon),))
+            result=evaluated["results"].get(int(horizon))
+            if evaluated["entry"]!=first or not result or result["exit"]!=last:
+                raise ValueError("changed entry or exit")
+            outcome.update(benchmark_alignment="matched_all_observed_closed_sessions",
+                benchmark_return_pct=100*result["spy_return"],
+                benchmark_excess_return_pct_points=100*result["excess_return"])
+        except (ValueError,TypeError,KeyError,AttributeError,OverflowError):
+            outcome["benchmark_alignment"]="benchmark_price_evidence_unverified"
+
+
+def report_published_geometry_watch(cases,total,prices, *, limit=PUBLISHED_GEOMETRY_WATCH_LIMIT,
+                                    benchmark=None):
+    observed=report(cases,total,prices,include_sessions=True)
+    for record in observed["records"]:
+        _geometry_watch_benchmark(record,prices.get(record["ticker"],[]),benchmark)
+    for horizon,summary in observed["horizons"].items():
+        excess=[r["outcomes"].get(horizon,{}).get("benchmark_excess_return_pct_points")
+                for r in observed["records"]]
+        paired=[value for value in excess if value is not None]
+        summary.update(benchmark_matched_return_count=len(paired),
+                       median_benchmark_excess_return_pct_points=median(paired) if paired else None)
+    return {**observed,
             "schema":"vestra_published_geometry_watch_forward_v1",
             "cohort_policy":"first_archived_usd_liquidity_gated_geometry_watch_per_ticker",
             "capture_not_ui_card_display":True,
+            "benchmark_policy":"SPY_only_for_frozen_US_USD_equity_exact_closed_sessions",
+            "benchmark_not_sector_or_risk_adjusted":True,
             "max_cases_per_run":limit,
             "not_selected_due_to_budget":max(0,total-len(cases)),
             "overflow_policy":"deterministic_utc_day_round_robin",
