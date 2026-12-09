@@ -811,7 +811,7 @@ def rotation_plan_audit(stocks:list[dict], when:date, watch:list[str]|None=None)
             "not_actual_ohlcv_coverage":True}
 
 
-def dataframe_bars(frame):
+def dataframe_bars(frame, *, include_reported_adjusted_close=False):
     rows=[]
     if frame is None or getattr(frame,"empty",True):return rows
     for idx,r in frame.iterrows():
@@ -828,7 +828,10 @@ def dataframe_bars(frame):
                     n=float(raw)
                     return n if math.isfinite(n) else None
                 except (KeyError,TypeError,ValueError,OverflowError):return None
-            rows.append({"date":dt,"close":val("Close"),"high":val("High"),"low":val("Low"),"volume":val("Volume")})
+            bar={"date":dt,"close":val("Close"),"high":val("High"),"low":val("Low"),"volume":val("Volume")}
+            if include_reported_adjusted_close:
+                bar["reported_adjusted_close"]=val("Adj Close")
+            rows.append(bar)
         except (KeyError,ValueError,TypeError):continue
     return rows
 
@@ -1008,6 +1011,106 @@ def verified_standalone_recovery(batch_bars, standalone_bars, today, audit=None)
         audit["verified"] = True
         audit["verified_terminal_unpriced_rows"] = len(terminal_unpriced)
     return standalone_bars
+
+
+def ohlc_roundoff_candidates(bars):
+    """Only finite, positive one-ULP price crossings qualify for a re-read."""
+    affected=[]
+    for bar in bars[-252:]:
+        if not isinstance(bar,dict):
+            return []
+        close,low,high=(bar.get(key) for key in ("close","low","high"))
+        if not all(type(v) in (float,int) and math.isfinite(v) and v>0
+                   for v in (close,low,high)):
+            return []
+        if low<=close<=high:
+            continue
+        if not (low<=math.nextafter(close,math.inf)
+                and high>=math.nextafter(close,-math.inf)):
+            return []
+        affected.append(bar["date"])
+    return affected
+
+
+def verified_ohlc_roundoff_recovery(batch, raw, today, audit):
+    """Confirm a binary64 artifact against exact raw endpoints on the same sessions.
+
+    Yahoo supplies raw OHLC and its adjusted close. When a raw high or low
+    equals raw close, the exact adjusted endpoint is the provider's adjusted
+    close. Multiplication by Adj Close / Close can otherwise introduce one ULP
+    of disagreement. No other original field or session is replaced.
+    """
+    dates=ohlc_roundoff_candidates(batch)
+    if not dates:
+        audit["status"]="not_a_roundoff_candidate"
+        return None
+    recent=batch[-252:]
+    raw_by_date={bar["date"]:bar for bar in raw[-252:]}
+    if (len(raw_by_date)!=len(recent) or len(raw_by_date)!=len(raw[-252:])
+            or list(raw_by_date)!=[bar["date"] for bar in recent]):
+        audit["status"]="raw_sessions_do_not_match"
+        return None
+    changed={}
+    evidence=[]
+    for bar in recent:
+        day=bar["date"]
+        other=raw_by_date[day]
+        open_basis=tuple(other.get(k) for k in ("close","low","high","reported_adjusted_close","volume"))
+        if not all(type(v) in (int,float) and math.isfinite(v) for v in open_basis):
+            audit["status"]="raw_ohlcv_or_reported_adjustment_missing"
+            return None
+        raw_close,raw_low,raw_high,adj,volume=open_basis
+        if not (0<raw_low<=raw_close<=raw_high and adj>0 and volume>=0):
+            audit["status"]="invalid_raw_ohlcv_or_adjusted_close"
+            return None
+        ratio=adj/raw_close
+        if not (bar["close"]==adj and bar.get("volume")==volume
+                and math.isclose(bar["low"],raw_low*ratio,rel_tol=1e-10)
+                and math.isclose(bar["high"],raw_high*ratio,rel_tol=1e-10)):
+            audit["status"]="price_scale_or_volume_conflict"
+            return None
+        if day not in dates:
+            continue
+        fixed=dict(bar)
+        for endpoint,raw_endpoint in (("low",raw_low),("high",raw_high)):
+            crosses=(bar[endpoint]>adj if endpoint=="low" else bar[endpoint]<adj)
+            if not crosses:
+                continue
+            if raw_endpoint!=raw_close or bar[endpoint]!=raw_endpoint*ratio:
+                audit["status"]="raw_endpoint_does_not_prove_roundoff"
+                return None
+            fixed[endpoint]=adj
+            evidence.append({"date":day,"endpoint":endpoint,"batch_original":bar[endpoint],
+                             "raw_endpoint":raw_endpoint,"raw_close":raw_close,
+                             "provider_adjusted_close":adj})
+        changed[day]=fixed
+    result=[*batch[:-252],*(changed.get(bar["date"],bar) for bar in recent)]
+    if not evaluable_recheck(result,today):
+        audit["status"]="rechecked_history_still_not_evaluable"
+        return None
+    audit.update(status="verified_exact_adjustment_roundoff",changed_fields=evidence)
+    return result
+
+
+def recover_ohlc_adjustment_roundoff(provider, ticker, expected_currency, batch, today, audit):
+    """Re-fetch exact ticker and quote unit; never use heuristic provider repair."""
+    if not isinstance(expected_currency,str) or not expected_currency:
+        audit["status"]="canonical_quote_currency_missing"
+        return None
+    try:
+        instrument=provider.Ticker(ticker)
+        frame=instrument.history(period="18mo",interval="1d",auto_adjust=False,
+                                 repair=False,timeout=10)
+        metadata=instrument.get_history_metadata()
+        if (metadata.get("symbol")!=ticker or metadata.get("currency")!=expected_currency
+                or metadata.get("instrumentType")!="EQUITY"):
+            audit["status"]="provider_identity_type_or_quote_currency_conflict"
+            return None
+        raw=completed_sessions(dataframe_bars(frame,include_reported_adjusted_close=True),today)
+        return verified_ohlc_roundoff_recovery(batch,raw,today,audit)
+    except (RuntimeError,ValueError,TypeError,KeyError,AttributeError) as exc:
+        audit["status"]="raw_history_exception_"+type(exc).__name__
+        return None
 
 
 def recovery_history(bars, today, fallback):
@@ -1521,6 +1624,7 @@ def main():
     index_bytes=INDEX.read_bytes()
     stocks=json.loads(index_bytes).get("stocks",[])
     caps={str(s.get("ticker") or "").strip().upper():s.get("market_cap") for s in stocks}
+    quote_currencies={str(s.get("ticker") or "").strip().upper():s.get("currency") for s in stocks}
     recovery_rankings={"small_caps":[],"mid_large_caps":[]}
     recovery_funnel={k:{"observed":0,"accepted":0,"first_rejection_counts":{},"window_rejection_counts":{}} for k in ("small_caps","mid_large_caps","unknown_cap")}
     def count_recovery(bucket,field,key,n=1):
@@ -1579,6 +1683,9 @@ def main():
     # Re-query only a bounded number of suspect ticker histories per slot.
     recovery_budget=12
     recovery_routes={}
+    roundoff_recovery_budget=6
+    roundoff_recovery_needed=0
+    roundoff_recovery_attempts=[]
     recovery_needed=0
     recovery_attempted=0
     recovery_verified=0
@@ -1633,6 +1740,16 @@ def main():
                         recovery_rejected+=1
                         reason=recovery_trace.get("rejection_reason","unclassified_rejection")
                         recovery_rejection_reasons[reason]=recovery_rejection_reasons.get(reason,0)+1
+                if ohlc_roundoff_candidates(bars):
+                    roundoff_recovery_needed+=1
+                    if len(roundoff_recovery_attempts)<roundoff_recovery_budget:
+                        roundoff_audit={"ticker":ticker}
+                        roundoff_recovery_attempts.append(roundoff_audit)
+                        repaired=recover_ohlc_adjustment_roundoff(
+                            yf,ticker,quote_currencies.get(ticker),bars,now.date(),roundoff_audit
+                        )
+                        if repaired is not None:
+                            bars=repaired
                 remaining_gap_profile=interior_all_null_gap_diagnostic(bars)
                 tickers_with_remaining_interior_gaps+=int(remaining_gap_profile["gap_runs"]>0)
                 for key,value in remaining_gap_profile.items():
@@ -1904,6 +2021,13 @@ def main():
                  "verified_by_route":recovery_routes,
                  "rejection_reason_counts":dict(sorted(recovery_rejection_reasons.items())),
                  "no_imputation":True,"not_signal_or_performance":True},
+             "ohlc_adjustment_roundoff_audit":{
+                 "method":"exact_provider_raw_endpoint_equals_raw_close",
+                 "needed":roundoff_recovery_needed,"max_per_slot":roundoff_recovery_budget,
+                 "attempted":len(roundoff_recovery_attempts),
+                 "verified":sum(row["status"]=="verified_exact_adjustment_roundoff"
+                                for row in roundoff_recovery_attempts),
+                 "observations":roundoff_recovery_attempts,"no_imputation":True},
              "interior_all_null_gap_audit":{"scope":"all_observed_slot_series_diagnostic_only",
                  "measurement_stage":"before_independent_recovery",
                  "tickers_with_gaps":tickers_with_interior_null_gaps,
