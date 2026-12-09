@@ -239,6 +239,19 @@ def main():
     args=parser.parse_args()
     import yfinance as yf
     result=gather(args.archive,yf.download)
+    from prebreakout_heartbeat_vintage import (
+        BOOTSTRAP_FILE, BOOTSTRAP_REF, BOOTSTRAP_SHA256, PREVIOUS_FILE, PREVIOUS_REF,
+        parse_source, preserve,
+    )
+    try:
+        previous_ref=Path(PREVIOUS_REF).read_text(encoding="utf-8").strip()
+    except OSError:
+        previous_ref=""
+    prior=parse_source(PREVIOUS_FILE,previous_ref)
+    bootstrap=parse_source(BOOTSTRAP_FILE,BOOTSTRAP_REF,BOOTSTRAP_SHA256)
+    result["heartbeat_forward"]["historical_vintage"]=preserve(
+        result["heartbeat_forward"],result["price_metadata"]["completed_before_utc_date"],
+        prior,bootstrap)
     args.output.write_text(json.dumps(result,ensure_ascii=False,allow_nan=False,indent=2)+"\n",encoding="utf-8")
     print(f"Evaluated {result['cohort_count']} archived cohorts")
 
