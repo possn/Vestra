@@ -1,4 +1,6 @@
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -9,6 +11,7 @@ if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
 import scanner  # noqa: E402
+import postprocess_market  # noqa: E402
 
 
 # Contract: scanner_best must remain the highest scored scanner strategy.
@@ -82,6 +85,52 @@ class ScannerFeaturedOpportunityTests(unittest.TestCase):
         self.assertEqual(out["scanner_results"]["best_opportunities"]["score"], 72.0)
         self.assertEqual(out["scanner_best"], "best_opportunities")
         self.assertEqual(out["scanner_best_score"], 72.0)
+
+    def test_postprocess_publishes_only_canonical_featured_candidates(self):
+        def row(ticker, gate):
+            return {
+                "ticker": ticker, "quote_type": "EQUITY", "risk_gate": gate,
+                "scanner_tags": ["best_opportunities", "qarp"],
+                "scanner_results": {"best_opportunities": {"score": 99},
+                                    "qarp": {"score": 80, "reasons": ["QARP"]}},
+                "scanner_best": "best_opportunities", "scanner_best_score": 99,
+            }
+
+        def decision(candidate):
+            featured = candidate["ticker"] == "CONFIRMED"
+            return {
+                "opportunity_eligible": True, "opportunity_featured": featured,
+                "opportunity_score": 72 if featured else 59,
+                "opportunity_reasons": ["Evidência observada"],
+                "opportunity_cautions": ["Avaliar contexto"],
+            }
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "stocks.json"
+            path.write_text(json.dumps({"stocks": [
+                row("NO_GATE", "unknown"), row("HIGH_RISK", "high"),
+                row("SCORE_ONLY", "clear"), row("CONFIRMED", "watch"),
+            ]}))
+            with mock.patch.object(postprocess_market, "STOCKS_PATH", str(path)), \
+                    mock.patch.object(postprocess_market, "load_fund_aum_history", return_value={}), \
+                    mock.patch.object(postprocess_market, "update_fund_aum_history", return_value={}), \
+                    mock.patch.object(postprocess_market, "assess_opportunity", side_effect=decision):
+                postprocess_market.main()
+            rows = {r["ticker"]: r for r in json.loads(path.read_text())["stocks"]}
+
+        for ticker in ("NO_GATE", "HIGH_RISK", "SCORE_ONLY"):
+            with self.subTest(ticker=ticker):
+                r = rows[ticker]
+                self.assertTrue(r["opportunity_eligible"])
+                self.assertEqual(r["opportunity_score"], 59)
+                self.assertNotIn("best_opportunities", r["scanner_tags"])
+                self.assertNotIn("best_opportunities", r["scanner_results"])
+                self.assertEqual((r["scanner_best"], r["scanner_best_score"]), ("qarp", 80))
+        featured = rows["CONFIRMED"]
+        self.assertIn("best_opportunities", featured["scanner_tags"])
+        self.assertEqual(featured["scanner_results"]["best_opportunities"]["reasons"],
+                         ["Evidência observada", "Atenção: Avaliar contexto"])
+        self.assertEqual((featured["scanner_best"], featured["scanner_best_score"]), ("qarp", 80))
 
     def test_scanner_corrupt_price_bar_does_not_create_52_week_strategy(self):
         row = self.base_row()

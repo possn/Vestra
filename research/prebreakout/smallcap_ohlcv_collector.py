@@ -46,6 +46,34 @@ def cohort(rows):
         found[symbol]=float(cap)
     return sorted(set(found)-ambiguous)
 
+# Explicit observed quote units that cannot pass this collector's USD-only
+# price gate. Do not infer identity or currency from exchange suffixes, and
+# keep unknown/unrecognized units in the independently verified queue.
+KNOWN_NON_USD_QUOTE_UNITS=frozenset((
+    "AED","ARS","AUD","BRL","CAD","CHF","CLP","CNY","CNH","COP","CZK","DKK",
+    "EGP","EUR","GBP","GBp","GBX","HKD","HUF","IDR","ILS","INR","ISK","JPY","KRW",
+    "KWD","MXN","MYR","NOK","NZD","PEN","PHP","PLN","QAR","RON","SAR","SEK",
+    "SGD","THB","TRY","TWD","VND","ZAR",
+))
+
+
+def usd_collection_queue(rows, names):
+    """Keep the original nominal cohort; allocate attempts only to USD/unknown units."""
+    units={str(row.get("ticker") or "").strip().upper():row.get("currency")
+           for row in rows if isinstance(row,dict)}
+    incompatible=Counter()
+    queue=[]
+    for ticker in names:
+        currency=units.get(ticker)
+        quote=currency.strip() if isinstance(currency,str) else ""
+        unit=quote if quote=="GBp" else quote.upper()
+        if unit in KNOWN_NON_USD_QUOTE_UNITS:
+            incompatible[unit]+=1
+        else:
+            queue.append(ticker)
+    return queue,dict(sorted(incompatible.items()))
+
+
 def technical_structure_audit(observations):
     """Nonexclusive failed MA checks on evaluable, MA-rejected series only."""
     ma_rows=[row for row in observations
@@ -555,7 +583,8 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
     # Stable identity of the eligible ticker population; a change in the
     # denominator alone must never be presented as coverage improvement.
     cohort_sha256=hashlib.sha256("\n".join(names).encode("utf-8")).hexdigest()
-    selected=pick_research_tickers(names,slot,budget,previous,checked_at)
+    scan_queue,incompatible_units=usd_collection_queue(rows,names)
+    selected=pick_research_tickers(scan_queue,slot,budget,previous,checked_at)
     observed=[]
     fresh_histories={}
     volume_recheck_budget=8
@@ -672,6 +701,11 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
             "universe_tickers_sha256":cohort_sha256,
             "universe_tickers":names,"slot":slot,"budget":budget,
             "provider_tickers_attempted":len(observed),
+            "quote_unit_allocation_audit":{
+                "nominal_cap_roster":len(names),"eligible_for_provider_attempt":len(scan_queue),
+                "known_incompatible_quote_units":sum(incompatible_units.values()),
+                "by_incompatible_quote_unit":incompatible_units,
+                "fresh_attempts":len(observed),"provider_usd_quote_gate_unchanged":True},
             "provider_attempt_status_counts":attempt_status_counts,
             "provider_error_type_counts":provider_error_type_counts,
             "volume_recheck_audit":{"needed":volume_recheck_needed,

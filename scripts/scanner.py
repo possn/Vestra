@@ -121,6 +121,41 @@ def _structural_overlays(row, base):
     return {k: v for k, v in working.items() if k not in row or row.get(k) != v}
 
 
+def refresh_featured_opportunity(row: dict) -> None:
+    """Map the canonical featured decision to both scanner publications.
+
+    Discovery eligibility alone is broader, and must not bypass the ranking's
+    evidence/financing gates when the daily job recomputes context.
+    """
+    raw_results = row.get("scanner_results")
+    results = dict(raw_results) if isinstance(raw_results, dict) else {}
+    results.pop("best_opportunities", None)
+    opp = _n(row.get("opportunity_score"))
+    featured = (row.get("opportunity_featured") is True
+                and row.get("opportunity_eligible") is True and opp is not None)
+    if featured:
+        reasons = list(row.get("opportunity_reasons") or [])
+        cautions = list(row.get("opportunity_cautions") or [])
+        results["best_opportunities"] = {
+            "label": row.get("opportunity_label") or "Best Opportunities",
+            "score": round(opp, 1),
+            "reasons": (reasons + [f"Atenção: {x}" for x in cautions])[:4],
+        }
+    tags = [key for key in (row.get("scanner_tags") or []) if key != "best_opportunities"]
+    if featured:
+        tags.insert(0, "best_opportunities")
+    row["scanner_results"] = results
+    row["scanner_tags"] = tags
+
+    # Keep the dossier's best individual strategy derived from actual scores.
+    candidates = [(key, _n(item.get("score"))) for key, item in results.items()
+                  if isinstance(item, dict)]
+    finite = [(key, score) for key, score in candidates if score is not None]
+    key, score = max(finite, key=lambda candidate: candidate[1]) if finite else (None, None)
+    row["scanner_best"] = key
+    row["scanner_best_score"] = score
+
+
 def assess(row: dict) -> dict:
     if str(row.get("quote_type") or "").upper() in ("ETF", "CRYPTO", "MUTUALFUND"):
         return _empty()
@@ -176,32 +211,5 @@ def assess(row: dict) -> dict:
     }
     base.update(_structural_overlays(row, base))
 
-    # Expose the structural ranking through the same scanner contract consumed by
-    # market.js. This avoids a second frontend-specific data path and keeps all
-    # opportunity surfaces under the same evidence gate.
-    opp = _n(base.get("opportunity_score"))
-    # "Best Opportunities" is the Scanner view of the same featured decision
-    # used by "Oportunidades agora". Discovery eligibility alone is broader and
-    # must not silently promote watch/research candidates into the best list.
-    if opp is not None and bool(base.get("opportunity_featured")):
-        reasons = list(base.get("opportunity_reasons") or [])
-        cautions = list(base.get("opportunity_cautions") or [])
-        scanner_results = dict(base.get("scanner_results") or {})
-        scanner_results["best_opportunities"] = {
-            "label": base.get("opportunity_label") or "Best Opportunities",
-            "score": round(opp, 1),
-            "reasons": (reasons + [f"Atenção: {x}" for x in cautions])[:4],
-        }
-        tags = ["best_opportunities"] + [x for x in (base.get("scanner_tags") or []) if x != "best_opportunities"]
-        base["scanner_results"] = scanner_results
-        base["scanner_tags"] = tags
-        ranked_results = [
-            (key, item, _n(item.get("score")))
-            for key, item in scanner_results.items()
-            if isinstance(item, dict) and _n(item.get("score")) is not None
-        ]
-        if ranked_results:
-            best_key, _best_item, best_score = max(ranked_results, key=lambda item: item[2])
-            base["scanner_best"] = best_key
-            base["scanner_best_score"] = round(best_score, 1)
+    refresh_featured_opportunity(base)
     return base

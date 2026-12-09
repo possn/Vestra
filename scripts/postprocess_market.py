@@ -20,6 +20,7 @@ import statistics
 
 from build_market_shards import fund_flow_metrics, load_fund_aum_history, update_fund_aum_history
 from opportunity_rank import assess as assess_opportunity
+from scanner import refresh_featured_opportunity
 
 BASE = os.path.dirname(__file__)
 STOCKS_PATH = os.path.join(BASE, "..", "data", "stocks.json")
@@ -286,56 +287,6 @@ def _is_fund(row: dict) -> bool:
     }
 
 
-def _refresh_best_scanner(row: dict) -> None:
-    results = row.get("scanner_results")
-    if not isinstance(results, dict):
-        results = {}
-
-    opp = _n(row.get("opportunity_score"))
-    eligible = row.get("opportunity_eligible") is True and opp is not None
-
-    if eligible:
-        results["best_opportunities"] = {
-            "score": opp,
-            "label": str(row.get("opportunity_label") or "Best Opportunities"),
-            "reason": "Ranking estrutural evidence-gated",
-        }
-    else:
-        results.pop("best_opportunities", None)
-
-    row["scanner_results"] = results
-
-    tags = [str(x) for x in (row.get("scanner_tags") or []) if x]
-    tags = [x for x in tags if x != "best_opportunities"]
-    if eligible:
-        tags.insert(0, "best_opportunities")
-    row["scanner_tags"] = tags
-
-    if eligible:
-        row["scanner_best"] = "best_opportunities"
-        row["scanner_best_score"] = opp
-        return
-
-    # If a previous run had Best Opportunities as the preferred strategy,
-    # choose the highest surviving current scanner result instead of keeping a
-    # stale master rank.
-    if row.get("scanner_best") == "best_opportunities":
-        candidates = []
-        for key, result in results.items():
-            if not isinstance(result, dict):
-                continue
-            score = _n(result.get("score"))
-            if score is not None:
-                candidates.append((score, key))
-        if candidates:
-            score, key = max(candidates)
-            row["scanner_best"] = key
-            row["scanner_best_score"] = score
-        else:
-            row.pop("scanner_best", None)
-            row.pop("scanner_best_score", None)
-
-
 def _sanitize_carried(row: dict) -> None:
     for key in STALE_DERIVED_KEYS:
         row.pop(key, None)
@@ -393,7 +344,7 @@ def main() -> None:
         _attach_rotation_context(row, rotation_contexts)
         _attach_market_regime(row, market_regime)
         row.update(assess_opportunity(row))
-        _refresh_best_scanner(row)
+        refresh_featured_opportunity(row)
         refreshed += 1
 
     payload["postprocess_market"] = {
