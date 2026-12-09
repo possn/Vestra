@@ -27,11 +27,19 @@ test('iPhone: verified independent small-cap setup appears in the existing oppor
     geometry_pass:true,alternative_pass:true,quality_policy:'ordinal_experimental_not_calibrated',
     accumulation_strength:'concordant',realized_vol_ratio:.55,unbroken_recent_pivot:true,
     close:10,pivot:11,distance_pct:10,base_sessions:120,atr_ratio:.91,usd_turnover20:2000000,
-    cap_group_index_units:'small_caps',last_session:date};
+    cap_group_index_units:'small_caps',last_session:date,
+    watch_base_evidence:{schema:'vestra_watch_pre_pivot_evidence_v1',state:'verified_pre_pivot',
+      research_only:true,basis:'yahoo_auto_adjusted_daily_ohlcv_at_capture',
+      adjusted_close:10,adjusted_pivot:11,observed_session:date,base_sessions:120,
+      closed_bar_sha256:'a'.repeat(64),confirmed_breakout_sessions:[],
+      prior_breakout_history_complete:true,reference_lookback_sessions:40,history_sessions:161}};
+  const blocked={...geometry,watch_base_evidence:{...geometry.watch_base_evidence,
+    state:'confirmed_prior_breakout',confirmed_breakout_sessions:[date]}};
   await page.route('**/data/prebreakout-signals.json',route=>route.fulfill({
     status:200,contentType:'application/json',body:JSON.stringify({
       schema:'vestra_prebreakout_v1',early_setup_policy_version:'initial_base_lineage_v2',
-      generated_at:stamp,signals:[],research_observations:{rows:[{ticker:stock.ticker,evaluable:true,last_session:date,geometry_watch:geometry}]},recovery_setup_rankings:{scope:'rolling_36h_last_observation',
+      generated_at:stamp,signals:[],research_observations:{rows:[{ticker:stock.ticker,evaluable:true,last_session:date,geometry_watch:geometry},
+        {ticker:'BROKE',evaluable:true,last_session:date,geometry_watch:blocked}]},recovery_setup_rankings:{scope:'rolling_36h_last_observation',
       probability_calibrated:false,small_caps:[heartbeat],mid_large_caps:[]}})}));
   await page.goto('/index.html');
   await page.waitForFunction(()=>typeof window.setView==='function');
@@ -53,6 +61,8 @@ test('iPhone: verified independent small-cap setup appears in the existing oppor
   await expect(early.locator('[data-market-ticker]')).toHaveCount(1);
   await expect(early).toContainText(stock.ticker);
   await expect(early).toContainText('Acumulação concordante');
+  await expect(early).toContainText('Pré-pivot observado · Resistência ajustada 11');
+  await expect(early).not.toContainText('BROKE');
   await expect(recovery.locator('[data-market-ticker]')).toHaveCount(0);
   await expect(page.locator('#marketPrimary .vestra-rejected-research[open]')).toHaveCount(0);
   await expect(page.locator('#viewMarket [data-market-mode="smallcaps"]')).toHaveCount(0);
