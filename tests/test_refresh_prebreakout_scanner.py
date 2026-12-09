@@ -31,6 +31,51 @@ class CapitalizationCurrencyShadowTests(unittest.TestCase):
         self.assertEqual(mod.capitalization_currency_shadow(rows,fx,date(2026,12,10))["hypothetical_band_transitions"],{})
 
 
+class WatchBaseEvidenceTests(unittest.TestCase):
+    def make_rows(self, already_broke=False):
+        first=date(2026,1,1)
+        bars=[{"date":(first+timedelta(days=i)).isoformat(),"close":100.0,
+               "high":105.0 if i<101 else 101.0,"low":99.0,"volume":100_000}
+              for i in range(121)]
+        if already_broke:
+            bars[50].update(close=110.0,high=110.5,low=100.0,volume=200_000)
+        a={"base_sessions":80,"close":100.0,"pivot":110.5 if already_broke else 105.0,
+           "last_session":bars[-1]["date"]}
+        return bars,a,first+timedelta(days=121)
+
+    def test_selected_base_binds_frozen_actual_prices_and_sessions(self):
+        bars,watch,cutoff=self.make_rows()
+        proof=mod.watch_base_evidence(bars,watch,cutoff)
+        self.assertEqual(proof["state"],"verified_pre_pivot")
+        self.assertEqual(proof["base_start_session"],bars[41]["date"])
+        self.assertEqual(proof["observed_session"],watch["last_session"])
+        self.assertEqual(proof["adjusted_pivot"],watch["pivot"])
+        self.assertTrue(proof["prior_breakout_history_complete"])
+        self.assertEqual(len(proof["closed_bar_sha256"]),64)
+        self.assertEqual(mod.watch_base_evidence(bars,{**watch,"pivot":104},cutoff)["state"],
+                         "anchor_conflict")
+        self.assertEqual(mod.watch_base_evidence(bars,watch,date.fromisoformat(watch["last_session"]))["state"],
+                         "anchor_conflict")
+
+    def test_confirmed_prior_breakout_invalidates_watch_even_with_intact_recent_pivot(self):
+        bars,watch,cutoff=self.make_rows(already_broke=True)
+        self.assertTrue(all(b["high"]<watch["pivot"] for b in bars[-20:]))
+        proof=mod.watch_base_evidence(bars,watch,cutoff)
+        self.assertEqual(proof["state"],"confirmed_prior_breakout")
+        self.assertEqual(proof["confirmed_breakout_sessions"],[bars[50]["date"]])
+        bars[0]["volume"]=0 # Known evidence of a prior event survives unrelated missing volume.
+        self.assertEqual(mod.watch_base_evidence(bars,watch,cutoff)["state"],
+                         "confirmed_prior_breakout")
+
+    def test_missing_lookback_or_volume_is_not_an_unbroken_verdict(self):
+        bars,watch,cutoff=self.make_rows()
+        self.assertEqual(mod.watch_base_evidence(bars[1:],watch,cutoff)["state"],
+                         "incomplete_prior_breakout_history")
+        bars[70]["volume"]=None
+        self.assertEqual(mod.watch_base_evidence(bars,watch,cutoff)["state"],
+                         "incomplete_prior_breakout_history")
+
+
 class FirstFailingGateAuditTests(unittest.TestCase):
     def test_technical_features_are_observed_before_ma_failure_without_zero_imputation(self):
         today=date(2026,11,18)

@@ -14,6 +14,8 @@ from prebreakout_forward_evaluation import evaluate_archived
 from prebreakout_stage_evidence import report
 from prebreakout_forward_events import breakout_event
 from prebreakout_research_features import research_features
+from prebreakout_joint_outcome_forward import report as joint_outcome_report
+from prebreakout_ma_geometry_forward import select as select_ma_geometry
 
 STAGES={"compressão","pré-breakout","confirmado"}
 
@@ -910,6 +912,9 @@ def build(archive:Path,prices:dict,benchmark_bars:list[dict],event_prices:dict|N
         "breakout_event_evidence":{"historical_only":True,"method":"published_pivot_future_ohlcv",
             "price_basis_audit":price_basis_audit,
             "unvalidated_probability":True,"coverage_by_horizon":event_coverage,"events":events},
+        "pre_pivot_joint_outcome_forward":joint_outcome_report(
+            archive,select_ma_geometry(archive,per_group=32,at_risk_only=True),
+            event_prices,benchmark_bars),
         "evaluation_method":"adjusted_daily_close_after_publication",
         "cohort_policy":"first_immutable_publication_per_ticker_stage_and_verified_base_start",
         "historical_only":True,"cohort_count":len(cases),

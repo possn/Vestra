@@ -1556,6 +1556,53 @@ def anticipatory_geometry_shadow(bars, technical):
     return result
 
 
+def watch_base_evidence(bars, watch, closed_before):
+    """Freeze this Watch's actual pivot and check its entire selected base."""
+    evidence={"schema":"vestra_watch_pre_pivot_evidence_v1",
+              "state":"anchor_conflict","research_only":True}
+    span=watch.get("base_sessions")
+    if type(span) is not int or span not in (80,100,120,150,180,220,240) or len(bars)<span:
+        return evidence
+    # Match the existing canonical rolling-40 breakout detector. A missing
+    # reference or volume cannot silently become proof of zero past breaks.
+    sample=bars[-(span+41):]
+    base_start=len(sample)-span
+    clean=[]
+    try:
+        for bar in sample:
+            d=date.fromisoformat(str(bar["date"]))
+            close,high,low=(bar[k] for k in ("close","high","low"))
+            if (d>=closed_before or (clean and d<=clean[-1]["day"])
+                    or not all(type(v) in (int,float) and math.isfinite(v) for v in (close,high,low))
+                    or not 0<low<=close<=high):
+                return evidence
+            volume=bar.get("volume")
+            if type(volume) not in (int,float) or not math.isfinite(volume) or volume<0:volume=None
+            clean.append({"day":d,"close":close,"high":high,"low":low,"volume":volume})
+        base=clean[base_start:]
+        pivot=max(bar["high"] for bar in base[:-20])
+        session=base[-1]["day"].isoformat()
+        close=base[-1]["close"]
+        if (session!=watch.get("last_session") or close!=watch.get("close")
+                or pivot!=watch.get("pivot") or any(bar["high"]>=pivot for bar in base[-20:])):
+            return evidence
+    except (KeyError,ValueError,TypeError,OverflowError):
+        return evidence
+    confirmed=historical_breakout_dates(clean,base_start,len(clean))
+    complete=base_start>=41 and all(bar["volume"] is not None and bar["volume"]>0 for bar in clean)
+    state=("confirmed_prior_breakout" if confirmed else
+           "verified_pre_pivot" if complete else "incomplete_prior_breakout_history")
+    snapshot=[[b["day"].isoformat(),b["close"],b["high"],b["low"],b["volume"]] for b in clean]
+    return {**evidence,"state":state,"base_sessions":span,"base_start_session":base[0]["day"].isoformat(),
+            "observed_session":session,"adjusted_close":close,"adjusted_pivot":pivot,
+            "basis":"yahoo_auto_adjusted_daily_ohlcv_at_capture",
+            "closed_bar_sha256":hashlib.sha256(json.dumps(snapshot,separators=(",",":"),allow_nan=False)
+                                              .encode("utf-8")).hexdigest(),
+            "history_sessions":len(clean),"reference_lookback_sessions":40,
+            "prior_breakout_history_complete":complete,"confirmed_breakout_sessions":confirmed,
+            "corporate_action_adjustment_verified":False}
+
+
 def geometry_watch_benchmark_identity(ticker, canonical_row, quote_currency, source_index_sha256,
                                       chart_metadata):
     """Freeze the independently observed USD unit and exact index identity."""
@@ -1873,7 +1920,23 @@ def main():
                             geometry_currency,universe_provenance["source_index_sha256"],chart_metadata)
                         if identity is not None:
                             geometry_watch["benchmark_identity"]=identity
+                watch_base_audit={}
+                if early.get("status")=="observed":
+                    proof=watch_base_evidence(validated,early,now.date())
+                    watch_base_audit["anticipatory_base_v1"]=proof
+                    if proof["state"] in ("confirmed_prior_breakout","anchor_conflict"):
+                        early={"status":"rejected","reason":proof["state"]}
+                    else:
+                        early["watch_base_evidence"]=proof
+                if geometry_watch is not None:
+                    proof=watch_base_evidence(validated,geometry_watch,now.date())
+                    watch_base_audit["geometry_watch_v1"]=proof
+                    if proof["state"] in ("confirmed_prior_breakout","anchor_conflict"):
+                        geometry_watch=None
+                    else:
+                        geometry_watch["watch_base_evidence"]=proof
                 research_rows.append({"ticker":ticker,"evaluable":evaluable,
+                    "watch_base_audit":watch_base_audit or None,
                     "geometry_watch":geometry_watch,
                     "anticipatory_base":early,
                     "anticipatory_geometry_shadow":geometry_early,
