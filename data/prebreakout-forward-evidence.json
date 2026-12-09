@@ -1611,6 +1611,45 @@
       }
     ]
   },
+  "pre_pivot_joint_outcome_forward": {
+    "schema": "vestra_prebreakout_joint_outcome_research_v1",
+    "trigger_sessions": 10,
+    "followthrough_sessions": 10,
+    "minimum_full_reference_sessions": 20,
+    "success_rule": "existing_confirmed_trigger_then_hold_pivot_all_10_positive_asset_10_and_spy_relative_5_and_10",
+    "candidate_rule": "first_at_risk_capture_canonical_structural_pass_and_geometry_ma_pass",
+    "source_geometry_and_ma_pass_captures": 2,
+    "excluded_candidate_capture_reasons": {
+      "canonical_structure_not_passed": 2,
+      "pre_pivot_position_or_activity_unverified": 1
+    },
+    "control_preference": "verified_benchmark_identity_if_both_available_then_nearest_frozen_pivot_distance",
+    "control_rule": "first_at_risk_same_slot_and_session_nonflat_activity_ma_pass_geometry_fail_same_pivot_distance_band",
+    "distance_bands_upper_fraction": [
+      0.05,
+      0.1,
+      0.15,
+      0.25
+    ],
+    "matching_uses_future_outcome": false,
+    "matched_tickers_not_independent_or_randomized": true,
+    "not_matched_on_sector_size_liquidity_or_trading_cost": true,
+    "archived_captures_are_not_untouched_out_of_sample_validation": true,
+    "calendar_is_exact_observed_spy_sessions_not_independently_verified": true,
+    "research_only": true,
+    "probability_calibrated": false,
+    "predictive_validity_established": false,
+    "candidate_technical_observation_counts": {},
+    "candidate_unknown_reasons": {},
+    "eligible_candidates_in_bounded_existing_cohort": 0,
+    "matched_pairs_before_outcomes": 0,
+    "matched_pairs_final_jointly_evaluable": 0,
+    "jointly_evaluable_distinct_capture_dates": 0,
+    "unmatched_candidates": 0,
+    "calibrated_success_probability": null,
+    "candidate_records": [],
+    "pairs": []
+  },
   "evaluation_method": "adjusted_daily_close_after_publication",
   "cohort_policy": "first_immutable_publication_per_ticker_stage_and_verified_base_start",
   "historical_only": true,
@@ -5458,24 +5497,24 @@
       "results": {
         "5": {
           "exit": "2026-10-23",
-          "return": 0.006133655583117736,
+          "return": 0.006133566919169775,
           "spy_return": -0.004297450765640365,
-          "excess_return": 0.010431106348758101,
-          "max_adverse_excursion": -0.034111701215019496
+          "excess_return": 0.01043101768481014,
+          "max_adverse_excursion": -0.03411178633240863
         },
         "10": {
           "exit": "2026-10-30",
-          "return": 0.029130964557722905,
+          "return": 0.02913087386717339,
           "spy_return": -0.009865744247461561,
-          "excess_return": 0.038996708805184466,
-          "max_adverse_excursion": -0.034111701215019496
+          "excess_return": 0.03899661811463495,
+          "max_adverse_excursion": -0.03411178633240863
         },
         "20": {
           "exit": "2026-11-13",
-          "return": -0.0046751245778997585,
+          "return": -0.00467521228934098,
           "spy_return": -0.011634464307648251,
-          "excess_return": 0.006959339729748493,
-          "max_adverse_excursion": -0.034111701215019496
+          "excess_return": 0.0069592520183072715,
+          "max_adverse_excursion": -0.03411178633240863
         },
         "60": null
       },
@@ -7530,8 +7569,8 @@
         "selected_count": 24,
         "eligible_unique_first_publications": 78,
         "anchor_status_counts": {
-          "reconciled": 22,
-          "unverified": 2
+          "reconciled": 21,
+          "unverified": 3
         },
         "horizons": {
           "5": {
@@ -9298,45 +9337,8 @@
               }
             },
             "group": "neither",
-            "anchor_status": "reconciled",
-            "outcomes": {
-              "5": {
-                "event": {
-                  "status": "pending",
-                  "observed_sessions": 0,
-                  "event_date": null
-                },
-                "return_pct": null,
-                "mae_pct": null
-              },
-              "10": {
-                "event": {
-                  "status": "pending",
-                  "observed_sessions": 0,
-                  "event_date": null
-                },
-                "return_pct": null,
-                "mae_pct": null
-              },
-              "20": {
-                "event": {
-                  "status": "pending",
-                  "observed_sessions": 0,
-                  "event_date": null
-                },
-                "return_pct": null,
-                "mae_pct": null
-              },
-              "60": {
-                "event": {
-                  "status": "pending",
-                  "observed_sessions": 0,
-                  "event_date": null
-                },
-                "return_pct": null,
-                "mae_pct": null
-              }
-            }
+            "anchor_status": "unverified",
+            "outcomes": {}
           },
           {
             "ticker": "ECL",
@@ -14173,12 +14175,12 @@
         },
         "anchor_evidence": {
           "observed_close": 363.239990234375,
-          "observed_resistance": 374.24074037700353,
+          "observed_resistance": 374.24077162920526,
           "recent_high": 370.3748498638218,
           "close_delta": 0.0,
-          "resistance_delta": -3.12522017225092e-05,
+          "resistance_delta": 0.0,
           "resistance_tolerance": 9.35601929073013e-05,
-          "resistance_precision_exception": true,
+          "resistance_precision_exception": false,
           "failure_reasons": [],
           "adjustment_factor_inferred": false
         }
@@ -14524,12 +14526,12 @@
         },
         "anchor_evidence": {
           "observed_close": 487.94000244140625,
-          "observed_resistance": 542.0675558529122,
+          "observed_resistance": 542.0676177103786,
           "recent_high": 531.8365109694266,
           "close_delta": 0.0,
-          "resistance_delta": 0.0,
+          "resistance_delta": 6.185746644860046e-05,
           "resistance_tolerance": 0.00013551688896322803,
-          "resistance_precision_exception": false,
+          "resistance_precision_exception": true,
           "failure_reasons": [],
           "adjustment_factor_inferred": false
         }
@@ -16260,10 +16262,10 @@
         },
         "anchor_evidence": {
           "observed_close": 20.18000030517578,
-          "observed_resistance": 23.346035254837766,
+          "observed_resistance": 23.346037388009123,
           "recent_high": 22.139999389648438,
           "close_delta": 0.0,
-          "resistance_delta": -2.133171356888397e-06,
+          "resistance_delta": 0.0,
           "resistance_tolerance": 2e-05,
           "resistance_precision_exception": false,
           "failure_reasons": [],
@@ -16611,10 +16613,10 @@
         },
         "anchor_evidence": {
           "observed_close": 11.359999656677246,
-          "observed_resistance": 13.173550312170201,
+          "observed_resistance": 13.173549913988424,
           "recent_high": 11.449999809265137,
           "close_delta": 0.0,
-          "resistance_delta": 3.981817773279772e-07,
+          "resistance_delta": 0.0,
           "resistance_tolerance": 2e-05,
           "resistance_precision_exception": false,
           "failure_reasons": [],
@@ -17380,10 +17382,10 @@
         },
         "anchor_evidence": {
           "observed_close": 26.073654174804688,
-          "observed_resistance": 27.21343900408012,
+          "observed_resistance": 27.213440943885395,
           "recent_high": 26.270511508615087,
           "close_delta": -0.41634559631347656,
-          "resistance_delta": -0.4345474189977381,
+          "resistance_delta": -0.43454547919246167,
           "resistance_tolerance": 2e-05,
           "resistance_precision_exception": false,
           "failure_reasons": [
@@ -18784,10 +18786,10 @@
         },
         "anchor_evidence": {
           "observed_close": 83.30999755859375,
-          "observed_resistance": 89.92201033928201,
+          "observed_resistance": 89.922018151544,
           "recent_high": 84.0,
           "close_delta": 0.0,
-          "resistance_delta": -7.81226198398599e-06,
+          "resistance_delta": 0.0,
           "resistance_tolerance": 2.2480504537885996e-05,
           "resistance_precision_exception": false,
           "failure_reasons": [],
@@ -22414,10 +22416,10 @@
         },
         "anchor_evidence": {
           "observed_close": 17.469999313354492,
-          "observed_resistance": 18.350359599046076,
+          "observed_resistance": 18.35036348259719,
           "recent_high": 17.98724214203006,
           "close_delta": 0.0,
-          "resistance_delta": -1.9417755581230267e-06,
+          "resistance_delta": 1.941775554570313e-06,
           "resistance_tolerance": 2e-05,
           "resistance_precision_exception": false,
           "failure_reasons": [],
@@ -23400,6 +23402,62 @@
           "verified_at": "2026-11-30T16:55:04.754270+00:00",
           "risk_gate": "unknown"
         },
+        "anchor_status": "missing_ohlcv",
+        "outcomes": {
+          "5": {
+            "status": "unknown"
+          },
+          "10": {
+            "status": "unknown"
+          },
+          "20": {
+            "status": "unknown"
+          },
+          "60": {
+            "status": "unknown"
+          }
+        }
+      },
+      {
+        "ticker": "THQ",
+        "group": "small_caps",
+        "published_at": "2026-11-30T16:55:04.754270+00:00",
+        "snapshot": "2026-11-30-slot2.json",
+        "width_stratum": "<=30",
+        "initial": {
+          "setup_score": 43.9,
+          "evidence_weight_pct": 100,
+          "probability": null,
+          "score_kind": "heuristic_not_calibrated",
+          "components": {
+            "heartbeat": 80.0,
+            "ma150_recovery": 29.1,
+            "resistance_proximity": 75.4,
+            "prior_decline": 42.0,
+            "compression": 0,
+            "volume_drying": 40.6,
+            "accumulation": 0,
+            "relative_strength": 62.1
+          },
+          "resistance": 19.447844981061195,
+          "distance_pct": 6.16,
+          "ma150": 18.050509,
+          "ma150_slope10_pct": 0.465,
+          "ma150_previous_slope10_equivalent_pct": 0.93,
+          "sessions_since_cross": 0,
+          "base_reference_sessions": 200,
+          "heartbeat_turns": 4,
+          "prior_drawdown_pct": 16.81,
+          "base_width_pct": 28.76,
+          "last_session": "2026-11-27",
+          "close": 18.31999969482422,
+          "breakout_already_observed": false,
+          "ticker": "THQ",
+          "market_cap_index": 759134528.0,
+          "usd_turnover20": 2397323.69,
+          "verified_at": "2026-11-30T16:55:04.754270+00:00",
+          "risk_gate": "unknown"
+        },
         "anchor_status": "reconciled",
         "outcomes": {
           "5": {
@@ -23410,11 +23468,11 @@
               "observed_sessions": 5,
               "event_date": null
             },
-            "return_pct": 7.2864,
-            "mfe_pct": 7.3492,
-            "mae_pct": -1.005,
-            "drawdown_pct": 0,
-            "spy_relative_local_currency_pct": 9.2741,
+            "return_pct": 1.2589,
+            "mfe_pct": 2.9283,
+            "mae_pct": 0.1642,
+            "drawdown_pct": -0.912,
+            "spy_relative_local_currency_pct": 3.2466,
             "false_breakout_5_sessions": null,
             "entry_session": "2026-12-01",
             "exit_session": "2026-12-08"
@@ -23466,71 +23524,15 @@
           }
         },
         "anchor_evidence": {
-          "observed_close": 15.720000267028809,
-          "observed_resistance": 18.954343489393363,
-          "recent_high": 16.366716604215565,
+          "observed_close": 18.31999969482422,
+          "observed_resistance": 19.447846904874208,
+          "recent_high": 19.364057904857585,
           "close_delta": 0.0,
-          "resistance_delta": 0.0,
+          "resistance_delta": 1.9238130128940156e-06,
           "resistance_tolerance": 2e-05,
           "resistance_precision_exception": false,
           "failure_reasons": [],
           "adjustment_factor_inferred": false
-        }
-      },
-      {
-        "ticker": "THQ",
-        "group": "small_caps",
-        "published_at": "2026-11-30T16:55:04.754270+00:00",
-        "snapshot": "2026-11-30-slot2.json",
-        "width_stratum": "<=30",
-        "initial": {
-          "setup_score": 43.9,
-          "evidence_weight_pct": 100,
-          "probability": null,
-          "score_kind": "heuristic_not_calibrated",
-          "components": {
-            "heartbeat": 80.0,
-            "ma150_recovery": 29.1,
-            "resistance_proximity": 75.4,
-            "prior_decline": 42.0,
-            "compression": 0,
-            "volume_drying": 40.6,
-            "accumulation": 0,
-            "relative_strength": 62.1
-          },
-          "resistance": 19.447844981061195,
-          "distance_pct": 6.16,
-          "ma150": 18.050509,
-          "ma150_slope10_pct": 0.465,
-          "ma150_previous_slope10_equivalent_pct": 0.93,
-          "sessions_since_cross": 0,
-          "base_reference_sessions": 200,
-          "heartbeat_turns": 4,
-          "prior_drawdown_pct": 16.81,
-          "base_width_pct": 28.76,
-          "last_session": "2026-11-27",
-          "close": 18.31999969482422,
-          "breakout_already_observed": false,
-          "ticker": "THQ",
-          "market_cap_index": 759134528.0,
-          "usd_turnover20": 2397323.69,
-          "verified_at": "2026-11-30T16:55:04.754270+00:00",
-          "risk_gate": "unknown"
-        },
-        "anchor_status": "missing_ohlcv",
-        "outcomes": {
-          "5": {
-            "status": "unknown"
-          },
-          "10": {
-            "status": "unknown"
-          },
-          "20": {
-            "status": "unknown"
-          },
-          "60": {
-            "status": "unknown"
-          }
         }
       },
       {
@@ -23638,10 +23640,10 @@
         },
         "anchor_evidence": {
           "observed_close": 46.5099983215332,
-          "observed_resistance": 54.379688926863764,
+          "observed_resistance": 54.37968505240791,
           "recent_high": 47.59000015258789,
           "close_delta": 0.0,
-          "resistance_delta": 0.0,
+          "resistance_delta": -3.87445585658952e-06,
           "resistance_tolerance": 2e-05,
           "resistance_precision_exception": false,
           "failure_reasons": [],
@@ -26997,10 +26999,10 @@
         },
         "anchor_evidence": {
           "observed_close": 78.41999816894531,
-          "observed_resistance": 81.18169651392569,
+          "observed_resistance": 81.18168877116311,
           "recent_high": 79.94140361929485,
           "close_delta": 0.0,
-          "resistance_delta": 7.74276257686779e-06,
+          "resistance_delta": 0.0,
           "resistance_tolerance": 2.0295422192790776e-05,
           "resistance_precision_exception": false,
           "failure_reasons": [],
@@ -27571,10 +27573,10 @@
         },
         "anchor_evidence": {
           "observed_close": 73.86000061035156,
-          "observed_resistance": 77.62318697795403,
+          "observed_resistance": 77.6231947213224,
           "recent_high": 75.12000274658203,
           "close_delta": 0.0,
-          "resistance_delta": 0.0,
+          "resistance_delta": 7.743368371393444e-06,
           "resistance_tolerance": 2e-05,
           "resistance_precision_exception": false,
           "failure_reasons": [],
@@ -27801,10 +27803,10 @@
         },
         "anchor_evidence": {
           "observed_close": 36.439998626708984,
-          "observed_resistance": 40.056461563645435,
+          "observed_resistance": 40.05646541496979,
           "recent_high": 39.84000015258789,
           "close_delta": 0.0,
-          "resistance_delta": 0.0,
+          "resistance_delta": 3.8513243580950984e-06,
           "resistance_tolerance": 2e-05,
           "resistance_precision_exception": false,
           "failure_reasons": [],
@@ -28261,10 +28263,10 @@
         },
         "anchor_evidence": {
           "observed_close": 88.47000122070312,
-          "observed_resistance": 100.86213681669001,
+          "observed_resistance": 100.86212899834155,
           "recent_high": 89.36000061035156,
           "close_delta": 0.0,
-          "resistance_delta": 7.818348464638802e-06,
+          "resistance_delta": 0.0,
           "resistance_tolerance": 2.5215532249585387e-05,
           "resistance_precision_exception": false,
           "failure_reasons": [],
@@ -29296,10 +29298,10 @@
         },
         "anchor_evidence": {
           "observed_close": 37.939998626708984,
-          "observed_resistance": 42.777357558236794,
+          "observed_resistance": 42.77736163899866,
           "recent_high": 39.560001373291016,
           "close_delta": 0.0,
-          "resistance_delta": -4.080761868863192e-06,
+          "resistance_delta": 0.0,
           "resistance_tolerance": 2e-05,
           "resistance_precision_exception": false,
           "failure_reasons": [],
@@ -30328,12 +30330,12 @@
         },
         "anchor_evidence": {
           "observed_close": 885.0,
-          "observed_resistance": 960.5445950272199,
+          "observed_resistance": 960.5446561259677,
           "recent_high": 902.2000122070312,
           "close_delta": 0.0,
-          "resistance_delta": -6.109874777848745e-05,
+          "resistance_delta": 0.0,
           "resistance_tolerance": 0.0002,
-          "resistance_precision_exception": true,
+          "resistance_precision_exception": false,
           "failure_reasons": [],
           "adjustment_factor_inferred": false
         }
@@ -31360,10 +31362,10 @@
         },
         "anchor_evidence": {
           "observed_close": 50.709999084472656,
-          "observed_resistance": 57.01027875576305,
+          "observed_resistance": 57.010271068440595,
           "recent_high": 52.80260505251327,
           "close_delta": 0.0,
-          "resistance_delta": 7.687322458593826e-06,
+          "resistance_delta": 0.0,
           "resistance_tolerance": 2e-05,
           "resistance_precision_exception": false,
           "failure_reasons": [],
@@ -31820,12 +31822,12 @@
         },
         "anchor_evidence": {
           "observed_close": 232.74000549316406,
-          "observed_resistance": 257.2776014978024,
+          "observed_resistance": 257.27763203260446,
           "recent_high": 238.4499969482422,
           "close_delta": 0.0,
-          "resistance_delta": -3.053480207881876e-05,
+          "resistance_delta": 0.0,
           "resistance_tolerance": 6.431940800815111e-05,
-          "resistance_precision_exception": true,
+          "resistance_precision_exception": false,
           "failure_reasons": [],
           "adjustment_factor_inferred": false
         }
@@ -33477,10 +33479,10 @@
         },
         "anchor_evidence": {
           "observed_close": 68.73999786376953,
-          "observed_resistance": 73.94815138947193,
+          "observed_resistance": 73.9481590648633,
           "recent_high": 71.98767605629091,
           "close_delta": 0.0,
-          "resistance_delta": 0.0,
+          "resistance_delta": 7.675391373140883e-06,
           "resistance_tolerance": 2e-05,
           "resistance_precision_exception": false,
           "failure_reasons": [],
@@ -37139,7 +37141,7 @@
     "download_failures": {
       "UCG.MI": "incomplete_adjusted_ohlcv",
       "MTX.DE": "incomplete_adjusted_ohlcv",
-      "THQ": "incomplete_adjusted_ohlcv",
+      "HSHP": "incomplete_adjusted_ohlcv",
       "HEI.DE": "incomplete_adjusted_ohlcv",
       "HQL": "incomplete_adjusted_ohlcv"
     },
@@ -37233,46 +37235,46 @@
           }
         },
         {
-          "ticker": "THQ",
-          "anchor_sha256": "9a13e280ffd3b81f7d6d80523f2890852af44df6eb5613db05980f1d66004ebd",
+          "ticker": "HSHP",
+          "anchor_sha256": "a439afec4de3f3127729081f0b1d0fd5a4af0715d3ee0cd7a36b99a161887f28",
           "snapshot": "2026-11-30-slot2.json",
           "case": {
-            "ticker": "THQ",
+            "ticker": "HSHP",
             "group": "small_caps",
             "published_at": "2026-11-30T16:55:04.754270+00:00",
             "snapshot": "2026-11-30-slot2.json",
-            "width_stratum": "<=30",
+            "width_stratum": "50-70",
             "initial": {
-              "setup_score": 43.9,
+              "setup_score": 52.2,
               "evidence_weight_pct": 100,
               "probability": null,
               "score_kind": "heuristic_not_calibrated",
               "components": {
-                "heartbeat": 80.0,
-                "ma150_recovery": 29.1,
-                "resistance_proximity": 75.4,
-                "prior_decline": 42.0,
-                "compression": 0,
-                "volume_drying": 40.6,
-                "accumulation": 0,
-                "relative_strength": 62.1
+                "heartbeat": 100,
+                "ma150_recovery": 50.0,
+                "resistance_proximity": 17.7,
+                "prior_decline": 42.3,
+                "compression": 59.8,
+                "volume_drying": 74.1,
+                "accumulation": 14.1,
+                "relative_strength": 34.6
               },
-              "resistance": 19.447844981061195,
-              "distance_pct": 6.16,
-              "ma150": 18.050509,
-              "ma150_slope10_pct": 0.465,
-              "ma150_previous_slope10_equivalent_pct": 0.93,
-              "sessions_since_cross": 0,
-              "base_reference_sessions": 200,
-              "heartbeat_turns": 4,
-              "prior_drawdown_pct": 16.81,
-              "base_width_pct": 28.76,
+              "resistance": 18.954343489393363,
+              "distance_pct": 20.57,
+              "ma150": 15.06072,
+              "ma150_slope10_pct": 1.256,
+              "ma150_previous_slope10_equivalent_pct": 1.893,
+              "sessions_since_cross": 3,
+              "base_reference_sessions": 150,
+              "heartbeat_turns": 11,
+              "prior_drawdown_pct": 16.92,
+              "base_width_pct": 69.96,
               "last_session": "2026-11-27",
-              "close": 18.31999969482422,
+              "close": 15.720000267028809,
               "breakout_already_observed": false,
-              "ticker": "THQ",
-              "market_cap_index": 759134528.0,
-              "usd_turnover20": 2397323.69,
+              "ticker": "HSHP",
+              "market_cap_index": 741512384.0,
+              "usd_turnover20": 6119725.3,
               "verified_at": "2026-11-30T16:55:04.754270+00:00",
               "risk_gate": "unknown"
             },
@@ -37286,22 +37288,22 @@
                   "observed_sessions": 5,
                   "event_date": null
                 },
-                "return_pct": 1.2589,
-                "mfe_pct": 2.9283,
-                "mae_pct": 0.1642,
-                "drawdown_pct": -0.912,
-                "spy_relative_local_currency_pct": 3.2466,
+                "return_pct": 7.2864,
+                "mfe_pct": 7.3492,
+                "mae_pct": -1.005,
+                "drawdown_pct": 0,
+                "spy_relative_local_currency_pct": 9.2741,
                 "false_breakout_5_sessions": null,
                 "entry_session": "2026-12-01",
                 "exit_session": "2026-12-08"
               }
             },
             "anchor_evidence": {
-              "observed_close": 18.31999969482422,
-              "observed_resistance": 19.447846904874208,
-              "recent_high": 19.364057904857585,
+              "observed_close": 15.720000267028809,
+              "observed_resistance": 18.954343489393363,
+              "recent_high": 16.366716604215565,
               "close_delta": 0.0,
-              "resistance_delta": 1.9238130128940156e-06,
+              "resistance_delta": 0.0,
               "resistance_tolerance": 2e-05,
               "resistance_precision_exception": false,
               "failure_reasons": [],
@@ -37309,8 +37311,8 @@
             }
           },
           "provenance": {
-            "artifact_git_ref": "7d04b86c844403f7fffb6fa0f31d0bf9c12496c4",
-            "artifact_sha256": "bf84d421cebd9e7a80ba4a764fadae63a21b671702c2e9ebf94475e704a9aeaa",
+            "artifact_git_ref": "b0773980753437dfca1c4d81f5436a3182d07eea",
+            "artifact_sha256": "fd58dee1addae18fc695a740672b69128742d41d597b537b6f1c19373f84caa5",
             "completed_before_utc_date": "2026-12-09",
             "provider": "yahoo_finance",
             "price_basis": "provider_auto_adjusted_as_recorded_not_recomputed",
