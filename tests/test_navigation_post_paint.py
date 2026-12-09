@@ -7,7 +7,13 @@ APP = (ROOT / "app.js").read_text(encoding="utf-8")
 
 class NavigationPostPaintTests(unittest.TestCase):
     def test_visible_section_switch_stays_synchronous(self):
-        self.assertIn("for (const s of _viewEls) s.hidden = s.dataset.view !== view;", APP)
+        view = APP.split("function setView(view) {", 1)[1].split(
+            "\nfunction openModal(", 1
+        )[0]
+        self.assertLess(
+            view.index('for (const s of _viewEls) s.toggleAttribute("hidden", s.dataset.view !== view);'),
+            view.index("requestAnimationFrame(() => {"),
+        )
 
     def test_dirty_view_render_yields_one_paint(self):
         start = APP.index("// Phase 2 (post-paint)")
