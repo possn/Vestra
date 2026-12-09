@@ -179,14 +179,22 @@ class ForwardPriceRefreshTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"SPY"):gather(
                 archive,downloader,datetime(2026,10,17,tzinfo=timezone.utc))
 
-    def test_v2_scoped_same_provider_recovery_does_not_rewrite_legacy_ohlcv(self):
+    def test_v2_scoped_same_provider_recovery_also_reaches_joint_outcomes_only(self):
         with tempfile.TemporaryDirectory() as tmp:
             archive=Path(tmp)
             self.archive(archive)
             folder=archive/"2026"/"slots"
+            digest="a"*64
             observed={
                 "ticker":"AAA","evaluable":True,"last_session":"2026-11-23",
-                "geometry_shadow":{"base_width_pass":False,"contractions_pass":False},
+                "first_rejection":"passed_structural_gates",
+                "prebreakout_validation_benchmark_identity":{
+                    "policy":"geometry_watch_us_usd_broad_market_v1","ticker":"AAA",
+                    "source_index_sha256":digest,"benchmark":"SPY","quote_currency":"USD",
+                    "canonical_region":"United States","quote_type":"EQUITY",
+                    "provider_chart_listing_exchange":"NMS",
+                    "price_basis":"yahoo_auto_adjusted_daily_close"},
+                "geometry_shadow":{"base_width_pass":True,"contractions_pass":True},
                 "research_prebreakout_lineage":{"unbroken_prebreakout_position":True},
                 "technical_evidence_shadow":{"status":"measured",
                     "atr14_pct":2.0,"volume9_to_prior40":1.1},
@@ -203,6 +211,7 @@ class ForwardPriceRefreshTests(unittest.TestCase):
             }
             slot={"schema":"vestra_prebreakout_v1","scan_slot_utc":0,
                   "generated_at":"2026-11-24T02:26:00Z",
+                  "universe_provenance_audit":{"source_index_sha256":digest},
                   "research_observations":{
                       "point_in_time_capture_not_historical_reconstruction":True,
                       "rows":[observed]}}
@@ -214,32 +223,54 @@ class ForwardPriceRefreshTests(unittest.TestCase):
                 def iterrows(self):return iter(self.rows)
             base=datetime(2026,9,15)
             history=[]
-            for offset in range(70):
+            for offset in range(108):
                 dt=base+timedelta(days=offset)
                 if dt.weekday()<5:
                     history.append((dt,{"Close":100.0,"High":102.0,
                                          "Low":98.0,
                                          "Volume":0.0 if offset==0 else 100.0}))
             calls=[]
+            conflict=False
             def downloader(ticker,**kwargs):
                 calls.append((ticker,kwargs["start"]))
                 rows=[x for x in history if x[0].date().isoformat()>=kwargs["start"]]
+                if ticker=="AAA" and conflict:
+                    rows=[(day,dict(values,Close=100.1) if day.date().isoformat()=="2026-11-23"
+                            else values) for day,values in rows]
                 return Frame(rows if ticker=="AAA" else [
                     (dt,dict(values,Volume=100.0)) for dt,values in rows])
-            result=gather(archive,downloader,datetime(2026,11,24,tzinfo=timezone.utc))
+            result=gather(archive,downloader,datetime(2026,12,24,tzinfo=timezone.utc))
             meta=result["price_metadata"]
             self.assertEqual(meta["v2_scoped_same_provider_probe_attempted"],["AAA"])
             self.assertEqual(meta["v2_scoped_complete_ohlcv_recovered"],["AAA"])
             self.assertEqual(meta["v2_scoped_not_recovered"],{})
             self.assertEqual([x for x in calls if x[0]=="AAA"],
                              [("AAA","2026-07-17"),("AAA","2026-09-24")])
-            old=result["independent_ma_geometry_forward"]["groups"]["geometry_fail_ma_pass"]
-            new=result["independent_ma_geometry_at_risk_forward"]["groups"]["geometry_fail_ma_pass"]
+            old=result["independent_ma_geometry_forward"]["groups"]["geometry_pass_ma_pass"]
+            new=result["independent_ma_geometry_at_risk_forward"]["groups"]["geometry_pass_ma_pass"]
             self.assertEqual(old["by_horizon"]["5"]["unknown_reasons"],
                              {"independent_ohlcv_unavailable":1})
-            self.assertEqual(new["by_horizon"]["5"]["unknown_reasons"],{"pending":1})
-            self.assertEqual(new["by_horizon"]["5"]["matured_evaluable"],0)
+            self.assertEqual(new["by_horizon"]["5"]["unknown_reasons"],{})
+            self.assertEqual(new["by_horizon"]["5"]["matured_evaluable"],1)
             self.assertEqual(new["selected_tickers"],1)
+            self.assertTrue(all(row["status"]=="missing_ohlcv"
+                                for row in result["breakout_event_evidence"]["events"]))
+            joint=result["pre_pivot_joint_outcome_forward"]
+            self.assertEqual(joint["eligible_candidates_in_bounded_existing_cohort"],1)
+            self.assertEqual(joint["candidate_records"][0]["joint_label"],"no_confirmed_breakout")
+            self.assertFalse(joint["predictive_validity_established"])
+
+            # Restoring a complete frame does not waive independent, exact
+            # same-session anchor reconciliation in either research report.
+            calls.clear()
+            conflict=True
+            conflict_out=gather(archive,downloader,datetime(2026,12,24,tzinfo=timezone.utc))
+            self.assertEqual([x for x in calls if x[0]=="AAA"],
+                             [("AAA","2026-07-17"),("AAA","2026-09-24")])
+            self.assertEqual(conflict_out["price_metadata"]["v2_scoped_complete_ohlcv_recovered"],["AAA"])
+            conflict_record=conflict_out["pre_pivot_joint_outcome_forward"]["candidate_records"][0]
+            self.assertIsNone(conflict_record["joint_label"])
+            self.assertEqual(conflict_record["reason"],"price_basis_unverified")
 
     def test_invalid_prices_rejected(self):
         frame=self.frame()
