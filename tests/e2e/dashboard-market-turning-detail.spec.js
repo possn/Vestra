@@ -24,7 +24,8 @@ test('iPhone/WebKit: turning evidence opens by touch and survives market-card re
   // Isolate the actual companion from other Dashboard refreshers: the user
   // interaction must not depend on loading the entire portfolio application.
   await page.route('**/turning-fixture.html',route=>route.fulfill({
-    status:200,contentType:'text/html',body:`<!doctype html><html lang="pt"><head>
+    status:200,contentType:'text/html; charset=utf-8',body:`<!doctype html><html lang="pt"><head>
+      <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1"></head><body>
       <div id="viewDashboard"><div id="dashboardTodayBrief"></div></div>
       <script>window.state={settings:{workerUrl:'https://example.invalid'}};</script>
