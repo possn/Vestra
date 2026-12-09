@@ -251,11 +251,15 @@
             Date.now()-Date.parse(x.last_session+'T23:59:59Z')<=7*86400000);
         }
       }
-      anticipatoryRows=(Array.isArray(payload.research_observations?.rows)?payload.research_observations.rows:[]).filter(r=>{
+      anticipatoryRows=(Array.isArray(payload.research_observations?.rows)?payload.research_observations.rows:[]).map(r=>({...r,anticipatory_base:r.anticipatory_base?.status==='observed'?r.anticipatory_base:r.geometry_watch})).filter(r=>{
         const a=r.anticipatory_base;
         const age=(Date.now()-Date.parse(String(r.last_session)+'T23:59:59Z'))/86400000;
-        return r.evaluable===true&&/^[A-Z0-9.^-]{1,18}$/.test(t(r.ticker))&&a?.policy==='anticipatory_base_v1'&&a.status==='observed'&&a.research_only===true&&a.probability===null&&a.unbroken_recent_pivot===true&&a.close>0&&a.pivot>a.close&&a.distance_pct>0&&a.distance_pct<=12&&a.usd_turnover20>=1000000&&a.last_session===r.last_session&&age>=-1&&age<=7;
-      }).sort((a,b)=>a.anticipatory_base.distance_pct-b.anticipatory_base.distance_pct||a.ticker.localeCompare(b.ticker));
+        return r.evaluable===true&&/^[A-Z0-9.^-]{1,18}$/.test(t(r.ticker))&&(a?.policy==='anticipatory_base_v1'||(a?.policy==='geometry_watch_v1'&&a.geometry_pass===true&&a.alternative_pass===true&&a.quality_policy==='ordinal_experimental_not_calibrated'&&['concordant','one_sided','marginal'].includes(a.accumulation_strength)&&Number.isFinite(a.realized_vol_ratio)&&a.realized_vol_ratio>0))&&a.status==='observed'&&a.research_only===true&&a.probability===null&&a.unbroken_recent_pivot===true&&a.close>0&&a.pivot>a.close&&a.distance_pct>0&&a.distance_pct<=12&&Number.isFinite(a.usd_turnover20)&&a.usd_turnover20>=(a.cap_group_index_units==='small_caps'?1000000:5000000)&&a.last_session===r.last_session&&age>=-1&&age<=7;
+      }).sort((a,b)=>{
+        const x=a.anticipatory_base,y=b.anticipatory_base;
+        const tier=v=>v.policy==='anticipatory_base_v1'?0:({concordant:1,one_sided:2,marginal:3}[v.accumulation_strength]??4);
+        return tier(x)-tier(y)||(x.realized_vol_ratio??x.atr_ratio)-(y.realized_vol_ratio??y.atr_ratio)||x.distance_pct-y.distance_pct||a.ticker.localeCompare(b.ticker);
+      });
       prebreakoutFeed=rows;
       prebreakoutResearchWatch=researchWatchRows(payload).filter(r=>!rows.has(t(r.ticker).toUpperCase()));
       prebreakoutContinuationWatch=continuationWatchRows(payload).filter(r=>!rows.has(t(r.ticker).toUpperCase()));
@@ -263,6 +267,7 @@
       if(activeLens==='breakout'||activeLens==='smallcap_breakout')opportunities();
     }catch(error){
       prebreakoutFeed=new Map();
+      anticipatoryRows=[];
       prebreakoutResearchWatch=[];
       prebreakoutContinuationWatch=[];
       prebreakoutFeedStatus='unavailable';
@@ -993,7 +998,7 @@
     // distinct secondary section and never duplicates a qualified VCP.
     section.querySelectorAll('.vestra-heartbeat-research').forEach(el=>el.remove());
     if(heartbeatSource!==null){
-      const candidates=displayedHeartbeat.filter(x=>!overlap.has(t(x.ticker).toUpperCase()));
+      const candidates=displayedHeartbeat.filter(x=>!overlap.has(t(x.ticker).toUpperCase())&&!anticipatoryRows.some(r=>r.ticker===x.ticker&&(activeLens!=='smallcap_breakout'||r.anticipatory_base.cap_group_index_units==='small_caps')&&(sec==='all'||universe.some(s=>t(s.ticker).toUpperCase()===r.ticker&&t(s.sector)===sec))));
       const panel=document.createElement('div');
       panel.className='vestra-heartbeat-research';
       panel.innerHTML='<h4>Heartbeat · Recuperação estrutural</h4><div class="heartbeat-source">'+esc(prebreakoutProvenanceLabel())+'</div>'+'<div class="market-empty">Ranking técnico de observações recentes (até 36h). Score de configuração, não probabilidade calibrada. Risco fundamental por avaliar.</div>'+
@@ -1005,7 +1010,7 @@
       const early=anticipatoryRows.filter(r=>!qualifiedRows.some(s=>t(s.ticker).toUpperCase()===r.ticker)&&(activeLens!=='smallcap_breakout'||r.anticipatory_base.cap_group_index_units==='small_caps')&&(sec==='all'||universe.some(s=>t(s.ticker).toUpperCase()===r.ticker&&t(s.sector)===sec))).slice(0,12);
       const panel=document.createElement('div');
       panel.className='vestra-anticipatory-base';
-      panel.innerHTML='<h4>Acumulação antecipada · Experimental</h4><div class="market-empty">Bases em formação, resistência intacta nas últimas 20 sessões. Não são sinais validados.</div>'+ (early.length?early.map(r=>{const a=r.anticipatory_base;return '<div class="market-row ux453-opp" data-market-ticker="'+esc(r.ticker)+'" tabindex="0"><div class="ux453-opp-body"><div class="market-row__title">'+esc(r.ticker)+'</div><div class="market-row__description">Base '+esc(a.base_sessions)+' sessões · '+esc(a.distance_pct)+'% da resistência · ATR '+esc(a.atr_ratio)+'</div><div class="ux453-opportunity-type">Dados '+esc(a.last_session)+' · Investigação, sem probabilidade calibrada</div></div></div>';}).join(''):'<div class="market-empty">Sem observações elegíveis neste ciclo.</div>');
+      panel.innerHTML='<h4>Acumulação antecipada · Experimental</h4><div class="market-empty">Bases em formação, resistência intacta nas últimas 20 sessões. Não são sinais validados.</div>'+ (early.length?early.map(r=>{const a=r.anticipatory_base;return '<div class="market-row ux453-opp" data-market-ticker="'+esc(r.ticker)+'" tabindex="0"><div class="ux453-opp-body"><div class="market-row__title">'+esc(r.ticker)+'</div><div class="market-row__description">Base '+esc(a.base_sessions)+' sessões · '+esc(a.distance_pct)+'% da resistência · ATR '+esc(a.atr_ratio)+'</div><div class="ux453-opportunity-type">Dados '+esc(a.last_session)+' · '+(a.policy==='geometry_watch_v1'?'Geometry First · Acumulação '+esc(({concordant:'concordante',one_sided:'unilateral',marginal:'marginal'})[a.accumulation_strength])+' · Vol. realizada '+esc(a.realized_vol_ratio)+' · ':'V1 · ')+'Investigação, sem probabilidade calibrada</div></div></div>';}).join(''):'<div class="market-empty">Sem observações elegíveis neste ciclo.</div>');
       list.insertAdjacentElement('beforebegin',panel);
     }
     if(activeLens==='smallcap_breakout'&&!qualifiedRows.length){
