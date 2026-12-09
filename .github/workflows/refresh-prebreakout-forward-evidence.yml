@@ -15,6 +15,8 @@ on:
     paths:
       - 'scripts/refresh_prebreakout_forward_evidence.py'
       - 'scripts/prebreakout_heartbeat_forward.py'
+      - 'scripts/prebreakout_heartbeat_vintage.py'
+      - 'tests/test_prebreakout_heartbeat_vintage.py'
       - 'tests/test_prebreakout_heartbeat_forward.py'
       - 'scripts/prebreakout_ma_geometry_forward.py'
       - 'tests/test_prebreakout_ma_geometry_forward.py'
@@ -47,6 +49,7 @@ jobs:
       - name: Test point-in-time evaluation
         run: |
           python tests/test_prebreakout_heartbeat_forward.py
+          python tests/test_prebreakout_heartbeat_vintage.py
           python tests/test_prebreakout_forward_evaluation.py
           python tests/test_prebreakout_stage_evidence.py
           python tests/test_build_prebreakout_forward_cohorts.py
@@ -67,6 +70,13 @@ jobs:
       - name: Snapshot previously published forward evidence before recomputing
         run: |
           git show HEAD:data/prebreakout-forward-evidence.json > /tmp/vestra-prebreakout-forward-previous.json || printf '{}' > /tmp/vestra-prebreakout-forward-previous.json
+          git rev-parse HEAD > /tmp/vestra-prebreakout-forward-previous.ref
+          if ! grep -q '"bootstrap_verified": true' /tmp/vestra-prebreakout-forward-previous.json; then
+            curl -fsSL --max-time 12 --max-filesize 8000000 \
+              https://raw.githubusercontent.com/possn/Vestra/17bc76be62aa771979d0857f21393a89fc0a935b/data/prebreakout-forward-evidence.json \
+              -o /tmp/vestra-heartbeat-forward-bootstrap.json \
+              || rm -f /tmp/vestra-heartbeat-forward-bootstrap.json
+          fi
       - name: Read independently adjusted daily prices
         run: python scripts/refresh_prebreakout_forward_evidence.py
       - name: Check automated main publish window
