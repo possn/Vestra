@@ -1673,7 +1673,7 @@ def geometry_watch_benchmark_identity(ticker, canonical_row, quote_currency, sou
 
 def freeze_joint_outcome_benchmark_identities(rows, canonical_rows, chart_observations, digest, now):
     """Archive identity for eligible geometry/MA candidates and same-slot controls only."""
-    from prebreakout_joint_outcome_forward import _match_key
+    from prebreakout_joint_outcome_forward import matching_key
     from prebreakout_ma_geometry_forward import asof_activity_quality
 
     def key_and_role(row):
@@ -1701,7 +1701,7 @@ def freeze_joint_outcome_benchmark_identities(rows, canonical_rows, chart_observ
             return None, None
         if session>now.date():
             return None, None
-        key=_match_key({"observed_at":now.isoformat(),"signal_session":session.isoformat(),
+        key=matching_key({"observed_at":now.isoformat(),"signal_session":session.isoformat(),
             "signalClose":anchor.get("adjusted_close"),"resistance":anchor.get("adjusted_pivot_high"),
             "unbroken_at_capture":lineage.get("unbroken_prebreakout_position"),
             "activity_quality_at_capture":asof_activity_quality(row)})
