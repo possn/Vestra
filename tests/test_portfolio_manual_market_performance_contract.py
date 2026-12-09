@@ -39,7 +39,7 @@ class PortfolioMarketPerformanceContract(unittest.TestCase):
         section = self.app.split("function setView(view) {", 1)[1].split(
             "\nfunction openModal(", 1
         )[0]
-        self.assertLess(section.index("for (const s of _viewEls) s.hidden"),
+        self.assertLess(section.index('for (const s of _viewEls) s.toggleAttribute("hidden", s.dataset.view !== view)'),
                         section.index("ensurePortfolioSectorMap();"))
         self.assertIn("if (currentView !== view) return;", section)
 
