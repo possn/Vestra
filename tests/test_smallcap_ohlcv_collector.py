@@ -30,6 +30,33 @@ class Provider:
         return FakeFrame()
 
 class ResearchCollectorTests(unittest.TestCase):
+    def test_known_non_usd_does_not_spend_slots_or_change_nominal_roster(self):
+        class MixedProvider(Provider):
+            def Ticker(self,ticker):
+                self.calls.append(("currency",ticker))
+                return type("Metadata",(),{"fast_info":{"currency":"USD" if ticker=="US" else None}})()
+        provider=MixedProvider()
+        rows=[
+            {"ticker":ticker,"market_cap":200e6,"quote_type":"EQUITY","currency":currency}
+            for ticker,currency in [("AAA.PA","EUR"),("AAA.L","GBp"),("AAA.TO","CAD"),
+                                     ("US","USD"),("UNKNOWN.L",None),("UNRECOGNIZED","unverified")]
+        ]
+        report=mod.collect(rows,provider,slot=0,budget=3,
+                           checked_at=datetime(2026,7,12,tzinfo=timezone.utc))
+        self.assertEqual(report["universe_100m_2b_count"],6)
+        self.assertEqual(report["provider_tickers_attempted"],3)
+        self.assertEqual({ticker for action,ticker in provider.calls if action=="currency"},
+                         {"US","UNKNOWN.L","UNRECOGNIZED"})
+        self.assertEqual({ticker for action,ticker in provider.calls if action=="download"},{"SPY","US"})
+        self.assertEqual(report["provider_attempt_status_counts"],
+                         {"currency_not_verified_usd":2,"evaluable_ohlcv":1})
+        self.assertEqual(report["quote_unit_allocation_audit"],{
+            "nominal_cap_roster":6,"eligible_for_provider_attempt":3,
+            "known_incompatible_quote_units":3,
+            "by_incompatible_quote_unit":{"CAD":1,"EUR":1,"GBp":1},
+            "fresh_attempts":3,"provider_usd_quote_gate_unchanged":True,
+        })
+
     def test_volume_recheck_requires_same_sessions_prices_and_existing_volume(self):
         from datetime import timedelta
         now=datetime(2026,7,12,tzinfo=timezone.utc)
