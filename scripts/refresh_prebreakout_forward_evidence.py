@@ -200,7 +200,10 @@ def gather(archive:Path, downloader, now=None):
     geometry_prices,geometry_failures=geometry_history(
         c for group in geometry_groups.values() for c in group)
     watch_prices,watch_failures=geometry_history(watch)
-    results=build(archive,prices,prices["SPY"],event_prices=event_prices)
+    # Joint research uses the same bounded at-risk capture set as v2.
+    # Do not let its scoped recovery alter the classic breakout results.
+    results=build(archive,prices,prices["SPY"],event_prices=event_prices,
+                  joint_event_prices=v2_event_prices)
     results["geometry_first_forward"]=report_geometry_comparison(geometry_groups,geometry_totals,geometry_prices)
     results["geometry_first_forward"]["download_failures"]=geometry_failures
     results["geometry_watch_forward"]=report_published_geometry_watch(watch,watch_total,watch_prices,benchmark=prices["SPY"])
@@ -226,7 +229,7 @@ def gather(archive:Path, downloader, now=None):
         "v2_scoped_same_provider_probe_attempted":scoped_attempted,
         "v2_scoped_complete_ohlcv_recovered":scoped_recovered,
         "v2_scoped_not_recovered":scoped_unknown,
-        "v2_scoped_probe_policy":"one additional same-source auto-adjusted 60-calendar-day pre-anchor request, v2 only; original pivot remains independently reconciled",
+        "v2_scoped_probe_policy":"one additional same-source auto-adjusted 60-calendar-day pre-anchor request, v2 at-risk and joint outcomes only; original pivot remains independently reconciled",
         "ma_geometry_budget_max":128,
         "recovered_after_single_retry":sorted(recovered_after_retry),
         "retry_policy":"at_most_two_same_source_requests_only_on_download_or_close_failure"}

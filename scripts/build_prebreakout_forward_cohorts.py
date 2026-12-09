@@ -794,7 +794,8 @@ def daily_focus_forward_evidence(archive:Path, event_prices:dict|None=None, benc
         "by_selection_tier":by_tier}
 
 
-def build(archive:Path,prices:dict,benchmark_bars:list[dict],event_prices:dict|None=None)->dict:
+def build(archive:Path,prices:dict,benchmark_bars:list[dict],event_prices:dict|None=None,
+          *,joint_event_prices:dict|None=None)->dict:
     cases=cohorts(archive)
     outcomes=[]
     for case in cases:
@@ -914,7 +915,7 @@ def build(archive:Path,prices:dict,benchmark_bars:list[dict],event_prices:dict|N
             "unvalidated_probability":True,"coverage_by_horizon":event_coverage,"events":events},
         "pre_pivot_joint_outcome_forward":joint_outcome_report(
             archive,select_ma_geometry(archive,per_group=32,at_risk_only=True),
-            event_prices,benchmark_bars),
+            event_prices if joint_event_prices is None else joint_event_prices,benchmark_bars),
         "evaluation_method":"adjusted_daily_close_after_publication",
         "cohort_policy":"first_immutable_publication_per_ticker_stage_and_verified_base_start",
         "historical_only":True,"cohort_count":len(cases),
