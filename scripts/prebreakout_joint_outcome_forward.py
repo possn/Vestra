@@ -97,7 +97,12 @@ def _frozen_identities(archive, cases):
         if len(matching) != 1 or matching[0].get("last_session") != case["signal_session"]:
             continue
         row = matching[0]
+        status = row.get("prebreakout_validation_benchmark_identity_status")
         identity = row.get("prebreakout_validation_benchmark_identity")
+        if status is not None and (status != "verified_same_slot" or not isinstance(identity, dict)):
+            # An explicit same-slot abstention must not fall through to an
+            # older-style watch certificate from a conflicting chart lookup.
+            continue
         if not isinstance(identity, dict):
             watch = row.get("geometry_watch")
             identity = watch.get("benchmark_identity") if isinstance(watch, dict) else None

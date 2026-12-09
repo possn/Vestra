@@ -1092,7 +1092,7 @@ def verified_ohlc_roundoff_recovery(batch, raw, today, audit):
     return result
 
 
-def recover_ohlc_adjustment_roundoff(provider, ticker, expected_currency, batch, today, audit):
+def recover_ohlc_adjustment_roundoff(provider, ticker, expected_currency, batch, today, audit, *, chart_observations=None):
     """Re-fetch exact ticker and quote unit; never use heuristic provider repair."""
     if not isinstance(expected_currency,str) or not expected_currency:
         audit["status"]="canonical_quote_currency_missing"
@@ -1102,6 +1102,7 @@ def recover_ohlc_adjustment_roundoff(provider, ticker, expected_currency, batch,
         frame=instrument.history(period="18mo",interval="1d",auto_adjust=False,
                                  repair=False,timeout=10)
         metadata=instrument.get_history_metadata()
+        _record_scan_chart_metadata(chart_observations,ticker,metadata)
         if (metadata.get("symbol")!=ticker or metadata.get("currency")!=expected_currency
                 or metadata.get("instrumentType")!="EQUITY"):
             audit["status"]="provider_identity_type_or_quote_currency_conflict"
@@ -1336,12 +1337,39 @@ def earnings_event_diagnostic(path:Path, as_of:date, tickers:list[str])->dict:
             "candidates_with_upcoming_10d":len(known),"upcoming_dates":known,
             "interpretation":"not_listed_does_not_mean_clear"}
 
-def safe_quote_currency(provider, ticker):
-    """Provider timeouts/rate limits cannot abort the entire scan slot."""
+def _record_scan_chart_metadata(observations, ticker, metadata, currency=None):
+    """Record only complete same-scan observations; contradictions stay unknown."""
+    if observations is None or not isinstance(metadata,dict):
+        return
+    keys=("symbol","currency","instrumentType","exchangeName")
+    if not all(isinstance(metadata.get(key),str) and metadata[key] for key in keys):
+        return
+    value={key:metadata[key] for key in keys}
+    if currency is not None and value["currency"]!=currency:
+        observations[ticker]=None
+    elif ticker not in observations:
+        observations[ticker]=value
+    elif observations[ticker]!=value:
+        observations[ticker]=None
+
+
+def safe_quote_currency(provider, ticker, *, chart_observations=None):
+    """Keep the original lookup; identity research may only read its local cache."""
     try:
-        return provider.Ticker(ticker).fast_info.get("currency")
+        instrument=provider.Ticker(ticker)
+        currency=instrument.fast_info.get("currency")
     except Exception:
         return None
+    if chart_observations is not None and isinstance(currency,str) and currency:
+        try:
+            # FastInfo's currency accessor already obtains chart metadata. Do
+            # not invoke a lazy accessor or another provider request here.
+            history=vars(instrument).get("_price_history")
+            metadata=vars(history).get("_history_metadata") if history is not None else None
+            _record_scan_chart_metadata(chart_observations,ticker,metadata,currency)
+        except (AttributeError,TypeError):
+            pass  # A provider layout change reduces evidence, never scanning coverage.
+    return currency
 
 
 def batch_has_no_usable_close(data, group):
@@ -1622,6 +1650,67 @@ def geometry_watch_benchmark_identity(ticker, canonical_row, quote_currency, sou
             "price_basis":"yahoo_auto_adjusted_daily_close"}
 
 
+def freeze_joint_outcome_benchmark_identities(rows, canonical_rows, chart_observations, digest, now):
+    """Archive identity for eligible geometry/MA candidates and same-slot controls only."""
+    from prebreakout_joint_outcome_forward import _match_key
+    from prebreakout_ma_geometry_forward import asof_activity_quality
+
+    def key_and_role(row):
+        anchor=row.get("asof_base_price_anchor")
+        major=row.get("ma_structure_shadow")
+        geometry=row.get("geometry_shadow")
+        lineage=row.get("research_prebreakout_lineage")
+        if (row.get("evaluable") is not True
+            or not all(isinstance(v,dict) for v in (anchor,major,geometry,lineage))):
+            return None, None
+        shape=(geometry.get("base_width_pass"),geometry.get("contractions_pass"))
+        if (any(type(v) is not bool for v in shape)
+            or major.get("status")!="measured" or major.get("all_pass") is not True
+            or major.get("research_only_no_eligibility_or_score_effect") is not True
+            or major.get("price_order_pass") is not True or major.get("three_slopes_rising") is not True
+            or anchor.get("schema")!="vestra_prebreakout_asof_base_anchor_v1"
+            or anchor.get("window_bars")!=40 or anchor.get("reference_bars")!=39
+            or anchor.get("historical_adjustment_factor_verified") is not False
+            or anchor.get("research_only_no_eligibility_or_score_effect") is not True
+            or anchor.get("session")!=row.get("last_session")):
+            return None, None
+        try:
+            session=date.fromisoformat(row["last_session"])
+        except (TypeError,KeyError,ValueError):
+            return None, None
+        if session>now.date():
+            return None, None
+        key=_match_key({"observed_at":now.isoformat(),"signal_session":session.isoformat(),
+            "signalClose":anchor.get("adjusted_close"),"resistance":anchor.get("adjusted_pivot_high"),
+            "unbroken_at_capture":lineage.get("unbroken_prebreakout_position"),
+            "activity_quality_at_capture":asof_activity_quality(row)})
+        if key is None:
+            return None, None
+        if all(shape):
+            return (key,"candidate") if row.get("first_rejection")=="passed_structural_gates" else (None,None)
+        return key,"control"
+
+    classified=[(row,*key_and_role(row)) for row in rows]
+    candidate_keys={key for _,key,role in classified if role=="candidate"}
+    tally={"candidate_rows":0,"same_slot_control_rows":0,"candidate_identities_frozen":0,
+           "control_identities_frozen":0,"extra_provider_requests":0}
+    for row,key,role in classified:
+        if role is None or (role=="control" and key not in candidate_keys):
+            continue
+        tally["candidate_rows" if role=="candidate" else "same_slot_control_rows"]+=1
+        ticker=row.get("ticker")
+        match=chart_observations.get(ticker)
+        quote_currency=match.get("currency") if isinstance(match,dict) else None
+        certified=geometry_watch_benchmark_identity(ticker,canonical_rows.get(ticker),
+            quote_currency,digest,match)
+        row["prebreakout_validation_benchmark_identity_status"]=(
+            "verified_same_slot" if certified is not None else "unverified_same_slot")
+        if certified is not None:
+            row["prebreakout_validation_benchmark_identity"]=certified
+            tally[role+"_identities_frozen"]+=1
+    return tally
+
+
 def geometry_watch_quality(shadow, technical, relative, turnover_usd, group):
     """Research watch only; ordinal evidence, never a calibrated probability."""
     if shadow.get("alternative_pass") is not True:
@@ -1690,6 +1779,7 @@ def main():
     index_bytes=INDEX.read_bytes()
     stocks=json.loads(index_bytes).get("stocks",[])
     benchmark_identity_rows={}
+    chart_observations={}
     for stock in stocks:
         if not isinstance(stock,dict):continue
         symbol=stock.get("ticker")
@@ -1818,7 +1908,8 @@ def main():
                         roundoff_audit={"ticker":ticker}
                         roundoff_recovery_attempts.append(roundoff_audit)
                         repaired=recover_ohlc_adjustment_roundoff(
-                            yf,ticker,quote_currencies.get(ticker),bars,now.date(),roundoff_audit
+                            yf,ticker,quote_currencies.get(ticker),bars,now.date(),roundoff_audit,
+                            chart_observations=chart_observations
                         )
                         if repaired is not None:
                             bars=repaired
@@ -1868,7 +1959,7 @@ def main():
                         volumes=[b.get("volume") for b in validated[-20:]]
                         if all(type(v) in (int,float) and math.isfinite(v) and v>0 for v in volumes):
                             turnover=sum(v*b["close"] for v,b in zip(volumes,validated[-20:]))/20
-                            currency=safe_quote_currency(yf,ticker)
+                            currency=safe_quote_currency(yf,ticker,chart_observations=chart_observations)
                             usd=verified_usd_liquidity(turnover,currency,fx,now.date())
                             recovery_reason="unverified_usd_liquidity" if usd is None else "liquidity_below_floor"
                             if usd is not None and usd >= (1_000_000 if small else 5_000_000):
@@ -1889,7 +1980,7 @@ def main():
                     relative_strength_shadow(bars,benchmark_bars)) if evaluable and validated else {"status":"rejected","reason":"ohlcv_not_evaluable"}
                 if early["status"]=="observed":
                     turnover=sum(b["close"]*b["volume"] for b in validated[-20:])/20
-                    usd=verified_usd_liquidity(turnover,safe_quote_currency(yf,ticker),fx,now.date())
+                    usd=verified_usd_liquidity(turnover,safe_quote_currency(yf,ticker,chart_observations=chart_observations),fx,now.date())
                     if usd is None or usd<(1_000_000 if small else 5_000_000):
                         early={"status":"rejected","reason":"usd_liquidity_unverified_or_below_floor"}
                     else:
@@ -1916,6 +2007,7 @@ def main():
                             chart_metadata=geometry_instrument.get_history_metadata()
                         except Exception:
                             chart_metadata=None
+                        _record_scan_chart_metadata(chart_observations,ticker,chart_metadata,geometry_currency)
                         identity=geometry_watch_benchmark_identity(ticker,benchmark_identity_rows.get(ticker),
                             geometry_currency,universe_provenance["source_index_sha256"],chart_metadata)
                         if identity is not None:
@@ -2006,7 +2098,7 @@ def main():
                     # for the entire rotating universe. Quote currency must come from
                     # the provider, not ticker suffix or a guessed exchange.
                     currency_checked+=1
-                    currency=safe_quote_currency(yf,ticker)
+                    currency=safe_quote_currency(yf,ticker,chart_observations=chart_observations)
                     diagnostics=signal["quantitativeDiagnostics"]
                     local_turnover=diagnostics.get("averageDollarVolume20")
                     usd_turnover=verified_usd_liquidity(local_turnover,currency,fx,now.date())
@@ -2094,11 +2186,14 @@ def main():
                 items.append(item)
             except (KeyError,TypeError,ValueError):
                 continue
+    joint_identity_capture=freeze_joint_outcome_benchmark_identities(
+        research_rows,benchmark_identity_rows,chart_observations,universe_provenance["source_index_sha256"],now)
     payload={"schema":"vestra_prebreakout_v1","generated_at":now.isoformat(),
              "early_setup_policy_version":EARLY_SETUP_POLICY_VERSION,
              "attempted":len(tickers),"with_ohlcv":checked,"evaluable_ohlcv":len(set(successful)),"eligible_universe":eligible,"universe_provenance_audit":universe_provenance,"coverage_this_slot":round(checked/eligible,4) if eligible else None,"coverage_scope":"rotating_single_scan_slot_not_full_universe","daily_capacity_ceiling":daily_coverage_capacity(eligible),"rotation_plan_audit":rotation_plan,"slot_selection_audit":slot_selection_audit,"scan_unique_tickers":len(set(tickers)),"download_batches_planned":len(batches),"download_batch_size":15,"provider_batch_grouping":"quoted_suffix_calendar_proxy_not_verified_exchange","scan_slot_telemetry":slot_telemetry,"scan_quality_audit":scan_quality,"scan_anchor_duplicates":0,"new_signals":len(found),"retained_verified_signals":len(retained),"ranked_scope":"verified_recent_cross_slot_not_full_universe","coverage_audit_24h":{k:v for k,v in audit.items() if k!="observations"},"coverage_observations_24h":audit["observations"],"liquidity_currency_checked":currency_checked,"liquidity_currency_rejected":currency_rejected,"quality_model":"vcp_before_pivot_v3","scan_slot_utc":now.hour//6,
              "research_observations":{"scope":"current_observed_slot_only","source":"yahoo_auto_adjusted_daily_ohlcv",
                  "captured_at":now.isoformat(),"rows":sorted(research_rows,key=lambda r:r["ticker"]),
+                 "joint_outcome_benchmark_identity_capture":joint_identity_capture,
                  "point_in_time_capture_not_historical_reconstruction":True,
                  "no_future_labels_or_success_probabilities":True},
              "errors":failures[:8],"gate_funnel":{"scope":"current_observed_slot_only","method":"first_failing_gate_in_order_not_independent_gate_intersections",
