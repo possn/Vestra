@@ -149,6 +149,56 @@ class Low52IntelligenceTests(unittest.TestCase):
         self.assertEqual(result["low52_observed_last_session"],anchor.isoformat())
         self.assertIn("fechos semanais",result["low52_reasons"][0])
 
+    def test_discovery_uses_the_canonical_weekly_close_window(self):
+        import sys
+        from pathlib import Path
+        from unittest.mock import patch
+
+        # The production market command imports scanner from the scripts directory.
+        with patch.object(sys, "path", [str(Path(__file__).resolve().parents[1] / "scripts"), *sys.path]):
+            from scanner import assess as assess_scanner
+
+        anchor = datetime.now(timezone.utc).date() - timedelta(days=2)
+        for price, expected_intact in ((105.0, True), (105.001, False)):
+            with self.subTest(price=price):
+                row = quality_row(current_price=price)
+                row["price_history_1y"] = [
+                    {"date": (anchor - timedelta(weeks=51-i)).isoformat(), "close": 100+i/10}
+                    for i in range(52)
+                ]
+                row.update(assess(row))
+                self.assertEqual(row["low52_status"], "opportunity")
+                tags = assess_scanner(row)["scanner_tags"]
+                self.assertIn("fallen_angels", tags)
+                self.assertEqual("lows_intact" in tags, expected_intact)
+                self.assertIn("fechos semanais", assess_scanner(row)["scanner_results"]["fallen_angels"]["reasons"][0])
+
+    def test_discovery_low52_tags_do_not_use_stale_or_provider_only_prices(self):
+        import sys
+        from pathlib import Path
+        from unittest.mock import patch
+
+        with patch.object(sys, "path", [str(Path(__file__).resolve().parents[1] / "scripts"), *sys.path]):
+            from scanner import assess as assess_scanner
+
+        for mode in ("stale", "provider_only", "unknown_risk"):
+            with self.subTest(mode=mode):
+                row = quality_row(current_price=100.0)
+                row.update(assess(row))
+                if mode == "provider_only":
+                    row.update(price_history_1y=[], fifty_two_week_low=100, fifty_two_week_high=150)
+                elif mode == "unknown_risk":
+                    row["risk_gate"] = None
+                else:
+                    anchor = datetime.now(timezone.utc).date() - timedelta(days=8)
+                    row["price_history_1y"] = [
+                        {"date": (anchor - timedelta(weeks=51-i)).isoformat(), "close": 100+i/10}
+                        for i in range(52)
+                    ]
+                tags = assess_scanner(row)["scanner_tags"]
+                self.assertNotIn("fallen_angels", tags)
+                self.assertNotIn("lows_intact", tags)
+
     def test_undated_or_short_weekly_history_remains_insufficient(self):
         anchor=datetime.now(timezone.utc).date()-timedelta(days=2)
         row=quality_row(current_price=101)

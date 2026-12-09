@@ -353,6 +353,76 @@ def _validate_us_universe_continuity(previous_counts, universe):
         raise RuntimeError(f"US source universe contracted from {prior} to {current}; refusing destructive rebuild")
 
 
+def _published_us_smallcap_roster(rows):
+    """Previous US-listed USD equity observations, not live eligibility."""
+    symbols = set()
+    for symbol, row in rows.items():
+        cap = row.get("market_cap")
+        if (symbol and "." not in symbol and row.get("quote_type") == "EQUITY"
+                and row.get("currency") == "USD"
+                and type(cap) in (int, float) and math.isfinite(cap)
+                and 100_000_000 <= cap <= 2_000_000_000):
+            symbols.add(symbol)
+    return symbols
+
+
+def _load_smallcap_recovery_seed():
+    """Only historical symbol/name evidence, never today's roster or market cap."""
+    path = os.path.join(os.path.dirname(__file__), "smallcap_identity_recovery_seed.json")
+    try:
+        with open(path, encoding="utf-8") as source:
+            names = json.load(source)["names"]
+        return {symbol: {"name": name} for symbol, name in names.items()
+                if symbol and isinstance(name, str) and name.strip()}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        log.warning("Could not load Small Cap recovery seed: %s", exc)
+        return {}
+
+
+def _fresh_smallcap_continuity_matches(fresh, prior_rows):
+    """Accept an exact named USD equity only from a new market-cap observation."""
+    matches = {}
+    for metrics in fresh:
+        prior = prior_rows.get(metrics.ticker, {})
+        name = " ".join((metrics.name or "").casefold().split())
+        old_name = " ".join((prior.get("name") or "").casefold().split())
+        cap = metrics.market_cap
+        if (not metrics.error and name and name == old_name
+                and name != metrics.ticker.casefold() and not metrics.retrieval_ticker
+                and metrics.quote_type == "EQUITY" and metrics.currency == "USD"
+                and metrics.market_cap_quote_currency == "USD"
+                and metrics.market_cap_source == "yahoo_info_marketCap"
+                and type(cap) in (int, float) and math.isfinite(cap)
+                and 100_000_000 <= cap <= 2_000_000_000
+                and type(metrics.current_price) in (int, float)
+                and math.isfinite(metrics.current_price) and metrics.current_price > 0):
+            matches[metrics.ticker] = metrics
+    return matches
+
+
+def _validate_published_smallcap_continuity(prior_symbols, current_source, current_rows):
+    """Prevent replacement of a sound snapshot by a materially substituted roster."""
+    # Do not count cap migration as index loss, but a metadata-only shell
+    # does not replace a previously observed equity.
+    observed = {row.get("ticker") for row in current_rows
+                if row.get("quote_type") == "EQUITY"
+                and type(row.get("market_cap")) in (int, float)
+                and math.isfinite(row["market_cap"]) and row["market_cap"] > 0}
+    missing = prior_symbols - observed
+    source_missing = missing - current_source
+    if missing:
+        log.info("Small Cap roster continuity: prior=%d retained=%d missing=%d "
+                 "absent_from_source=%d present_in_source_without_observation=%d sample=%s",
+                 len(prior_symbols), len(prior_symbols) - len(missing), len(missing),
+                 len(source_missing), len(missing - source_missing),
+                 ",".join(sorted(missing)[:12]))
+    if len(prior_symbols) >= 400 and 10 * len(missing) > 3 * len(prior_symbols):
+        raise RuntimeError(
+            f"Published US Small Cap roster lost {len(missing)}/{len(prior_symbols)} "
+            "previously observed names; refusing destructive rebuild"
+        )
+
+
 def main():
     # Preserve previously enriched ETF catalogue rows. The wider fund universe is
     # refreshed in rotation, so a name not fetched today should keep yesterday's
@@ -406,10 +476,27 @@ def main():
         portfolio_budget,
         shadow_priority_slots=min(24, portfolio_budget//6),
     )
+    current_source = set(all_tickers)
+    prior_smallcaps = _published_us_smallcap_roster(previous_equities)
+    recovery_identities = _load_smallcap_recovery_seed()
+    continuity_candidates = sorted((prior_smallcaps | recovery_identities.keys()) - current_source)
+    # A more recent row wins over the historical identity. If it is outside
+    # the cohort, do not resurrect that symbol from the historical queue.
+    continuity_candidates = [symbol for symbol in continuity_candidates
+                             if symbol not in previous_rows or symbol in prior_smallcaps]
+    recovery_identities.update(previous_equities)
+    continuity_budget = min(24, nonpriority_budget // 6, len(continuity_candidates))
+    if continuity_budget:
+        start = (datetime.date.today().toordinal() * continuity_budget) % len(continuity_candidates)
+        window = continuity_candidates[start:] + continuity_candidates[:start]
+        continuity_refresh = window[:continuity_budget]
+    else:
+        continuity_refresh = []
+    ordinary_budget = nonpriority_budget - len(continuity_refresh)
     remainder_refresh = _select_nonpriority_refresh(
         remainder_tickers,
         previous_rows,
-        nonpriority_budget,
+        ordinary_budget,
         shadow_priority_slots=min(30, nonpriority_budget//6),
     )
     log.info(
@@ -436,6 +523,13 @@ def main():
     raw_by_symbol = {r.ticker: r for r in raw_remainder}
     raw_by_symbol.update({r.ticker: r for r in raw_portfolio})
     raw_by_symbol.update({r.ticker: r for r in raw_learned})
+    if continuity_refresh:
+        rechecked = fetch_many(continuity_refresh, workers_override=1, retries=0)
+        restored = _fresh_smallcap_continuity_matches(rechecked, recovery_identities)
+        raw_by_symbol.update(restored)
+        all_tickers = sorted(current_source | restored.keys())
+        log.info("Small Cap continuity refresh: candidates=%d attempted=%d restored=%d",
+                 len(continuity_candidates), len(continuity_refresh), len(restored))
     raw = [raw_by_symbol[t] for t in all_tickers if t in raw_by_symbol]
     _stage_done("fundamentals", _stage)
 
@@ -892,6 +986,7 @@ def main():
         "stocks": rows,
     }
 
+    _validate_published_smallcap_continuity(prior_smallcaps, current_source, rows)
     os.makedirs(os.path.dirname(OUT_PATH), exist_ok=True)
     with open(OUT_PATH, "w") as f:
         json.dump(_json_safe(payload), f, separators=(",", ":"))

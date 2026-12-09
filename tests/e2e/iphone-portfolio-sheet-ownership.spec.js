@@ -103,3 +103,27 @@ test('iPhone/WebKit: portfolio stylesheet loads before any sheet opens', async (
   });
   expect(probe).toBe('grid');
 });
+
+test('portfolio import keeps identical holdings at distinct brokers without counting reimports', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.waitForFunction(() => window.__vestraAppHydrated && typeof window.canonicalizeStoredBrokerKeys === 'function');
+  const actual = await page.evaluate(() => {
+    const holding = {
+      ticker: 'AAPL', name: 'Apple', isin: 'US0378331005', qty: 3,
+      costBasisEUR: 450, marketValueEUR: 500, priceCurrency: 'EUR',
+      positionKind: 'market_snapshot', snapshotDate: '2026-12-01',
+    };
+    const position = (broker, sourceHash) => ({ ...holding, broker, sourceHash });
+    const data = { events: [], positions: [
+      position('XTB', 'xtb-original'), position('XTB', 'xtb-repeat'),
+      position('Trading 212', 't212-original'), position('Trading 212', 't212-repeat'),
+    ] };
+    window.canonicalizeStoredBrokerKeys(data);
+    const core = window.VestraBrokerParsingCore;
+    return {
+      brokers: data.positions.map(row => row.broker),
+      quantity: core.buildAuthoritativeBrokerQuantityMap([], data.positions).get(core.brokerCurrentQuantityKey(holding)),
+    };
+  });
+  expect(actual).toEqual({ brokers: ['XTB', 'Trading 212'], quantity: 6 });
+});

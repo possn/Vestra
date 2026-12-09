@@ -10,6 +10,7 @@ from __future__ import annotations
 import math
 
 from capital_allocation_intelligence import assess as assess_capital_allocation
+from low52_intelligence import price_position
 from moat import assess as assess_moat
 from sector_native import assess as assess_sector_native
 from value_trap import assess as assess_value_trap
@@ -66,31 +67,15 @@ def _evidence_ok(row):
 
 
 def _low52(row):
-    """Never compress corrupt 1Y bars into a fictitious 52-week range."""
-    import math
+    """Use the same observed window as the canonical low52 engine.
 
-    hist = row.get("price_history_1y") or []
-    if not isinstance(hist, list) or len(hist) < 200:
+    Price-only provider extrema are useful context there, but do not grant
+    Discovery tags, which have always required an observed close series.
+    """
+    window = price_position(row)
+    if not window or window["price_basis"] == "provider_reported_52week_extrema":
         return None
-    closes = []
-    for item in hist:
-        try:
-            value = item.get("close") if isinstance(item, dict) else item
-            if isinstance(value, bool):
-                return None
-            close = float(value)
-        except (TypeError, ValueError):
-            return None
-        if not math.isfinite(close) or close <= 0:
-            return None
-        closes.append(close)
-    cur = _n(row.get("current_price"))
-    if cur is None:
-        cur = closes[-1]
-    if not math.isfinite(cur) or cur <= 0:
-        return None
-    low = min(closes)
-    return {"low": low, "above_pct": (cur / low - 1) * 100.0}
+    return {"low": window["low"], "above_pct": window["above_low_pct"]}
 
 
 def _dividend_growth(row):
@@ -161,9 +146,9 @@ def assess(row: dict) -> dict:
 
     if safe_gate and (quality or 0) >= 65 and conf >= 60 and score >= 62 and (valuation in ("undervalued", "fair") or (mos is not None and mos >= 8) or (value or 0) >= 60):
         add("qarp", "Quality at a Reasonable Price", [quality, score, conf, value if value is not None else 50, _clamp(50 + (mos or 0))], [f"Qualidade {quality:.0f}/100", f"Score {score:.0f}/100", f"Confiança {conf:.0f}/100", f"Margem de segurança {mos:.0f}%" if mos is not None else "Valuation favorável vs pares"])
-    if low52 and low52["above_pct"] <= 15 and low52_status in ("opportunity", "watch") and low52_score is not None and conf >= 60:
+    if safe_gate and low52 and low52["above_pct"] <= 15 and low52_status in ("opportunity", "watch") and low52_score is not None and conf >= 60:
         add("fallen_angels", "Fallen Angels", [low52_score, quality, conf, score], low52_reasons or [f"{max(0, low52['above_pct']):.1f}% acima do mínimo 52s", "Fundamentos com evidência suficiente"])
-    if low52 and low52["above_pct"] <= 5 and low52_status == "opportunity" and low52_score is not None and conf >= 65:
+    if safe_gate and low52 and low52["above_pct"] <= 5.0 + 1e-9 and low52_status == "opportunity" and low52_score is not None and conf >= 65:
         add("lows_intact", "Mínimos 52s · fundamentos intactos", [low52_score, quality, conf, score], low52_reasons or [f"{max(0, low52['above_pct']):.1f}% acima do mínimo 52s", "Risk Gate sem alerta alto/severo"])
     if est_signal == "improving" and (est or 0) >= 65 and conf >= 55 and safe_gate:
         breadth = _n(row.get("estimate_revision_breadth_pct"))
