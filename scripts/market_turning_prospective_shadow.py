@@ -9,7 +9,8 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
+from math import isfinite
 from pathlib import Path
 
 from market_turning_feature_lab import series, feature_row, future_reversal_labels
@@ -132,6 +133,64 @@ def matured_shadow_assessment(archives,spy):
             "total_matured_records":len(results),
             "records":results}
 
+def prospective_paired_summary(records):
+    """Match the model and frozen prevalence on the same non-overlapping windows.
+
+    Select each side chronologically without looking at outcomes. Windows that
+    touch even at the boundary are not counted separately. Non-overlap is not
+    proof of independent stress episodes or of original provider vintages.
+    The protocol needs at least eight independent prospective episodes; eight
+    non-overlapping windows are only a necessary floor for descriptive means.
+    """
+    sides = {}
+    for side in ("bottom", "top"):
+        raw = []
+        selected = []
+        previous_end = None
+        for record in sorted(records, key=lambda row: row["observation_date"]):
+            observed = record.get("sides", {}).get(side)
+            if observed is None:
+                continue
+            start = date.fromisoformat(record["observation_date"])
+            end = date.fromisoformat(record["matured_asof"])
+            label = observed.get("observed_event_label")
+            scores = (observed.get("frozen_model_squared_error"),
+                      observed.get("frozen_baseline_squared_error"))
+            if start >= end or type(label) is not int or label not in (0, 1) or any(
+                type(score) not in (int, float) or not isfinite(score) or not 0 <= score <= 1
+                for score in scores
+            ):
+                raise ValueError("invalid paired frozen outcome")
+            raw.append(label)
+            if previous_end is not None and start <= previous_end:
+                continue
+            previous_end = end
+            selected.append((label, *scores))
+        n = len(selected)
+        positives = sum(row[0] for row in selected)
+        status = ("insufficient_nonoverlapping_outcomes" if n < 8 else
+                  "insufficient_event_diversity" if not 0 < positives < n else "descriptive_only")
+        enough_to_describe = status == "descriptive_only"
+        model_mean = sum(row[1] for row in selected) / n if enough_to_describe else None
+        baseline_mean = sum(row[2] for row in selected) / n if enough_to_describe else None
+        sides[side] = {
+            "raw_paired_windows": len(raw),
+            "nonoverlapping_paired_windows": n,
+            "overlapping_windows_excluded": len(raw) - n,
+            "observed_events_nonoverlapping": positives,
+            "model_mean_squared_error_descriptive": round(model_mean, 6) if model_mean is not None else None,
+            "baseline_mean_squared_error_descriptive": round(baseline_mean, 6) if baseline_mean is not None else None,
+            "status": status,
+        }
+    return {
+        "horizon_sessions": HORIZON,
+        "pairing": "same_frozen_forecast_and_prevalence_baseline",
+        "selection": "first_chronological_closed_window_per_side_next_anchor_strictly_after_maturity",
+        "nonoverlap_proves_independent_episodes": False,
+        "predictive_validity_established": False,
+        "sides": sides,
+    }
+
 def freeze_matured_outcomes(archives,spy,outcome_archive,generated_at):
     """Create each matured outcome once; later adjusted-history changes cannot rewrite it.
 
@@ -180,6 +239,9 @@ def freeze_matured_outcomes(archives,spy,outcome_archive,generated_at):
             raise ValueError("unexpected_or_unverifiable_frozen_outcome_record")
         if path.stem!=row.get("observation_date"):
             raise ValueError("frozen_outcome_filename_mismatch")
+        forecast_bytes = (archives / (path.stem + ".json")).read_bytes()
+        if hashlib.sha256(forecast_bytes).hexdigest() != row.get("frozen_forecast_sha256"):
+            raise ValueError("frozen_outcome_forecast_hash_mismatch")
         records.append(row)
     return {
         "schema":"vestra_turning_prospective_outcomes_v2",
@@ -188,6 +250,7 @@ def freeze_matured_outcomes(archives,spy,outcome_archive,generated_at):
         "original_outcome_vintages_verified":False,
         "outcomes_append_only":True,
         "total_matured_records":len(records),
+        "paired_research_summary":prospective_paired_summary(records),
         "records":records,
     }
 

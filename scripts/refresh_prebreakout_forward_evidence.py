@@ -172,25 +172,39 @@ def gather(archive:Path, downloader, now=None):
             else:early_prices[ticker]=ohlcv
         except Exception as exc:
             early_failures[ticker]=type(exc).__name__
-    from prebreakout_anticipatory_forward import select_geometry_comparison, report_geometry_comparison
+    from prebreakout_anticipatory_forward import (
+        select_geometry_comparison,report_geometry_comparison,
+        select_published_geometry_watch,report_published_geometry_watch,
+    )
     geometry_groups,geometry_totals=select_geometry_comparison(archive)
-    geometry_prices={}
-    geometry_failures={}
-    for case in [c for group in geometry_groups.values() for c in group]:
-        ticker=case["ticker"]
-        # Reuse only if the previous download contains the same anchor.
-        anchor_date=date.fromisoformat(case["initial"]["last_session"])
-        try:
-            frame=downloader(ticker,start=(anchor_date-timedelta(days=430)).isoformat(),end=end,
-                auto_adjust=True,progress=False,threads=False,multi_level_index=False)
-            ohlcv=completed_ohlcv(frame,today)
-            if ohlcv is None:geometry_failures[ticker]="incomplete_adjusted_ohlcv"
-            else:geometry_prices[ticker]=ohlcv
-        except Exception as exc:
-            geometry_failures[ticker]=type(exc).__name__
+    watch,watch_total=select_published_geometry_watch(archive,as_of=today)
+    geometry_downloads={}
+    def geometry_history(cases):
+        output={}; failed={}
+        for case in cases:
+            ticker=case["ticker"]
+            anchor_date=date.fromisoformat(case["initial"]["last_session"])
+            key=ticker,anchor_date
+            if key not in geometry_downloads:
+                try:
+                    frame=downloader(ticker,start=(anchor_date-timedelta(days=430)).isoformat(),end=end,
+                        auto_adjust=True,progress=False,threads=False,multi_level_index=False)
+                    ohlcv=completed_ohlcv(frame,today)
+                    geometry_downloads[key]=(ohlcv,None if ohlcv is not None else "incomplete_adjusted_ohlcv")
+                except Exception as exc:
+                    geometry_downloads[key]=(None,type(exc).__name__)
+            series,error=geometry_downloads[key]
+            if error is None:output[ticker]=series
+            else:failed[ticker]=error
+        return output,failed
+    geometry_prices,geometry_failures=geometry_history(
+        c for group in geometry_groups.values() for c in group)
+    watch_prices,watch_failures=geometry_history(watch)
     results=build(archive,prices,prices["SPY"],event_prices=event_prices)
     results["geometry_first_forward"]=report_geometry_comparison(geometry_groups,geometry_totals,geometry_prices)
     results["geometry_first_forward"]["download_failures"]=geometry_failures
+    results["geometry_watch_forward"]=report_published_geometry_watch(watch,watch_total,watch_prices)
+    results["geometry_watch_forward"]["download_failures"]=watch_failures
     results["anticipatory_forward"]=report_early(early,early_total,early_prices)
     results["anticipatory_forward"]["download_failures"]=early_failures
     results["heartbeat_forward"]=report_heartbeat(heartbeat,heartbeat_prices,prices["SPY"])

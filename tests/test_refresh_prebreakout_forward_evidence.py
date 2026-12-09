@@ -2,7 +2,7 @@ import json
 import sys
 import tempfile
 import unittest
-from datetime import datetime,timezone,timedelta
+from datetime import date,datetime,timezone,timedelta
 from unittest.mock import patch
 from pathlib import Path
 
@@ -10,6 +10,73 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 from refresh_prebreakout_forward_evidence import gather, completed_bars, completed_ohlcv
 
 class ForwardPriceRefreshTests(unittest.TestCase):
+    def test_published_geometry_watch_is_separate_and_reuses_same_anchor_download(self):
+        def sample(ticker, turnover):
+            shadow={"policy":"geometry_first_v1","status":"measured","geometry_pass":True,
+                    "alternative_pass":True,"checks":{"features_complete":True,"volume_complete":True},
+                    "research_only":True,"probability":None,"close":100.0,"pivot":110.0,
+                    "base_sessions":80,"last_session":"2026-10-14"}
+            row={"ticker":ticker,"evaluable":True,"last_session":"2026-10-14",
+                 "anticipatory_base":{"status":"rejected","reason":"trend_transition"},
+                 "anticipatory_geometry_shadow":shadow}
+            if turnover is not None:
+                row["geometry_watch"]={**shadow,"policy":"geometry_watch_v1","status":"observed",
+                    "cap_group_index_units":"small_caps","usd_turnover20":turnover,
+                    "unbroken_recent_pivot":True}
+            return row
+        with tempfile.TemporaryDirectory() as tmp:
+            archive=Path(tmp);self.archive(archive)
+            folder=archive/"2026"/"slots"
+            def capture(day,rows):
+                file=folder/f"2026-10-{day}-slot2.json"
+                payload=json.loads(file.read_text()) if file.exists() else {}
+                payload.update(schema="vestra_prebreakout_v1",scan_slot_utc=2,
+                               generated_at=f"2026-10-{day}T14:10:00Z",
+                               research_observations={
+                                   "point_in_time_capture_not_historical_reconstruction":True,
+                                   "rows":rows})
+                file.write_text(json.dumps(payload))
+            capture(15,[sample("WATCH",None),sample("OLD_ONLY",None)])
+            wrong=sample("CONFLICT",2_000_000)
+            wrong["geometry_watch"]["pivot"]=111.0
+            same_day=sample("SAME_DAY",2_000_000)
+            future=sample("FUTURE",2_000_000)
+            for row,session in ((same_day,"2026-10-16"),(future,"2026-10-17")):
+                row["last_session"]=session
+                row["geometry_watch"]["last_session"]=session
+                row["anticipatory_geometry_shadow"]["last_session"]=session
+            capture(16,[sample("WATCH",2_000_000),sample("LOW",999_999),wrong,same_day,future])
+            requests=[]
+            def download(ticker,**kwargs):
+                requests.append(ticker)
+                return self.frame()  # No highs/lows/volume: no inferred outcomes.
+            out=gather(archive,download,datetime(2026,10,17,tzinfo=timezone.utc))
+            shadow=out["geometry_first_forward"]["groups"]["alternative_only"]
+            self.assertEqual(shadow["selected_count"],5)
+            self.assertEqual(next(r["published_at"] for r in shadow["records"] if r["ticker"]=="WATCH"),
+                             "2026-10-15T14:10:00+00:00")
+            watch=out["geometry_watch_forward"]
+            self.assertEqual(watch["selected_count"],2)
+            self.assertEqual({row["ticker"] for row in watch["records"]},{"WATCH","SAME_DAY"})
+            self.assertTrue(all(row["published_at"]=="2026-10-16T14:10:00+00:00"
+                                for row in watch["records"]))
+            self.assertEqual(watch["horizons"]["5"]["return_count"],0)
+            self.assertEqual(watch["horizons"]["5"]["matured"],0)
+            self.assertEqual(watch["horizons"]["5"]["unknown_or_pending"],2)
+            self.assertTrue(watch["capture_not_ui_card_display"])
+            self.assertFalse(watch["control_group_available"])
+            self.assertEqual(requests.count("WATCH"),1)
+            from prebreakout_anticipatory_forward import (
+                report_published_geometry_watch,select_published_geometry_watch,
+            )
+            one,total=select_published_geometry_watch(archive,limit=1,as_of=date(2026,10,17))
+            two,_=select_published_geometry_watch(archive,limit=1,as_of=date(2026,10,18))
+            self.assertEqual({one[0]["ticker"],two[0]["ticker"]},{"WATCH","SAME_DAY"})
+            subset=report_published_geometry_watch(one,total,{},limit=1)
+            self.assertEqual(subset["max_cases_per_run"],1)
+            self.assertEqual(subset["not_selected_due_to_budget"],1)
+            self.assertTrue(subset["horizons_describe_current_selected_slice_not_cumulative"])
+
     def archive(self,root):
         folder=root/"2026"/"slots"
         folder.mkdir(parents=True)

@@ -490,7 +490,9 @@ class ResearchCollectorTests(unittest.TestCase):
         self.assertIn('workflows: ["Update market data", "Recover missing canonical market publication"]',workflow)
         self.assertIn("github.event.workflow_run.conclusion == 'success'",workflow)
         self.assertIn("github.event.workflow_run.head_branch == 'main'",workflow)
-        self.assertIn("datetime.timedelta(hours=3,minutes=30)",workflow)
+        self.assertIn("python scripts/smallcap_collection_due.py",workflow)
+        helper=(ROOT/"scripts/smallcap_collection_due.py").read_text(encoding="utf-8")
+        self.assertIn("timedelta(hours=3, minutes=30)",helper)
         self.assertIn("steps.collection_due.outputs.collect == 'true'",workflow)
 
 

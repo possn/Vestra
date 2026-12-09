@@ -131,3 +131,90 @@ def report_geometry_comparison(groups,totals,prices):
             "sensitivity_outside_geometry_pass_not_measured":True,
             "probability_calibrated":False,
             "groups":{g:report(groups[g],totals.get(g,0),prices) for g in GROUPS}}
+
+PUBLISHED_GEOMETRY_WATCH_LIMIT=24
+
+
+def select_published_geometry_watch(archive, limit=PUBLISHED_GEOMETRY_WATCH_LIMIT, *, as_of=None):
+    """Freeze first explicit USD-liquidity-gated Watch capture, never backfill."""
+    if type(limit) is not int or limit<1:
+        raise ValueError("Geometry Watch download limit must be positive")
+    selected={}
+    floors={"small_caps":1_000_000,"mid_large_caps":5_000_000}
+    for path in sorted(archive.glob("*/slots/*-slot*.json")):
+        try:
+            snap=json.loads(path.read_text(encoding="utf-8"))
+            stamp=datetime.fromisoformat(snap["generated_at"].replace("Z","+00:00"))
+            if stamp.tzinfo is None:continue
+            stamp=stamp.astimezone(timezone.utc)
+            if (snap.get("schema")!="vestra_prebreakout_v1"
+                or path.name!=f"{stamp.date()}-slot{stamp.hour//6}.json"
+                or snap.get("scan_slot_utc")!=stamp.hour//6):
+                continue
+            block=snap["research_observations"]
+            if block.get("point_in_time_capture_not_historical_reconstruction") is not True:continue
+        except (OSError,ValueError,TypeError,KeyError,AttributeError):continue
+        candidates={}
+        ambiguous=set()
+        for row in block.get("rows",[]):
+            try:
+                ticker=row["ticker"]
+                if not isinstance(ticker,str) or not ticker or ticker in selected:continue
+                if ticker in candidates or ticker in ambiguous:
+                    ambiguous.add(ticker)
+                    continue
+                candidates[ticker]=row
+            except (TypeError,KeyError):continue
+        for ticker in sorted(set(candidates)-ambiguous):
+            row=candidates[ticker]
+            try:
+                watch=row["geometry_watch"]
+                shadow=row["anticipatory_geometry_shadow"]
+                if (row.get("evaluable") is not True or watch.get("policy")!="geometry_watch_v1"
+                    or watch.get("status")!="observed" or watch.get("research_only") is not True
+                    or "probability" not in watch or watch["probability"] is not None
+                    or watch.get("geometry_pass") is not True
+                    or watch.get("alternative_pass") is not True
+                    or watch.get("unbroken_recent_pivot") is not True
+                    or shadow.get("policy")!="geometry_first_v1"):
+                    continue
+                anchor=("last_session","close","pivot","base_sessions")
+                if any(watch.get(key)!=shadow.get(key) for key in anchor):continue
+                turn=watch["usd_turnover20"]
+                floor=floors[watch["cap_group_index_units"]]
+                if type(turn) not in (int,float) or not math.isfinite(turn) or turn<floor:continue
+                close,pivot,span=(watch["close"],watch["pivot"],watch["base_sessions"])
+                if (not all(type(v) in (float,int) and math.isfinite(v) for v in (close,pivot))
+                    or not 0<close<pivot or span not in (80,100,120,150,180,220,240)):
+                    continue
+                # Other archived selectors also allow a closed, evaluable
+                # same-day bar in a late capture; only future anchors conflict.
+                if (watch["last_session"]!=row["last_session"]
+                    or date.fromisoformat(watch["last_session"])>stamp.date()):
+                    continue
+                selected[ticker]={"ticker":ticker,"published_at":stamp.isoformat(),
+                    "snapshot":path.name,"initial":watch,
+                    "capture_type":"usd_liquidity_gated_geometry_watch"}
+            except (TypeError,ValueError,KeyError,AttributeError):continue
+    frozen=list(selected.values())
+    if len(frozen)>limit:
+        # Keep fresh captures reachable instead of permanently filling the
+        # download budget with the oldest tickers. A stable roster is covered
+        # over successive UTC days; mutable or missed runs are not cumulative.
+        day=as_of or datetime.fromisoformat(frozen[-1]["published_at"]).date()
+        start=(day.toordinal()*limit)%len(frozen)
+        frozen=frozen[start:]+frozen[:start]
+    return frozen[:limit],len(frozen)
+
+
+def report_published_geometry_watch(cases,total,prices, *, limit=PUBLISHED_GEOMETRY_WATCH_LIMIT):
+    return {**report(cases,total,prices),
+            "schema":"vestra_published_geometry_watch_forward_v1",
+            "cohort_policy":"first_archived_usd_liquidity_gated_geometry_watch_per_ticker",
+            "capture_not_ui_card_display":True,
+            "max_cases_per_run":limit,
+            "not_selected_due_to_budget":max(0,total-len(cases)),
+            "overflow_policy":"deterministic_utc_day_round_robin",
+            "horizons_describe_current_selected_slice_not_cumulative":True,
+            "legacy_structural_comparison_is_separate":True,
+            "not_a_trading_signal_or_predictive_validation":True}
