@@ -73,3 +73,61 @@ def report(cases,total,prices):
         risks=[r["mae_pct"] for r in rows if r.get("mae_pct") is not None]
         horizons[str(h)]={"matured":len(events),"confirmed":len(leads),"not_confirmed":len(events)-len(leads),"unknown_or_pending":len(records)-len(events),"median_sessions_to_breakout":median(leads) if leads else None,"return_count":len(returns),"median_return_pct":median(returns) if returns else None,"median_mae_pct":median(risks) if risks else None}
     return {"schema":"vestra_anticipatory_forward_v1","research_only":True,"probability_calibrated":False,"exchange_calendar_verified":False,"control_group_available":False,"sensitivity_not_measured":True,"selected_count":len(cases),"eligible_unique_first_publications":total,"anchor_status_counts":dict(Counter(r["anchor_status"] for r in records)),"horizons":horizons,"records":records}
+
+
+GROUPS=("both","alternative_only","original_only","neither")
+
+def select_geometry_comparison(archive,per_group=24):
+    """First complete at-risk geometry capture per ticker, before outcomes.
+    Controls share the same structural eligibility, not matched liquidity.
+    """
+    import hashlib
+    first={}
+    for path in sorted(archive.glob("*/slots/*-slot*.json")):
+        try:
+            snap=json.loads(path.read_text(encoding="utf-8"))
+            stamp=datetime.fromisoformat(snap["generated_at"].replace("Z","+00:00"))
+            if stamp.tzinfo is None:continue
+            stamp=stamp.astimezone(timezone.utc)
+            if snap.get("schema")!="vestra_prebreakout_v1" or path.name!=f"{stamp.date()}-slot{stamp.hour//6}.json" or snap.get("scan_slot_utc")!=stamp.hour//6:continue
+            block=snap["research_observations"]
+            if block.get("point_in_time_capture_not_historical_reconstruction") is not True:continue
+        except (OSError,ValueError,TypeError,KeyError,AttributeError):continue
+        for row in block.get("rows",[]):
+            try:
+                ticker=row["ticker"]
+                a=row["anticipatory_geometry_shadow"]
+                v1=row["anticipatory_base"]
+                if not isinstance(ticker,str) or not ticker or ticker in first:continue
+                if row.get("evaluable") is not True or a.get("policy")!="geometry_first_v1" or a.get("status")!="measured" or a.get("research_only") is not True or a.get("probability") is not None or a.get("geometry_pass") is not True:continue
+                checks=a["checks"]
+                if checks.get("features_complete") is not True or checks.get("volume_complete") is not True or type(a.get("alternative_pass")) is not bool:continue
+                if a["alternative_pass"]!=all(checks.values()):continue
+                if v1.get("status") not in ("observed","rejected"):continue
+                # Liquidity is not consistently known across experimental arms.
+                # Preserve actual v1 acceptance, do not infer structural passes
+                # from failed or missing USD checks.
+                original=v1.get("status")=="observed"
+                if v1.get("reason")=="usd_liquidity_unverified_or_below_floor":continue
+                alternative=a["alternative_pass"]
+                group="both" if original and alternative else "original_only" if original else "alternative_only" if alternative else "neither"
+                close,pivot,span=a["close"],a["pivot"],a["base_sessions"]
+                if not all(type(v) in (float,int) and math.isfinite(v) for v in (close,pivot)) or not 0<close<pivot or span not in (80,100,120,150,180,220,240):continue
+                if a["last_session"]!=row["last_session"] or date.fromisoformat(a["last_session"])>stamp.date():continue
+                if original and (v1.get("policy")!=POLICY or v1.get("pivot")!=pivot or v1.get("close")!=close or v1.get("base_sessions")!=span):continue
+                first[ticker]={"ticker":ticker,"published_at":stamp.isoformat(),"initial":a,"group":group}
+            except (TypeError,ValueError,KeyError,AttributeError):continue
+    groups={g:[] for g in GROUPS}
+    for case in sorted(first.values(),key=lambda x:(x["published_at"],hashlib.sha256(("vestra-geometry-first-v1:"+x["ticker"]).encode()).hexdigest())):
+        bucket=groups[case["group"]]
+        if len(bucket)<per_group:bucket.append(case)
+    return groups,dict(Counter(c["group"] for c in first.values()))
+
+def report_geometry_comparison(groups,totals,prices):
+    return {"schema":"vestra_geometry_first_forward_v1","research_only":True,
+            "first_complete_at_risk_capture_per_ticker":True,
+            "control_group_definition":"geometry_pass_both_methods_reject_with_complete_technical_features",
+            "groups_not_randomized_or_liquidity_matched":True,
+            "sensitivity_outside_geometry_pass_not_measured":True,
+            "probability_calibrated":False,
+            "groups":{g:report(groups[g],totals.get(g,0),prices) for g in GROUPS}}

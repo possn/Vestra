@@ -172,7 +172,25 @@ def gather(archive:Path, downloader, now=None):
             else:early_prices[ticker]=ohlcv
         except Exception as exc:
             early_failures[ticker]=type(exc).__name__
+    from prebreakout_anticipatory_forward import select_geometry_comparison, report_geometry_comparison
+    geometry_groups,geometry_totals=select_geometry_comparison(archive)
+    geometry_prices={}
+    geometry_failures={}
+    for case in [c for group in geometry_groups.values() for c in group]:
+        ticker=case["ticker"]
+        # Reuse only if the previous download contains the same anchor.
+        anchor_date=date.fromisoformat(case["initial"]["last_session"])
+        try:
+            frame=downloader(ticker,start=(anchor_date-timedelta(days=430)).isoformat(),end=end,
+                auto_adjust=True,progress=False,threads=False,multi_level_index=False)
+            ohlcv=completed_ohlcv(frame,today)
+            if ohlcv is None:geometry_failures[ticker]="incomplete_adjusted_ohlcv"
+            else:geometry_prices[ticker]=ohlcv
+        except Exception as exc:
+            geometry_failures[ticker]=type(exc).__name__
     results=build(archive,prices,prices["SPY"],event_prices=event_prices)
+    results["geometry_first_forward"]=report_geometry_comparison(geometry_groups,geometry_totals,geometry_prices)
+    results["geometry_first_forward"]["download_failures"]=geometry_failures
     results["anticipatory_forward"]=report_early(early,early_total,early_prices)
     results["anticipatory_forward"]["download_failures"]=early_failures
     results["heartbeat_forward"]=report_heartbeat(heartbeat,heartbeat_prices,prices["SPY"])
