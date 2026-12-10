@@ -50,6 +50,33 @@ class ForwardPublishFreshnessTests(unittest.TestCase):
         self.assertIn("github.event.workflow_run.conclusion == 'success'", workflow)
         self.assertIn("ref: main", workflow)
 
+    def test_joint_evaluator_changes_trigger_main_and_tests_gate_publication(self):
+        workflow = (ROOT / ".github/workflows/refresh-prebreakout-forward-evidence.yml").read_text()
+        push = workflow.split("\n  push:\n", 1)[1].split("\npermissions:", 1)[0]
+        self.assertIn("branches: [main]", push)
+        dependencies = (
+            "scripts/build_prebreakout_forward_cohorts.py",
+            "scripts/prebreakout_forward_events.py",
+            "scripts/prebreakout_joint_outcome_forward.py",
+        )
+        test_paths = (
+            "tests/test_build_prebreakout_forward_cohorts.py",
+            "tests/test_prebreakout_forward_events.py",
+            "tests/test_prebreakout_joint_outcome_forward.py",
+            "tests/test_prebreakout_joint_identity_capture.py",
+        )
+        for path in (*dependencies, *test_paths):
+            with self.subTest(path=path):
+                self.assertIn(f"      - '{path}'", push)
+        gate = workflow.split("      - name: Test point-in-time evaluation\n", 1)[1].split("\n      - name:", 1)[0]
+        for path in test_paths:
+            with self.subTest(path=path):
+                self.assertIn(f"python {path}", gate)
+        self.assertLess(workflow.index("Test point-in-time evaluation"),
+                        workflow.index("Read independently adjusted daily prices"))
+        self.assertLess(workflow.index("Test point-in-time evaluation"),
+                        workflow.index("Publish matured forward evidence"))
+
     def test_workflow_snapshots_previous_file_before_evaluation_and_guards_publication(self):
         workflow = (ROOT / ".github/workflows/refresh-prebreakout-forward-evidence.yml").read_text()
         self.assertLess(workflow.index("git show HEAD:data/prebreakout-forward-evidence.json"),
