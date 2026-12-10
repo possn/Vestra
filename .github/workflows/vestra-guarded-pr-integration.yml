@@ -31,8 +31,25 @@ jobs:
           script: |
             const {owner,repo}=context.repo;
             const requestedLabel='vestra-auto-merge';
-            const pulls=await github.paginate(github.rest.pulls.list,{owner,repo,state:'open',per_page:100});
-            for(const pr of pulls){
+            // Read only pages needed to reach the first certified merge attempt.
+            // Retry transient read errors on the same page, never the mutation.
+            const openPulls=async function*(){
+              for(let page=1;;page++){
+                let response;
+                for(let attempt=0;;attempt++){
+                  try{
+                    response=await github.rest.pulls.list({owner,repo,state:'open',per_page:30,page});
+                    break;
+                  }catch(error){
+                    if(attempt>=2||![502,503,504].includes(error.status))throw error;
+                    await new Promise(resolve=>setTimeout(resolve,250*(attempt+1)));
+                  }
+                }
+                yield* response.data;
+                if(!response.headers?.link?.includes('rel="next"'))return;
+              }
+            };
+            for await(const pr of openPulls()){
               if(pr.base.ref!=='main'||pr.draft||!pr.labels.some(x=>x.name===requestedLabel))continue;
               const head=pr.head.sha;
               const main=(await github.rest.git.getRef({owner,repo,ref:'heads/main'})).data.object.sha;
