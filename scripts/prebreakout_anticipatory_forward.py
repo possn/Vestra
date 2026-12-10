@@ -42,6 +42,10 @@ def evaluate(case,bars, *, include_sessions=False):
         span=a["base_sessions"]
         if i+1<span or any(x>=y for x,y in zip(dates,dates[1:])):return out
         base=bars[i+1-span:i+1]
+        if case.get("capture_type")=="usd_liquidity_gated_verified_pre_pivot_geometry_watch":
+            if (not _verified_watch_base(a)
+                    or base[0]["date"]!=a["watch_base_evidence"]["base_start_session"]):
+                return out
         pivot=max(b["high"] for b in base[:-20])
         if abs(pivot-a["pivot"])>0.00002 or abs(bars[i]["close"]-a["close"])>0.00002 or any(b["high"]>=min(pivot,a["pivot"]) for b in base[-20:]):return out
         out["anchor_status"]="reconciled"
@@ -137,7 +141,38 @@ def report_geometry_comparison(groups,totals,prices):
 PUBLISHED_GEOMETRY_WATCH_LIMIT=24
 
 
-def select_published_geometry_watch(archive, limit=PUBLISHED_GEOMETRY_WATCH_LIMIT, *, as_of=None):
+def _verified_watch_base(watch):
+    """Check original capture provenance without inferring a missing proof."""
+    proof=watch.get("watch_base_evidence")
+    if not isinstance(proof,dict):
+        return False
+    digest=proof.get("closed_bar_sha256")
+    try:
+        dates=(date.fromisoformat(proof["base_start_session"]),
+               date.fromisoformat(proof["observed_session"]))
+    except (KeyError,ValueError,TypeError):
+        return False
+    span=watch["base_sessions"]
+    return (proof.get("schema")=="vestra_watch_pre_pivot_evidence_v1"
+            and proof.get("state")=="verified_pre_pivot"
+            and proof.get("research_only") is True
+            and proof.get("basis")=="yahoo_auto_adjusted_daily_ohlcv_at_capture"
+            and proof.get("base_sessions")==span
+            and proof.get("history_sessions")==span+41
+            and proof.get("reference_lookback_sessions")==40
+            and proof.get("prior_breakout_history_complete") is True
+            and proof.get("confirmed_breakout_sessions")==[]
+            and proof.get("corporate_action_adjustment_verified") is False
+            and proof["observed_session"]==watch["last_session"]
+            and dates[0]<dates[1]
+            and proof.get("adjusted_close")==watch["close"]
+            and proof.get("adjusted_pivot")==watch["pivot"]
+            and isinstance(digest,str) and len(digest)==64
+            and all(c in "0123456789abcdef" for c in digest))
+
+
+def select_published_geometry_watch(archive, limit=PUBLISHED_GEOMETRY_WATCH_LIMIT, *, as_of=None,
+                                    verified_on_existing_tickers=None):
     """Freeze first explicit USD-liquidity-gated Watch capture, never backfill."""
     if type(limit) is not int or limit<1:
         raise ValueError("Geometry Watch download limit must be positive")
@@ -194,6 +229,8 @@ def select_published_geometry_watch(archive, limit=PUBLISHED_GEOMETRY_WATCH_LIMI
                 if (watch["last_session"]!=row["last_session"]
                     or date.fromisoformat(watch["last_session"])>stamp.date()):
                     continue
+                if verified_on_existing_tickers is not None and not _verified_watch_base(watch):
+                    continue
                 identity=watch.get("benchmark_identity")
                 if not isinstance(identity,dict):identity={}
                 source=(snap.get("universe_provenance_audit") or {}).get("source_index_sha256")
@@ -211,10 +248,18 @@ def select_published_geometry_watch(archive, limit=PUBLISHED_GEOMETRY_WATCH_LIMI
                 )
                 selected[ticker]={"ticker":ticker,"published_at":stamp.isoformat(),
                     "snapshot":path.name,"initial":watch,
-                    "capture_type":"usd_liquidity_gated_geometry_watch",
+                    "capture_type":("usd_liquidity_gated_verified_pre_pivot_geometry_watch"
+                                    if verified_on_existing_tickers is not None
+                                    else "usd_liquidity_gated_geometry_watch"),
                     "frozen_benchmark_identity":identity if eligible_benchmark else None}
             except (TypeError,ValueError,KeyError,AttributeError):continue
     frozen=list(selected.values())
+    if verified_on_existing_tickers is not None:
+        # Membership was frozen independently. Exact ticker reuse comes only
+        # from the earlier (or identical) legacy request window; never reroll
+        # an unavailable capture or select from successful downloads.
+        budgeted=[c for c in frozen if c["ticker"] in verified_on_existing_tickers]
+        return budgeted[:limit],len(frozen)
     if len(frozen)>limit:
         # Keep fresh captures reachable instead of permanently filling the
         # download budget with the oldest tickers. A stable roster is covered

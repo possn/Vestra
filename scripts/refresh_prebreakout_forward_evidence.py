@@ -178,6 +178,8 @@ def gather(archive:Path, downloader, now=None):
     )
     geometry_groups,geometry_totals=select_geometry_comparison(archive)
     watch,watch_total=select_published_geometry_watch(archive,as_of=today)
+    verified_watch,verified_watch_total=select_published_geometry_watch(
+        archive,as_of=today,verified_on_existing_tickers={c["ticker"] for c in watch})
     geometry_downloads={}
     def geometry_history(cases):
         output={}; failed={}
@@ -208,6 +210,16 @@ def gather(archive:Path, downloader, now=None):
     results["geometry_first_forward"]["download_failures"]=geometry_failures
     results["geometry_watch_forward"]=report_published_geometry_watch(watch,watch_total,watch_prices,benchmark=prices["SPY"])
     results["geometry_watch_forward"]["download_failures"]=watch_failures
+    verified_results=report_published_geometry_watch(
+        verified_watch,verified_watch_total,watch_prices,benchmark=prices["SPY"])
+    verified_results.update(
+        cohort_policy="first_archived_verified_pre_pivot_geometry_watch_per_ticker",
+        inherited_legacy_watch_download_budget=True,
+        frozen_capture_proof_required=True,
+        overflow_policy="same_tickers_as_existing_watch_download_slice",
+        download_failures={c["ticker"]:watch_failures[c["ticker"]] for c in verified_watch
+                           if c["ticker"] in watch_failures})
+    results["geometry_watch_forward"]["verified_pre_pivot_cohort"]=verified_results
     results["anticipatory_forward"]=report_early(early,early_total,early_prices)
     results["anticipatory_forward"]["download_failures"]=early_failures
     results["heartbeat_forward"]=report_heartbeat(heartbeat,heartbeat_prices,prices["SPY"])

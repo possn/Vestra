@@ -22,11 +22,12 @@ MAX_PER_RUN=96
 MIN_BARS=220
 
 def cohort(rows):
-    """Fail closed on ticker collisions, including non-equity/other-cap rows.
+    """Select index-classified EQUITY; fail closed on ambiguous ticker identities.
 
     A bare ticker cannot establish issuer/listing identity when the source
     index contains multiple records under that name. Do not select a winner
-    based on source ordering or on the largest market cap.
+    based on source ordering or on the largest market cap. Preferred issues
+    are not ordinary equities; an issuer-level cap is not a class-level cap.
     """
     found={}
     seen=set()
@@ -39,8 +40,8 @@ def cohort(rows):
             ambiguous.add(symbol)
         seen.add(symbol)
         cap=row.get("market_cap")
-        kind=str(row.get("quote_type") or "").upper()
-        if (kind in {"ETF","FUND","MUTUALFUND","CRYPTO"}
+        kind=str(row.get("quote_type") or "").strip().upper()
+        if (kind!="EQUITY"
             or type(cap) not in (int,float) or not math.isfinite(cap)
             or not 100_000_000<=cap<=2_000_000_000):continue
         found[symbol]=float(cap)
