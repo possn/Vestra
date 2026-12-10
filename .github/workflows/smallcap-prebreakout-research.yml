@@ -14,8 +14,9 @@ on:
     - cron: '23 0,4,8,12,16,20 * * *'
   # GitHub's scheduled events may be delayed or skipped. Reuse independent
   # successful main-branch market workflows as redundant collection clocks.
+  # The due checker requires immutable publication evidence from a scanner run.
   workflow_run:
-    workflows: ["Update market data", "Recover missing canonical market publication"]
+    workflows: ["Update market data", "Recover missing canonical market publication", "Refresh prebreakout scanner"]
     types: [completed]
   push:
     branches: [main]
