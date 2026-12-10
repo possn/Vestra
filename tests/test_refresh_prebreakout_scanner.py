@@ -607,6 +607,31 @@ class UnseenFirstRotationTests(unittest.TestCase):
         self.assertEqual(len(selected),400)
         self.assertEqual(len(set(selected)),400)
 
+    def test_repeat_tail_renews_oldest_without_changing_watch_unseen_or_cap_mix(self):
+        day=date(2026,11,10)
+        stocks=[{**r,"market_cap":3_000_000_000 if i%2 else 1_000_000_000}
+                for i,r in enumerate(self.stocks())]
+        watch=["T0000","T0001"]
+        unseen={"T0002","T0003"}
+        all_names=mod.eligible_universe_tickers(stocks)
+        before=mod.candidates(stocks,day,slot=3,watch=watch,
+                              recently_verified=all_names-unseen)
+        newer=datetime(2026,11,10,3,tzinfo=timezone.utc)
+        older=datetime(2026,11,9,23,tzinfo=timezone.utc)
+        # One older identity in each lane was wholly excluded from the old scan.
+        expired_priority={next(t for t in sorted(all_names-set(before)) if int(t[1:])%2==lane)
+                          for lane in (0,1)}
+        history={t:older if t in expired_priority else newer for t in all_names-unseen}
+        after=mod.candidates(stocks,day,slot=3,watch=watch,recently_verified=history)
+        self.assertEqual(len(after),len(set(after)))
+        self.assertEqual(len(after),len(before))
+        self.assertEqual(after[:4],before[:4])
+        self.assertEqual(after[:2],watch)
+        self.assertTrue(expired_priority.issubset(after))
+        self.assertEqual([int(t[1:])%2 for t in after],[int(t[1:])%2 for t in before])
+        self.assertEqual(mod.candidates(stocks,day,slot=3,watch=watch,
+                                       recently_verified=dict.fromkeys(history,newer)),before)
+
     def test_empty_history_keeps_existing_rotation_and_plan(self):
         stocks=self.stocks()
         day=date(2026,11,10)
