@@ -97,6 +97,49 @@ class JointOutcomeTests(unittest.TestCase):
             self.assertTrue(candidates[1]["verified_us_usd_benchmark"])
             self.assertEqual(output["selected_candidates_missing_frozen_benchmark_identity"],1)
 
+    def test_immature_pair_can_report_verified_trigger_prefix_not_an_outcome(self):
+        c,b,m=fixture()
+        prefix=assess(c,b[:29],m[:29],True)
+        self.assertEqual(prefix["reason"],"reference_window_immature")
+        self.assertIsNone(prefix["joint_label"])
+        self.assertIsNone(prefix["technical_label"])
+        self.assertEqual(prefix["trigger_observation"],{
+            "status":"no_confirmation_in_observed_prefix","reference_sessions_available":4,
+            "observed_trigger_sessions":4,"event_date":None,"counts_as_final_outcome":False})
+        full_trigger=assess(c,b[:35],m[:35],True)
+        self.assertEqual(full_trigger["trigger_observation"]["status"],"full_trigger_window_no_confirmation")
+        self.assertIsNone(full_trigger["joint_label"])
+        breakout(b)
+        early=assess(c,b[:29],m[:29],True)
+        self.assertIsNone(early["joint_label"])
+        self.assertIsNone(early["technical_label"])
+        self.assertEqual(early["trigger_observation"]["status"],"confirmed_trigger_observed")
+        self.assertEqual(early["trigger_observation"]["event_date"],b[28]["date"])
+        self.assertFalse(early["trigger_observation"]["counts_as_final_outcome"])
+        control={**c,"ticker":"CTRL","resistance":104.0}
+        selection={"groups":{"geometry_pass_ma_pass":[c],"geometry_fail_ma_pass":[control]}}
+        with tempfile.TemporaryDirectory() as d:
+            result=report(Path(d),selection,{"CAND":b[:29],"CTRL":b[:29]},m[:29])
+        self.assertEqual(result["matched_pairs_before_outcomes"],1)
+        self.assertEqual(result["matched_pairs_final_jointly_evaluable"],0)
+        self.assertEqual(result["candidate_technical_observation_counts"],{"abstain":1})
+
+    def test_interim_prefix_still_requires_exact_session_basis_and_positive_volume(self):
+        c,b,m=fixture()
+        bad_volume=[dict(r) for r in b[:29]]
+        bad_volume[28]["volume"]=0.
+        for obs,reason in (
+            (assess(c,b[:26]+b[27:29],m[:29],True),"asset_reference_sessions_missing_or_mismatched"),
+            (assess({**c,"signalClose":99.9},b[:29],m[:29],True),"price_basis_unverified"),
+            (assess(c,bad_volume,m[:29],True),"invalid_or_unreconciled_forward_observations"),
+        ):
+            with self.subTest(reason=reason):
+                self.assertEqual(obs["reason"],"reference_window_immature")
+                self.assertEqual(obs["trigger_observation"]["status"],"unverified_prefix")
+                self.assertEqual(obs["trigger_observation"]["reason"],reason)
+                self.assertIsNone(obs["trigger_observation"]["observed_trigger_sessions"])
+                self.assertIsNone(obs["joint_label"])
+
     def test_sustained_requires_absolute_rise_relative_at_both_dates_and_pivot_hold(self):
         c,b,m=fixture()
         breakout(b)
