@@ -1,5 +1,6 @@
 from datetime import date, timedelta
 from pathlib import Path
+import hashlib
 import json
 import tempfile
 import sys
@@ -203,6 +204,25 @@ class JointOutcomeTests(unittest.TestCase):
     def test_report_uses_exact_frozen_capture_identity_on_both_arms(self):
         c,b,m=fixture()
         control={**c,"ticker":"CTRL","resistance":104.}
+        earlier=[]
+        day=date.fromisoformat(b[0]["date"])
+        while len(earlier)<15:
+            day-=timedelta(days=1)
+            if day.weekday()<5:
+                earlier.insert(0,dict(b[0],date=day.isoformat()))
+        b=earlier+b
+        m=[{"date":row["date"],"close":100.} for row in b]
+        ctrl=[dict(row) for row in b]
+        def freeze(case, prices):
+            prices[0]["high"]=case["resistance"]
+            compact=[[r["date"],r["close"],r["high"],r["low"],r["volume"]] for r in prices[:40]]
+            case["frozen_base_window"]={
+                "basis":"yahoo_auto_adjusted_daily_ohlcv_at_capture",
+                "base_start_session":compact[0][0],"observed_last_high":compact[-1][2],
+                "closed_bar_snapshot_sha256":hashlib.sha256(
+                    json.dumps(compact,separators=(",",":")).encode()).hexdigest()}
+        freeze(c,b)
+        freeze(control,ctrl)
         digest="a"*64
         def row(ticker):
             return {"ticker":ticker,"last_session":c["signal_session"],
@@ -221,13 +241,20 @@ class JointOutcomeTests(unittest.TestCase):
             path=root/"2026"/"slots"/(c["signal_session"]+"-slot3.json")
             path.parent.mkdir(parents=True)
             path.write_text(json.dumps(snapshot))
-            out=report(root,selection,{"CAND":b,"CTRL":b},m)
+            out=report(root,selection,{"CAND":b,"CTRL":ctrl},m)
             self.assertEqual(out["matched_pairs_final_jointly_evaluable"],1)
             self.assertEqual(out["pairs"][0]["candidate"]["joint_label"],"no_confirmed_breakout")
             self.assertEqual(out["pairs"][0]["control"]["joint_label"],"no_confirmed_breakout")
+            self.assertEqual(out["pairs"][0]["control"]["frozen_base_window_status"],"exact_frozen_base_verified")
+            changed=[dict(row) for row in ctrl]
+            changed[0]["volume"]+=1
+            invalid=report(root,selection,{"CAND":b,"CTRL":changed},m)
+            self.assertEqual(invalid["matched_pairs_before_outcomes"],1)
+            self.assertEqual(invalid["matched_pairs_final_jointly_evaluable"],0)
+            self.assertEqual(invalid["pairs"][0]["control"]["reason"],"frozen_base_digest_mismatched")
             snapshot["research_observations"]["rows"][1]["prebreakout_validation_benchmark_identity"]["quote_currency"]="EUR"
             path.write_text(json.dumps(snapshot))
-            out=report(root,selection,{"CAND":b,"CTRL":b},m)
+            out=report(root,selection,{"CAND":b,"CTRL":ctrl},m)
             self.assertEqual(out["matched_pairs_before_outcomes"],1)
             self.assertEqual(out["matched_pairs_final_jointly_evaluable"],0)
             self.assertIsNone(out["pairs"][0]["control"]["joint_label"])

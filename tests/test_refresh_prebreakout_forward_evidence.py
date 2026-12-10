@@ -1,3 +1,4 @@
+import hashlib
 import json
 import sys
 import tempfile
@@ -204,7 +205,7 @@ class ForwardPriceRefreshTests(unittest.TestCase):
                 "asof_base_price_anchor":{
                     "schema":"vestra_prebreakout_asof_base_anchor_v1",
                     "session":"2026-11-23","adjusted_close":100.0,
-                    "adjusted_pivot_high":110.0,"window_bars":40,
+                    "adjusted_pivot_high":102.0,"window_bars":40,
                     "reference_bars":39,
                     "historical_adjustment_factor_verified":False,
                     "research_only_no_eligibility_or_score_effect":True}
@@ -229,13 +230,26 @@ class ForwardPriceRefreshTests(unittest.TestCase):
                     history.append((dt,{"Close":100.0,"High":102.0,
                                          "Low":98.0,
                                          "Volume":0.0 if offset==0 else 100.0}))
+            frozen=[(dt, r) for dt, r in history if dt.date().isoformat()<="2026-11-23"][-40:]
+            vectors=[[dt.date().isoformat(),r["Close"],r["High"],r["Low"],r["Volume"]] for dt,r in frozen]
+            observed["asof_base_price_anchor"].update(
+                basis="yahoo_auto_adjusted_daily_ohlcv_at_capture",
+                base_start_session=vectors[0][0],observed_last_high=vectors[-1][2],
+                closed_bar_snapshot_sha256=hashlib.sha256(
+                    json.dumps(vectors,separators=(",",":")).encode()).hexdigest())
+            (folder/"2026-11-24-slot0.json").write_text(json.dumps(slot))
             calls=[]
             conflict=False
             def downloader(ticker,**kwargs):
                 calls.append((ticker,kwargs["start"]))
                 rows=[x for x in history if x[0].date().isoformat()>=kwargs["start"]]
                 if ticker=="AAA" and conflict:
-                    rows=[(day,dict(values,Close=100.1) if day.date().isoformat()=="2026-11-23"
+                    field, value, target = {
+                        "anchor":("Close",100.1,"2026-11-23"),
+                        "pivot":("High",103.0,"2026-11-20"),
+                        "digest":("Volume",101.0,"2026-11-20"),
+                    }[conflict]
+                    rows=[(day,dict(values,**{field:value}) if day.date().isoformat()==target
                             else values) for day,values in rows]
                 return Frame(rows if ticker=="AAA" else [
                     (dt,dict(values,Volume=100.0)) for dt,values in rows])
@@ -263,7 +277,24 @@ class ForwardPriceRefreshTests(unittest.TestCase):
             # Restoring a complete frame does not waive independent, exact
             # same-session anchor reconciliation in either research report.
             calls.clear()
-            conflict=True
+            conflict="pivot"
+            pivot_out=gather(archive,downloader,datetime(2026,12,24,tzinfo=timezone.utc))
+            pivot_record=pivot_out["pre_pivot_joint_outcome_forward"]["candidate_records"][0]
+            self.assertIsNone(pivot_record["joint_label"])
+            self.assertEqual(pivot_record["reason"],"frozen_base_highs_mismatched")
+            calls.clear()
+            conflict="digest"
+            digest_out=gather(archive,downloader,datetime(2026,12,24,tzinfo=timezone.utc))
+            digest_record=digest_out["pre_pivot_joint_outcome_forward"]["candidate_records"][0]
+            self.assertIsNone(digest_record["joint_label"])
+            self.assertEqual(digest_record["reason"],"frozen_base_digest_mismatched")
+            immature=gather(archive,downloader,datetime(2026,12,1,tzinfo=timezone.utc))
+            interim=immature["pre_pivot_joint_outcome_forward"]["candidate_records"][0]
+            self.assertEqual(interim["trigger_observation"]["status"],"no_confirmation_in_observed_prefix")
+            self.assertEqual(interim["frozen_base_window_status"],"frozen_base_digest_mismatched")
+            self.assertIsNone(interim["joint_label"])
+            calls.clear()
+            conflict="anchor"
             conflict_out=gather(archive,downloader,datetime(2026,12,24,tzinfo=timezone.utc))
             self.assertEqual([x for x in calls if x[0]=="AAA"],
                              [("AAA","2026-07-17"),("AAA","2026-09-24")])

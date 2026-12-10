@@ -1,6 +1,7 @@
 """Research-only joint pre-pivot breakout and sustained follow-through outcomes."""
 from collections import Counter
 from datetime import date, datetime, timezone
+import hashlib
 import json
 import math
 import re
@@ -143,7 +144,32 @@ def _close_path(rows):
     return dates, close
 
 
-def assess(case, bars, benchmark, identity_verified=False):
+def _frozen_base_status(case, dates, bars, bench_dates, anchor):
+    """Check the exactly captured 40-bar price/volume snapshot, never rescale it."""
+    proof = case.get("frozen_base_window")
+    if not isinstance(proof, dict) or proof.get("basis") != "yahoo_auto_adjusted_daily_ohlcv_at_capture":
+        return "frozen_base_proof_unavailable"
+    digest, start, last_high = (proof.get(k) for k in (
+        "closed_bar_snapshot_sha256", "base_start_session", "observed_last_high"))
+    if (not isinstance(digest, str) or re.fullmatch(r"[a-f0-9]{64}", digest) is None
+        or not isinstance(start, str) or type(last_high) not in (int, float)
+        or not math.isfinite(last_high) or last_high <= 0):
+        return "frozen_base_proof_unavailable"
+    window = [(day, row) for day, row in zip(dates, bars) if day <= anchor][-40:]
+    expected = [day for day in bench_dates if day <= anchor][-40:]
+    if (len(window) != 40 or len(expected) != 40 or window[0][0].isoformat() != start
+        or window[-1][0] != anchor or [day for day, _ in window] != expected):
+        return "frozen_base_sessions_mismatched"
+    compact = [[day.isoformat(), *(float(row[k]) for k in ("close", "high", "low", "volume"))]
+               for day, row in window]
+    # Use the same absolute rounding tolerance as the anchor-close check.
+    if abs(max(row[2] for row in compact[:-1]) - case["resistance"]) > .00002 or abs(compact[-1][2] - last_high) > .00002:
+        return "frozen_base_highs_mismatched"
+    current = hashlib.sha256(json.dumps(compact, separators=(",", ":"), allow_nan=False).encode("utf-8")).hexdigest()
+    return "exact_frozen_base_verified" if current == digest else "frozen_base_digest_mismatched"
+
+
+def assess(case, bars, benchmark, identity_verified=False, *, require_frozen_base=False):
     """Strictly pre-pivot label. Unknown histories or relative identity abstain."""
     out = {"technical_label": None, "joint_label": None}
     if matching_key(case) is None:
@@ -200,6 +226,12 @@ def assess(case, bars, benchmark, identity_verified=False):
         except (ValueError, KeyError, TypeError, OverflowError):
             return abstain("invalid_or_unreconciled_forward_observations")
         status = event["status"]
+        if status in ("pending", "confirmed", "not_confirmed") and require_frozen_base:
+            base_status = _frozen_base_status(case, dates, bars, bench_dates, anchor)
+            out["frozen_base_window_status"] = base_status
+            if (base_status in ("frozen_base_sessions_mismatched", "frozen_base_highs_mismatched")
+                or (not immature and base_status != "exact_frozen_base_verified")):
+                return abstain(base_status)
         if immature:
             if status not in ("pending", "confirmed", "not_confirmed"):
                 return abstain(status)
@@ -266,7 +298,7 @@ def report(archive, selection, event_prices, benchmark):
     chosen = candidates + [control for _, control in pairs]
     def grade(case):
         proof = verified.get((case["observed_at"], case["ticker"]), False)
-        label = assess(case, (event_prices or {}).get(case["ticker"]), benchmark, proof)
+        label = assess(case, (event_prices or {}).get(case["ticker"]), benchmark, proof, require_frozen_base=True)
         return {"ticker": case["ticker"], "observed_at": case["observed_at"],
                 "signal_session": case["signal_session"], "verified_us_usd_benchmark": proof, **label}
     def capture_key(case):
@@ -306,6 +338,8 @@ def report(archive, selection, event_prices, benchmark):
         "candidate_technical_observation_counts": dict(Counter(
             grades[capture_key(c)]["technical_label"] or "abstain" for c in candidates)),
         "interim_trigger_observations_not_final_outcomes": True,
+        "final_outcome_frozen_base_rule": "exact_40_bar_snapshot_sha256_dates_and_highs_required",
+        "interim_frozen_base_digest_mismatch_is_not_reconciled": True,
         "candidate_unknown_reasons": dict(Counter(
             grades[capture_key(c)]["reason"] for c in candidates if grades[capture_key(c)].get("reason"))),
         "eligible_candidates_in_bounded_existing_cohort": len(candidates),
