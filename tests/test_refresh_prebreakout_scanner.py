@@ -632,6 +632,58 @@ class UnseenFirstRotationTests(unittest.TestCase):
         self.assertEqual(mod.candidates(stocks,day,slot=3,watch=watch,
                                        recently_verified=dict.fromkeys(history,newer)),before)
 
+    def test_short_history_retargets_only_unverified_same_lane_and_retries_debt(self):
+        caps={"WATCH":1e9,"SHORT":1e9,"BAD_OHLC":3e9,"ALT":1e9,"VERIFIED":1e9,"FOREIGN_LANE":3e9}
+        picked=["WATCH","SHORT","BAD_OHLC"]
+        audit={}
+        mod.short_history_retry_rotation(picked,["VERIFIED","FOREIGN_LANE","ALT"],caps,1,
+                                         {"VERIFIED"},{"WATCH","SHORT"},[],audit)
+        self.assertEqual(picked,["WATCH","ALT","BAD_OHLC"])
+        self.assertEqual(audit["retry_next_reachable_same_lane"],["SHORT"])
+        audit={}
+        picked=["WATCH","VERIFIED","BAD_OHLC"]
+        mod.short_history_retry_rotation(picked,["ALT"],caps,1,{"VERIFIED"},
+                                         {"SHORT"},["SHORT"],audit)
+        self.assertEqual(picked,["WATCH","SHORT","BAD_OHLC"])
+        self.assertEqual(audit["retry_selected"],["SHORT"])
+        self.assertEqual(audit["retry_next_reachable_same_lane"],[])
+
+    def test_retry_inputs_need_two_correct_immutable_slots_and_same_reason(self):
+        capture=lambda stamp, rows:{"schema":"vestra_prebreakout_v1","generated_at":stamp,
+            "research_observations":{"rows":[{"ticker":ticker,"evaluable":False,
+                "first_rejection":reason} for ticker,reason in rows.items()]}}
+        earlier=capture("2026-12-10T03:55:00+00:00",
+                        {"SHORT":"insufficient_daily_sessions","BAD":"inconsistent_ohlc"})
+        later=capture("2026-12-10T09:43:00+00:00",
+                      {"SHORT":"insufficient_daily_sessions","BAD":"inconsistent_ohlc"})
+        later["slot_selection_audit"]={"short_history_retry":{"retry_next_reachable_same_lane":["DEBT"]}}
+        now=datetime(2026,12,10,12,20,tzinfo=timezone.utc)
+        with tempfile.TemporaryDirectory() as temp:
+            slots=Path(temp)/"2026"/"slots"
+            slots.mkdir(parents=True)
+            older=slots/"2026-12-10-slot0.json"
+            recent=slots/"2026-12-10-slot1.json"
+            older.write_text(json.dumps(earlier))
+            self.assertEqual(mod.short_history_retry_inputs(later,now,Path(temp)),(set(),[]))
+            recent.write_text(json.dumps(later))
+            self.assertEqual(mod.short_history_retry_inputs(later,now,Path(temp)),({"SHORT"},["DEBT"]))
+            older.unlink()
+            self.assertEqual(mod.short_history_retry_inputs(later,now,Path(temp)),(set(),["DEBT"]))
+            self.assertEqual(mod.short_history_retry_inputs(later,now.replace(hour=17),Path(temp)),
+                             (set(),["DEBT"]))
+            self.assertEqual(mod.short_history_retry_inputs(later,now.replace(hour=20),Path(temp)),
+                             (set(),["DEBT"]))
+
+    def test_short_history_carries_debt_without_same_lane_non_watch_position(self):
+        caps={"WATCH":1e9,"DEBT":1e9,"OTHER":3e9,"NEW":3e9}
+        audit={}
+        picked=["WATCH","OTHER"]
+        mod.short_history_retry_rotation(picked,["NEW"],caps,1,set(),
+                                         {"OTHER"},["DEBT"],audit)
+        self.assertEqual(picked,["WATCH","OTHER"])
+        self.assertEqual(audit["retry_waiting_no_same_lane_slot"],["DEBT"])
+        self.assertEqual(audit["deferrals"],[])
+
     def test_empty_history_keeps_existing_rotation_and_plan(self):
         stocks=self.stocks()
         day=date(2026,11,10)
