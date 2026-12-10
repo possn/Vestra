@@ -14,7 +14,10 @@ from __future__ import annotations
 
 import datetime as dt
 
-from analyst_revision_evidence import finite_number as _f, revision_evidence_status
+if __package__:
+    from .analyst_revision_evidence import finite_number as _f, revision_evidence_status
+else:
+    from analyst_revision_evidence import finite_number as _f, revision_evidence_status
 
 
 FEATURED_OPPORTUNITY_MIN_SCORE = 54.0
