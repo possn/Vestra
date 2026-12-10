@@ -161,29 +161,57 @@ def assess(case, bars, benchmark, identity_verified=False):
         dates, price = _close_path(bars)
         bench_dates, bench_price = _close_path(benchmark)
         reference = [d for d in bench_dates if d > cutoff][:TOTAL]
-        if len(reference) < TOTAL:
-            return {**out, "reason": "reference_window_immature"}
+        immature = len(reference) < TOTAL
+
+        def abstain(reason):
+            if not immature:
+                return {**out, "reason": reason}
+            # Preserve the final maturity contract. Context describes why
+            # this prefix cannot be used even as an interim observation.
+            return {**out, "reason": "reference_window_immature",
+                    "trigger_observation": {
+                        "status": "unverified_prefix", "reason": reason,
+                        "reference_sessions_available": len(reference),
+                        "observed_trigger_sessions": None,
+                        "event_date": None, "counts_as_final_outcome": False}}
+
         # Every asset session across the archived anchor, publication and
-        # complete horizon must match SPY, not merely the terminal date.
-        selected = [d for d in dates if anchor <= d <= reference[-1]]
-        clock = [d for d in bench_dates if anchor <= d <= reference[-1]]
+        # available reference prefix must match SPY, not merely its last date.
+        end = reference[-1] if reference else cutoff
+        selected = [d for d in dates if anchor <= d <= end]
+        clock = [d for d in bench_dates if anchor <= d <= end]
         if not clock or clock[0] != anchor or selected != clock:
-            return {**out, "reason": "asset_reference_sessions_missing_or_mismatched"}
+            return abstain("asset_reference_sessions_missing_or_mismatched")
         reference_warmup = [d for d in bench_dates if d <= cutoff][-20:]
         asset_warmup = [d for d in dates if d <= cutoff][-20:]
         if len(reference_warmup) != 20 or asset_warmup != reference_warmup:
-            return {**out, "reason": "prior_volume_sessions_missing_or_mismatched"}
+            return abstain("prior_volume_sessions_missing_or_mismatched")
         # Do not let an actual close above the frozen pivot before the scan
         # was published become a clean pre-pivot training observation.
         if any(price[d] >= case["resistance"] for d in selected if anchor <= d <= cutoff):
-            return {**out, "reason": "not_pre_pivot_at_publication"}
+            return abstain("not_pre_pivot_at_publication")
         signal = {"ticker": case["ticker"], "date": case["signal_session"],
                   "signalClose": case["signalClose"], "resistance": case["resistance"],
                   "signalPriceBasis": "yahoo_auto_adjusted_asof_publication"}
         snapshot = {"schema": "vestra_prebreakout_v1", "generated_at": case["observed_at"], "signals": [signal]}
-        clipped = [row for day, row in zip(dates, bars) if day <= reference[-1]]
-        event = breakout_event(snapshot, case["ticker"], clipped, TRIGGER)
+        clipped = [row for day, row in zip(dates, bars) if day <= end]
+        try:
+            event = breakout_event(snapshot, case["ticker"], clipped, TRIGGER)
+        except (ValueError, KeyError, TypeError, OverflowError):
+            return abstain("invalid_or_unreconciled_forward_observations")
         status = event["status"]
+        if immature:
+            if status not in ("pending", "confirmed", "not_confirmed"):
+                return abstain(status)
+            return {**out, "reason": "reference_window_immature",
+                    "trigger_observation": {
+                        "status": ("confirmed_trigger_observed" if status == "confirmed"
+                                   else "full_trigger_window_no_confirmation" if status == "not_confirmed"
+                                   else "no_confirmation_in_observed_prefix" if reference
+                                   else "no_completed_post_publication_session"),
+                        "reference_sessions_available": len(reference),
+                        "observed_trigger_sessions": min(len(reference), TRIGGER),
+                        "event_date": event["event_date"], "counts_as_final_outcome": False}}
         if event.get("horizon_matured") is not True or status not in ("confirmed", "not_confirmed"):
             return {**out, "reason": status}
         if status == "not_confirmed":
@@ -277,6 +305,7 @@ def report(archive, selection, event_prices, benchmark):
         "research_only": True, "probability_calibrated": False, "predictive_validity_established": False,
         "candidate_technical_observation_counts": dict(Counter(
             grades[capture_key(c)]["technical_label"] or "abstain" for c in candidates)),
+        "interim_trigger_observations_not_final_outcomes": True,
         "candidate_unknown_reasons": dict(Counter(
             grades[capture_key(c)]["reason"] for c in candidates if grades[capture_key(c)].get("reason"))),
         "eligible_candidates_in_bounded_existing_cohort": len(candidates),
