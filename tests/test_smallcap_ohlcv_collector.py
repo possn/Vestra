@@ -1,6 +1,6 @@
 import importlib.util
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timezone, date
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -487,7 +487,10 @@ class ResearchCollectorTests(unittest.TestCase):
 
     def test_redundant_market_triggers_skip_fresh_collection(self):
         workflow=(ROOT/".github/workflows/smallcap-prebreakout-research.yml").read_text(encoding="utf-8")
-        self.assertIn('workflows: ["Update market data", "Recover missing canonical market publication"]',workflow)
+        self.assertIn(
+            'workflows: ["Update market data", "Recover missing canonical market publication", "Refresh prebreakout scanner"]',
+            workflow,
+        )
         self.assertIn("github.event.workflow_run.conclusion == 'success'",workflow)
         self.assertIn("github.event.workflow_run.head_branch == 'main'",workflow)
         self.assertIn("python scripts/smallcap_collection_due.py",workflow)
@@ -507,6 +510,26 @@ class ResearchCollectorTests(unittest.TestCase):
         self.assertEqual(expanded["universe_100m_2b_count"],3)
         self.assertEqual(expanded["universe_100m_500m_count"],2)
         self.assertEqual(expanded["universe_cap_range_usd"],[100_000_000,2_000_000_000])
+    def test_confirmed_funds_require_exact_current_identity_and_do_not_spend_ohlcv_budget(self):
+        ec={"ticker":"ECAT","name":"BlackRock ESG Capital Allocation Term Trust",
+            "market_cap":180e6,"quote_type":"EQUITY","currency":"USD"}
+        vcx={"ticker":"VCX","name":"Fundrise Growth Tech Fund, LLC",
+             "market_cap":200e6,"quote_type":"EQUITY","currency":"USD"}
+        ordinary={"ticker":"OPCO","name":"Operating Fund Services",
+                  "market_cap":200e6,"quote_type":"EQUITY","currency":"USD"}
+        day=date(2026,12,10)
+        self.assertEqual(mod.cohort([ec,vcx,ordinary],as_of=day),["OPCO"])
+        self.assertEqual(mod.cohort([{**vcx,"name":"Venture Copper Exploration"},ordinary],as_of=day),
+                         ["OPCO","VCX"])
+        self.assertEqual(mod.cohort([ec],as_of=date(2026,12,9)),["ECAT"])
+        self.assertEqual(mod.cohort([ec],as_of=date(2027,3,10)),["ECAT"])
+        provider=Provider()
+        collected=mod.collect([ec,vcx,ordinary],provider,slot=0,budget=2,
+                              checked_at=datetime(2026,12,10,tzinfo=timezone.utc))
+        self.assertEqual(collected["universe_tickers"],["OPCO"])
+        self.assertEqual([x["ticker"] for x in collected["observations"]],["OPCO"])
+        self.assertFalse({"ECAT","VCX"} & {t for _,t in provider.calls})
+
     def test_preferred_issue_does_not_consume_a_research_request(self):
         rows=[{"ticker":"CHMI-PB","market_cap":227_134_080,"quote_type":"PREFERRED","currency":"USD"},
               {"ticker":"SAFE","market_cap":150e6,"quote_type":"EQUITY","currency":"USD"},

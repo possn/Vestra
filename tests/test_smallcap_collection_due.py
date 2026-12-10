@@ -1,10 +1,12 @@
+import json
 import sys
+from tempfile import TemporaryDirectory
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from smallcap_collection_due import decide, marker_change, slot_for, stamp
+from smallcap_collection_due import decide, marker_change, read_scanner_clock, slot_for, stamp
 
 
 def time(hour, minute):
@@ -19,6 +21,21 @@ def canonical(start=time(16, 5), end=time(16, 20), **updates):
     }}
 
 
+def scanner(start=time(20, 51), end=time(20, 55), **updates):
+    return {"repository": {"full_name": "possn/Vestra"}, "workflow_run": {
+        "name": "Refresh prebreakout scanner", "head_branch": "main",
+        "head_repository": {"full_name": "possn/Vestra"},
+        "conclusion": "success", "run_started_at": start.isoformat(),
+        "updated_at": end.isoformat(), **updates,
+    }}
+
+
+def scanner_archive(at=time(20, 52), **updates):
+    return {"schema": "vestra_prebreakout_v1", "generated_at": at.isoformat(),
+            "scan_slot_utc": at.hour // 6, "signals": [], "attempted": 452,
+            "scan_slot_telemetry": {"batches_completed": 37}, **updates}
+
+
 def report(at, digest="previous"):
     return {"generated_at": at.isoformat(), "slot": slot_for(at),
             "universe_source_index_sha256": digest}
@@ -26,8 +43,8 @@ def report(at, digest="previous"):
 
 class SmallCapCollectionDueTests(unittest.TestCase):
     def judge(self, event, payload=None, previous=None, index_time=time(16, 15),
-              now=time(16, 25), marker=False, digest="current"):
-        return decide(event, payload or {}, previous or {}, digest, index_time, now, marker)
+              now=time(16, 25), marker=False, digest="current", clock=None):
+        return decide(event, payload or {}, previous or {}, digest, index_time, now, marker, clock)
 
     def test_push_with_marker_waits_for_canonical_but_ordinary_push_still_runs(self):
         payload = {"head_commit": {"timestamp": time(16, 10).isoformat()}}
@@ -91,6 +108,55 @@ class SmallCapCollectionDueTests(unittest.TestCase):
     def test_dispatcher_completion_has_no_freshness_override(self):
         recovery = canonical(name="Recover missing canonical market publication")
         self.assertFalse(self.judge("workflow_run", recovery, report(time(15, 45))).collect)
+
+    def test_scanner_clock_is_redundant_only_when_ordinary_budget_is_due(self):
+        def judge(previous):
+            return self.judge("workflow_run", scanner(), previous, now=time(20, 56),
+                              clock=scanner_archive())
+        self.assertEqual(judge(report(time(12, 20))).reason, "ordinary-refresh-due-after-scanner-publication")
+        self.assertTrue(judge(report(time(12, 20))).collect)
+        self.assertEqual(judge(report(time(18, 30))).reason, "ordinary-refresh-not-due")
+        self.assertEqual(judge(report(time(20, 23))).reason, "current-slot-already-published")
+
+    def test_green_archive_only_or_deferred_scanner_cannot_wake_budget(self):
+        for clock in (None, scanner_archive(time(20, 18)), scanner_archive(time(20, 57)),
+                      scanner_archive(attempted=0), scanner_archive(attempted=True),
+                      scanner_archive(scan_slot_telemetry={"batches_completed": 0}),
+                      scanner_archive(scan_slot_utc=2), scanner_archive(schema="other")):
+            with self.subTest(clock=clock):
+                result = self.judge("workflow_run", scanner(), report(time(12, 20)),
+                                    now=time(20, 56), clock=clock)
+                self.assertEqual(result.reason, "no-fresh-immutable-scanner-clock")
+                self.assertFalse(result.collect)
+
+    def test_scanner_clock_must_be_fresh_and_same_repository_main(self):
+        for payload, now in (
+            (scanner(conclusion="failure"), time(20, 56)),
+            (scanner(head_branch="dev"), time(20, 56)),
+            (scanner(head_repository={"full_name": "another/Vestra"}), time(20, 56)),
+            (scanner(head_repository=None), time(20, 56)),
+            (scanner(run_started_at=None), time(20, 56)),
+            (scanner(updated_at=None), time(20, 56)),
+            (scanner(), time(21, 56)),
+            (scanner(start=time(19, 58), end=time(20, 2)), time(20, 3)),
+        ):
+            clock = scanner_archive(time(19, 59)) if now == time(20, 3) else scanner_archive()
+            with self.subTest(payload=payload, now=now):
+                self.assertFalse(self.judge("workflow_run", payload, report(time(12, 20)),
+                                            now=now, clock=clock).collect)
+
+    def test_scanner_clock_reads_exact_current_archive_without_falling_back(self):
+        with TemporaryDirectory() as temp:
+            slots = Path(temp) / "2026" / "slots"
+            slots.mkdir(parents=True)
+            clock = scanner_archive()
+            (slots / "2026-12-09-slot2.json").write_text(json.dumps(clock))
+            self.assertIsNone(read_scanner_clock(time(20, 56), Path(temp)))
+            current = slots / "2026-12-09-slot3.json"
+            current.write_text("invalid json")
+            self.assertIsNone(read_scanner_clock(time(20, 56), Path(temp)))
+            current.write_text(json.dumps(clock))
+            self.assertEqual(read_scanner_clock(time(20, 56), Path(temp)), clock)
 
     def test_invalid_index_cannot_collect_and_manual_remains_explicit(self):
         self.assertFalse(self.judge("schedule", index_time=None).collect)
