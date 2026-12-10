@@ -436,11 +436,17 @@
   }
 
   function turningSentiment(aaii,anchor,asOf=new Date()){
-    const latest=aaii?.weeks?.[0],spread=aaiiSpread(latest);
+    // AAII labels the last polling day, not the result publication date.
+    // Results are published the next morning, after the dated SPY close.
+    // https://www.aaii.com/sentimentsurvey
+    const weeks=Array.isArray(aaii?.weeks)?aaii.weeks:[];
+    const latest=weeks.find(row=>typeof row?.date==='string'&&
+      /^\d{4}-\d{2}-\d{2}$/.test(row.date)&&row.date<anchor);
+    const spread=aaiiSpread(latest);
     const surveyTime=Date.parse(`${latest?.date}T23:59:59Z`);
     const age=(asOf.getTime()-surveyTime)/86400000;
-    if(spread!=null&&Number.isFinite(surveyTime)&&latest.date<=anchor&&age>=0&&age<=8)
-      return {name:'Sentimento · AAII',value:`Bull−Bear ${spread.toFixed(1)} pp`,bottom:spread<=-20,top:spread>=20};
+    if(spread!=null&&Number.isFinite(surveyTime)&&age>=0&&age<=8)
+      return {name:'Sentimento · AAII',value:`Bull−Bear ${spread.toFixed(1)} pp · semana de ${aaiiDate(latest.date)}`,bottom:spread<=-20,top:spread>=20};
     return {name:'Sentimento · AAII',value:'Sem inquérito recente à data da leitura',bottom:null,top:null};
   }
 

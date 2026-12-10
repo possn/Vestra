@@ -45,12 +45,32 @@ assert.equal(fearOnly.direction,null);
 const withSurvey=api.turningPointReading(twoFamilies,fear,survey,asOf);
 assert.equal(withSurvey.available,5);
 assert.equal(withSurvey.bottom,3);
-assert.equal(withSurvey.direction,'bottom','same dated independent AAII survey can contribute');
+assert.equal(withSurvey.direction,'bottom','a previously published independent AAII survey can contribute');
 assert.match(withSurvey.sentimentContext,/sem voto/);
 const afterAnchor=api.turningPointReading({...twoFamilies,date:'2026-11-17'},fear,
   {weeks:[{...survey.weeks[0],date:'2026-11-18'}]},asOf);
 assert.equal(afterAnchor.factors[4].bottom,null,'survey published after price anchor cannot vote');
 assert.equal(afterAnchor.sentimentContext,null,'do not blend newer CNN with dated context');
+
+// Published values from data/aaii-sentiment.json; the Wed 11 Nov polling
+// result is only released Thu morning, after the Wed SPY close.
+const november={weeks:[
+  {date:'2026-11-11',bullish:30.8,bearish:51.4},
+  {date:'2026-11-04',bullish:34.1,bearish:48.4}
+]};
+const thursdayMorning=new Date('2026-11-12T12:00:00Z');
+const wednesday=api.turningPointReading({...twoFamilies,date:'2026-11-11'},null,november,thursdayMorning);
+assert.equal(wednesday.factors[4].bottom,false,'use the prior published non-extreme survey');
+assert.match(wednesday.factors[4].value,/-14\.3 pp/);
+assert.equal(wednesday.bottom,2,'a tomorrow-publication must not supply a third reversal vote');
+assert.equal(wednesday.direction,null);
+const thursday=api.turningPointReading({...twoFamilies,date:'2026-11-12'},null,november,
+  new Date('2026-11-13T12:00:00Z'));
+assert.equal(thursday.factors[4].bottom,true,'the new survey can contribute after its release day close');
+assert.match(thursday.factors[4].value,/-20\.6 pp/);
+const stalePrior=api.turningPointReading({...twoFamilies,date:'2026-11-11'},null,november,
+  new Date('2026-11-13T12:00:00Z'));
+assert.equal(stalePrior.factors[4].bottom,null,'do not carry the otherwise eligible previous survey past freshness');
 assert.equal(reading.unvalidated,true);
 assert.equal(Object.hasOwn(reading,'probability'),false);
 assert.equal(reading.priceStructure.state,'declining',
