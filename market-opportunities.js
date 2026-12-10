@@ -993,7 +993,7 @@
     const risk=EXPERIMENTAL_RISK_COPY.get(observation.risk_gate)||'por avaliar';
     const rs=observation.relative_strength_pct;
     const relative=Number.isFinite(rs)
-      ? 'Força relativa vs. SPY (20 sessões): '+(rs>0?'+':'')+rs.toLocaleString('pt-PT',{maximumFractionDigits:2})+' p.p. · Sem ajuste cambial'
+      ? 'Força relativa vs. SPY (20 sessões): '+(rs>0?'+':'')+rs.toLocaleString('pt-PT',{maximumFractionDigits:2})+'% · Sem ajuste cambial'
       : 'Força relativa por confirmar';
     return (reason?'<div class="ux453-thesis">'+esc('Pré-breakout estrito: não passou, porque '+reason+'.')+'</div>':'')+
       '<div class="ux453-opportunity-type">'+esc('Risco fundamental '+risk+' · '+relative)+'</div>';
