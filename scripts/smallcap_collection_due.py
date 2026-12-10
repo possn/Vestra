@@ -14,6 +14,9 @@ INDEX = Path("data/stocks-index.json")
 REPORT = Path("data/breakout-lab-smallcap-ohlcv-research.json")
 MARKER = ".github/triggers/market-data-rebuild.txt"
 CANONICAL = "Update market data"
+SCANNER = "Refresh prebreakout scanner"
+SCANNER_ARCHIVE = Path("data/prebreakout-history")
+SCANNER_CLOCK_MAX_DELAY = timedelta(hours=1)
 SHA = re.compile(r"[0-9a-f]{40}")
 
 
@@ -36,7 +39,47 @@ def slot_for(dt):
     return 6 * dt.toordinal() + dt.hour // 4
 
 
-def decide(event, payload, previous, index_hash, index_time, now, marker_changed=False):
+def read_scanner_clock(now, root=SCANNER_ARCHIVE):
+    """Read only the current immutable scanner archive from checked-out main."""
+    utc = now.astimezone(timezone.utc)
+    path = root / str(utc.year) / "slots" / f"{utc.date().isoformat()}-slot{utc.hour // 6}.json"
+    try:
+        archived = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return archived if isinstance(archived, dict) else None
+
+
+def verified_scanner_clock(payload, run, archive, now):
+    """Use a real scanner publication as a clock, never as Small Caps observations."""
+    if not isinstance(archive, dict):
+        return False
+    started, ended = stamp(run.get("run_started_at")), stamp(run.get("updated_at"))
+    generated = stamp(archive.get("generated_at"))
+    repository = (payload.get("repository") or {}).get("full_name")
+    head_repository = (run.get("head_repository") or {}).get("full_name")
+    telemetry = archive.get("scan_slot_telemetry")
+    batches = telemetry.get("batches_completed") if isinstance(telemetry, dict) else None
+    return (
+        run.get("head_branch") == "main"
+        and run.get("conclusion") == "success"
+        and isinstance(repository, str) and bool(repository)
+        and repository == head_repository
+        and started is not None and ended is not None and generated is not None
+        and started <= generated <= ended <= now
+        and now - ended <= SCANNER_CLOCK_MAX_DELAY
+        and slot_for(generated) == slot_for(now)
+        and archive.get("schema") == "vestra_prebreakout_v1"
+        and type(archive.get("scan_slot_utc")) is int
+        and archive["scan_slot_utc"] == generated.hour // 6
+        and isinstance(archive.get("signals"), list)
+        and type(archive.get("attempted")) is int and archive["attempted"] > 0
+        and type(batches) is int and batches > 0
+    )
+
+
+def decide(event, payload, previous, index_hash, index_time, now, marker_changed=False,
+           scanner_clock=None):
     if index_time is None or index_time > now:
         return Decision(False, "invalid-canonical-index-time")
     if event == "push" and marker_changed is not False:
@@ -55,6 +98,9 @@ def decide(event, payload, previous, index_hash, index_time, now, marker_changed
         return Decision(False, "current-slot-already-published")
 
     run = payload.get("workflow_run") or {}
+    scanner_trigger = event == "workflow_run" and run.get("name") == SCANNER
+    if scanner_trigger and not verified_scanner_clock(payload, run, scanner_clock, now):
+        return Decision(False, "no-fresh-immutable-scanner-clock")
     if event == "workflow_run" and run.get("name") == CANONICAL:
         started = stamp(run.get("run_started_at"))
         ended = stamp(run.get("updated_at"))
@@ -76,7 +122,7 @@ def decide(event, payload, previous, index_hash, index_time, now, marker_changed
     if event == "push":
         return Decision(True, "code-push-unused-slot")
     if not observed or now - last >= timedelta(hours=3, minutes=30):
-        return Decision(True, "ordinary-refresh-due")
+        return Decision(True, "ordinary-refresh-due-after-scanner-publication" if scanner_trigger else "ordinary-refresh-due")
     return Decision(False, "ordinary-refresh-not-due")
 
 
@@ -119,8 +165,10 @@ def main():
     index_time = stamp(json.loads(index_bytes).get("generated_at"))
     now = datetime.now(timezone.utc)
     previous = _read_previous()
+    run = payload.get("workflow_run") or {}
+    scanner_clock = read_scanner_clock(now) if event == "workflow_run" and run.get("name") == SCANNER else None
     result = decide(event, payload, previous, index_hash, index_time, now,
-                    marker_change(payload) if event == "push" else False)
+                    marker_change(payload) if event == "push" else False, scanner_clock)
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
         out.write(f"collect={str(result.collect).lower()}\nreason={result.reason}\n")
         out.write(f"slot={slot_for(now)}\nindex_sha256={index_hash}\n")
