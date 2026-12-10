@@ -14,7 +14,7 @@ from low52_intelligence import price_position
 from moat import assess as assess_moat
 from sector_native import assess as assess_sector_native
 from value_trap import assess as assess_value_trap
-from opportunity_rank import assess as assess_opportunity_rank
+from opportunity_rank import assess as assess_opportunity_rank, revision_evidence_status
 
 
 def _n(v):
@@ -185,7 +185,8 @@ def assess(row: dict) -> dict:
         add("fallen_angels", "Fallen Angels", [low52_score, quality, conf, score], low52_reasons or [f"{max(0, low52['above_pct']):.1f}% acima do mínimo 52s", "Fundamentos com evidência suficiente"])
     if safe_gate and low52 and low52["above_pct"] <= 5.0 + 1e-9 and low52_status == "opportunity" and low52_score is not None and conf >= 65:
         add("lows_intact", "Mínimos 52s · fundamentos intactos", [low52_score, quality, conf, score], low52_reasons or [f"{max(0, low52['above_pct']):.1f}% acima do mínimo 52s", "Risk Gate sem alerta alto/severo"])
-    if est_signal == "improving" and (est or 0) >= 65 and conf >= 55 and safe_gate:
+    if (est_signal == "improving" and (est or 0) >= 65 and conf >= 55 and safe_gate
+            and revision_evidence_status(row) == "current"):
         breadth = _n(row.get("estimate_revision_breadth_pct"))
         add("positive_revisions", "Revisões positivas", [est, breadth, conf], [f"Momentum de expectativas {est:.0f}/100", f"Breadth {breadth:.0f}%" if breadth is not None else "Revisões de EPS a subir", f"Confiança {conf:.0f}/100"])
     if (conf >= 55 and safe_gate and buy_count >= 1

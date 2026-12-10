@@ -33,12 +33,24 @@ class ScannerFeaturedOpportunityTests(unittest.TestCase):
             "annual_dividend_history": [float("inf"), 1.2, 1.0],
         }), 0.2)
 
-    def test_missing_gate_never_authorizes_positive_revisions_strategy(self):
-        row = self.base_row()
-        row.pop("risk_gate", None)
-        row.update({"estimate_signal":"improving","estimate_momentum_score":85})
-        output = scanner.assess(row)
-        self.assertNotIn("positive_revisions", output["scanner_tags"])
+    def test_positive_revisions_requires_current_analyst_evidence_and_safe_risk_gate(self):
+        row = dict(self.base_row(), estimate_signal="improving", estimate_momentum_score=85,
+                   analyst_snapshot_age_days=7, analyst_coverage_pct=50,
+                   analyst_refresh_state="cached_rotation", estimate_confidence="high")
+        passing = scanner.assess(row)
+        self.assertIn("positive_revisions", passing["scanner_tags"])
+        self.assertEqual(passing["scanner_results"]["positive_revisions"]["score"], 82.5)
+        for override in (
+            {"risk_gate": None}, {"analyst_snapshot_age_days": 7.01},
+            {"analyst_snapshot_age_days": None}, {"analyst_coverage_pct": 49.9},
+            {"estimate_confidence": "low"}, {"estimate_confidence": "medium"},
+            {"analyst_refresh_state": "cached_after_refresh_failure"},
+        ):
+            with self.subTest(override=override):
+                out = scanner.assess({**row, **override})
+                self.assertNotIn("positive_revisions", out["scanner_tags"])
+                self.assertNotIn("positive_revisions", out["scanner_results"])
+                self.assertNotEqual(out["scanner_best"], "positive_revisions")
 
     def base_row(self):
         return {
