@@ -155,7 +155,8 @@
   }
 
   // Experimental turning-point *confluence*, never a probability or trade signal.
-  // Use only completed daily/weekly sessions and preserve missing measurements.
+  // Keep the existing cutoff: no price dated on the current UTC day votes;
+  // the weekly grouping below uses only elapsed calendar weeks.
   function completedHistory(detail,asOf=new Date()){
     const today=asOf.toISOString().slice(0,10);
     const seen=new Set();
@@ -164,6 +165,23 @@
       if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||day>=today||seen.has(day)||!(row.close>0)) return false;
       seen.add(day);row.date=day;return true;
     }).sort((a,b)=>a.date.localeCompare(b.date));
+  }
+
+  // A row count alone cannot show that "5 sessions" refers to the same
+  // dates in both inputs. Use only a complete matched reference window.
+  function sameCompletedSessionWindow(reference,series,count,allowExtraDates=false){
+    const expected=reference.slice(-count);
+    if(expected.length!==count) return null;
+    // Cboe series can carry an observation on a US equity holiday. Such
+    // extra dates are not one of these SPY sessions and cannot shift offsets.
+    if(allowExtraDates){
+      const onDate=new Map(series.map(row=>[row.date,row]));
+      const observed=expected.map(row=>onDate.get(row.date));
+      return observed.every(Boolean)?observed:null;
+    }
+    const observed=series.slice(-count);
+    return observed.length===count&&
+      expected.every((row,i)=>row.date===observed[i].date)?observed:null;
   }
 
   function weeklyCompletedCloses(rows,asOf){
@@ -208,6 +226,9 @@
     if(joined.length<65||joined.at(-1)?.date!==anchor||
        hyg.at(-1)?.date!==anchor||lqd.at(-1)?.date!==anchor)
       return {observed:false,value:'HYG/LQD sem histórico diário comparável'};
+    const spy=completedHistory(details.SPY,asOf).filter(row=>row.date<=anchor);
+    if(!sameCompletedSessionWindow(spy,hyg,61)||!sameCompletedSessionWindow(spy,lqd,61))
+      return {observed:false,value:'HYG/LQD sem sessões alinhadas com o SPY'};
     const recent=joined.slice(-61),last=recent.at(-1).ratio;
     const change5=100*(last/recent.at(-6).ratio-1);
     const change20=100*(last/recent.at(-21).ratio-1);
@@ -223,11 +244,12 @@
   // measure and not itself a timing direction. 126 as-of completed sessions
   // give a within-regime percentile; prices on a different as-of date fail
   // closed instead of carrying an old value forward.
-  function impliedCorrelationContext(detail,anchor,asOf=new Date()){
+  function impliedCorrelationContext(detail,anchor,asOf=new Date(),reference=null){
     const rows=completedHistory(detail,asOf).filter(row=>row.date<=anchor);
     if(rows.length<126||rows.at(-1)?.date!==anchor)
       return {observed:false,value:'COR1M sem 126 sessões comparáveis'};
-    const recent=rows.slice(-126);
+    const recent=reference===null?rows.slice(-126):sameCompletedSessionWindow(reference,rows,126,true);
+    if(!recent) return {observed:false,value:'COR1M sem sessões alinhadas com o SPY'};
     const values=recent.map(x=>x.close);
     if(values.some(v=>!Number.isFinite(v)||v<0||v>100))
       return {observed:false,value:'COR1M inválido'};
@@ -290,27 +312,29 @@
   function capitulationContext(details,anchor,asOf=new Date()){
     const spy=completedHistory(details.SPY,asOf).filter(r=>r.date<=anchor);
     const vix=completedHistory(details[VIX_TICKER],asOf).filter(r=>r.date<=anchor);
-    if(spy.length<126||vix.length<126||spy.at(-1).date!==anchor||vix.at(-1).date!==anchor)
+    const vixWindow=sameCompletedSessionWindow(spy,vix,126,true);
+    if(!vixWindow||spy.at(-1)?.date!==anchor)
       return {available:false,reason:'SPY/VIX sem 126 sessões alinhadas'};
-    const p=spy.at(-1).close,v=vix.at(-1).close;
+    const p=spy.at(-1).close,v=vixWindow.at(-1).close;
     const high=Math.max(...spy.slice(-126).map(r=>r.close));
     const drawdown=100*(p/high-1);
-    const vs=vix.slice(-126).map(r=>r.close);
+    const vs=vixWindow.map(r=>r.close);
     const percentile=100*vs.filter(x=>x<=v).length/vs.length;
     const qqq=completedHistory(details.QQQ,asOf).filter(r=>r.date<=anchor);
-    const qqqDrawdown126=qqq.length>=126&&qqq.at(-1).date===anchor?
-      100*(qqq.at(-1).close/Math.max(...qqq.slice(-126).map(r=>r.close))-1):null;
+    const qqqWindow=sameCompletedSessionWindow(spy,qqq,126);
+    const qqqDrawdown126=qqqWindow?
+      100*(qqqWindow.at(-1).close/Math.max(...qqqWindow.map(r=>r.close))-1):null;
     const spyRsi5=weeklyRsi14(spy.map(r=>r.close).slice(-90));
     // Wilder 14 on daily completed SPY candles; a separate research feature.
     const spyDailyRsi14=spyRsi5?.current??null;
-    const vixChange5Pct=vix.length>=6?100*(vix.at(-1).close/vix.at(-6).close-1):null;
+    const vixChange5Pct=100*(vixWindow.at(-1).close/vixWindow.at(-6).close-1);
     const vvix=completedHistory(details[VVIX_TICKER],asOf).filter(r=>r.date<=anchor);
     const vvixCurrent=vvix.at(-1)?.date===anchor?vvix.at(-1).close:null;
     const credit=creditStressContext(details,anchor,asOf);
     // A recent stress episode can persist as context even after VIX cools.
     // Compare identical completed SPY/VIX session dates; never infer exhaustion
     // from volatility alone, and do not add another correlated scoring vote.
-    const recentSpy=spy.slice(-10),recentVix=vix.slice(-10);
+    const recentSpy=spy.slice(-10),recentVix=vixWindow.slice(-10);
     let exhaustion={available:false,label:'Exaustão: dados não comparáveis'};
     if(recentSpy.every((row,i)=>row.date===recentVix[i]?.date)){
       const peak=Math.max(...recentVix.map(row=>row.close));
@@ -347,12 +371,11 @@
     if(!anchor||!vix.some(row=>row.date===anchor)) return null;
     const index=vix.findIndex(row=>row.date===anchor);
     const alignedVix=vix.slice(0,index+1);
-    const correlation=impliedCorrelationContext(details[CORRELATION_TICKER],anchor,asOf);
-    const vvix=completedHistory(details[VVIX_TICKER],asOf);
-    const vvixIndex=vvix.findIndex(row=>row.date===anchor);
-    const vvixRecent=vvixIndex>=125?vvix.slice(vvixIndex-125,vvixIndex+1):[];
+    const correlation=impliedCorrelationContext(details[CORRELATION_TICKER],anchor,asOf,spy);
+    const vvix=completedHistory(details[VVIX_TICKER],asOf).filter(row=>row.date<=anchor);
+    const vvixRecent=sameCompletedSessionWindow(spy,vvix,126,true);
     let vvixContext=null;
-    if(vvixRecent.length===126){
+    if(vvixRecent){
       const levels=vvixRecent.map(row=>row.close).sort((a,b)=>a-b);
       const current=vvixRecent.at(-1).close;
       const peak=Math.max(...vvixRecent.slice(-10).map(row=>row.close));
@@ -363,8 +386,8 @@
         change5Pct:100*(current/prior5-1)};
     }
     const factors=[];
-    const recent=alignedVix.slice(-126);
-    if(recent.length===126){
+    const recent=sameCompletedSessionWindow(spy,alignedVix,126,true);
+    if(recent){
       const sorted=recent.map(row=>row.close).sort((a,b)=>a-b);
       const peak=Math.max(...recent.slice(-10).map(row=>row.close));
       const trough=Math.min(...recent.slice(-10).map(row=>row.close));
@@ -373,7 +396,7 @@
         value:`VIX ${current.toFixed(1)} · ${vvixContext?`VVIX ${vvixContext.current.toFixed(1)} (${vvixContext.change5Pct>=0?'+':''}${vvixContext.change5Pct.toFixed(1)}%/5s)`:'VVIX sem histórico comparável'}`,
         bottom:peak>=Math.max(25,sorted[113])&&current<=peak*.92&&vvixContext?.risingStress!==true,
         top:trough<=Math.min(18,sorted[12])&&current>=trough*1.12&&vvixContext?.cooling!==true});
-    }else factors.push({name:'VIX',value:'Histórico insuficiente',bottom:null,top:null});
+    }else factors.push({name:'VIX',value:'Sem 126 sessões alinhadas com o SPY',bottom:null,top:null});
 
     const weekly=weeklyRsi14(weeklyCompletedCloses(spy,asOf));
     factors.push({name:'RSI · semanal fechado',value:weekly?`RSI ${weekly.current.toFixed(1)}`:'Sem 17 semanas completas',
@@ -392,9 +415,10 @@
     let coverage=0,recovering=0,deteriorating=0;
     for(const asset of RISK_ASSETS){
       const rows=completedHistory(details[asset.ticker],asOf).filter(row=>row.date<=anchor);
-      if(rows.length<21||rows.at(-1).date<anchor) continue;
+      const aligned=sameCompletedSessionWindow(spy,rows,10);
+      if(rows.length<21||!aligned) continue;
       coverage++;
-      const values=rows.map(row=>row.close),last=values.at(-1),prior=values.at(-6);
+      const values=aligned.map(row=>row.close),last=values.at(-1),prior=values.at(-6);
       const ma10=values.slice(-10).reduce((a,b)=>a+b,0)/10;
       if(last>prior&&last>ma10) recovering++;
       if(last<prior&&last<ma10) deteriorating++;
