@@ -49,6 +49,11 @@
 
 /* Desktop/browser: use the application canvas instead of a mobile-width sheet. */
 @media(min-width:900px){
+  /* The fixed sheet sits inside .main. Layout containment otherwise makes
+     its viewport width start at the sidebar offset, clipping the only close. */
+  .main:has(> #marketSheet[data-tool="portfolio"]:not([hidden])){
+    contain:style;
+  }
   #marketSheet[data-tool="portfolio"]{
     box-sizing:border-box;
     padding:24px 24px 24px var(--desktop-sidebar-space,var(--desktop-sidebar-w,260px));

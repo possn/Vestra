@@ -127,3 +127,41 @@ test('portfolio import keeps identical holdings at distinct brokers without coun
   });
   expect(actual).toEqual({ brokers: ['XTB', 'Trading 212'], quantity: 6 });
 });
+
+test('portfolio opened from Market keeps the desktop close in view with the sidebar expanded', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({
+    baseURL, viewport: { width: 1363, height: 936 }, serviceWorkers: 'block',
+  });
+  const page = await context.newPage();
+  try {
+    await page.goto('/index.html');
+    await page.waitForFunction(() => window.__vestraAppHydrated === true);
+    await expect(page.locator('body')).not.toHaveClass(/desktop-sidebar-collapsed/);
+    await page.locator('#sidebar [data-view="market"]').click();
+    await page.locator('[data-market-tool="portfolio"]').first().click();
+    const sheet = page.locator('#marketSheet[data-tool="portfolio"]');
+    const close = sheet.locator(':scope > .market-close-persistent');
+    await expect(sheet).toBeVisible();
+
+    // Do not let Playwright auto-scroll the close into view before measuring it.
+    await expect.poll(() => close.evaluate(button => {
+      const r = button.getBoundingClientRect();
+      return r.width >= 44 && r.height >= 44 && r.left >= 0 && r.right <= innerWidth &&
+        r.top >= 0 && r.bottom <= innerHeight &&
+        button.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+    })).toBe(true);
+    await sheet.evaluate(el => { el.scrollTop = el.scrollHeight; });
+    await expect.poll(() => sheet.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    await expect.poll(() => close.evaluate(button => {
+      const r = button.getBoundingClientRect();
+      return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight &&
+        button.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+    })).toBe(true);
+
+    await close.click();
+    await expect(sheet).toBeHidden();
+    await expect(page.locator('#viewMarket')).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
