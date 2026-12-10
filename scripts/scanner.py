@@ -14,7 +14,8 @@ from low52_intelligence import price_position
 from moat import assess as assess_moat
 from sector_native import assess as assess_sector_native
 from value_trap import assess as assess_value_trap
-from opportunity_rank import assess as assess_opportunity_rank, revision_evidence_status
+from analyst_revision_evidence import revision_evidence_status
+from opportunity_rank import assess as assess_opportunity_rank
 
 
 def _n(v):

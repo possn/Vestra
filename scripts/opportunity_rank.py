@@ -14,18 +14,10 @@ from __future__ import annotations
 
 import datetime as dt
 
+from analyst_revision_evidence import finite_number as _f, revision_evidence_status
+
 
 FEATURED_OPPORTUNITY_MIN_SCORE = 54.0
-
-
-def _f(v):
-    try:
-        if v is None or isinstance(v, bool) or (type(v).__module__.startswith("numpy") and type(v).__name__ in ("bool", "bool_")) or v == "":
-            return None
-        x = float(v)
-        return x if x == x and abs(x) != float("inf") else None
-    except (TypeError, ValueError):
-        return None
 
 
 def _clip(x):
@@ -353,21 +345,6 @@ def _event_risk_context(row: dict) -> dict:
         }
 
     return best
-
-
-def revision_evidence_status(row: dict) -> str:
-    """Shared analyst revision contract for upside and Discovery strategies."""
-    age = _f(row.get("analyst_snapshot_age_days"))
-    refresh = str(row.get("analyst_refresh_state") or "").lower()
-    coverage = _f(row.get("analyst_coverage_pct"))
-    confidence = str(row.get("estimate_confidence") or "").lower()
-    if age is None:
-        return "unavailable"
-    if refresh == "cached_after_refresh_failure" or age > 7:
-        return "stale"
-    if coverage is None or coverage < 50 or confidence != "high":
-        return "limited"
-    return "current"
 
 
 def _upside_support(row: dict) -> dict:
