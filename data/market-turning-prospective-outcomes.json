@@ -5,6 +5,38 @@
   "original_outcome_vintages_verified": false,
   "outcomes_append_only": true,
   "total_matured_records": 2,
+  "timing_eligible_matured_records": 0,
+  "timing_excluded_immutable_outcomes": [
+    {
+      "observation_date": "2026-11-20",
+      "reason": "legacy_preopen_start_without_freeze_proof"
+    },
+    {
+      "observation_date": "2026-11-23",
+      "reason": "started_at_or_after_first_forward_session_open"
+    }
+  ],
+  "forecast_timing_audit": {
+    "cutoff": "freeze_commitment_strictly_before_first_observed_spy_session_0930_new_york",
+    "uses_observed_spy_dates_not_independent_exchange_calendar": true,
+    "does_not_attest_publication_time": true,
+    "does_not_imply_previous_close_executable": true,
+    "counts_for_archived_forecasts_with_scores": {
+      "legacy_preopen_start_without_freeze_proof": 4,
+      "started_at_or_after_first_forward_session_open": 5
+    },
+    "by_observation_date": {
+      "2026-11-20": "legacy_preopen_start_without_freeze_proof",
+      "2026-11-23": "started_at_or_after_first_forward_session_open",
+      "2026-11-24": "started_at_or_after_first_forward_session_open",
+      "2026-11-25": "legacy_preopen_start_without_freeze_proof",
+      "2026-12-01": "legacy_preopen_start_without_freeze_proof",
+      "2026-12-02": "legacy_preopen_start_without_freeze_proof",
+      "2026-12-03": "started_at_or_after_first_forward_session_open",
+      "2026-12-07": "started_at_or_after_first_forward_session_open",
+      "2026-12-08": "started_at_or_after_first_forward_session_open"
+    }
+  },
   "paired_research_summary": {
     "horizon_sessions": 10,
     "pairing": "same_frozen_forecast_and_prevalence_baseline",
@@ -13,10 +45,10 @@
     "predictive_validity_established": false,
     "sides": {
       "bottom": {
-        "raw_paired_windows": 2,
-        "nonoverlapping_paired_windows": 1,
-        "overlapping_windows_excluded": 1,
-        "observed_events_nonoverlapping": 1,
+        "raw_paired_windows": 0,
+        "nonoverlapping_paired_windows": 0,
+        "overlapping_windows_excluded": 0,
+        "observed_events_nonoverlapping": 0,
         "model_mean_squared_error_descriptive": null,
         "baseline_mean_squared_error_descriptive": null,
         "status": "insufficient_nonoverlapping_outcomes"
