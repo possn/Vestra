@@ -185,6 +185,9 @@ def select(archive: Path, per_group: int = 32, *, at_risk_only: bool = False,
                 "ticker": ticker, "group": group,
                 "observed_at": stamp.isoformat(), "signal_session": session,
                 "signalClose": close, "resistance": pivot,
+                **({"frozen_base_window": {key: anchor.get(key) for key in (
+                    "basis", "base_start_session", "observed_last_high", "closed_bar_snapshot_sha256"
+                )}} if joint_only else {}),
                 # Frozen at the first point-in-time observation; never
                 # reconstructed from later adjusted historical prices.
                 "unbroken_at_capture": unbroken,
