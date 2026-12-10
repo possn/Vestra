@@ -487,7 +487,10 @@ class ResearchCollectorTests(unittest.TestCase):
 
     def test_redundant_market_triggers_skip_fresh_collection(self):
         workflow=(ROOT/".github/workflows/smallcap-prebreakout-research.yml").read_text(encoding="utf-8")
-        self.assertIn('workflows: ["Update market data", "Recover missing canonical market publication"]',workflow)
+        self.assertIn(
+            'workflows: ["Update market data", "Recover missing canonical market publication", "Refresh prebreakout scanner"]',
+            workflow,
+        )
         self.assertIn("github.event.workflow_run.conclusion == 'success'",workflow)
         self.assertIn("github.event.workflow_run.head_branch == 'main'",workflow)
         self.assertIn("python scripts/smallcap_collection_due.py",workflow)
