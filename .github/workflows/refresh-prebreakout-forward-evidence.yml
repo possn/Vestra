@@ -14,6 +14,13 @@ on:
     branches: [main]
     paths:
       - 'scripts/refresh_prebreakout_forward_evidence.py'
+      - 'scripts/build_prebreakout_forward_cohorts.py'
+      - 'scripts/prebreakout_forward_events.py'
+      - 'scripts/prebreakout_joint_outcome_forward.py'
+      - 'tests/test_build_prebreakout_forward_cohorts.py'
+      - 'tests/test_prebreakout_forward_events.py'
+      - 'tests/test_prebreakout_joint_outcome_forward.py'
+      - 'tests/test_prebreakout_joint_identity_capture.py'
       - 'scripts/prebreakout_heartbeat_forward.py'
       - 'scripts/prebreakout_heartbeat_vintage.py'
       - 'tests/test_prebreakout_heartbeat_vintage.py'
@@ -53,6 +60,9 @@ jobs:
           python tests/test_prebreakout_forward_evaluation.py
           python tests/test_prebreakout_stage_evidence.py
           python tests/test_build_prebreakout_forward_cohorts.py
+          python tests/test_prebreakout_forward_events.py
+          python tests/test_prebreakout_joint_outcome_forward.py
+          python tests/test_prebreakout_joint_identity_capture.py
           python tests/test_prebreakout_research_anchor_timing.py
           python tests/test_prebreakout_negative_controls_forward.py
           python tests/test_prebreakout_ma_geometry_forward.py
