@@ -5,7 +5,7 @@ import json
 import hashlib
 import math
 import time
-from datetime import datetime, timezone, date
+from datetime import datetime, timezone, date, timedelta
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -756,7 +756,94 @@ def universe_provenance_audit(stocks:list[dict], previous:dict, index_bytes:byte
 def eligible_universe_size(stocks: list[dict])->int:
     return len(eligible_universe_tickers(stocks))
 
-def candidates(stocks: list[dict], when: date, slot: int = 0, watch: list[str]|None=None, *, recently_verified:set[str]|dict[str,datetime]|None=None):
+MAX_SHORT_HISTORY_RETRY_DEBT=8
+
+
+def short_history_retry_inputs(previous, now, archive=ROOT/"data"/"prebreakout-history"):
+    """Read two completed immutable slot captures; missing proof disables new deferrals."""
+    def stamp(payload):
+        try:
+            t=datetime.fromisoformat(payload["generated_at"].replace("Z","+00:00"))
+            return t.astimezone(timezone.utc) if t.tzinfo else None
+        except (AttributeError,KeyError,TypeError,ValueError):
+            return None
+    def slot(t):
+        return t.replace(hour=t.hour//6*6,minute=0,second=0,microsecond=0)
+    def shorts(payload):
+        observations=payload.get("research_observations")
+        rows=observations.get("rows",[]) if isinstance(observations,dict) else []
+        if not isinstance(rows,list):return set()
+        return {r["ticker"] for r in rows if isinstance(r,dict)
+                and isinstance(r.get("ticker"),str) and r.get("evaluable") is False
+                and r.get("first_rejection")=="insufficient_daily_sessions"}
+    def frozen(payload):
+        t=stamp(payload)
+        return t if payload.get("schema")=="vestra_prebreakout_v1" else None
+    def read_slot(t):
+        file=archive/str(t.year)/"slots"/f"{t.date().isoformat()}-slot{t.hour//6}.json"
+        try:
+            payload=json.loads(file.read_text(encoding="utf-8"))
+            t0=frozen(payload)
+            return payload if t0 is not None and slot(t0)==t else {}
+        except (OSError,ValueError,TypeError,AttributeError):
+            return {}
+    t=frozen(previous)
+    if t is None or t>=now or slot(t)>=slot(now):return set(),[]
+    prior=read_slot(slot(t))
+    # Do not trust loose or unarchived latest rows as retry evidence.
+    if not prior or frozen(prior)!=t:return set(),[]
+    selection=prior.get("slot_selection_audit")
+    audit=selection.get("short_history_retry") if isinstance(selection,dict) else None
+    debt=audit.get("retry_next_reachable_same_lane",[]) if isinstance(audit,dict) else []
+    debt=list(dict.fromkeys(t for t in debt if isinstance(t,str)))[:MAX_SHORT_HISTORY_RETRY_DEBT] if isinstance(debt,list) else []
+    older=read_slot(slot(t)-timedelta(hours=6))
+    # Retry debt survives a missed slot; new postponements do not.
+    return (shorts(prior)&shorts(older) if older and slot(t)+timedelta(hours=6)==slot(now) else set()),debt
+
+
+def short_history_retry_rotation(selected, remainder, universe, reserved, verified, repeat_short, debt, audit):
+    """Swap only within the existing cap lane, with no request or watch changes."""
+    lane=lambda t: universe[t]<2_000_000_000
+    current=set(selected)
+    due=[t for t in debt if t in universe]
+    due_set=set(due)
+    carried=[]
+    for t in due:
+        if t in current:continue
+        pos=next((i for i in range(len(selected)-1,reserved-1,-1)
+                  if selected[i] in verified and selected[i] not in due_set and lane(selected[i])==lane(t)),None)
+        if pos is None:
+            pos=next((i for i in range(len(selected)-1,reserved-1,-1)
+                      if selected[i] not in due_set and lane(selected[i])==lane(t)),None)
+        if pos is None:
+            carried.append(t)
+            continue
+        outgoing=selected[pos]
+        current.remove(outgoing)
+        selected[pos]=t
+        current.add(t)
+        remainder.append(outgoing)
+    excluded=repeat_short|due_set|set(verified)
+    replacements={cap:iter([t for t in remainder if t not in current and t not in excluded and lane(t)==cap])
+                  for cap in (False,True)}
+    deferred=[]
+    if not carried:
+        for i in range(reserved,len(selected)):
+            t=selected[i]
+            if t not in repeat_short or t in due_set or t in verified:continue
+            replacement=next(replacements[lane(t)],None)
+            if replacement is None:continue
+            selected[i]=replacement
+            deferred.append({"ticker":t,"replacement":replacement})
+            if len(deferred)>=MAX_SHORT_HISTORY_RETRY_DEBT:break
+    audit.update({"deferrals":deferred,"retry_selected":[t for t in due if t not in carried],
+                  "retry_waiting_no_same_lane_slot":carried,
+                  "retry_no_longer_eligible":[t for t in debt if t not in universe],
+                  "retry_next_reachable_same_lane":carried+[r["ticker"] for r in deferred]})
+
+
+
+def candidates(stocks: list[dict], when: date, slot: int = 0, watch: list[str]|None=None, *, recently_verified:set[str]|dict[str,datetime]|None=None, retry_inputs=None, retry_audit=None):
     universe={}
     for s in stocks:
         ticker=str(s.get("ticker") or "").strip().upper()
@@ -804,7 +891,12 @@ def candidates(stocks: list[dict], when: date, slot: int = 0, watch: list[str]|N
                             for lane in (False,True)}
             repeats=[next(oldest_by_lane[small_cap(t)]) for t in repeats]
         rotation=unseen+repeats
-    return watchlist+rotation[:budget-len(watchlist)]
+    tail=budget-len(watchlist)
+    selected=watchlist+rotation[:tail]
+    if retry_inputs is not None and retry_audit is not None:
+        short_history_retry_rotation(selected,rotation[tail:],universe,len(watchlist),
+                                     recently_verified or (),*retry_inputs,retry_audit)
+    return selected
 
 def rotation_plan_audit(stocks:list[dict], when:date, watch:list[str]|None=None)->dict:
     """Deterministic four-slot selection plan, not proof any prices were downloaded."""
@@ -1839,13 +1931,14 @@ def main():
                     prior_verified[ticker]=max(verified,prior_verified.get(ticker,verified))
             except (KeyError,TypeError,ValueError,AttributeError):
                 continue
-    tickers=candidates(stocks,now.date(),now.hour//6,watch,
-                       recently_verified=prior_verified)
+    retry_audit={}
+    tickers=candidates(stocks,now.date(),now.hour//6,watch,recently_verified=prior_verified,
+                       retry_inputs=short_history_retry_inputs(previous,now),retry_audit=retry_audit)
     slot_selection_audit={"status":"planned_not_observed",
         "previous_verified_24h":len(prior_verified),
         "selected_not_verified_24h":sum(t not in prior_verified for t in tickers),
         "selected_repeat_verified_24h":sum(t in prior_verified for t in tickers),
-        "not_successful_ohlcv_count":True}
+        "not_successful_ohlcv_count":True,"short_history_retry":retry_audit}
     rotation_plan=rotation_plan_audit(stocks,now.date(),watch)
     universe_provenance=universe_provenance_audit(stocks,previous,index_bytes)
     # Coverage refers to this slot, not the entire eligible investment universe.
