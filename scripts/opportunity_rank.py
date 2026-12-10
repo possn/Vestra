@@ -14,18 +14,13 @@ from __future__ import annotations
 
 import datetime as dt
 
+if __package__:
+    from .analyst_revision_evidence import finite_number as _f, revision_evidence_status
+else:
+    from analyst_revision_evidence import finite_number as _f, revision_evidence_status
+
 
 FEATURED_OPPORTUNITY_MIN_SCORE = 54.0
-
-
-def _f(v):
-    try:
-        if v is None or isinstance(v, bool) or (type(v).__module__.startswith("numpy") and type(v).__name__ in ("bool", "bool_")) or v == "":
-            return None
-        x = float(v)
-        return x if x == x and abs(x) != float("inf") else None
-    except (TypeError, ValueError):
-        return None
 
 
 def _clip(x):
@@ -377,14 +372,7 @@ def _upside_support(row: dict) -> dict:
     analyst_coverage = _f(row.get("analyst_coverage_pct"))
     estimate_confidence = str(row.get("estimate_confidence") or "").lower()
 
-    if analyst_age is None:
-        revision_evidence = "unavailable"
-    elif analyst_refresh == "cached_after_refresh_failure" or analyst_age > 7:
-        revision_evidence = "stale"
-    elif (analyst_coverage is None or analyst_coverage < 50 or estimate_confidence != "high"):
-        revision_evidence = "limited"
-    else:
-        revision_evidence = "current"
+    revision_evidence = revision_evidence_status(row)
 
     internal = (
         fv is not None

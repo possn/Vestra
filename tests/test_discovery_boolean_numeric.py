@@ -1,9 +1,13 @@
 """Reject Boolean values masquerading as numerical Discovery signals."""
 import importlib.util
+import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+SCRIPTS = str(ROOT / "scripts")
+if SCRIPTS not in sys.path:
+    sys.path.insert(0, SCRIPTS)
 spec = importlib.util.spec_from_file_location(
     "opportunity_rank", ROOT / "scripts" / "opportunity_rank.py")
 module = importlib.util.module_from_spec(spec)
