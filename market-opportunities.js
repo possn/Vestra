@@ -966,6 +966,38 @@
       s?.opportunity_overextended,setup?.stage,setup?.score,setup?.date,setup?.distancePct
     ]);
   }
+  const STRICT_REJECTION_COPY = new Map([
+    ['base_width','a amplitude da base não cumpriu o critério'],
+    ['moving_average_structure','a estrutura das médias móveis não cumpriu o critério'],
+    ['sequential_vcp_contractions','as contrações sucessivas não cumpriram o critério'],
+    ['insufficient_daily_sessions','o histórico diário era insuficiente'],
+    ['inconsistent_ohlc','os preços diários eram inconsistentes'],
+    ['nonfinite_ohlc','faltavam preços diários válidos'],
+    ['invalid_ohlcv_or_date','havia preços, volume ou datas inválidos'],
+    ['duplicate_or_out_of_order_sessions','havia sessões duplicadas ou fora de ordem'],
+    ['stale_or_future_daily_session','não havia uma sessão recente válida'],
+    ['distance_to_pivot','a distância à resistência ficou fora dos limites'],
+    ['already_broken_pivot','a resistência da base estrita já tinha sido superada'],
+    ['prior_confirmed_breakout_in_base','a base estrita já tinha um rompimento confirmado'],
+    ['local_liquidity_or_base_position','a liquidez ou a posição na base não cumpriu o critério'],
+    ['prior_impulse_continuation','o padrão parecia prolongar um movimento anterior']
+  ]);
+  const EXPERIMENTAL_RISK_COPY = new Map([
+    ['clear','sem alerta no filtro disponível'],
+    ['watch','requer atenção'],
+    ['high','elevado'],
+    ['severe','grave']
+  ]);
+  function experimentalWatchEvidence(row, observation){
+    const reason=STRICT_REJECTION_COPY.get(row.first_rejection);
+    const risk=EXPERIMENTAL_RISK_COPY.get(observation.risk_gate)||'por avaliar';
+    const rs=observation.relative_strength_pct;
+    const relative=Number.isFinite(rs)
+      ? 'Força relativa vs. SPY (20 sessões): '+(rs>0?'+':'')+rs.toLocaleString('pt-PT',{maximumFractionDigits:2})+' p.p. · Sem ajuste cambial'
+      : 'Força relativa por confirmar';
+    return (reason?'<div class="ux453-thesis">'+esc('Pré-breakout estrito: não passou, porque '+reason+'.')+'</div>':'')+
+      '<div class="ux453-opportunity-type">'+esc('Risco fundamental '+risk+' · '+relative)+'</div>';
+  }
   function opportunities(lens=activeLens,sectorOverride=''){
     activeLens=LENSES.has(t(lens))?t(lens):'all';
     const universe=stocks();
@@ -1030,7 +1062,7 @@
     if(isBreakout&&prebreakoutFeedStatus==='ready'){
       const panel=document.createElement('div');
       panel.className='vestra-anticipatory-base';
-      panel.innerHTML='<h4>Acumulação antecipada · Experimental</h4><div class="market-empty">Só a base verificada confirma que não foi observado um breakout anterior na própria base. Não são sinais validados.</div>'+ (early.length?early.map(r=>{const a=r.anticipatory_base;return '<div class="market-row ux453-opp" data-market-ticker="'+esc(r.ticker)+'" tabindex="0"><div class="ux453-opp-body"><div class="market-row__title">'+esc(r.ticker)+'</div><div class="market-row__description">Base '+esc(a.base_sessions)+' sessões · '+esc(a.distance_pct)+'% da resistência · ATR ' +esc(a.atr_ratio)+'</div><div class="ux453-opportunity-type">'+(watchBaseState(a)==='verified'?'Pré-pivot observado · Resistência ajustada '+esc(a.pivot.toLocaleString('pt-PT',{maximumFractionDigits:4}))+' · Um fecho nessa resistência ou acima exige reavaliação.':'Linhagem da base por verificar')+'</div><div class="ux453-opportunity-type">Dados '+esc(a.last_session)+' · '+(a.policy==='geometry_watch_v1'?'Geometry First · Acumulação '+esc(({concordant:'concordante',one_sided:'unilateral',marginal:'marginal'})[a.accumulation_strength])+' · Vol. realizada '+esc(a.realized_vol_ratio)+' · ':'V1 · ')+'Investigação, sem probabilidade calibrada</div></div></div>';}).join(''):'<div class="market-empty">Sem observações elegíveis neste ciclo.</div>');
+      panel.innerHTML='<h4>Acumulação antecipada · Experimental</h4><div class="market-empty">Observações para investigação, não sinais de entrada. A ausência de rompimentos anteriores só é avaliada nas bases com histórico verificado.</div>'+ (early.length?early.map(r=>{const a=r.anticipatory_base;return '<div class="market-row ux453-opp" data-market-ticker="'+esc(r.ticker)+'" tabindex="0"><div class="ux453-opp-body"><div class="market-row__title">'+esc(r.ticker)+'</div><div class="market-row__description">Base '+esc(a.base_sessions)+' sessões · '+esc(a.distance_pct)+'% da resistência · ATR ' +esc(a.atr_ratio)+'</div><div class="ux453-opportunity-type">'+(watchBaseState(a)==='verified'?'Pré-pivot observado · Resistência ajustada '+esc(a.pivot.toLocaleString('pt-PT',{maximumFractionDigits:4}))+' · Um fecho nessa resistência ou acima exige reavaliação.':'Linhagem da base por verificar')+'</div><div class="ux453-opportunity-type">Dados '+esc(a.last_session)+' · '+(a.policy==='geometry_watch_v1'?'Geometry First · Acumulação '+esc(({concordant:'concordante',one_sided:'unilateral',marginal:'marginal'})[a.accumulation_strength])+' · Vol. realizada '+esc(a.realized_vol_ratio)+' · ':'V1 · ')+'Investigação, sem probabilidade calibrada</div>'+experimentalWatchEvidence(r,a)+'</div></div>';}).join(''):'<div class="market-empty">Sem observações elegíveis neste ciclo.</div>');
       list.insertAdjacentElement('beforebegin',panel);
     }
     if(activeLens==='smallcap_breakout'&&!qualifiedRows.length){
