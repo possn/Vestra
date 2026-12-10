@@ -106,6 +106,67 @@ assert.equal(guarded.vvixContext.observed,true);
 assert.equal(guarded.vvixContext.risingStress,true);
 assert.equal(guarded.factors[0].bottom,false,'rising VVIX stress blocks a premature VIX relief claim');
 
+// An observed NYSE holiday may be absent from every series; a missing bar
+// on an observed SPY session may not be shifted to an older baseline instead.
+const holidayClock=new Date('2026-12-01T12:00:00Z');
+const sessions=[];
+for(let d=new Date('2026-04-01T00:00:00Z');d<holidayClock;d=new Date(d.getTime()+86400000)){
+  const day=d.toISOString().slice(0,10);
+  if(d.getUTCDay()!==0&&d.getUTCDay()!==6&&day!=='2026-11-26'&&day<'2026-12-01')
+    sessions.push(day);
+}
+const dated=(fn)=>({price_history_1y:[
+  ...sessions.map((day,i)=>({date:day+'T21:00:00Z',close:fn(i)})),
+  {date:'2026-12-01T12:00:00Z',close:1e6}, // Current UTC day is still excluded.
+]});
+const aligned={
+  SPY:dated(i=>480+i*.2),'^VIX':dated(i=>30-i*.02),'^VVIX':dated(i=>100+i*.2),
+  '^COR1M':dated(i=>30+i*.1),HYG:dated(i=>80+i*.3),LQD:dated(i=>105+i*.05),
+};
+for(const ticker of ['ACWI','QQQ','IWM','EFA','EEM'])aligned[ticker]=dated(i=>100+i*.1);
+const same=api.turningPointInputs(aligned,holidayClock);
+assert.equal(same.date,'2026-11-30');
+assert.equal(same.capitulation.available,true);
+assert.equal(same.vvixContext.observed,true);
+assert.equal(same.impliedCorrelation.observed,true);
+assert.equal(same.creditContext.observed,true);
+assert.equal(same.factors[3].value,'6/6 mercados comparáveis');
+const aj=sessions.length-1;
+const ratio=i=>(80+i*.3)/(105+i*.05);
+assert.ok(Math.abs(same.creditContext.change5-100*(ratio(aj)/ratio(aj-5)-1))<1e-10);
+assert.ok(Math.abs(same.creditContext.change20-100*(ratio(aj)/ratio(aj-20)-1))<1e-10);
+assert.ok(Math.abs(same.capitulation.vixChange5Pct-100*((30-aj*.02)/(30-(aj-5)*.02)-1))<1e-10);
+const withCboeHoliday={
+  ...aligned,'^VIX':{price_history_1y:[...aligned['^VIX'].price_history_1y,{date:'2026-11-26',close:250}]},
+  '^VVIX':{price_history_1y:[...aligned['^VVIX'].price_history_1y,{date:'2026-11-26',close:1000}]},
+};
+const holidayExtra=api.turningPointInputs(withCboeHoliday,holidayClock);
+assert.equal(JSON.stringify(holidayExtra.capitulation),JSON.stringify(same.capitulation),
+  'do not let a Cboe holiday observation shift SPY offsets or manufacture stress');
+assert.equal(JSON.stringify(holidayExtra.factors[0]),JSON.stringify(same.factors[0]));
+const omit=(series,day)=>({price_history_1y:series.price_history_1y.filter(row=>!row.date.startsWith(day))});
+const past=sessions.at(-4);
+const different={
+  ...aligned,'^VIX':omit(aligned['^VIX'],past),'^VVIX':omit(aligned['^VVIX'],past),
+  '^COR1M':omit(aligned['^COR1M'],past),HYG:omit(aligned.HYG,past),LQD:omit(aligned.LQD,past),
+  ACWI:omit(aligned.ACWI,past),QQQ:omit(aligned.QQQ,past),
+};
+const mismatched=api.turningPointInputs(different,holidayClock);
+assert.equal(mismatched.date,same.date,'a final-day match alone is insufficient');
+assert.equal(mismatched.capitulation.available,false);
+assert.equal(mismatched.factors[0].bottom,null);
+assert.equal(mismatched.factors[0].top,null);
+assert.equal(mismatched.vvixContext.observed,false);
+assert.equal(mismatched.impliedCorrelation.observed,false);
+assert.equal(mismatched.creditContext.observed,false,'even an identical HYG/LQD gap cannot be filled with an older SPY date');
+assert.equal(mismatched.factors[3].value,'4/6 mercados comparáveis');
+assert.equal(mismatched.factors[3].top,null,'absent participation is not a negative vote');
+const creditExtra={
+  ...aligned,HYG:{price_history_1y:[...aligned.HYG.price_history_1y,{date:'2026-11-26',close:99}]},
+};
+assert.equal(api.turningPointInputs(creditExtra,holidayClock).creditContext.observed,false,
+  'an unmatched extra holiday bar must not become credit evidence');
+
 // Adding a future-looking price row cannot change the as-of snapshot.
 details.SPY.price_history_1y.push({date:'2026-11-20',close:900});
 const before=JSON.stringify(inputs);

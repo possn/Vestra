@@ -756,7 +756,7 @@ def universe_provenance_audit(stocks:list[dict], previous:dict, index_bytes:byte
 def eligible_universe_size(stocks: list[dict])->int:
     return len(eligible_universe_tickers(stocks))
 
-def candidates(stocks: list[dict], when: date, slot: int = 0, watch: list[str]|None=None, *, recently_verified:set[str]|None=None):
+def candidates(stocks: list[dict], when: date, slot: int = 0, watch: list[str]|None=None, *, recently_verified:set[str]|dict[str,datetime]|None=None):
     universe={}
     for s in stocks:
         ticker=str(s.get("ticker") or "").strip().upper()
@@ -794,6 +794,15 @@ def candidates(stocks: list[dict], when: date, slot: int = 0, watch: list[str]|N
         # verified in the last 24h; preserve the watchlist reservation.
         unseen=[t for t in rotation if t not in recently_verified]
         repeats=[t for t in rotation if t in recently_verified]
+        if isinstance(recently_verified,dict):
+            # Keep the original cap-group mix and rotation tie-breaks. Only
+            # replace already-verified repeats with older proofs in their lane.
+            def small_cap(t):
+                return universe[t]<2_000_000_000
+            oldest_by_lane={lane:iter(sorted((t for t in repeats if small_cap(t)==lane),
+                                              key=recently_verified.__getitem__))
+                            for lane in (False,True)}
+            repeats=[next(oldest_by_lane[small_cap(t)]) for t in repeats]
         rotation=unseen+repeats
     return watchlist+rotation[:budget-len(watchlist)]
 
@@ -1818,7 +1827,7 @@ def main():
         previous=json.loads(OUTPUT.read_text(encoding="utf-8"))
     except (OSError,ValueError):
         previous={}
-    prior_verified=set()
+    prior_verified={}
     if previous.get("schema")=="vestra_prebreakout_v1":
         for record in previous.get("coverage_observations_24h",[]):
             if not isinstance(record,dict) or not isinstance(record.get("ticker"),str):
@@ -1826,7 +1835,8 @@ def main():
             try:
                 verified=datetime.fromisoformat(str(record["verified_at"]).replace("Z","+00:00"))
                 if verified.tzinfo is not None and 0 <= (now-verified).total_seconds() <= 24*3600:
-                    prior_verified.add(record["ticker"])
+                    ticker=record["ticker"]
+                    prior_verified[ticker]=max(verified,prior_verified.get(ticker,verified))
             except (KeyError,TypeError,ValueError,AttributeError):
                 continue
     tickers=candidates(stocks,now.date(),now.hour//6,watch,
