@@ -9,9 +9,11 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-from datetime import date, datetime, timezone
+from collections import Counter
+from datetime import date, datetime, time, timezone
 from math import isfinite
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from market_turning_feature_lab import series, feature_row, future_reversal_labels
 from market_turning_walkforward import fit, predict
@@ -100,16 +102,54 @@ def freeze(raw, generated_at):
         output["sides"][side]=record
     return output
 
+def forecast_session_timing(forecast, index, spy):
+    """Treat the US cash session as forward only if the forecast was fixed before its open."""
+    def stamp(key):
+        try:
+            value = datetime.fromisoformat(forecast[key])
+            return value if value.tzinfo is not None else None
+        except (KeyError, TypeError, ValueError):
+            return None
+
+    if index is None or index+1 >= len(spy):
+        return "next_observed_spy_session_unavailable"
+    started = stamp("created_at")
+    if started is None or started.astimezone(timezone.utc).date().isoformat() <= forecast["observation_date"]:
+        return "invalid_forecast_start_clock"
+    next_day = date.fromisoformat(spy[index+1]["date"])
+    session_open = datetime.combine(next_day, time(9,30), ZoneInfo("America/New_York"))
+    if started >= session_open:
+        return "started_at_or_after_first_forward_session_open"
+    committed = stamp("freeze_commitment_at")
+    if committed is None:
+        return ("legacy_preopen_start_without_freeze_proof" if "freeze_commitment_at" not in forecast
+                else "invalid_forecast_freeze_clock")
+    if committed < started:
+        return "invalid_forecast_freeze_clock"
+    if committed >= session_open:
+        return "frozen_at_or_after_first_forward_session_open"
+    return "frozen_before_first_observed_forward_session_open"
+
+
+PREOPEN = "frozen_before_first_observed_forward_session_open"
+
+
 def matured_shadow_assessment(archives,spy):
     """Grade only previously frozen forecasts whose forward bars have matured."""
     by_date={row["date"]:i for i,row in enumerate(spy)}
     results=[]
+    timing={}
     for path in sorted(archives.glob("*.json")):
         record=json.loads(path.read_text(encoding="utf-8"))
         if record.get("schema")!="vestra_turning_prospective_shadow_v1":continue
         asof=record["observation_date"]
         index=by_date.get(asof)
-        if index is None or index+HORIZON>=len(spy):
+        sides=record.get("sides",{}).values()
+        if not any(side.get("model_output_uncalibrated_not_for_live_display") is not None
+                   and side.get("conditional_train_prevalence") is not None for side in sides):
+            continue
+        timing[asof]=forecast_session_timing(record,index,spy)
+        if timing[asof]!=PREOPEN or index+HORIZON>=len(spy):
             continue
         sides={}
         for side in ("bottom","top"):
@@ -131,6 +171,7 @@ def matured_shadow_assessment(archives,spy):
             "research_only":True,"calibrated_probability":False,
             "original_outcome_vintages_verified":False,
             "total_matured_records":len(results),
+            "forecast_timing_by_observation_date":timing,
             "records":results}
 
 def prospective_paired_summary(records):
@@ -201,7 +242,9 @@ def freeze_matured_outcomes(archives,spy,outcome_archive,generated_at):
     """
     if generated_at.tzinfo is None:
         raise ValueError("UTC-aware generated_at required")
-    possible=matured_shadow_assessment(archives,spy)["records"]
+    assessment=matured_shadow_assessment(archives,spy)
+    possible=assessment["records"]
+    timing=assessment["forecast_timing_by_observation_date"]
     if possible:
         outcome_archive.mkdir(parents=True,exist_ok=True)
     price_digest=hashlib.sha256(json.dumps(
@@ -243,6 +286,10 @@ def freeze_matured_outcomes(archives,spy,outcome_archive,generated_at):
         if hashlib.sha256(forecast_bytes).hexdigest() != row.get("frozen_forecast_sha256"):
             raise ValueError("frozen_outcome_forecast_hash_mismatch")
         records.append(row)
+    comparable=[row for row in records if timing.get(row["observation_date"])==PREOPEN]
+    archived_only=[{"observation_date":row["observation_date"],
+                    "reason":timing.get(row["observation_date"],"forecast_timing_unavailable")}
+                   for row in records if timing.get(row["observation_date"])!=PREOPEN]
     return {
         "schema":"vestra_turning_prospective_outcomes_v2",
         "research_only":True,
@@ -250,7 +297,17 @@ def freeze_matured_outcomes(archives,spy,outcome_archive,generated_at):
         "original_outcome_vintages_verified":False,
         "outcomes_append_only":True,
         "total_matured_records":len(records),
-        "paired_research_summary":prospective_paired_summary(records),
+        "timing_eligible_matured_records":len(comparable),
+        "timing_excluded_immutable_outcomes":archived_only,
+        "forecast_timing_audit":{
+            "cutoff":"freeze_commitment_strictly_before_first_observed_spy_session_0930_new_york",
+            "uses_observed_spy_dates_not_independent_exchange_calendar":True,
+            "does_not_attest_publication_time":True,
+            "does_not_imply_previous_close_executable":True,
+            "counts_for_archived_forecasts_with_scores":dict(Counter(timing.values())),
+            "by_observation_date":timing,
+        },
+        "paired_research_summary":prospective_paired_summary(comparable),
         "records":records,
     }
 
@@ -271,7 +328,11 @@ def main():
     if output.exists():
         print("Immutable prospectively frozen snapshot exists:",output)
     else:
-        output.write_text(json.dumps(result,indent=2,ensure_ascii=False,allow_nan=False)+"\n",encoding="utf-8")
+        # Capture the completed model's commitment clock, not the pre-download
+        # analysis start. Do not rewrite any existing forecast.
+        result["freeze_commitment_at"]=datetime.now(timezone.utc).isoformat()
+        with output.open("x",encoding="utf-8") as file:
+            file.write(json.dumps(result,indent=2,ensure_ascii=False,allow_nan=False)+"\n")
         print("Created research-only forecast:",output)
     assessments=freeze_matured_outcomes(ARCHIVE,series(raw,"SPY"),OUTCOME_ARCHIVE,now)
     out=ROOT/"data/market-turning-prospective-outcomes.json"

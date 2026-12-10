@@ -1,4 +1,5 @@
 """Prospective market-turning archive must never rewrite the future into the past."""
+import hashlib
 import json
 import sys
 import tempfile
@@ -7,9 +8,15 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 from market_turning_prospective_shadow import (
     freeze,matured_shadow_assessment,eligible,freeze_matured_outcomes,prospective_paired_summary,
+    forecast_session_timing,PREOPEN,
 )
 
 class ProspectiveTurningTests(unittest.TestCase):
+    @staticmethod
+    def preopen_clock(next_observed):
+        return {"created_at":next_observed+"T12:00:00+00:00",
+                "freeze_commitment_at":next_observed+"T12:05:00+00:00"}
+
     @staticmethod
     def paired(anchor, maturity, label, side="bottom", model=0.16, baseline=0.36):
         return {"observation_date":anchor,"matured_asof":maturity,"sides":{side:{
@@ -60,6 +67,62 @@ class ProspectiveTurningTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"invalid paired"):
             prospective_paired_summary([row])
 
+    def test_full_forward_session_timing_holiday_and_dst_boundaries(self):
+        for anchor, next_day, open_utc in (
+            ("2026-11-25","2026-11-27","14:30"),  # Thanksgiving is absent from observed SPY dates
+            ("2026-03-06","2026-03-09","13:30"),  # New York switches to daylight saving
+        ):
+            spy=[{"date":anchor},{"date":next_day}]
+            early=next_day+"T11:00:00+00:00"
+            boundary=next_day+"T"+open_utc+":00+00:00"
+            record={"observation_date":anchor,"created_at":early,"freeze_commitment_at":early}
+            self.assertEqual(forecast_session_timing(record,0,spy),PREOPEN)
+            self.assertEqual(forecast_session_timing(dict(record,freeze_commitment_at=boundary),0,spy),
+                             "frozen_at_or_after_first_forward_session_open")
+            self.assertEqual(forecast_session_timing(dict(record,created_at=boundary),0,spy),
+                             "started_at_or_after_first_forward_session_open")
+            del record["freeze_commitment_at"]
+            self.assertEqual(forecast_session_timing(record,0,spy),"legacy_preopen_start_without_freeze_proof")
+            self.assertEqual(forecast_session_timing(record,1,spy),"next_observed_spy_session_unavailable")
+
+    def test_late_legacy_outcome_is_preserved_but_cannot_enter_pair_or_be_recreated(self):
+        from datetime import date,timedelta,datetime,timezone
+        days=[(date(2026,11,23)+timedelta(days=i)).isoformat() for i in range(20)]
+        spy=[{"date":day,"close":100.} for day in days]
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            archive,ledger=root/"forecast",root/"outcomes"
+            archive.mkdir()
+            ledger.mkdir()
+            record={
+                "schema":"vestra_turning_prospective_shadow_v1",
+                "observation_date":days[0],
+                "created_at":"2026-11-24T18:56:00.421220+00:00",
+                "sides":{"bottom":{"model_output_uncalibrated_not_for_live_display":.47,
+                                   "conditional_train_prevalence":.42}}}
+            src=json.dumps(record).encode()
+            (archive/(days[0]+".json")).write_bytes(src)
+            immutable={
+                "schema":"vestra_turning_frozen_outcome_v1",
+                **self.paired(days[0],days[10],0),
+                "frozen_forecast_sha256":hashlib.sha256(src).hexdigest(),
+            }
+            outcome=ledger/(days[0]+".json")
+            old_bytes=json.dumps(immutable).encode()
+            outcome.write_bytes(old_bytes)
+            as_of=datetime(2026,12,10,tzinfo=timezone.utc)
+            result=freeze_matured_outcomes(archive,spy,ledger,as_of)
+            self.assertEqual(outcome.read_bytes(),old_bytes)
+            self.assertEqual(result["records"],[immutable])
+            self.assertEqual(result["timing_eligible_matured_records"],0)
+            self.assertEqual(result["timing_excluded_immutable_outcomes"],[
+                {"observation_date":days[0],"reason":"started_at_or_after_first_forward_session_open"}])
+            self.assertEqual(result["paired_research_summary"]["sides"]["bottom"]["raw_paired_windows"],0)
+            outcome.unlink()
+            result=freeze_matured_outcomes(archive,spy,ledger,as_of)
+            self.assertEqual(result["total_matured_records"],0)
+            self.assertFalse(outcome.exists())
+
     def test_ineligible_and_missing_data_fail_closed(self):
         from datetime import datetime, timezone
         short={"SPY":[{"date":"2026-11-20","close":100.}]}
@@ -79,6 +142,7 @@ class ProspectiveTurningTests(unittest.TestCase):
             record={
                 "schema":"vestra_turning_prospective_shadow_v1",
                 "observation_date":day,
+                **self.preopen_clock(spy[131]["date"]),
                 "sides":{"bottom":{
                     "model_output_uncalibrated_not_for_live_display":.4,
                     "conditional_train_prevalence":.25}},
@@ -137,10 +201,12 @@ class ProspectiveTurningTests(unittest.TestCase):
             root=Path(tmp)
             rec={"schema":"vestra_turning_prospective_shadow_v1",
                  "observation_date":mature_day,
+                 **self.preopen_clock(spy[131]["date"]),
                  "sides":{"bottom":{"model_output_uncalibrated_not_for_live_display":.4,
                                     "conditional_train_prevalence":.25}}}
             (root/(mature_day+".json")).write_text(json.dumps(rec))
             latest={"schema":rec["schema"],"observation_date":unmatured_day,
+                    **self.preopen_clock(spy[156]["date"]),
                     "sides":rec["sides"]}
             (root/(unmatured_day+".json")).write_text(json.dumps(latest))
             out=matured_shadow_assessment(root,spy)
