@@ -507,6 +507,18 @@ class ResearchCollectorTests(unittest.TestCase):
         self.assertEqual(expanded["universe_100m_2b_count"],3)
         self.assertEqual(expanded["universe_100m_500m_count"],2)
         self.assertEqual(expanded["universe_cap_range_usd"],[100_000_000,2_000_000_000])
+    def test_preferred_issue_does_not_consume_a_research_request(self):
+        rows=[{"ticker":"CHMI-PB","market_cap":227_134_080,"quote_type":"PREFERRED","currency":"USD"},
+              {"ticker":"SAFE","market_cap":150e6,"quote_type":"EQUITY","currency":"USD"},
+              {"ticker":"UNKNOWN","market_cap":150e6,"currency":"USD"}]
+        provider=Provider()
+        report=mod.collect(rows,provider,slot=0,budget=2,
+                           checked_at=datetime(2026,12,10,tzinfo=timezone.utc))
+        self.assertEqual(report["universe_tickers"],["SAFE"])
+        self.assertEqual(report["provider_tickers_attempted"],1)
+        self.assertNotIn("CHMI-PB",[ticker for _,ticker in provider.calls])
+        self.assertNotIn("UNKNOWN",[ticker for _,ticker in provider.calls])
+
     def test_duplicate_symbol_is_excluded_regardless_of_row_order(self):
         # A ticker alone is not issuer identity across multiple index rows.
         eligible={"ticker":"DUPE", "market_cap":150e6, "quote_type":"EQUITY"}

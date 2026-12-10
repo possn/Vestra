@@ -165,3 +165,55 @@ test('portfolio opened from Market keeps the desktop close in view with the side
     await context.close();
   }
 });
+
+async function checkNewestCostSnapshot(page, desktop) {
+  await page.goto('/index.html');
+  await page.waitForFunction(() => window.__vestraAppHydrated === true);
+  await page.locator(desktop ? '#sidebar [data-view="cashflow"]' : '#navCashflow').click();
+  await page.locator('#segImportar').click();
+
+  const importButton = page.locator('#btnImportBrokerFiles');
+  const label = (await importButton.textContent()).trim();
+  const snapshots = [
+    { date: '2026-10-01', qty: 10, cost: 100, value: 1000 },
+    { date: '2026-10-02', qty: 3, cost: 105, value: 333 },
+  ];
+  for (const {date,qty,cost,value} of [...snapshots,snapshots[1]]) {
+    await page.locator('#brokerFiles').setInputFiles({
+      name: 'xtb-positions.csv', mimeType: 'text/csv',
+      buffer: Buffer.from('ticker,isin,name,quantity,cost_per_share,currency,market_value,date\n'+
+        `AAPL,US0378331005,Apple,${qty},${cost},EUR,${value},${date}\n`+
+        (qty === 10 ? `MSFT,US5949181045,Microsoft,2,70,EUR,155,${date}\n` : '')),
+    });
+    await importButton.click();
+    await expect(importButton).toHaveText(label);
+  }
+
+  await page.locator(desktop ? '#sidebar [data-view="market"]' : '#navMarket').click();
+  await page.locator('[data-market-tool="portfolio"]').first().click();
+  const sheet = page.locator('#marketSheet[data-tool="portfolio"]');
+  const position = sheet.locator('.market-portfolio-section .market-list [data-market-ticker="AAPL"]');
+  await expect(position).toHaveCount(1);
+  // A subsequent snapshot with fewer shares supersedes the older one.
+  await expect(position.locator('.market-row__meta')).toContainText(/333(?:,00)?\s*€/);
+  // The newer partial file says nothing about the other position.
+  await expect(sheet.locator('.market-portfolio-section .market-list [data-market-ticker="MSFT"]')).toHaveCount(1);
+  const positionState = await page.evaluate(() => {
+    const asset = state.assets.find(a => a.generatedFromBroker && a.ticker === 'AAPL');
+    return { qty: asset?.qty, costBasis: asset?.costBasis };
+  });
+  expect(positionState).toEqual({ qty: 3, costBasis: 315 });
+}
+
+test('iPhone Market portfolio uses the newest cost snapshot, not the largest holding', async ({page}) => {
+  await checkNewestCostSnapshot(page, false);
+});
+
+test('desktop Market portfolio uses the newest cost snapshot, not the largest holding', async ({browser,baseURL}) => {
+  const context = await browser.newContext({baseURL,viewport:{width:1363,height:936},serviceWorkers:'block'});
+  try {
+    await checkNewestCostSnapshot(await context.newPage(), true);
+  } finally {
+    await context.close();
+  }
+});

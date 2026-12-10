@@ -7227,7 +7227,9 @@ function rebuildBrokerGeneratedData() {
     const seenLedger = new Map(); // secKey|sourceName → index of best entry
     const toRemove = new Set();
     (bd.positions || []).forEach((p, i) => {
-      if (p.positionKind === "market_snapshot") return; // snapshots handled separately
+      // Both snapshot formats are reports of a point in time, not ledger reconstructions.
+      // In particular, a newer cost snapshot can legitimately have fewer shares.
+      if (p.positionKind === "market_snapshot" || p.positionKind === "cost_snapshot") return;
       const secKey = makeBrokerSecurityKey(p);
       const dedupeKey = `${secKey}|${p.sourceName || ""}`;
       if (!seenLedger.has(dedupeKey)) {

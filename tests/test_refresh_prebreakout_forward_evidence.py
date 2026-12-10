@@ -47,11 +47,30 @@ class ForwardPriceRefreshTests(unittest.TestCase):
                 row["geometry_watch"]["last_session"]=session
                 row["anticipatory_geometry_shadow"]["last_session"]=session
             capture(16,[sample("WATCH",2_000_000),sample("LOW",999_999),wrong,same_day,future])
+            def proof(row):
+                watch=row["geometry_watch"]
+                return {"schema":"vestra_watch_pre_pivot_evidence_v1","state":"verified_pre_pivot",
+                        "research_only":True,"basis":"yahoo_auto_adjusted_daily_ohlcv_at_capture",
+                        "base_sessions":80,"history_sessions":121,"reference_lookback_sessions":40,
+                        "base_start_session":"2026-07-14","observed_session":watch["last_session"],
+                        "adjusted_close":watch["close"],"adjusted_pivot":watch["pivot"],
+                        "closed_bar_sha256":"a"*64,"prior_breakout_history_complete":True,
+                        "confirmed_breakout_sessions":[],"corporate_action_adjustment_verified":False}
+            later=sample("WATCH",2_000_000)
+            later["geometry_watch"]["watch_base_evidence"]=proof(later)
+            wrong_proof=sample("SAME_DAY",2_000_000)
+            wrong_proof["geometry_watch"]["watch_base_evidence"]={
+                **proof(wrong_proof),"confirmed_breakout_sessions":["2026-08-03"]}
+            capture(17,[later,wrong_proof])
+            even_later=sample("WATCH",2_000_000)
+            even_later["geometry_watch"]["watch_base_evidence"]={
+                **proof(even_later),"closed_bar_sha256":"b"*64}
+            capture(18,[even_later])
             requests=[]
             def download(ticker,**kwargs):
                 requests.append(ticker)
                 return self.frame()  # No highs/lows/volume: no inferred outcomes.
-            out=gather(archive,download,datetime(2026,10,17,tzinfo=timezone.utc))
+            out=gather(archive,download,datetime(2026,10,19,tzinfo=timezone.utc))
             shadow=out["geometry_first_forward"]["groups"]["alternative_only"]
             self.assertEqual(shadow["selected_count"],5)
             self.assertEqual(next(r["published_at"] for r in shadow["records"] if r["ticker"]=="WATCH"),
@@ -67,6 +86,15 @@ class ForwardPriceRefreshTests(unittest.TestCase):
             self.assertTrue(watch["capture_not_ui_card_display"])
             self.assertFalse(watch["control_group_available"])
             self.assertEqual(requests.count("WATCH"),1)
+            verified=watch["verified_pre_pivot_cohort"]
+            self.assertEqual(verified["eligible_unique_first_publications"],1)
+            self.assertEqual(verified["selected_count"],1)
+            case=verified["records"][0]
+            self.assertEqual((case["ticker"],case["published_at"]),("WATCH","2026-10-17T14:10:00+00:00"))
+            self.assertEqual(case["initial"]["watch_base_evidence"]["closed_bar_sha256"],"a"*64)
+            self.assertEqual(case["anchor_status"],"unverified")
+            self.assertIsNone(case["frozen_benchmark_identity"])
+            self.assertEqual(verified["horizons"]["5"]["return_count"],0)
             from prebreakout_anticipatory_forward import (
                 report_published_geometry_watch,select_published_geometry_watch,
             )
