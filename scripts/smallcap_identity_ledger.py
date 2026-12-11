@@ -12,6 +12,7 @@ EXPIRY = dt.timedelta(days=14)
 RETRY_AFTER = dt.timedelta(days=7)
 MAX_RECENT = 6
 MAX_CONTINUITY = 24
+MAX_TRACKED_IDENTITIES = 1600
 SYMBOL = re.compile(r"[A-Z][A-Z0-9-]{0,15}")
 
 
@@ -25,7 +26,7 @@ def _stamp(value):
 
 def _name(symbol, name):
     if (not isinstance(symbol, str) or not SYMBOL.fullmatch(symbol)
-            or not isinstance(name, str) or not name.strip()
+            or not isinstance(name, str) or not any(c.isalpha() for c in name)
             or name.strip().casefold() == symbol.casefold()):
         return None
     return name.strip()
@@ -72,11 +73,19 @@ def maintain_ledger(saved, bootstrap, prior_rows, prior_members, prior_stamp,
                 if attempted is not None and (seen is None or not seen <= attempted <= now):
                     attempted = None
                 offer(symbol, row.get("name"), seen, attempted)
-    for symbol, name in (bootstrap.get("names") or {}).items():
-        offer(symbol, name, _stamp(bootstrap.get("source_index_generated_at")))
+    supplemental = bootstrap.get("additional_fresh_sources")
+    for group in [bootstrap] + (supplemental if isinstance(supplemental,list) else []):
+        if not isinstance(group,dict) or not isinstance(group.get("names"),dict):
+            continue
+        if group is not bootstrap and not re.fullmatch(r"[a-f0-9]{40}",str(group.get("source_commit") or "")):
+            continue
+        for symbol,name in group["names"].items():
+            offer(symbol,name,_stamp(group.get("source_index_generated_at")))
 
     snapshot = _stamp(prior_stamp)
-    for symbol in sorted(prior_members - current_source):
+    # Record the observed timestamp before a source member becomes carried.
+    # A still-active identity is dormant and never uses a continuity request.
+    for symbol in sorted(prior_members):
         row = prior_rows[symbol]
         # An already queued record cannot renew its expiry using a carried or
         # replayed catalogue observation. Fresh restored source rows may do so.
@@ -90,6 +99,12 @@ def maintain_ledger(saved, bootstrap, prior_rows, prior_members, prior_stamp,
     # the older identity entry. Source members are not rechecked by this lane.
     for symbol in (records.keys() & prior_rows.keys()) - prior_members:
         del records[symbol]
+    if len(records)>MAX_TRACKED_IDENTITIES:
+        # Keep queued identities before dormant source identities; within a
+        # lane retain latest real proof and break ties deterministically.
+        order=sorted(records,key=lambda symbol:(symbol in current_source,
+            -_stamp(records[symbol]["last_canonical_identity_at"]).timestamp(),symbol))
+        records={symbol:records[symbol] for symbol in order[:MAX_TRACKED_IDENTITIES]}
     return records, len(expired - records.keys())
 
 
@@ -117,9 +132,9 @@ def record_attempts(records, attempted, when):
         records[symbol]["last_attempted_at"] = when.isoformat()
 
 
-def payload(records, *, expired, selected, attempted, restored, emitted):
+def payload(records, *, expired, selected, attempted, restored, emitted, active=()):
     return {"schema_version": SCHEMA_VERSION, "purpose": "identity_recheck_not_live_eligibility",
             "identity_expiry_days": EXPIRY.days, "entries": records,
-            "latest_run": {"queued": len(records), "expired": expired,
+            "latest_run": {"queued": len(records.keys()-set(active)), "tracked": len(records), "expired": expired,
                            "selected": sorted(selected), "attempted": sorted(attempted),
                            "freshly_validated": sorted(restored), "emitted_before_publication": sorted(emitted)}}

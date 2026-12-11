@@ -957,7 +957,7 @@ def main():
         smallcap_ledger.KEY: smallcap_ledger.payload(
             recent_records, expired=expired_identities, selected=recent_selected,
             attempted=recent_attempted, restored=recent_validated,
-            emitted=recent_validated & {row.get("ticker") for row in rows}),
+            emitted=recent_validated & {row.get("ticker") for row in rows}, active=current_source),
         "generated_at": datetime.datetime.utcnow().isoformat() + "Z",
         "data_quality": {
             "portfolio_extra_requested": len(portfolio_extra),
