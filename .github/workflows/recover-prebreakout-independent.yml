@@ -1,11 +1,11 @@
 name: Recover prebreakout from independent dashboard workflow
 
-# Two independent event sources can recover a missed prebreakout cron.
-# Neither depends on a scanner run existing; the immutable-slot gate prevents
-# duplicate scans when both sources complete in the same slot.
+# Independent clocks can recover a missed scanner cron. Production smoke is
+# only trusted as a clock on a successful scheduled run from this repo/main.
+# The canonical scanner still serializes and checks the immutable slot before work.
 on:
   workflow_run:
-    workflows: ["Update dashboard news", "Update macro events"]
+    workflows: ["Update dashboard news", "Update macro events", "Production smoke"]
     types: [completed]
   workflow_dispatch: {}
   push:
@@ -25,7 +25,13 @@ concurrency:
 
 jobs:
   recover:
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event.workflow_run.event == 'schedule'
+    if: >-
+      github.event_name == 'workflow_dispatch' || github.event_name == 'push' ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'schedule' &&
+        (github.event.workflow_run.name != 'Production smoke' ||
+          (github.event.workflow_run.conclusion == 'success' &&
+           github.event.workflow_run.head_branch == 'main' &&
+           github.event.workflow_run.head_repository.full_name == github.repository)))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
