@@ -56,6 +56,10 @@ def price_basis_diagnostic(signal:dict,bars:list[dict])->str:
     return "reconciled"
 
 
+def has_unexplained_calendar_gap(days):
+    # This conservative gap guard is not an exchange-calendar certification.
+    return any(b-a>timedelta(days=7) for a,b in zip(days,days[1:]))
+
 def breakout_event(snapshot:dict, ticker:str, bars:list[dict], horizon:int=20):
     if type(horizon) is not int or horizon<1:
         raise ValueError("invalid horizon")
@@ -91,9 +95,8 @@ def breakout_event(snapshot:dict, ticker:str, bars:list[dict], horizon:int=20):
     # An unexplained gap longer than a calendar week could hide an event
     # or a pivot failure; no exchange-calendar assumptions are fabricated.
     last=next((i for i,row in enumerate(clean) if row[0]>first_eligible),len(clean))
-    relevant=clean[max(0,last-20):]
-    if any(relevant[i][0]-relevant[i-1][0]>timedelta(days=7)
-           for i in range(1,len(relevant))):
+    relevant=clean[max(0,last-20):last+horizon]
+    if has_unexplained_calendar_gap([r[0] for r in relevant]):
         return {"status":"gapped_ohlcv","observed_sessions":0,
                 "event_date":None,"horizon_matured":False}
     indices=[i for i,r in enumerate(clean) if r[0]>first_eligible]
@@ -111,7 +114,9 @@ def breakout_event(snapshot:dict, ticker:str, bars:list[dict], horizon:int=20):
             future=clean[i+1:i+21]
             durability={}
             for window in (3,5,10,20):
-                if len(future)<window:
+                if has_unexplained_calendar_gap([day,*(r[0] for r in future[:window])]):
+                    durability[str(window)]={"status":"gapped_ohlcv"}
+                elif len(future)<window:
                     durability[str(window)]={"status":"pending","remaining_sessions":window-len(future)}
                 else:
                     closes=[r[1] for r in future[:window]]

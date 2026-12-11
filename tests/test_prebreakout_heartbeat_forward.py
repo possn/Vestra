@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from datetime import date,timedelta
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
-from prebreakout_heartbeat_forward import evaluate,width_stratum,HORIZONS,score_strata,component_ablation,COMPONENT_WEIGHTS
+from prebreakout_heartbeat_forward import evaluate,report,width_stratum,HORIZONS,score_strata,component_ablation,COMPONENT_WEIGHTS
 
 class HeartbeatForwardTests(unittest.TestCase):
     def test_width_boundaries(self):
@@ -25,6 +25,33 @@ class HeartbeatForwardTests(unittest.TestCase):
             self.assertEqual(v["entry_session"],b[101]["date"])
             self.assertEqual(v["exit_session"],b[101+h]["date"])
             self.assertEqual(v["return_pct"],0.)
+    def test_returns_are_kept_but_unverified_spy_comparisons_are_not_published(self):
+        for ticker in ("BATS.L","RDWR"):
+            with self.subTest(ticker=ticker):
+                case,bars=self.fixture()
+                case.update(ticker=ticker,width_stratum="<=30",group="mid_large_caps")
+                bars[106]["close"]=9.25
+                result=report([case],{ticker:bars})
+                self.assertEqual(result["observed_by_horizon"]["5"],1)
+                outcome=result["records"][0]["outcomes"]["5"]
+                self.assertEqual(outcome["status"],"observed_sessions_unverified_calendar")
+                self.assertEqual(outcome["return_pct"],2.7778)
+                self.assertIsNone(outcome["spy_relative_local_currency_pct"])
+                self.assertIn("without_frozen_currency_identity",result["benchmark_policy"])
+
+    def test_event_and_returns_do_not_share_a_different_end_session(self):
+        case,bars=self.fixture()
+        # The fifth event session is complete. A later gap straddles the
+        # sixth bar, which is required for a five-session close-to-close return.
+        sparse=bars[:106]+bars[115:]
+        result=evaluate(case,sparse)
+        fifth=result["outcomes"]["5"]
+        self.assertTrue(fifth["breakout"]["horizon_matured"])
+        self.assertEqual(fifth["breakout"]["status"],"not_confirmed")
+        self.assertEqual(fifth["status"],"unverifiable")
+        self.assertIsNone(fifth["return_pct"])
+        self.assertEqual(result["outcomes"]["10"]["breakout"]["status"],"gapped_ohlcv")
+
     def test_adjusted_pivot_conflict_abstains(self):
         c,b=self.fixture()
         b[99]["close"]=8.8

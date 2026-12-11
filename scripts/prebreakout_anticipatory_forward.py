@@ -4,7 +4,7 @@ from collections import Counter
 import json
 import math
 from statistics import median
-from prebreakout_forward_events import breakout_event
+from prebreakout_forward_events import breakout_event, has_unexplained_calendar_gap
 
 HORIZONS=(5,10,20,60)
 POLICY="anticipatory_base_v1"
@@ -55,7 +55,9 @@ def evaluate(case,bars, *, include_sessions=False):
         for h in HORIZONS:
             event=breakout_event(snapshot,case["ticker"],bars,h)
             result={"event":event,"return_pct":None,"mae_pct":None}
-            if len(future)>=h+1 and event.get("horizon_matured") is True and event.get("status") in ("confirmed","not_confirmed"):
+            if (len(future)>=h+1 and event.get("horizon_matured") is True
+                    and event.get("status") in ("confirmed","not_confirmed")
+                    and not has_unexplained_calendar_gap([date.fromisoformat(b["date"]) for b in future[:h+1]])):
                 entry=future[0]["close"]
                 window=future[1:h+1]
                 result["return_pct"]=100*(window[-1]["close"]/entry-1)

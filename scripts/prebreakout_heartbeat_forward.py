@@ -4,7 +4,7 @@ from pathlib import Path
 import json
 import math
 from statistics import median
-from prebreakout_forward_events import breakout_event
+from prebreakout_forward_events import breakout_event, has_unexplained_calendar_gap
 
 BASELINE="2026-11-28-slot3.json"
 HORIZONS=(5,10,20,60)
@@ -50,7 +50,7 @@ def select(archive:Path):
                     continue
     return list(selected.values())
 
-def evaluate(case,bars,benchmark=None):
+def evaluate(case,bars):
     """Reconcile the actual frozen Heartbeat base, not the classical VCP pivot.
     Observed asset sessions are not exchange-calendar verified."""
     out={**case,"anchor_status":"missing_ohlcv","outcomes":{str(h):{"status":"unknown"} for h in HORIZONS}}
@@ -106,7 +106,8 @@ def evaluate(case,bars,benchmark=None):
         signal={"ticker":case["ticker"],"date":row["last_session"],"signalClose":row["close"],
             "signalPriceBasis":"yahoo_auto_adjusted_asof_publication","resistance":row["resistance"]}
         snapshot={"schema":"vestra_prebreakout_v1","generated_at":case["published_at"],"signals":[signal]}
-        bm={b["date"]:b["close"] for b in (benchmark or [])}
+        # Keep the legacy field nullable for readers. Neither currency identity
+        # nor an exact benchmark calendar is established by a Heartbeat ranking.
         for h in HORIZONS:
             event=breakout_event(snapshot,case["ticker"],bars,h)
             result={"status":"pending","breakout":event,"return_pct":None,"mfe_pct":None,
@@ -115,7 +116,12 @@ def evaluate(case,bars,benchmark=None):
             durability=event.get("durability",{}).get("5",{})
             if durability.get("status")=="observed":
                 result["false_breakout_5_sessions"]=not durability["held_pivot"]
-            if len(future)>=h+1 and event["status"] in ("confirmed","not_confirmed"):
+            if (len(future)>=h+1 and event.get("horizon_matured") is True
+                    and event["status"] in ("confirmed","not_confirmed")):
+                if has_unexplained_calendar_gap([date.fromisoformat(b["date"]) for b in future[:h+1]]):
+                    result["status"]="unverifiable"
+                    out["outcomes"][str(h)]=result
+                    continue
                 entry=future[0]; window=future[1:h+1]; p=float(entry["close"])
                 values=[float(b[k]) for b in window for k in ("close","high","low")]
                 if not all(math.isfinite(v) and v>0 for v in values+[p]):
@@ -129,8 +135,6 @@ def evaluate(case,bars,benchmark=None):
                     mfe_pct=round(100*(max(float(b["high"]) for b in window)/p-1),4),
                     mae_pct=round(100*(min(float(b["low"]) for b in window)/p-1),4),
                     drawdown_pct=round(100*dd,4))
-                if entry["date"] in bm and window[-1]["date"] in bm:
-                    result["spy_relative_local_currency_pct"]=round(100*(ret-(bm[window[-1]["date"]]/bm[entry["date"]]-1)),4)
             elif event["status"] not in ("pending","confirmed","not_confirmed"):
                 result["status"]="unverifiable"
             out["outcomes"][str(h)]=result
@@ -261,12 +265,13 @@ def component_ablation(records):
         "research_only":True,"rounded_archived_components":True,"probability_calibrated":False,
         "no_independent_validation_or_control_group":True,"exchange_calendar_verified":False}
 
-def report(cases,prices,benchmark):
-    records=[evaluate(c,prices.get(c["ticker"]),benchmark) for c in cases]
+def report(cases,prices):
+    records=[evaluate(c,prices.get(c["ticker"])) for c in cases]
     widths={k:sum(c["width_stratum"]==k for c in cases) for k in ("<=30","30-50","50-70",">70")}
     return {"baseline":BASELINE,"cohort_policy":"first_publication_per_ticker_no_repeat_until_base_identity",
         "probability_calibrated":False,"exchange_calendar_verified":False,
-        "benchmark_note":"SPY price return comparison in local currency; not currency-adjusted or sector-relative",
+        "benchmark_note":"Heartbeat comparisons are withheld: the original observations do not prove comparable quote currency and matched benchmark sessions. Historical vintages may contain legacy endpoint-only figures, not verified relative returns.",
+        "benchmark_policy":"withheld_without_frozen_currency_identity_and_complete_session_alignment",
         "cohort_count":len(cases),"width_counts":widths,"records":records,
         "score_strata":score_strata(records),
         "component_ablation":component_ablation(records),
