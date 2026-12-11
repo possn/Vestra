@@ -30,6 +30,28 @@ class SmallCapLedgerTests(unittest.TestCase):
         reread, _ = self.maintain(saved=json.loads(json.dumps(persisted)), now=T+dt.timedelta(days=1))
         self.assertEqual(reread, initial)
 
+    def test_fresh_active_identity_survives_carry_then_enters_existing_queue(self):
+        rows={"ONE":{"name":"First Issuer, Inc."}}
+        held,_=self.maintain(prior=rows,members={"ONE"},source={"ONE"})
+        self.assertEqual(held["ONE"]["last_canonical_identity_at"],SEEN.isoformat())
+        self.assertEqual(q.plan_refresh([],held,{"ONE"},180,T)[:2],([],[]))
+        snapshot=q.payload(held,expired=0,selected=[],attempted=[],restored=[],emitted=[],active={"ONE"})
+        self.assertEqual((snapshot["latest_run"]["queued"],snapshot["latest_run"]["tracked"]),(0,1))
+        later=T+dt.timedelta(days=1)
+        carried={"ONE":{"name":"First Issuer, Inc.","pipeline_status":"equity_carried_forward_rotating"}}
+        held,_=q.maintain_ledger(snapshot,{},carried,{"ONE"},later.isoformat(),set(),set(),later)
+        self.assertEqual(held["ONE"]["last_canonical_identity_at"],SEEN.isoformat())
+        self.assertEqual(q.plan_refresh([],held,set(),180,later)[0],["ONE"])
+
+    def test_bounded_ledger_keeps_queued_and_most_recent_dormant_identities(self):
+        saved={"schema_version":1,"entries":{
+            "NEW":{"name":"New Active","last_canonical_identity_at":T.isoformat()},
+            "OLDER":{"name":"Older Active","last_canonical_identity_at":SEEN.isoformat()},
+            "DUE":{"name":"Missing Issuer","last_canonical_identity_at":SEEN.isoformat()}}}
+        with patch.object(q,"MAX_TRACKED_IDENTITIES",2):
+            kept,_=self.maintain(saved=saved,source={"NEW","OLDER"})
+        self.assertEqual(set(kept),{"DUE","NEW"})
+
     def test_expiry_does_not_reset_on_attempts_or_carried_rewrites(self):
         initial, _ = self.maintain(prior={"ONE":{"name":"Issuer 1"}},members={"ONE"})
         q.record_attempts(initial, ["ONE"], T)
@@ -119,7 +141,15 @@ class SmallCapLedgerTests(unittest.TestCase):
         self.assertEqual(boot["source_commit"],"91956751ee55d4c22b6d2d4b8fefe610c6781110")
         self.assertEqual(len(boot["names"]),21)
         self.assertTrue(all(isinstance(n,str) and n.strip() for n in boot["names"].values()))
-        self.assertEqual(set(boot),{"schema_version","source_commit","source_index_generated_at","names"})
+        groups=boot["additional_fresh_sources"]
+        self.assertEqual(len(groups),4)
+        self.assertTrue(all(set(g)=={"source_commit","source_index_generated_at","names"} for g in groups))
+        dated={symbol:g["source_index_generated_at"] for g in groups for symbol in g["names"]}
+        self.assertEqual(set(dated),{"APPS","BMRC","BOC","DLMI","CNIKF","COOT","MASS","MATW"})
+        loaded,_=self.maintain(bootstrap=boot,now=T+dt.timedelta(days=2))
+        self.assertTrue(set(dated)<=set(loaded))
+        for symbol,stamp in dated.items():
+            self.assertEqual(loaded[symbol]["last_canonical_identity_at"],q._stamp(stamp).isoformat())
 
 
 if __name__ == "__main__":
