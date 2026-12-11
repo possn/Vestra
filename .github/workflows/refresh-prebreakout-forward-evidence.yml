@@ -22,9 +22,11 @@ on:
       - 'tests/test_prebreakout_joint_outcome_forward.py'
       - 'tests/test_prebreakout_joint_identity_capture.py'
       - 'scripts/prebreakout_heartbeat_forward.py'
+      - 'scripts/prebreakout_anticipatory_forward.py'
       - 'scripts/prebreakout_heartbeat_vintage.py'
       - 'tests/test_prebreakout_heartbeat_vintage.py'
       - 'tests/test_prebreakout_heartbeat_forward.py'
+      - 'tests/test_prebreakout_anticipatory_forward.py'
       - 'scripts/prebreakout_ma_geometry_forward.py'
       - 'tests/test_prebreakout_ma_geometry_forward.py'
       - 'tests/test_prebreakout_forward_publish_freshness.py'
@@ -56,6 +58,7 @@ jobs:
       - name: Test point-in-time evaluation
         run: |
           python tests/test_prebreakout_heartbeat_forward.py
+          python tests/test_prebreakout_anticipatory_forward.py
           python tests/test_prebreakout_heartbeat_vintage.py
           python tests/test_prebreakout_forward_evaluation.py
           python tests/test_prebreakout_stage_evidence.py

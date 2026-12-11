@@ -8,10 +8,12 @@ research labels and never by the as-of feature extractor.
 """
 from __future__ import annotations
 import argparse
+from bisect import bisect_right
 import json
 import math
 from datetime import date, timedelta
 from pathlib import Path
+from operator import itemgetter
 
 from market_turning_breadth import relative_performance
 
@@ -111,12 +113,25 @@ def closed_weekly_closes(rows, asof):
     return list(weeks.values())
 
 
-def percentile(rows, asof, window=126):
-    prior = [r for r in rows if r["date"] <= asof]
-    if len(prior) < window or prior[-1]["date"] != asof:
+def observed_session_window(rows, reference, count, *, allow_extra_dates=False):
+    """Match the exact SPY window; Cboe extras never shift its session offsets."""
+    expected = [r["date"] for r in reference[-count:]]
+    if len(expected) != count:
         return None
-    levels = [r["close"] for r in prior[-window:]]
-    return 100 * sum(v <= levels[-1] for v in levels) / window
+    end = bisect_right(rows, expected[-1], key=itemgetter("date"))
+    if not allow_extra_dates:
+        window = rows[max(0, end-count):end]
+        return window if [r["date"] for r in window] == expected else None
+    window = []
+    pos = end - 1
+    for target in reversed(expected):
+        while pos >= 0 and rows[pos]["date"] > target:
+            pos -= 1
+        if pos < 0 or rows[pos]["date"] != target:
+            return None
+        window.append(rows[pos])
+        pos -= 1
+    return list(reversed(window))
 
 
 def same_day(rows, asof):
@@ -147,25 +162,24 @@ def feature_row(histories, asof):
         ("^VVIX", "vvix_percentile_126"),
         ("^COR1M", "cor1m_percentile_126"),
     ):
-        result[key] = percentile(histories.get(ticker, []), asof)
-    vix = same_day(histories.get("^VIX", []), asof)
-    vvix = same_day(histories.get("^VVIX", []), asof)
-    dates = [row["date"] for row in spy[-6:]]
-    if len(vvix) >= 6 and [row["date"] for row in vvix[-6:]] == dates:
-        result["vvix_change_5_pct"] = 100 * (vvix[-1]["close"] / vvix[-6]["close"] - 1)
-        if len(vix) >= 6 and [row["date"] for row in vix[-6:]] == dates:
-            result["vvix_vix_change_gap_5_pct"] = result["vvix_change_5_pct"] - 100 * (vix[-1]["close"] / vix[-6]["close"] - 1)
-    vix3m = same_day(histories.get("^VIX3M", []), asof)
-    if vix and vix3m:
-        result["vix_1m_3m_ratio"] = vix[-1]["close"] / vix3m[-1]["close"]
-    hyg = same_day(histories.get("HYG", []), asof)
-    lqd = same_day(histories.get("LQD", []), asof)
-    if len(hyg) >= 6 and len(lqd) >= 6:
-        lqd_by_day = {x["date"]: x["close"] for x in lqd}
-        paired = [(x["date"], x["close"] / lqd_by_day[x["date"]])
-                  for x in hyg if x["date"] in lqd_by_day]
-        if len(paired) >= 6 and paired[-1][0] == asof:
-            result["hyg_lqd_change_5_pct"] = 100 * (paired[-1][1] / paired[-6][1] - 1)
+        window = observed_session_window(histories.get(ticker, []), spy, 126, allow_extra_dates=True)
+        if window:
+            result[key] = 100 * sum(r["close"] <= window[-1]["close"] for r in window) / 126
+    vix = observed_session_window(histories.get("^VIX", []), spy, 6, allow_extra_dates=True)
+    vvix = observed_session_window(histories.get("^VVIX", []), spy, 6, allow_extra_dates=True)
+    if vvix:
+        result["vvix_change_5_pct"] = 100 * (vvix[-1]["close"] / vvix[0]["close"] - 1)
+        if vix:
+            result["vvix_vix_change_gap_5_pct"] = result["vvix_change_5_pct"] - 100 * (vix[-1]["close"] / vix[0]["close"] - 1)
+    vix_current = observed_session_window(histories.get("^VIX", []), spy, 1, allow_extra_dates=True)
+    vix3m = observed_session_window(histories.get("^VIX3M", []), spy, 1, allow_extra_dates=True)
+    if vix_current and vix3m:
+        result["vix_1m_3m_ratio"] = vix_current[-1]["close"] / vix3m[-1]["close"]
+    hyg = observed_session_window(histories.get("HYG", []), spy, 6)
+    lqd = observed_session_window(histories.get("LQD", []), spy, 6)
+    if hyg and lqd:
+        result["hyg_lqd_change_5_pct"] = 100 * (hyg[-1]["close"] / lqd[-1]["close"] /
+            (hyg[0]["close"] / lqd[0]["close"]) - 1)
     for ticker, key in (("RSP","rsp_spy_relative_20_pct"),("IWM","iwm_spy_relative_20_pct")):
         result[key] = relative_performance(histories.get(ticker, []), spy, asof, 20)
     return result
@@ -270,6 +284,7 @@ def lab_report(raw, max_rows=None):
         "research_only": True, "probability_calibrated": False,
         "score_or_live_vote_changed": False,
         "method": "completed_asof_spy_daily_ohlcv_optional_independent_series",
+        "multi_asset_feature_clock": "exact_observed_spy_sessions_not_exchange_calendar_verified",
         "labels": {"nearby_sessions": 5, "future_sessions": 20,
                    "prior_drawdown_or_runup": 0.07, "rebound_or_reversal": 0.05,
                    "research_definition_not_proven_event_ground_truth": True},

@@ -222,7 +222,7 @@ def gather(archive:Path, downloader, now=None):
     results["geometry_watch_forward"]["verified_pre_pivot_cohort"]=verified_results
     results["anticipatory_forward"]=report_early(early,early_total,early_prices)
     results["anticipatory_forward"]["download_failures"]=early_failures
-    results["heartbeat_forward"]=report_heartbeat(heartbeat,heartbeat_prices,prices["SPY"])
+    results["heartbeat_forward"]=report_heartbeat(heartbeat,heartbeat_prices)
     results["heartbeat_forward"]["download_failures"]=heartbeat_failures
     results["negative_controls_forward"]=compare_negative_controls(archive,event_prices,per_group=16)
     results["independent_ma_geometry_forward"]=compare_ma_geometry(ma_geometry,event_prices)

@@ -121,6 +121,20 @@ class ForwardBreakoutEventTests(unittest.TestCase):
         self.assertEqual(result["status"],"gapped_ohlcv")
         self.assertFalse(result["horizon_matured"])
 
+    def test_later_gap_cannot_rewrite_mature_short_horizon_or_fake_durability(self):
+        rows=self.bars()
+        next(row for row in rows if row["date"]=="2026-10-24").update(
+            close=102.0,high=102.5,low=99.5,volume=2000.0)
+        sparse=[r for r in rows if not ("2026-10-30"<=r["date"]<="2026-11-06")]
+        short=breakout_event(self.snapshot(),"TEST",sparse,horizon=5)
+        self.assertEqual(short["status"],"confirmed")
+        self.assertTrue(short["horizon_matured"])
+        self.assertEqual(short["durability"]["5"]["status"],"observed")
+        self.assertEqual(short["durability"]["10"],{"status":"gapped_ohlcv"})
+        long=breakout_event(self.snapshot(),"TEST",sparse,horizon=10)
+        self.assertEqual(long["status"],"gapped_ohlcv")
+        self.assertFalse(long["horizon_matured"])
+
     def test_weak_close_or_missing_volume_rejected(self):
         rows=self.bars()
         item=next(row for row in rows if row["date"]=="2026-10-24")
