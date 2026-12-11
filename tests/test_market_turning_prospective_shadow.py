@@ -8,7 +8,7 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 from market_turning_prospective_shadow import (
     freeze,matured_shadow_assessment,eligible,freeze_matured_outcomes,prospective_paired_summary,
-    forecast_session_timing,PREOPEN,
+    forecast_session_timing,PREOPEN,paired_by_model_vintage,MODEL_VERSION,
 )
 
 class ProspectiveTurningTests(unittest.TestCase):
@@ -61,6 +61,16 @@ class ProspectiveTurningTests(unittest.TestCase):
         self.assertEqual(degenerate["nonoverlapping_paired_windows"],8)
         self.assertEqual(degenerate["status"],"insufficient_event_diversity")
         self.assertIsNone(degenerate["model_mean_squared_error_descriptive"])
+
+    def test_forecast_feature_versions_never_pool_paired_outcomes(self):
+        old=self.paired("2026-11-20","2026-12-07",1)
+        new=self.paired("2026-12-08","2026-12-22",0)
+        unknown=self.paired("2027-01-04","2027-01-19",1)
+        result=paired_by_model_vintage([old,new,unknown],{
+            "2026-11-20":"old_v1","2026-12-08":MODEL_VERSION,"2027-01-04":None})
+        self.assertEqual(set(result),{"old_v1",MODEL_VERSION})
+        self.assertEqual(result["old_v1"]["sides"]["bottom"]["raw_paired_windows"],1)
+        self.assertEqual(result[MODEL_VERSION]["sides"]["bottom"]["raw_paired_windows"],1)
 
     def test_invalid_frozen_loss_fails_closed(self):
         row=self.paired("2026-11-20","2026-12-07",1,model=float("nan"))

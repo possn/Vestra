@@ -55,6 +55,35 @@ class TurningFeatureLabTests(unittest.TestCase):
             row["close"] = 90
         self.assertEqual(before, feature_row(later, asof))
 
+    def test_venue_holidays_do_not_shift_spy_offsets_and_missing_dates_abstain(self):
+        raw = self.fixture()
+        asof = raw["SPY"][-1]["date"]
+        options = ("^VIX","^VVIX","^COR1M")
+        # Simulate one equity-market holiday with a real Cboe observation.
+        i = len(raw["SPY"])-4
+        holiday = raw["SPY"][i]["date"]
+        for ticker in ("SPY","HYG","LQD"):
+            raw[ticker].pop(i)
+        clean = copy.deepcopy(raw)
+        for ticker in options:
+            clean[ticker].pop(i)
+        benchmark = feature_row(clean, asof)
+        raw["^VIX"][i]["close"] = 1.0
+        actual = feature_row(raw, asof)
+        for key in ("vix_percentile_126","vvix_percentile_126","cor1m_percentile_126",
+                    "vvix_change_5_pct","vvix_vix_change_gap_5_pct","hyg_lqd_change_5_pct"):
+            self.assertEqual(actual[key], benchmark[key], key)
+        self.assertIsNotNone(actual["hyg_lqd_change_5_pct"])
+        del raw["^VIX"][i-1]
+        del raw["HYG"][i-1]
+        missing = feature_row(raw,asof)
+        self.assertIsNone(missing["vix_percentile_126"])
+        self.assertIsNone(missing["vvix_vix_change_gap_5_pct"])
+        self.assertIsNone(missing["hyg_lqd_change_5_pct"])
+        self.assertIsNotNone(missing["vix_1m_3m_ratio"])
+        raw["HYG"].insert(i-1, {"date":holiday,"close":50.})
+        self.assertIsNone(feature_row(raw,asof)["hyg_lqd_change_5_pct"])
+
     def test_missing_volume_or_stale_options_never_becomes_a_number(self):
         raw = self.fixture()
         histories = {name: series(raw, name) for name in raw}

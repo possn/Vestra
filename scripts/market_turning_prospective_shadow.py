@@ -26,7 +26,7 @@ HORIZON=10
 EMBARGO=20
 MIN_ELIGIBLE_TRAIN=150
 SYMBOLS=("SPY","^VIX","^VIX3M","HYG","LQD")
-MODEL_VERSION="l2_stress_conditional_10s_v1_frozen_20261121"
+MODEL_VERSION="l2_stress_conditional_10s_v2_matched_spy_sessions"
 
 def eligible(past, side):
     if len(past)<126:
@@ -232,6 +232,16 @@ def prospective_paired_summary(records):
         "sides": sides,
     }
 
+def paired_by_model_vintage(records, version_by_date):
+    by_model={}
+    for row in records:
+        version=version_by_date.get(row["observation_date"])
+        if isinstance(version,str) and version:
+            by_model.setdefault(version,[]).append(row)
+    by_model.setdefault(MODEL_VERSION,[])
+    return {version:prospective_paired_summary(rows) for version,rows in sorted(by_model.items())}
+
+
 def freeze_matured_outcomes(archives,spy,outcome_archive,generated_at):
     """Create each matured outcome once; later adjusted-history changes cannot rewrite it.
 
@@ -276,6 +286,7 @@ def freeze_matured_outcomes(archives,spy,outcome_archive,generated_at):
             pass
 
     records=[]
+    version_by_date={}
     for path in sorted(outcome_archive.glob("*.json")):
         row=json.loads(path.read_text(encoding="utf-8"))
         if row.get("schema")!="vestra_turning_frozen_outcome_v1":
@@ -285,11 +296,13 @@ def freeze_matured_outcomes(archives,spy,outcome_archive,generated_at):
         forecast_bytes = (archives / (path.stem + ".json")).read_bytes()
         if hashlib.sha256(forecast_bytes).hexdigest() != row.get("frozen_forecast_sha256"):
             raise ValueError("frozen_outcome_forecast_hash_mismatch")
+        version_by_date[path.stem]=json.loads(forecast_bytes).get("model_version")
         records.append(row)
     comparable=[row for row in records if timing.get(row["observation_date"])==PREOPEN]
     archived_only=[{"observation_date":row["observation_date"],
                     "reason":timing.get(row["observation_date"],"forecast_timing_unavailable")}
                    for row in records if timing.get(row["observation_date"])!=PREOPEN]
+    vintage_paired=paired_by_model_vintage(comparable,version_by_date)
     return {
         "schema":"vestra_turning_prospective_outcomes_v2",
         "research_only":True,
@@ -307,7 +320,11 @@ def freeze_matured_outcomes(archives,spy,outcome_archive,generated_at):
             "counts_for_archived_forecasts_with_scores":dict(Counter(timing.values())),
             "by_observation_date":timing,
         },
-        "paired_research_summary":prospective_paired_summary(comparable),
+        "paired_research_summary_model_version":MODEL_VERSION,
+        "paired_research_summary":vintage_paired[MODEL_VERSION],
+        "paired_research_summary_by_model_version":vintage_paired,
+        "timing_eligible_unknown_model_vintage":sum(not isinstance(version_by_date.get(row["observation_date"]),str)
+            or not version_by_date[row["observation_date"]] for row in comparable),
         "records":records,
     }
 
