@@ -41,7 +41,11 @@ test('iPhone/WebKit: each opportunity lens ranks canonical Discovery independent
     document.querySelector('#viewMarket').prepend(fixture);
     window.VestraMarketOpportunityLenses.select('all');
   }, [
-    candidate('EARLY', { market_return_asof_date: new Date().toISOString().slice(0,10), market_return_5d_pct: 3, market_return_20d_pct: 4, estimate_signal: 'improving', recovery_status: '', thesis_direction: 'up', opportunity_timing_score: 68 }),
+    candidate('EARLY', { market_return_asof_date: new Date().toISOString().slice(0,10), market_return_5d_pct: 3, market_return_20d_pct: 4, estimate_signal: 'improving', opportunity_revision_evidence: 'current', recovery_status: '', thesis_direction: 'up', opportunity_timing_score: 68 }),
+    candidate('LIMITED', { market_return_asof_date: new Date().toISOString().slice(0,10), market_return_5d_pct: 2, market_return_20d_pct: -4,
+      estimate_signal: 'improving', opportunity_revision_evidence: 'limited', recovery_status: 'unconfirmed', thesis_direction: 'stable', opportunity_timing_score: 68 }),
+    candidate('SUPPORTED', { market_return_asof_date: new Date().toISOString().slice(0,10), market_return_5d_pct: 2, market_return_20d_pct: -4,
+      estimate_signal: 'improving', opportunity_revision_evidence: 'current', recovery_status: 'unconfirmed', thesis_direction: 'stable', opportunity_timing_score: 68 }),
     candidate('RECOV', { estimate_signal: 'improving', recovery_status: 'confirmed', opportunity_timing_score: 66 }),
     candidate('ESTONLY', { estimate_signal: 'improving', thesis_direction: 'up', recovery_status: 'unconfirmed', opportunity_timing_score: 67 }),
     candidate('FAILREC', { estimate_signal: 'improving', thesis_direction: 'up', recovery_status: 'failed', opportunity_timing_score: 67 }),
@@ -96,6 +100,8 @@ test('iPhone/WebKit: each opportunity lens ranks canonical Discovery independent
   expect(low52).toEqual(['LOW52']);
   const emerging = await select('emerging', 'EARLY');
   expect(emerging).toContain('EARLY');
+  expect(emerging).toContain('SUPPORTED');
+  expect(emerging).not.toContain('LIMITED');
   expect(emerging).not.toContain('ESTONLY');
   expect(emerging).not.toContain('FAILREC');
   // Same ticker and same Discovery score, but changed evidence: the old
@@ -103,9 +109,10 @@ test('iPhone/WebKit: each opportunity lens ranks canonical Discovery independent
   await expect(fixture.locator('[data-market-ticker="EARLY"] .ux453-thesis')).toContainText('estimativas ↑');
   await page.evaluate(() => {
     const row = window.VestraMarketStaticUniverse.getStocks().find(s => s.ticker === 'EARLY');
-    row.estimate_signal = 'stable';
+    row.opportunity_revision_evidence = 'limited';
     window.VestraMarketOpportunities.refresh('emerging');
   });
+  await expect(fixture.locator('[data-market-ticker="EARLY"]')).toBeVisible();
   await expect(fixture.locator('[data-market-ticker="EARLY"] .ux453-thesis')).not.toContainText('estimativas ↑');
   const recovery = await select('recovery', 'RECOV');
   expect(recovery).toContain('RECOV');

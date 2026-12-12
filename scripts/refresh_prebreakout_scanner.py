@@ -324,6 +324,11 @@ def scan_bars(ticker: str, bars: list[dict], today: date|None=None, *, strict_qu
     # non-trading/frozen price cannot validate the second and third legs.
     # Require all three independent 20-session spans to have real range.
     vcp_ok=w1>0 and w2>0 and w3>0 and w2<=w1*.85 and w3<=w2*.85
+    # The first dated bar belongs to the active 40-session base. The last bar
+    # has its own live pivot test and must not be reclassified as historical.
+    confirmed_in_base=None
+    def in_base_breakouts():
+        return historical_breakout_dates(clean,len(clean)-40,len(clean)-1)
     if audit is not None:
         audit["swing_geometry_shadow"]=swing_contraction_shadow(clean)
         audit["technical_evidence_shadow"]=technical_evidence_shadow(clean)
@@ -333,7 +338,7 @@ def scan_bars(ticker: str, bars: list[dict], today: date|None=None, *, strict_qu
         prior_pivot=max(b["high"] for b in clean[-40:-1])
         last_bar=clean[-1]
         pivot_distance_pct=100*(prior_pivot/last_bar["close"]-1)
-        confirmed_in_base=historical_breakout_dates(clean,len(clean)-39,len(clean)-1)
+        confirmed_in_base=in_base_breakouts()
         # Freeze the exact as-of reference used by the observation. Later
         # Yahoo auto-adjustments can revise prices; the archived pivot/close
         # are original observed evidence, not a reconstructed price factor.
@@ -484,7 +489,9 @@ def scan_bars(ticker: str, bars: list[dict], today: date|None=None, *, strict_qu
     if breakout or clean[-1]["high"]>resistance*1.005:return reject('already_broken_pivot')
     # A new signal cannot reuse a base after a confirmed breakout inside its 40-bar window.
     # Older confirmed events are reported as lineage context, not as fresh entry signals.
-    if historical_breakout_dates(clean, len(clean)-39, len(clean)-1):
+    if confirmed_in_base is None:
+        confirmed_in_base=in_base_breakouts()
+    if confirmed_in_base:
         return reject('prior_confirmed_breakout_in_base')
     earlier_breakouts=historical_breakout_dates(clean, len(clean)-100, len(clean)-40)
     stage="pré-breakout" if 0<=distance<=4 and volume_dry else "compressão"
@@ -1328,6 +1335,9 @@ def capitalization_currency_shadow(stocks, fx, today):
 
 
 EARLY_SETUP_POLICY_VERSION = "initial_base_lineage_v2"
+# Row-level proof for carry-forward only. The public feed contract still accepts
+# previously published coverage while awaiting the first scan under this check.
+STRICT_BASE_LINEAGE_REVISION = "inclusive_opening_session_v1"
 
 
 def recent_verified_signals(previous:dict, scanned_tickers:list[str], now:datetime)->list[dict]:
@@ -1355,6 +1365,7 @@ def recent_verified_signals(previous:dict, scanned_tickers:list[str], now:dateti
             q=row["quantitativeDiagnostics"]
             amount=q["averageDollarVolume20"]
             if (row.get("early_setup_policy_version")!=EARLY_SETUP_POLICY_VERSION or
+                row.get("strict_base_lineage_revision")!=STRICT_BASE_LINEAGE_REVISION or
                 row.get("source")!="yahoo:daily_ohlcv" or
                 signal_day!=now.date() and (now.date()-signal_day).days not in (1,2,3) or
                 not isinstance(amount,(int,float)) or not math.isfinite(amount) or amount<5_000_000 or
@@ -2308,6 +2319,7 @@ def main():
                     diagnostics["liquidityFxReferenceDate"]=fx["ecb_reference_date"]
                     diagnostics["liquidityCurrencySource"]="yahoo_fast_info"
                     signal["scanner_verified_at"]=now.isoformat()
+                    signal["strict_base_lineage_revision"]=STRICT_BASE_LINEAGE_REVISION
                     found.append(signal)
             except (KeyError,ValueError,TypeError) as exc:
                 row_failed+=1

@@ -3,6 +3,11 @@ from __future__ import annotations
 import math
 from datetime import date, datetime, timezone
 
+if __package__:
+    from .analyst_revision_evidence import revision_evidence_status
+else:
+    from analyst_revision_evidence import revision_evidence_status
+
 def _n(v):
     try:
         if v is None or isinstance(v, bool) or (type(v).__module__.startswith('numpy') and type(v).__name__ in ('bool', 'bool_')) or v == '': return None
@@ -70,25 +75,45 @@ def assess(row):
     else:
         return {'recovery_status':'insufficient','recovery_label':'Dados insuficientes','recovery_score':None}
     est=str(row.get('estimate_signal') or '').lower(); driver=str(row.get('drawdown_driver_trend') or 'stable').lower()
-    rev=_n(row.get('revenue_yoy_acceleration_pp')); margin=_n(row.get('net_margin_yoy_change_pp')); rel=_n(row.get('sector_relative_return_1y_pct'))
+    revenue_accel=_n(row.get('revenue_yoy_acceleration_pp'))
+    margin=_n(row.get('net_margin_yoy_change_pp'))
     thesis=str(row.get('thesis_direction') or '').lower(); gate=str(row.get('risk_gate') or 'unknown').lower()
     if gate not in ('clear', 'watch', 'high', 'severe'):
         return {'recovery_status':'insufficient','recovery_label':'Risk Gate por validar','recovery_score':None}
     price=50+(max(-25,min(25,(r20 or 0)*2)))+(max(-15,min(15,(r60 or 0)*0.8)))
     fund=50; reasons=[]
-    if est=='improving': fund+=16; reasons.append('expectativas a melhorar')
-    elif est=='deteriorating': fund-=18; reasons.append('expectativas a piorar')
-    if rev is not None: fund += 12 if rev>=5 else (-12 if rev<=-8 else 0)
-    if margin is not None: fund += 10 if margin>=1 else (-10 if margin<=-3 else 0)
+    supported_revision = est=='improving' and revision_evidence_status(row)=='current'
+    if supported_revision:
+        fund+=16; reasons.append('revisões positivas verificadas')
+    elif est=='improving':
+        reasons.append('revisões positivas sem evidência suficiente')
+    elif est=='deteriorating':
+        fund-=18; reasons.append('expectativas a piorar')
+    revenue_improving = revenue_accel is not None and revenue_accel>=5
+    margin_improving = margin is not None and margin>=1
+    if revenue_improving:
+        fund+=12; reasons.append('receitas em aceleração')
+    elif revenue_accel is not None and revenue_accel<=-8:
+        fund-=12
+    if margin_improving:
+        fund+=10; reasons.append('margem líquida em melhoria')
+    elif margin is not None and margin<=-3:
+        fund-=10
     if thesis=='up': fund+=8
     elif thesis=='down': fund-=8
     if driver=='improving': fund+=12; reasons.append('causa da queda a melhorar')
     elif driver=='deteriorating': fund-=15; reasons.append('causa da queda a piorar')
-    if rel is not None: fund += 6 if rel>=5 else (-6 if rel<=-10 else 0)
+    # Relative share-price performance belongs to price context, not to the
+    # fundamental leg. Thesis/driver summaries may be informative but cannot
+    # substitute for measured operating improvement or supported revisions.
+    fundamental_support=supported_revision or revenue_improving or margin_improving
     price=max(0,min(100,price)); fund=max(0,min(100,fund)); score=max(0,min(100,price*.48+fund*.52))
     if gate in ('high','severe') or row.get('low52_status')=='structural_risk': status='failed'; score=min(score,34)
-    elif score>=76 and (r20 or 0)>3 and driver!='deteriorating' and est!='deteriorating': status='confirmed'
-    elif score>=64 and (r20 or 0)>0: status='recovering'
+    elif fundamental_support and score>=76 and (r20 or 0)>3 and driver!='deteriorating' and est!='deteriorating': status='confirmed'
+    elif fundamental_support and score>=64 and (r20 or 0)>0: status='recovering'
+    elif not fundamental_support and (r20 or 0)>3:
+        status='bounce_only'
+        reasons.insert(0,'subida do preço sem melhoria fundamental verificada')
     elif score>=52: status='stabilizing'
     elif (r20 or 0)>3 and fund<45: status='bounce_only'
     else: status='unconfirmed'

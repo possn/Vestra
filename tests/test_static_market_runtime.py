@@ -33,7 +33,7 @@ class StaticMarketRuntimeTests(unittest.TestCase):
             'market-congress-live.js?v=1.0',
             'market-portfolio-context.js?v=1.0',
             'market-watch-snapshots.js?v=1.0',
-            'market-dossier-signals.js?v=1.0',
+            'market-dossier-signals.js?v=1.1',
             'market-search-suggestions.js?v=1.3',
             'market-row-ui.js?v=1.0',
             'market-metric-cleanup.js?v=1.2',

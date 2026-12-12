@@ -10,6 +10,7 @@ def row(dates):
         "ticker": "REC", "quote_type": "EQUITY", "risk_gate": "clear",
         "estimate_signal": "improving", "thesis_direction": "up",
         "drawdown_driver_trend": "improving",
+        "net_margin_yoy_change_pp": 2.1,
         "price_history_1y": [
             {"date": day.isoformat(), "close": 100 + 0.3 * i}
             for i, day in enumerate(dates)

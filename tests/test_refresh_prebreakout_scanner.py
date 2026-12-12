@@ -839,6 +839,7 @@ class CrossSlotPersistenceTests(unittest.TestCase):
         now=datetime(2026,10,25,12,tzinfo=timezone.utc)
         row={"ticker":"AAA","date":"2026-10-24","source":"yahoo:daily_ohlcv",
              "early_setup_policy_version":mod.EARLY_SETUP_POLICY_VERSION,
+             "strict_base_lineage_revision":mod.STRICT_BASE_LINEAGE_REVISION,
              "vcpConfirmed":True,"stage":"pré-breakout","score":75,"distancePct":2,
              "scanner_verified_at":"2026-10-25T08:00:00+00:00",
              "quantitativeDiagnostics":{"averageDollarVolume20":6_000_000,
@@ -849,6 +850,9 @@ class CrossSlotPersistenceTests(unittest.TestCase):
         self.assertEqual(mod.recent_verified_signals(previous,["BBB"],now),[row])
         self.assertEqual(mod.recent_verified_signals({**previous,"early_setup_policy_version":"legacy"},["BBB"],now),[])
         self.assertEqual(mod.recent_verified_signals({**previous,"signals":[{**row,"early_setup_policy_version":"legacy"}]},["BBB"],now),[])
+        before_inclusive_check={k:v for k,v in row.items() if k!="strict_base_lineage_revision"}
+        self.assertEqual(mod.recent_verified_signals({**previous,"signals":[before_inclusive_check]},["BBB"],now),[])
+        self.assertEqual(mod.recent_verified_signals({**previous,"signals":[{**row,"strict_base_lineage_revision":"unknown"}]},["BBB"],now),[])
         # Publishing a fresh feed must never renew the timestamp of an old row.
         old_row={**row,"scanner_verified_at":"2026-10-24T12:00:00+00:00"}
         refreshed={**previous,"generated_at":"2026-10-25T11:59:00+00:00","signals":[old_row]}
@@ -1383,6 +1387,38 @@ class PrebreakoutDataTests(unittest.TestCase):
         self.assertIsNotNone(result)
         self.assertEqual(result["baseStartDate"],rows[-40]["date"])
         self.assertIn("previousConfirmedBreakoutDate",result)
+
+    def test_first_dated_base_session_is_not_skipped(self):
+        def scan(past_breakout_index):
+            rows=self.bars()
+            rows[-60]["low"]*=.94  # preserve non-overlapping contractions
+            if past_breakout_index is not None:
+                i=past_breakout_index
+                pivot=max(b["high"] for b in rows[i-40:i])
+                close=pivot*1.0051
+                rows[i].update(close=close,high=close*1.0001,low=close*.998,volume=500000)
+            # Preserve the latest upper-base position without crossing pivot.
+            current=max(b["high"] for b in rows[-40:-1])*.98
+            rows[-1].update(close=current,high=current*1.001,low=current*.999)
+            audit={}
+            signal=mod.scan_bars("BOUNDARY",rows,audit=audit)
+            self.assertEqual(bool(signal),bool(mod.scan_bars("BOUNDARY",rows)))
+            return signal,audit,rows[-40]["date"]
+        signal,audit,_=scan(None)
+        self.assertIsNotNone(signal)
+        self.assertTrue(audit["research_prebreakout_lineage"]["unbroken_prebreakout_position"])
+        _,before,_=scan(-41)
+        earlier=before["research_prebreakout_lineage"]
+        self.assertEqual(earlier["prior_confirmed_breakouts_before_base"],1)
+        self.assertEqual(earlier["prior_confirmed_breakouts_in_base"],0)
+        self.assertNotEqual(before["first_rejection"],"prior_confirmed_breakout_in_base")
+        signal,audit,start=scan(-40)
+        self.assertIsNone(signal)
+        self.assertTrue(audit["geometry_shadow"]["both_pass"])
+        self.assertEqual(audit["asof_base_price_anchor"]["base_start_session"],start)
+        self.assertEqual(audit["first_rejection"],"prior_confirmed_breakout_in_base")
+        self.assertEqual(audit["research_prebreakout_lineage"]["prior_confirmed_breakouts_in_base"],1)
+        self.assertFalse(audit["research_prebreakout_lineage"]["unbroken_prebreakout_position"])
 
     def test_unverified_volume_never_confirms_breakout(self):
         rows=self.bars()

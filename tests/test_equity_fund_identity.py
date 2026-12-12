@@ -34,7 +34,7 @@ class EquityFundIdentityTests(unittest.TestCase):
         self.assertEqual(len(self.rows),5)
 
     def test_latest_watch_funds_match_exact_reviewed_names_in_both_collectors(self):
-        names={"ACP":"Aberdeen Income Credit Strategi","DHF":"Dreyfus High Yield Strategies F",
+        names={"ACP":"Aberdeen Income Credit Strategi","CPZ":"Calamos Long/Short Equity & Dyn","DHF":"Dreyfus High Yield Strategies F",
                "EIC":"Eagle Point Income Company Inc.","FPF":"First Trust Intermediate Durati"}
         rows=[{"ticker":ticker,"name":name,"quote_type":"EQUITY","market_cap":500e6}
               for ticker,name in names.items()]

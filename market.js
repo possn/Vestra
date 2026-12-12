@@ -2545,14 +2545,13 @@ function ageText(){ return marketRowUI?.ageText() || ''; }
     const srcConv=portfolioConviction(src.stock); if(srcConv==null) return {error:'A posição de origem não tem convicção calculável.'};
     const sectors=new Map(); for(const r of rows){ const k=txt(r.stock.sector)||'Sem setor'; sectors.set(k,(sectors.get(k)||0)+r.value); }
     const etfs=rows.filter(r=>isFund(r.stock)&&Array.isArray(r.stock.top_holdings)&&r.stock.top_holdings.length).map(r=>({...r,portfolioPct:r.value/portfolioBase*100}));
-    const held=new Map(rows.map(r=>[txt(r.stock.ticker).toUpperCase().replace(/\.[A-Z]+$/,''),r]));
     const srcSector=txt(src.stock.sector)||'Sem setor';
     const srcIndirect=isFund(src.stock)?0:indirectExposurePct(src.stock,etfs);
     const universe=M.stocks.filter(x=>!isFund(x)&&txt(x.ticker).toUpperCase()!==source&&n(x.score)!=null&&!['high','severe'].includes(txt(x.risk_gate)));
     const ranked=universe.map(stock=>{
       const conv=portfolioConviction(stock); if(conv==null) return null;
-      const base=txt(stock.ticker).toUpperCase().replace(/\.[A-Z]+$/,'');
-      const existing=held.get(base); const existingValue=existing?.value||0;
+      // Reuse the canonical listing balances; unrelated listings can share a ticker root.
+      const existing=rowMap.get(txt(stock.ticker).toUpperCase()); const existingValue=existing?.value||0;
       const destSector=txt(stock.sector)||'Sem setor';
       let sectorValue=sectors.get(destSector)||0;
       if(destSector===srcSector) sectorValue-=move;
@@ -2603,13 +2602,12 @@ function ageText(){ return marketRowUI?.ageText() || ''; }
     }
     const rows=[...rowMap.values()]; const analysed=rows.reduce((sum,r)=>sum+r.value,0)||1; const currentBase=researchTotal||analysed; const afterTotal=currentBase+fresh;
     const sectors=new Map(); for(const r of rows){ const k=txt(r.stock.sector)||'Sem setor'; sectors.set(k,(sectors.get(k)||0)+r.value); }
-    const held=new Map(rows.map(r=>[txt(r.stock.ticker).toUpperCase().replace(/\.[A-Z]+$/,''),r]));
     const etfs=rows.filter(r=>isFund(r.stock)&&Array.isArray(r.stock.top_holdings)&&r.stock.top_holdings.length).map(r=>({...r,portfolioPct:r.value/currentBase*100}));
     const targets=loadPortfolioTargets(), maxPos=Math.max(3,Math.min(30,n(targets.maxPosition)||10)), maxSector=Math.max(10,Math.min(60,n(targets.maxSector)||25));
     const universe=M.stocks.filter(x=>!isFund(x)&&n(x.score)!=null&&!['watch','high','severe'].includes(txt(x.risk_gate)));
     const candidates=universe.map(stock=>{
       const conv=portfolioConviction(stock); if(conv==null) return null;
-      const base=txt(stock.ticker).toUpperCase().replace(/\.[A-Z]+$/,''); const existing=held.get(base); const existingValue=existing?.value||0;
+      const existing=rowMap.get(txt(stock.ticker).toUpperCase()); const existingValue=existing?.value||0;
       const sector=txt(stock.sector)||'Sem setor', sectorValue=sectors.get(sector)||0, indirect=isFund(stock)?0:indirectExposurePct(stock,etfs);
       const strictPosCapacity=Math.max(0,afterTotal*maxPos/100-existingValue), strictSectorCapacity=Math.max(0,afterTotal*maxSector/100-sectorValue);
       const capacity=Math.min(strictPosCapacity,strictSectorCapacity,fresh); if(capacity<50) return null;

@@ -579,12 +579,13 @@
     const p=stats(s),rec=t(s?.recovery_status),est=t(s?.estimate_signal),dir=t(s?.thesis_direction),val=t(s?.valuation_signal);
     if(lens==='emerging'){
       const tm=timing(s);
+      const supportedRevision=est==='improving'&&t(s?.opportunity_revision_evidence)==='current';
       // Improving fundamentals alone do not establish a current price inflection.
       // Avoid treating a decelerating decline as positive momentum.
       return coreCandidate(s)&&!overextended(s)&&tm!=null&&tm>=55&&tm<=82&&
         !['confirmed','recovering'].includes(rec)&&rec!=='failed'&&est!=='deteriorating'&&dir!=='down'&&
         p.r5!=null&&p.r5>0&&p.r20!=null&&p.accel!=null&&p.accel>0&&
-        (est==='improving'||dir==='up'||p.r20>=0);
+        (supportedRevision||dir==='up'||p.r20>=0);
     }
     if(lens==='recovery')return coreCandidate(s)&&!overextended(s)&&timing(s)>=45&&['confirmed','recovering'].includes(rec);
     if(lens==='value'){
@@ -845,8 +846,8 @@
 
   function lensReason(s,lens){
     if(lens==='low52'){const x=low52Above(s);return x!=null?`${x.toFixed(1)}% acima do mínimo 52s · Score Vestra ${Math.round(n(s?.score)||0)} · timing ${Math.round(timing(s))}`:reason(s);}
-    if(lens==='emerging')return ['setup inicial',t(s?.estimate_signal)==='improving'?'estimativas ↑':'',stats(s).accel>0?'aceleração positiva':''].filter(Boolean).join(' · ');
-    if(lens==='recovery')return ['recuperação',t(s?.recovery_status)||'',confirmed(s)>=2?`${confirmed(s)} confirmações`:''].filter(Boolean).join(' · ');
+    if(lens==='emerging')return ['setup inicial',t(s?.estimate_signal)==='improving'&&t(s?.opportunity_revision_evidence)==='current'?'estimativas ↑':'',stats(s).accel>0?'aceleração positiva':''].filter(Boolean).join(' · ');
+    if(lens==='recovery')return t(s?.recovery_status)==='confirmed'?'recuperação confirmada':'recuperação em curso';
     if(lens==='value'){const fv=n(s?.fair_value_upside_pct);return ['value + timing',fv!=null?`fair value +${fv.toFixed(0)}%`:'',`timing ${Math.round(timing(s))}`].filter(Boolean).join(' · ');}
     return reason(s);
   }
@@ -949,7 +950,7 @@
     if(lens==='breakout')return ['Pré-breakout','Acumulação antecipada e VCP clássico; Heartbeat como recuperação separada.'];
     if(lens==='low52')return ['Mínimos 52 semanas','Empresas até 5% acima do mínimo observado. A proximidade do mínimo não significa qualidade: verifica o risco indicado em cada empresa.'];
     if(lens==='emerging')return ['A começar','Setups ainda numa fase inicial: timing a melhorar, sem recuperação já madura.'];
-    if(lens==='recovery')return ['Recuperação','Empresas com recuperação operacional ou de estimativas já confirmada.'];
+    if(lens==='recovery')return ['Recuperação','Recuperação em curso ou confirmada. Consulta a evidência de preço e fundamentos no dossier.'];
     if(lens==='value')return ['Value + timing','Desconto ou upside relevante, mas apenas com timing mínimo aceitável.'];
     return ['Oportunidades agora','Discovery elegível e classificado pelo motor como “Interessante” ou melhor. A shortlist pode ter menos de 12 quando não há nomes suficientes.'];
   }

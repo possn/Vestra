@@ -167,6 +167,14 @@ test('portfolio opened from Market keeps the desktop close in view with the side
 });
 
 async function checkNewestCostSnapshot(page, desktop) {
+  // This journey asserts the imported report, not a live mark-to-market.
+  // Leave the post-import refresh running, but return no competing quotes for
+  // the two fixture holdings (ordinary successful worker response, no rows).
+  await page.route(/\/quotes\?tickers=/, async route => {
+    const tickers = new URL(route.request().url()).searchParams.get('tickers')?.split(',') ?? [];
+    if (!tickers.some(ticker => ticker === 'AAPL' || ticker === 'MSFT')) return route.fallback();
+    return route.fulfill({ json: {} });
+  });
   await page.goto('/index.html');
   await page.waitForFunction(() => window.__vestraAppHydrated === true);
   await page.locator(desktop ? '#sidebar [data-view="cashflow"]' : '#navCashflow').click();
@@ -200,9 +208,9 @@ async function checkNewestCostSnapshot(page, desktop) {
   await expect(sheet.locator('.market-portfolio-section .market-list [data-market-ticker="MSFT"]')).toHaveCount(1);
   const positionState = await page.evaluate(() => {
     const asset = state.assets.find(a => a.generatedFromBroker && a.ticker === 'AAPL');
-    return { qty: asset?.qty, costBasis: asset?.costBasis };
+    return { qty: asset?.qty, costBasis: asset?.costBasis, value: asset?.value, snapshotDate: asset?.brokerSnapshotDate };
   });
-  expect(positionState).toEqual({ qty: 3, costBasis: 315 });
+  expect(positionState).toEqual({ qty: 3, costBasis: 315, value: 333, snapshotDate: '2026-10-02' });
 }
 
 test('iPhone Market portfolio uses the newest cost snapshot, not the largest holding', async ({page}) => {
@@ -654,6 +662,73 @@ test('desktop manual portfolio rebalance rejects a transfer larger than its sour
   const context = await browser.newContext({baseURL,viewport:{width:1363,height:936},serviceWorkers:'block'});
   try {
     await checkManualRebalanceAmount(await context.newPage(), true);
+  } finally {
+    await context.close();
+  }
+});
+
+async function checkQualifiedPortfolioDestinations(page, desktop) {
+  // Real listing identities, synthetic holdings and evidence. Pin the small
+  // universe so market refreshes cannot change which destinations are ranked.
+  const evidence = {quote_type:'EQUITY',risk_gate:'clear',confidence_score:90,
+    score_reliability:'robust',data_coverage_pct:90,critical_metric_coverage_pct:90};
+  const stocks = [
+    {...evidence,ticker:'AAPL',name:'Apple',sector:'Technology',score:40,value_pct:70},
+    {...evidence,ticker:'SU',name:'Suncor Energy',sector:'Energy',score:45,value_pct:70},
+    {...evidence,ticker:'SU.PA',name:'Schneider Electric',sector:'Industrials',score:95,dividend_yield:.03},
+    {...evidence,ticker:'SAN.MC',name:'Banco Santander',sector:'Financial Services',score:55,value_pct:70},
+  ];
+  const fields = Object.keys(stocks.reduce((all, stock) => ({...all,...stock}), {}));
+  await page.route('**/data/stocks-startup.json', route => route.fulfill({
+    json:{layout:'field_rows_v1',fields,rows:stocks.map(stock=>fields.map(field=>stock[field]??null))},
+  }));
+  await page.route('**/data/dossiers/*.json', route => route.fulfill({json:{}}));
+  await page.goto('/index.html');
+  await page.waitForFunction(() => window.__vestraAppHydrated === true);
+  await page.evaluate(() => {
+    state.settings.autoRefreshQuotes = false;
+    state.assets = [
+      {id:'dest-apple',ticker:'AAPL',name:'Apple',class:'Ações/ETFs',value:800},
+      {id:'dest-suncor',ticker:'SU',name:'Suncor Energy',class:'Ações/ETFs',value:150},
+      {id:'dest-santander',ticker:'SAN.MC',name:'Banco Santander',class:'Ações/ETFs',value:50},
+    ];
+  });
+  await page.locator(desktop ? '#sidebar [data-view="market"]' : '#navMarket').click();
+  await page.waitForFunction(() => window.VestraMarket?.ensureLoaded);
+  await page.evaluate(() => window.VestraMarket.ensureLoaded());
+  await page.locator('[data-market-tool="portfolio"]').first().click();
+
+  const sheet = page.locator('#marketSheet[data-tool="portfolio"]');
+  await expect(sheet.locator('.market-portfolio-summary')).toHaveAttribute('data-vpu-coverage', '100');
+  await sheet.locator('button[data-vpu-open-analysis]').click();
+  await sheet.locator('button[data-vpu-tab="optimize"]').click();
+  await sheet.locator('button[data-vpu-guide="rebalance"]').click();
+  await sheet.locator('[data-rebalance-source]').selectOption('AAPL');
+  await sheet.locator('[data-rebalance-amount]').fill('50');
+  await sheet.locator('[data-rebalance-run]').click();
+  const results = sheet.locator('[data-rebalance-results]');
+  await expect(results.locator('[data-market-ticker="SU.PA"]')).toContainText(/nova posição.*peso após 5\.0%/);
+  await expect(results.locator('[data-market-ticker="SAN.MC"]')).toContainText(/já em carteira.*peso após 10\.0%/);
+  await sheet.locator('button[data-vpu-tab="decide"]').click();
+  const freshCard = sheet.locator('[data-fresh-capital-card]');
+  const freshToggle = freshCard.locator(':scope > [data-collapse-toggle]');
+  await expect(freshToggle).toHaveAttribute('aria-expanded', 'false');
+  await freshToggle.click();
+  await freshCard.locator('[data-fresh-amount]').fill('50');
+  await sheet.locator('[data-fresh-run]').click();
+  const allocation = sheet.locator('[data-fresh-results] [data-market-ticker="SU.PA"]');
+  await expect(allocation).toContainText(/Elegível p\/ capital novo · nova posição/);
+  await expect(allocation).toContainText('Peso 4.8%');
+}
+
+test('iPhone portfolio simulators retain exact destination listings', async ({page}) => {
+  await checkQualifiedPortfolioDestinations(page, false);
+});
+
+test('desktop portfolio simulators retain exact destination listings', async ({browser,baseURL}) => {
+  const context = await browser.newContext({baseURL,viewport:{width:1363,height:936},serviceWorkers:'block'});
+  try {
+    await checkQualifiedPortfolioDestinations(await context.newPage(), true);
   } finally {
     await context.close();
   }

@@ -6,7 +6,7 @@ const context={window:{}};
 vm.createContext(context);
 vm.runInContext(fs.readFileSync('market-dossier-signals.js','utf8'),context,{filename:'market-dossier-signals.js'});
 
-assert.equal(context.window.VestraMarketDossierSignals?.version,'1.0');
+assert.equal(context.window.VestraMarketDossierSignals?.version,'1.1');
 assert.equal(typeof context.window.VestraMarketDossierSignals?.create,'function');
 
 const txt=v=>String(v??'').trim();
@@ -119,6 +119,16 @@ assert(recovery.includes('+5.3%'));
 assert(recovery.includes('-2.0%'));
 assert(recovery.includes('Margens &lt;melhoram&gt;'));
 assert(recovery.includes('nem altera o Score Vestra'));
+
+const weeklyRecovery=api.recoveryPanel({
+  recovery_status:'recovering',recovery_label:'Recuperação em curso',
+  recovery_price_basis:'dated_weekly_closes_4_12_weeks',
+  recovery_return_4w_pct:1.82,recovery_return_12w_pct:1.07,
+  recovery_return_20d_pct:99,recovery_return_60d_pct:99,
+});
+assert(weeklyRecovery.includes('Preço 4 sem.') && weeklyRecovery.includes('+1.8%'));
+assert(weeklyRecovery.includes('Preço 12 sem.') && weeklyRecovery.includes('+1.1%'));
+assert(!weeklyRecovery.includes('sessões') && !weeklyRecovery.includes('+99.0%'));
 
 assert.equal(api.drawdownPanel({drawdown_diagnosis_status:'not_material',drawdown_diagnosis:[{}]}),'');
 const drawdown=api.drawdownPanel({

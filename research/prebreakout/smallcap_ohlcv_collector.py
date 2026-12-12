@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:sys.path.insert(0,str(ROOT))
 from scripts.equity_fund_identity import verified_fund_identity
-from scripts.refresh_prebreakout_scanner import EARLY_SETUP_POLICY_VERSION
+from scripts.refresh_prebreakout_scanner import EARLY_SETUP_POLICY_VERSION, STRICT_BASE_LINEAGE_REVISION
 DEFAULT_OUTPUT=ROOT/"data"/"breakout-lab-smallcap-ohlcv-research.json"
 MAX_PER_RUN=96
 MIN_BARS=220
@@ -400,6 +400,7 @@ def inspect(ticker,frame,currency,checked_at,*,spy_closes=None):
                                if turnover>=1_000_000 else "below_1m_usd_turnover")
     if setup:
         setup={**setup,"source":"yahoo:smallcap_daily_ohlcv",
+               "strict_base_lineage_revision":STRICT_BASE_LINEAGE_REVISION,
                "currencyVerified":"USD","spreadVerified":False,
                "gapRisk":"not_verified","earningsRiskGate":"unknown",
                "observedAt":checked_at.isoformat()}
@@ -860,7 +861,8 @@ def merge_slots(current, previous, now, ttl_hours=96, *, eligible_tickers=None):
         if row.get("status")!="evaluable_ohlcv" or not isinstance(setup,dict):
             continue
         if (row.get("early_setup_policy_version")!=EARLY_SETUP_POLICY_VERSION or
-            setup.get("early_setup_policy_version")!=EARLY_SETUP_POLICY_VERSION):
+            setup.get("early_setup_policy_version")!=EARLY_SETUP_POLICY_VERSION or
+            setup.get("strict_base_lineage_revision")!=STRICT_BASE_LINEAGE_REVISION):
             previous_policy_setups_excluded+=1
             continue
         raw_timestamp=(row.get("observation_checked_at") or
