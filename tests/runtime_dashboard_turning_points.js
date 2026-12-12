@@ -202,7 +202,76 @@ assert.equal(api.turningPointInputs(creditExtra,holidayClock).creditContext.obse
 details.SPY.price_history_1y.push({date:'2026-11-20',close:900});
 const before=JSON.stringify(inputs);
 assert.equal(JSON.stringify(api.turningPointInputs(details,asOf)),before);
-console.log('Market turning-point observational invariants passed');
+async function testForegroundAcrossCompletedSessionCutoff(){
+  let now=Date.parse('2026-12-01T23:58:00Z');
+  class Clock extends Date{
+    constructor(...args){super(...(args.length?args:[now]));}
+    static now(){return now;}
+  }
+  const store=new Map(), listeners={}, idle=[];
+  const detailsWithNewDay={};
+  for(const ticker of Object.keys(aligned)){
+    detailsWithNewDay[ticker]={price_history_1y:aligned[ticker].price_history_1y.map(row=>
+      row.date.startsWith('2026-12-01')?{date:'2026-12-01',close:row.close/100000}:row)};
+  }
+  const prior={generatedAt:new Date(now).toISOString(),priceFreshness:{date:'2026-11-30',coverage:7},
+    turningInputs:{date:'2026-11-30'}};
+  const key='vestra-market-sentiment-v6';
+  store.set(key,JSON.stringify({ts:now,data:prior}));
+  let calls=0, aaiiCalls=0;
+  const register=(name,cb)=>{listeners[name]=cb;};
+  const env={window:{addEventListener:register},document:{readyState:'loading',
+    getElementById:()=>null,createElement:()=>({}),head:{appendChild(){}},addEventListener:register},
+    localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},
+    state:{settings:{workerUrl:'https://test.invalid'}},console,Date:Clock,Intl,
+    requestIdleCallback:fn=>idle.push(fn),setTimeout:()=>0,clearTimeout(){},
+    async fetch(url){
+      const market=url.includes('/market?ticker=');
+      if(market) calls++;
+      if(url.includes('aaii')) aaiiCalls++;
+      const payload=market?detailsWithNewDay[decodeURIComponent(url.split('=').at(-1))]:
+        url.includes('aaii')?{weeks:[{date:'2026-11-25',bullish:35,bearish:35}]}:
+        url.includes('fear')?{source:'cnn',score:40}:{status:'unavailable'};
+      return {ok:payload!=null,status:payload==null?404:200,json:async()=>payload};
+    }};
+  vm.runInNewContext(script,env);
+  listeners.DOMContentLoaded();
+  idle.shift()();
+  const drain=()=>new Promise(resolve=>setImmediate(resolve));
+  await drain();
+  listeners.focus();
+  listeners.visibilitychange();
+  assert.equal(idle.length,0,'fresh same-day snapshot causes no new Worker request');
+  assert.equal(calls,0);
+  now=Date.parse('2026-12-02T00:02:00Z');
+  listeners.visibilitychange();
+  listeners.focus();
+  assert.equal(idle.length,1,'focus and visibility events coalesce at the next UTC session cutoff');
+  idle.shift()();
+  await drain();
+  const updated=JSON.parse(store.get(key)).data;
+  assert.equal(updated.turningInputs.date,'2026-12-01','same persisted tab obtains the newly completed SPY session');
+  assert.equal(calls,11,'one existing Worker request batch, not two');
+  listeners.focus();
+  assert.equal(idle.length,0,'repeating focus that day adds no market batch');
+  assert.equal(aaiiCalls,1,'unchanged AAII throttle deduplicates immediate foreground events');
+  now=Date.parse('2026-12-02T00:20:00Z');
+  listeners.focus();
+  await drain();
+  assert.equal(aaiiCalls,2,'focus still refreshes AAII after the existing interval');
+  now=Date.parse('2026-12-02T00:40:00Z');
+  env.document.hidden=true;
+  listeners.visibilitychange();
+  assert.equal(aaiiCalls,2,'background does not refresh AAII');
+  env.document.hidden=false;
+  listeners.visibilitychange();
+  await drain();
+  assert.equal(aaiiCalls,3,'visible foreground still refreshes AAII after the interval');
+  assert.equal(idle.length,0,'the refreshed AAII does not trigger a market batch');
+}
+testForegroundAcrossCompletedSessionCutoff().then(
+  ()=>console.log('Market turning-point observational invariants passed'),
+  error=>{console.error(error);process.exitCode=1;});
 
  // Phase classifier: context is not a sixth vote, nor proof of a final bottom.
 const phase=api.turningPhase;

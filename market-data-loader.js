@@ -261,14 +261,22 @@
     }).map(a=>tickerKey(a?.yahooTicker||a?.ticker||a?.symbol)).filter(Boolean))];
     const queue=[...tickers];
     const workerCount=Math.min(2,queue.length);
+    let newHoldings=false;
     const workers=Array.from({length:workerCount},async()=>{
       while(queue.length){
         const ticker=queue.shift();
         if(!ticker) break;
-        try{ await hydrateTicker(ticker); }catch(_){}
+        try{
+          const previous=resolveIndexStock(ticker)?.top_holdings;
+          const holdings=(await hydrateTicker(ticker))?.top_holdings;
+          if(Array.isArray(holdings)&&holdings.length&&holdings!==previous) newHoldings=true;
+        }catch(_){}
       }
     });
     await Promise.allSettled(workers);
+    // The compact first-paint index omits ETF holdings. Refresh only the
+    // existing diagnostics when dossiers add data, without reopening the sheet.
+    if(newHoldings) window.VestraPortfolioDiagnostics?.refresh?.();
   }
 
   function installApiWrapper(){

@@ -22,6 +22,16 @@ DEFAULT_OUTPUT=ROOT/"data"/"breakout-lab-smallcap-ohlcv-research.json"
 MAX_PER_RUN=96
 MIN_BARS=220
 
+# Nasdaq ECA2026-910: the old Class A listing stopped trading as OMH at
+# the 2026-12-08 open; the successor OMSW has a different CUSIP/domicile.
+# Date-only cohorts conservatively apply from the next UTC date. Match the
+# exact canonical identity, not a future reuse of the bare ticker.
+# https://www.nasdaqtrader.com/TraderNews.aspx?id=ECA2026-910
+# https://www.sec.gov/Archives/edgar/data/1944902/000121390026126674/ea0314284-6k_ohmyswift.htm
+_RETIRED_LISTING_IDENTITIES={
+    ("OMH","Ohmyhome Limited","United States","USD"): date(2026,12,9),
+}
+
 def cohort(rows, *, as_of=None):
     """Select index-classified EQUITY; fail closed on ambiguous ticker identities.
 
@@ -43,7 +53,11 @@ def cohort(rows, *, as_of=None):
         seen.add(symbol)
         cap=row.get("market_cap")
         kind=str(row.get("quote_type") or "").strip().upper()
+        identity=(symbol,row.get("name"),row.get("region"),row.get("currency"))
+        retired_since=(_RETIRED_LISTING_IDENTITIES.get(identity)
+                       if all(isinstance(value,str) for value in identity) else None)
         if (kind!="EQUITY" or verified_fund_identity(symbol,row,as_of)
+            or (retired_since is not None and as_of>=retired_since)
             or type(cap) not in (int,float) or not math.isfinite(cap)
             or not 100_000_000<=cap<=2_000_000_000):continue
         found[symbol]=float(cap)

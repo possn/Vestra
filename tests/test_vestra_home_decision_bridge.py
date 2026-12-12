@@ -49,6 +49,8 @@ class HomeDecisionBridgeTests(unittest.TestCase):
   self.assertIn("Promise.allSettled",js)
   self.assertIn("const scoreValid =",js)
   self.assertIn("const oppValid =",js)
+  self.assertIn("exact_dated_canonical_closes_v1",js)
+  self.assertIn("histórico sem datas de cotação verificadas",js)
   self.assertIn("relatórios prospetivos independentes",js)
   self.assertIn("validação preditiva e fora da amostra não demonstrada",js)
   self.assertIn('data-vpu-state="${esc(decisionState)}"',market)

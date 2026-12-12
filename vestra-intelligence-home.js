@@ -83,7 +83,8 @@
     const oppFresh = Number.isFinite(oppTime) && oppTime <= Date.now() + 300000 &&
       Date.now() - oppTime <= 36 * 3600000;
     const oppN = opportunity?.horizons?.['28']?.n;
-    const oppValid = oppFresh && opportunity?.schema_version === 1 &&
+    const oppDated = opportunity?.quote_basis === 'exact_dated_canonical_closes_v1';
+    const oppValid = oppFresh && opportunity?.schema_version === 1 && oppDated &&
       Number.isInteger(oppN) && oppN >= 0;
     const scoreText = scoreValid
       ? 'Score 28d: ' + n.toLocaleString('pt-PT') + ' observações em ' +
@@ -93,7 +94,9 @@
     const oppText = oppValid
       ? 'Oportunidades 28d: ' + oppN.toLocaleString('pt-PT') +
         ' resultados · ' + (oppN === 0 ? 'a recolher evidência' : 'evidência observacional')
-      : 'Oportunidades: relatório indisponível ou desatualizado';
+      : oppFresh && opportunity?.schema_version === 1 && !oppDated
+        ? 'Oportunidades: histórico sem datas de cotação verificadas'
+        : 'Oportunidades: relatório indisponível ou desatualizado';
     output.dataset.status = scoreValid && oppValid && cohorts >= 5 && oppN > 0 ? 'observed'
       : scoreValid || oppValid ? 'stale' : 'missing';
     output.textContent = 'Validação prospetiva · ' + scoreText + ' · ' + oppText +

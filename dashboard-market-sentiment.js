@@ -936,7 +936,11 @@
       const row=JSON.parse(localStorage.getItem(CACHE_KEY)||'null');
       const freshness=row?.data?.priceFreshness;
       const age=freshness?.date?Math.floor((Date.now()-Date.parse(freshness.date+'T23:59:59Z'))/86400000):Infinity;
-      return row&&Date.now()-Number(row.ts||0)<CACHE_TTL_MS&&freshness?.coverage>=6&&age<=5&&age>=-1&&row.data?row.data:null;
+      const cachedAt=Number(row?.ts||0);
+      // The completed-session cutoff changes at midnight even if the 15min
+      // cache TTL is still open.
+      const currentDay=Number.isFinite(cachedAt)&&new Date(cachedAt).toISOString().slice(0,10)===new Date().toISOString().slice(0,10);
+      return row&&currentDay&&Date.now()-cachedAt<CACHE_TTL_MS&&freshness?.coverage>=6&&age<=5&&age>=-1&&row.data?row.data:null;
     }catch{return null;}
   }
   function cacheSet(data){
@@ -1006,6 +1010,14 @@
     else setTimeout(run,700);
   }
 
+  function resumeMarketSentiment(){
+    loadAaii();
+    const previousDay=S.data?.generatedAt?.slice(0,10);
+    // A PWA kept open overnight does not run boot on foregrounding. Only
+    // request market data after the existing UTC completed-bar cutoff moves.
+    if(previousDay&&previousDay<new Date().toISOString().slice(0,10)&&!S.loading) scheduleLoad();
+  }
+
   function boot(){
     ensureStyles();
     S.data=cacheGet();
@@ -1014,8 +1026,8 @@
     loadAaii();
     loadCnn();
     loadNyseBreadth();
-    window.addEventListener('focus',()=>loadAaii());
-    document.addEventListener('visibilitychange',()=>{if(!document.hidden) loadAaii();});
+    window.addEventListener('focus',resumeMarketSentiment);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden) resumeMarketSentiment();});
     window.addEventListener('vestra:app-ready',()=>{render();scheduleLoad();});
     document.addEventListener('toggle',event=>{
       const details=event.target?.closest?.('.dms-aaii-history');

@@ -499,6 +499,25 @@ class ResearchCollectorTests(unittest.TestCase):
         self.assertIn("steps.collection_due.outputs.collect == 'true'",workflow)
 
 
+    def test_retired_omh_does_not_consume_a_live_smallcap_slot(self):
+        retired={"ticker":"OMH","name":"Ohmyhome Limited","quote_type":"EQUITY",
+                 "region":"United States","currency":"USD","market_cap":144_494_480}
+        successor={**retired,"ticker":"OMSW","name":"Ohmyswift Limited","market_cap":63_238_416}
+        other={**retired,"ticker":"OTHER","name":"Other"}
+        provider=Provider()
+        self.assertEqual(mod.cohort([retired,successor,other],as_of=date(2026,12,8)),["OMH","OTHER"])
+        self.assertEqual(mod.cohort([{**retired,"name":"Unrelated Issuer"}],
+                                    as_of=date(2026,12,12)),["OMH"])
+        self.assertEqual(mod.cohort([{**retired,"region":"Canada"}],
+                                    as_of=date(2026,12,12)),["OMH"])
+        report=mod.collect([retired,successor,other],provider,slot=0,budget=1,
+                           checked_at=datetime(2026,12,12,16,27,tzinfo=timezone.utc))
+        self.assertEqual(report["universe_tickers"],["OTHER"])
+        self.assertEqual(report["provider_tickers_attempted"],1)
+        self.assertNotIn(("currency","OMH"),provider.calls)
+        self.assertNotIn(("currency","OMSW"),provider.calls)
+        self.assertIn(("download","OTHER"),provider.calls)
+
     def test_cohort_excludes_live_floor_and_non_equities(self):
         rows=[{"ticker":"A","market_cap":120e6,"quote_type":"EQUITY"},
               {"ticker":"B","market_cap":499e6,"quote_type":"EQUITY"},
