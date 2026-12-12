@@ -107,7 +107,7 @@
         loadHelper('VestraMarketCongressLive', 'market-congress-live.js?v=1.0'),
         loadHelper('VestraMarketPortfolioContext', 'market-portfolio-context.js?v=1.0'),
         loadHelper('VestraMarketWatchSnapshots', 'market-watch-snapshots.js?v=1.0'),
-        loadHelper('VestraMarketDossierSignals', 'market-dossier-signals.js?v=1.0'),
+        loadHelper('VestraMarketDossierSignals', 'market-dossier-signals.js?v=1.1'),
         loadHelper('VestraMarketSearchSuggestions', 'market-search-suggestions.js?v=1.3'),
         loadHelper('VestraMarketRowUI', 'market-row-ui.js?v=1.0'),
         // Dossier data has no load-time dependency on navigation. Fetch it in

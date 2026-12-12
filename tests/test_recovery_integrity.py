@@ -75,6 +75,35 @@ class RecoveryIntegrityTests(unittest.TestCase):
             self.assertEqual(recovery.assess(equity([100] * 65, quote_type=quote_type)), {})
 
 
+    def test_relative_price_and_limited_revision_cannot_supply_fundamental_confirmation(self):
+        closes = [100 + i * .8 for i in range(65)]
+        base = equity(closes, analyst_snapshot_age_days=1, analyst_refresh_state="fresh",
+                      estimate_confidence="medium", analyst_coverage_pct=33.3,
+                      sector_relative_return_1y_pct=10.86)
+        result = recovery.assess(base)
+        self.assertEqual(result["recovery_status"], "bounce_only")
+        self.assertIn("subida do preço sem melhoria fundamental verificada", result["recovery_reasons"])
+        self.assertEqual(result["recovery_fundamental_score"],
+                         recovery.assess({**base, "sector_relative_return_1y_pct": -15})["recovery_fundamental_score"])
+
+        measured = recovery.assess({**base, "net_margin_yoy_change_pp": 2.12})
+        self.assertIn(measured["recovery_status"], ("recovering", "confirmed"))
+        self.assertIn("margem líquida em melhoria", measured["recovery_reasons"])
+        supported = recovery.assess({**base, "estimate_confidence": "high", "analyst_coverage_pct": 100})
+        self.assertIn(supported["recovery_status"], ("recovering", "confirmed"))
+        self.assertIn("revisões positivas verificadas", supported["recovery_reasons"])
+
+        stale = recovery.assess({**base, "estimate_confidence": "high", "analyst_coverage_pct": 100,
+                                 "analyst_refresh_state": "cached_after_refresh_failure"})
+        self.assertEqual(stale["recovery_status"], "bounce_only")
+
+    def test_deteriorating_estimate_still_conservatively_blocks_confirmation(self):
+        result = recovery.assess(equity([100 + i*.8 for i in range(65)],
+            estimate_signal="deteriorating", analyst_refresh_state="cached_after_refresh_failure",
+            revenue_yoy_acceleration_pp=30, net_margin_yoy_change_pp=6))
+        self.assertNotEqual(result["recovery_status"], "confirmed")
+        self.assertIn("expectativas a piorar", result["recovery_reasons"])
+
     def test_long_sparse_dated_history_is_not_daily(self):
         end = datetime.now(timezone.utc).date()
         history = [{"date": (end-timedelta(days=7*(64-i))).isoformat(),

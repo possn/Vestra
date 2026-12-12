@@ -53,10 +53,12 @@
     function recoveryPanel(s={}){
       const status=text(s.recovery_status), label=text(s.recovery_label), score=number(s.recovery_score);
       if(!status || status==='insufficient') return '';
-      const r20=number(s.recovery_return_20d_pct), r60=number(s.recovery_return_60d_pct);
+      const weekly=s.recovery_price_basis==='dated_weekly_closes_4_12_weeks';
+      const r20=number(weekly?s.recovery_return_4w_pct:s.recovery_return_20d_pct);
+      const r60=number(weekly?s.recovery_return_12w_pct:s.recovery_return_60d_pct);
       const reasons=Array.isArray(s.recovery_reasons)?s.recovery_reasons:[];
       const tone=(status==='confirmed'||status==='recovering')?'is-positive':(status==='failed'||status==='bounce_only')?'is-risk':'';
-      return `<div class="market-detail-card"><div class="market-perspective-head"><div><small>RECOVERY CONFIRMATION</small><h4>${escapeHtml(label||'Sem confirmação')}</h4></div><span class="market-data-age ${tone}">${score==null?'—':Math.round(score)+'/100'}</span></div><div class="market-mini-grid"><div><small>Preço 20d</small><strong>${r20==null?'—':`${r20>0?'+':''}${r20.toFixed(1)}%`}</strong></div><div><small>Preço 60d</small><strong>${r60==null?'—':`${r60>0?'+':''}${r60.toFixed(1)}%`}</strong></div><div><small>Confirmação preço</small><strong>${number(s.recovery_price_score)==null?'—':Math.round(number(s.recovery_price_score))+'/100'}</strong></div><div><small>Confirmação fundamental</small><strong>${number(s.recovery_fundamental_score)==null?'—':Math.round(number(s.recovery_fundamental_score))+'/100'}</strong></div></div>${reasons.length?`<p class="market-case-note">${reasons.slice(0,4).map(escapeHtml).join(' · ')}</p>`:''}<p class="market-case-note">Confirmação de recuperação combina preço recente e melhoria fundamental; não é sinal de entrada nem altera o Score Vestra.</p></div>`;
+      return `<div class="market-detail-card"><div class="market-perspective-head"><div><small>RECOVERY CONFIRMATION</small><h4>${escapeHtml(label||'Sem confirmação')}</h4></div><span class="market-data-age ${tone}">${score==null?'—':Math.round(score)+'/100'}</span></div><div class="market-mini-grid"><div><small>Preço ${weekly?'4 sem.':'20 sessões'}</small><strong>${r20==null?'—':`${r20>0?'+':''}${r20.toFixed(1)}%`}</strong></div><div><small>Preço ${weekly?'12 sem.':'60 sessões'}</small><strong>${r60==null?'—':`${r60>0?'+':''}${r60.toFixed(1)}%`}</strong></div><div><small>Evidência de preço</small><strong>${number(s.recovery_price_score)==null?'—':Math.round(number(s.recovery_price_score))+'/100'}</strong></div><div><small>Evidência fundamental</small><strong>${number(s.recovery_fundamental_score)==null?'—':Math.round(number(s.recovery_fundamental_score))+'/100'}</strong></div></div>${reasons.length?`<p class="market-case-note">${reasons.slice(0,4).map(escapeHtml).join(' · ')}</p>`:''}<p class="market-case-note">Confirmação de recuperação combina preço recente e melhoria fundamental; não é sinal de entrada nem altera o Score Vestra.</p></div>`;
     }
 
     function drawdownPanel(s={}){
@@ -75,5 +77,5 @@
     return Object.freeze({evidencePanel,catalystPanel,recoveryPanel,drawdownPanel});
   }
 
-  window.VestraMarketDossierSignals = Object.freeze({create,version:'1.0'});
+  window.VestraMarketDossierSignals = Object.freeze({create,version:'1.1'});
 })();

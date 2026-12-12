@@ -643,7 +643,7 @@ def assess(row: dict) -> dict:
         reasons.append("Métricas fortes no modelo setorial")
     if low52 is not None and low52 >= 65:
         reasons.append("Queda de preço com contexto favorável")
-    if recovery is not None and recovery >= 65:
+    if recovery is not None and recovery >= 65 and row.get("recovery_status") == "confirmed":
         reasons.append("Recuperação com confirmação")
 
     if trap is not None and trap >= 65:

@@ -839,6 +839,7 @@ class ResearchCollectorTests(unittest.TestCase):
             report=mod.collect(rows,Provider(),checked_at=datetime(2026,7,10,tzinfo=timezone.utc))
         self.assertEqual(len(report["signals"]),1)
         self.assertEqual(report["signals"][0]["marketCapUSD"],180e6)
+        self.assertEqual(report["signals"][0]["strict_base_lineage_revision"],mod.STRICT_BASE_LINEAGE_REVISION)
         self.assertEqual(report["signals"][0]["source"],"yahoo:smallcap_daily_ohlcv")
         self.assertFalse(report["signals"][0]["spreadVerified"])
         self.assertEqual(report["signals"][0]["earningsRiskGate"],"unknown")
@@ -870,7 +871,8 @@ class ResearchCollectorTests(unittest.TestCase):
              "observations":[{"ticker":"A","status":"evaluable_ohlcv",
                               "early_setup_policy_version":mod.EARLY_SETUP_POLICY_VERSION,
                               "verified_prebreakout_setup":{"ticker":"A","score":70,
-                              "early_setup_policy_version":mod.EARLY_SETUP_POLICY_VERSION}},
+                              "strict_base_lineage_revision":mod.STRICT_BASE_LINEAGE_REVISION,
+                  "early_setup_policy_version":mod.EARLY_SETUP_POLICY_VERSION}},
                              {"ticker":"B","status":"no_ohlcv"}]}
         current={"schema":old["schema"],"generated_at":now.isoformat(),
                  "universe_100m_500m_count":5,
@@ -910,11 +912,13 @@ class ResearchCollectorTests(unittest.TestCase):
                   "early_setup_policy_version":mod.EARLY_SETUP_POLICY_VERSION,
                   "observation_checked_at":(now-timedelta(hours=24)).isoformat(),
                   "verified_prebreakout_setup":{"ticker":"OLD","score":99,
+                  "strict_base_lineage_revision":mod.STRICT_BASE_LINEAGE_REVISION,
                   "early_setup_policy_version":mod.EARLY_SETUP_POLICY_VERSION}},
                  {"ticker":"FRESH","status":"evaluable_ohlcv",
                   "early_setup_policy_version":mod.EARLY_SETUP_POLICY_VERSION,
                   "observation_checked_at":(now-timedelta(hours=6)).isoformat(),
                   "verified_prebreakout_setup":{"ticker":"FRESH","score":70,
+                  "strict_base_lineage_revision":mod.STRICT_BASE_LINEAGE_REVISION,
                   "early_setup_policy_version":mod.EARLY_SETUP_POLICY_VERSION}}]}
         current={"schema":schema,"generated_at":now.isoformat(),
                  "universe_100m_500m_count":3,
@@ -923,6 +927,12 @@ class ResearchCollectorTests(unittest.TestCase):
         report=mod.merge_slots(current,prior,now,eligible_tickers={"OLD","FRESH","NEW"})
         self.assertEqual({row["ticker"] for row in report["observations"]},{"OLD","FRESH","NEW"})
         self.assertEqual([item["ticker"] for item in report["signals"]],["FRESH"])
+        older_setup=prior["observations"][1]["verified_prebreakout_setup"]
+        del older_setup["strict_base_lineage_revision"]
+        legacy_report=mod.merge_slots(current,prior,now,eligible_tickers={"OLD","FRESH","NEW"})
+        self.assertEqual(legacy_report["signals"],[])
+        self.assertEqual(legacy_report["evaluable_ohlcv"],3)
+        self.assertEqual(next(row for row in legacy_report["observations"] if row["ticker"]=="FRESH")["verified_prebreakout_setup"],older_setup)
         self.assertEqual(report["historical_setups_excluded_as_stale"],1)
         self.assertEqual(report["setup_verification_window_hours"],18)
         self.assertEqual(report["evaluable_ohlcv"],3)
@@ -937,7 +947,8 @@ class ResearchCollectorTests(unittest.TestCase):
                   "observations":[{"ticker":"OLD","status":"evaluable_ohlcv",
                                    "early_setup_policy_version":mod.EARLY_SETUP_POLICY_VERSION,
                                    "verified_prebreakout_setup":{"ticker":"OLD","score":80,
-                                   "early_setup_policy_version":mod.EARLY_SETUP_POLICY_VERSION}}]}
+                                   "strict_base_lineage_revision":mod.STRICT_BASE_LINEAGE_REVISION,
+                  "early_setup_policy_version":mod.EARLY_SETUP_POLICY_VERSION}}]}
         current={"schema":schema,"generated_at":now.isoformat(),
                  "universe_100m_500m_count":2,
                  "observations":[{"ticker":"NEW","status":"no_ohlcv"}]}
@@ -1016,7 +1027,8 @@ class ResearchCollectorTests(unittest.TestCase):
                                   {"ticker":"A","status":"evaluable_ohlcv",
                                    "early_setup_policy_version":mod.EARLY_SETUP_POLICY_VERSION,
                                    "verified_prebreakout_setup":{"ticker":"A",
-                                   "early_setup_policy_version":mod.EARLY_SETUP_POLICY_VERSION}}]}
+                                   "strict_base_lineage_revision":mod.STRICT_BASE_LINEAGE_REVISION,
+                  "early_setup_policy_version":mod.EARLY_SETUP_POLICY_VERSION}}]}
         current={"schema":schema,"generated_at":now.isoformat(),
                  "universe_100m_500m_count":2,
                  "observations":[{"ticker":"B","status":"evaluable_ohlcv",
