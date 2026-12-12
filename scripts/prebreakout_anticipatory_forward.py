@@ -5,6 +5,7 @@ import json
 import math
 from statistics import median
 from prebreakout_forward_events import breakout_event, has_unexplained_calendar_gap
+from prebreakout_joint_outcome_forward import _spy_identity_verified
 
 HORIZONS=(5,10,20,60)
 POLICY="anticipatory_base_v1"
@@ -276,17 +277,9 @@ def select_published_geometry_watch(archive, limit=PUBLISHED_GEOMETRY_WATCH_LIMI
                 if not isinstance(identity,dict):identity={}
                 source=(snap.get("universe_provenance_audit") or {}).get("source_index_sha256")
                 eligible_benchmark=(
-                    isinstance(source,str) and len(source)==64
-                    and all(c in "0123456789abcdef" for c in source)
-                    and identity.get("source_index_sha256")==source
-                    and identity.get("ticker")==ticker
-                    and identity.get("policy")=="geometry_watch_us_usd_broad_market_v1"
-                    and identity.get("benchmark")=="SPY" and identity.get("quote_currency")=="USD"
-                    and identity.get("quote_type")=="EQUITY"
-                    and identity.get("canonical_region")=="United States"
-                    and identity.get("provider_chart_listing_exchange") in ("NYQ","NMS","NGM","NCM","ASE","PCX","BTS")
-                    and identity.get("price_basis")==row.get("price_basis")=="yahoo_auto_adjusted_daily_close"
-                )
+                    _spy_identity_verified(identity,ticker,source,observed_at=stamp,
+                        require_listing_class=block.get("benchmark_listing_identity_policy") is not None)
+                    and identity.get("price_basis")==row.get("price_basis"))
                 selected[ticker]={"ticker":ticker,"published_at":stamp.isoformat(),
                     "snapshot":path.name,"initial":watch,
                     "capture_type":("usd_liquidity_gated_verified_pre_pivot_geometry_watch"

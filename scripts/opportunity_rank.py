@@ -21,6 +21,7 @@ else:
 
 
 FEATURED_OPPORTUNITY_MIN_SCORE = 54.0
+ZERO_VOLUME_TIMING_REASON = "Sem volume negociado reportado na janela de 20 sessões"
 
 
 def _clip(x):
@@ -123,12 +124,16 @@ def _timing_assessment(row):
                     daily = None
         except (ValueError, TypeError):
             pass
-    if ((dated or row.get("market_return_asof_date") is not None) and daily is None) or (daily is None and len(closes) < 22):
+    untraded_window = daily is not None and row.get("market_return_20d_activity") == "zero_reported_volume"
+    if (untraded_window
+            or ((dated or row.get("market_return_asof_date") is not None) and daily is None)
+            or (daily is None and len(closes) < 22)):
         return {
             "score": None,
             "label": "Dados de preço insuficientes",
             "reasons": [],
-            "cautions": ["Histórico insuficiente para avaliar o timing"],
+            "cautions": [ZERO_VOLUME_TIMING_REASON
+                         if untraded_window else "Histórico insuficiente para avaliar o timing"],
             "return_5d_pct": None,
             "return_20d_pct": None,
             "return_60d_pct": None,
@@ -540,7 +545,9 @@ def assess(row: dict) -> dict:
     if reliability not in ("robust", "moderate_evidence", "limited_evidence"):
         return _insufficient("Fiabilidade insuficiente para ranking", gates=gates, timing=timing)
     if timing_score is None:
-        return _insufficient("Histórico de preço insuficiente para avaliar o momento", gates=gates, timing=timing)
+        reason = (ZERO_VOLUME_TIMING_REASON if ZERO_VOLUME_TIMING_REASON in timing.get("cautions", ())
+                  else "Histórico de preço insuficiente para avaliar o momento")
+        return _insufficient(reason, gates=gates, timing=timing)
 
     moat = _f(row.get("moat_score"))
     cap = _f(row.get("capital_allocation_intelligence_score"))

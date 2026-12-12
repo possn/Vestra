@@ -1,0 +1,116 @@
+"""Official exact listing evidence is prospective and does not change screen criteria."""
+from datetime import datetime
+from pathlib import Path
+import sys
+import unittest
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
+from prebreakout_listing_class import FILES, ListingDirectory
+from prebreakout_joint_outcome_forward import _spy_identity_verified
+from refresh_prebreakout_scanner import prospective_spy_identity, geometry_watch_benchmark_identity
+
+NOW=datetime.fromisoformat("2026-12-12T20:07:00+00:00")
+START=datetime.fromisoformat("2026-12-10T20:52:00+00:00")
+DIGEST="a"*64
+
+
+def nasdaq(rows,footer="1211202618:01"):
+    return ('|'.join(FILES["nasdaqlisted.txt"])+"\r\n" + "\r\n".join(rows)
+            +"\r\nFile Creation Time: "+footer+"|||||||\r\n").encode()
+
+
+def other(rows,footer="1211202618:01"):
+    return ('|'.join(FILES["otherlisted.txt"])+"\r\n" + "\r\n".join(rows)
+            +"\r\nFile Creation Time: "+footer+"||||||\r\n").encode()
+
+
+STOCKS=[
+    "UDR|UDR, Inc. Common Stock|N|UDR|N|100|N|UDR",
+    "UL|Unilever PLC American Depositary Shares (each representing One Ordinary Share)|N|UL|N|100|N|UL",
+    "IFN|Aberdeen India Fund, Inc. Common Stock|N|IFN|N|100|N|IFN",
+    "HMC|Honda Motor Company, Ltd. Common Stock|N|HMC|N|100|N|HMC",
+    "COPR.W|Idaho Copper Corporation Common Stock Purchase Warrant|A|COPR.WS|N|100|N|COPR+",
+    "NWAX.U|New America Acquisition I Corp. Units, each consisting of one share of Class A Common Stock and one-half of one redeemable warrant|N|NWAX.U|N|100|N|NWAX=",
+    "UNKNOWN|Unreviewed Corporation Common Stock|N|UNKNOWN|N|100|N|UNKNOWN",
+]
+APPLE="AAPL|Apple Inc. - Common Stock|Q|N|N|40|N|N"
+
+
+def canon(ticker):
+    return {"ticker":ticker,"quote_type":"EQUITY","region":"United States","currency":"USD",
+            "name":"India Fund, Inc. (The)" if ticker=="IFN" else None}
+
+
+def chart(ticker,exchange):
+    return {"symbol":ticker,"currency":"USD","instrumentType":"EQUITY","exchangeName":exchange}
+
+
+class ProspectiveListingClassTests(unittest.TestCase):
+    def directory(self,now=NOW,listing=None,other_exchange=None):
+        calls=[]
+        data={"nasdaqlisted.txt":listing or nasdaq([APPLE]),"otherlisted.txt":other_exchange or other(STOCKS)}
+        def fetch(name):
+            calls.append(name)
+            return data[name]
+        return ListingDirectory(now,fetch),calls
+
+    def test_exact_common_vs_adr_with_two_lazy_fetches_and_no_fund_reentry(self):
+        directory,calls=self.directory()
+        self.assertEqual(calls,[])
+        a,raw=prospective_spy_identity("UDR",canon("UDR"),"USD",DIGEST,chart("UDR","NYQ"),directory,NOW)
+        self.assertEqual(raw["source_created_at"],"2026-12-11T23:01:00+00:00")
+        self.assertEqual(a["policy"],"geometry_watch_us_usd_broad_market_v2")
+        self.assertTrue(_spy_identity_verified(a,"UDR",DIGEST,observed_at=NOW,require_listing_class=True))
+        self.assertFalse(_spy_identity_verified(a,"UDR",DIGEST,observed_at=START,require_listing_class=True))
+        rejected,diagnostic=prospective_spy_identity("UL",canon("UL"),"USD",DIGEST,chart("UL","NYQ"),directory,NOW)
+        self.assertIsNone(rejected)
+        self.assertEqual(diagnostic["security_class"],"depositary_receipt_or_share")
+        self.assertEqual(prospective_spy_identity("IFN",canon("IFN"),"USD",DIGEST,chart("IFN","NYQ"),
+                                                   directory,NOW),(None,None))
+        self.assertIsNone(prospective_spy_identity("AAPL",canon("AAPL"),"USD",DIGEST,chart("AAPL","NYQ"),
+                                                   directory,NOW)[0])
+        self.assertIsNone(prospective_spy_identity("AAPL",canon("AAPL"),None,DIGEST,None,directory,NOW)[0])
+        self.assertEqual(calls,["nasdaqlisted.txt","otherlisted.txt"])
+
+    def test_issuer_conflict_and_compound_instruments_never_make_v2_identity(self):
+        directory,_=self.directory()
+        for ticker,exchange in (("HMC","NYQ"),("COPR.W","ASE"),("NWAX.U","NYQ"),("UNKNOWN","NYQ")):
+            identity,listing=prospective_spy_identity(
+                ticker,canon(ticker),"USD",DIGEST,chart(ticker,exchange),directory,NOW)
+            self.assertIsNone(identity)
+            if ticker=="HMC":
+                self.assertEqual(listing["security_class"],"directory_declares_common_stock")
+                self.assertEqual(listing["listing_class_consistency"],"directory_issuer_conflict")
+                self.assertEqual(listing["issuer_filing_evidence"]["security_class"],"depositary_share")
+            elif ticker!="UNKNOWN":
+                self.assertEqual(listing["security_class"],"compound_or_other_security")
+        proof,_=prospective_spy_identity("AAPL",canon("AAPL"),"USD",DIGEST,chart("AAPL","NMS"),directory,NOW)
+        self.assertTrue(_spy_identity_verified(proof,"AAPL",DIGEST,observed_at=NOW,require_listing_class=True))
+        listing=dict(proof["listing_class_evidence"])
+        del listing["issuer_filing_evidence"]
+        self.assertFalse(_spy_identity_verified({**proof,"listing_class_evidence":listing},
+            "AAPL",DIGEST,observed_at=NOW,require_listing_class=True))
+
+    def test_missing_stale_future_or_conflicting_directory_rows_stay_unknown(self):
+        directory,calls=self.directory(now=START)
+        self.assertIsNone(directory.lookup("UDR"))
+        self.assertEqual(calls,["nasdaqlisted.txt"])
+        directory,_=self.directory(now=datetime.fromisoformat("2026-12-15T00:00:00+00:00"))
+        self.assertIsNone(directory.lookup("UDR"))
+        directory,_=self.directory(other_exchange=other(STOCKS,footer="1211202618:02"))
+        self.assertIsNone(directory.lookup("UDR"))
+        directory,_=self.directory(listing=nasdaq([APPLE,APPLE]),
+                                   other_exchange=other(STOCKS+[
+                                       "AAPL|Apple Inc. Common Stock|N|AAPL|N|100|N|AAPL"]))
+        self.assertIsNone(directory.lookup("AAPL"))
+        directory,_=self.directory(listing=b"partial")
+        self.assertIsNone(directory.lookup("UDR"))
+
+    def test_v1_reader_is_only_for_archive_without_current_capture_policy(self):
+        historic=geometry_watch_benchmark_identity("UDR",canon("UDR"),"USD",DIGEST,chart("UDR","NYQ"))
+        self.assertTrue(_spy_identity_verified(historic,"UDR",DIGEST,observed_at=START))
+        self.assertFalse(_spy_identity_verified(historic,"UDR",DIGEST,observed_at=NOW,require_listing_class=True))
+
+
+if __name__=="__main__":
+    unittest.main()

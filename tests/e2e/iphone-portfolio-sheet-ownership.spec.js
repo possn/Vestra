@@ -400,10 +400,16 @@ async function checkPortfolioPrivacy(page, desktop) {
   expect(rebalancer.options).not.toContain('731');
   expect(rebalancer.value).toBe('');
   expect(rebalancer.max).toBeNull();
-  // Manual simulation remains available while private defaults are concealed.
-  await amount.fill('25');
+  // Neither validation messages nor successful simulation summaries should disclose amounts.
+  const simulationResults = sheet.locator('[data-rebalance-results]');
+  await amount.fill('2000');
   await sheet.locator('[data-rebalance-run]').click();
-  await expect(sheet.locator('[data-rebalance-results]')).not.toContainText('Toca em Simular');
+  await expect(simulationResults).toContainText('O montante excede o valor da posição selecionada.');
+  await expect(simulationResults).not.toContainText(/731|2000/);
+  await amount.fill('25.50');
+  await sheet.locator('[data-rebalance-run]').click();
+  await expect(simulationResults).toContainText('Montante simulado: •••• €');
+  await expect(simulationResults).not.toContainText(/25,50\s*€/);
 
   await sheet.locator(':scope > .market-close-persistent').click();
   await page.locator(desktop ? '#sidebar [data-view="dashboard"]' : '#navDashboard').click();
@@ -597,6 +603,57 @@ test('desktop Market overlap keeps distinct listing identities', async ({browser
   const context = await browser.newContext({baseURL,viewport:{width:1363,height:936},serviceWorkers:'block'});
   try {
     await checkQualifiedPortfolioOverlap(await context.newPage(), true);
+  } finally {
+    await context.close();
+  }
+});
+
+async function checkManualRebalanceAmount(page, desktop) {
+  await page.goto('/index.html');
+  await page.waitForFunction(() => window.__vestraAppHydrated === true);
+  await page.evaluate(() => {
+    state.settings.autoRefreshQuotes = false;
+    state.assets = [
+      {id:'rebalance-aapl',ticker:'AAPL',name:'Apple',class:'Ações/ETFs',value:731},
+      {id:'rebalance-msft',ticker:'MSFT',name:'Microsoft',class:'Ações/ETFs',value:83},
+    ];
+  });
+  await page.locator(desktop ? '#sidebar [data-view="market"]' : '#navMarket').click();
+  await page.waitForFunction(() => window.VestraMarket?.ensureLoaded);
+  await page.evaluate(() => window.VestraMarket.ensureLoaded());
+  await page.locator('[data-market-tool="portfolio"]').first().click();
+
+  const sheet = page.locator('#marketSheet[data-tool="portfolio"]');
+  await sheet.locator('button[data-vpu-open-analysis]').click();
+  await sheet.locator('button[data-vpu-tab="optimize"]').click();
+  await sheet.locator('button[data-vpu-guide="rebalance"]').click();
+  const source = sheet.locator('[data-rebalance-source]');
+  const amount = sheet.locator('[data-rebalance-amount]');
+  const run = sheet.locator('[data-rebalance-run]');
+  const results = sheet.locator('[data-rebalance-results]');
+
+  await source.selectOption('MSFT');
+  await expect(source.locator('option:checked')).toContainText(/83\s*€/);
+  await amount.fill('200');
+  await run.click();
+  await expect(results).toContainText('O montante excede o valor da posição selecionada.');
+  await expect(results.locator('.market-rebalance-row')).toHaveCount(0);
+  expect(await amount.getAttribute('max')).toBeNull();
+
+  await amount.fill('25.50');
+  await run.click();
+  await expect(results).toContainText(/Montante simulado:\s*25,50\s*€/);
+  await expect(results).not.toContainText('O montante excede');
+}
+
+test('iPhone manual portfolio rebalance rejects a transfer larger than its source', async ({page}) => {
+  await checkManualRebalanceAmount(page, false);
+});
+
+test('desktop manual portfolio rebalance rejects a transfer larger than its source', async ({browser,baseURL}) => {
+  const context = await browser.newContext({baseURL,viewport:{width:1363,height:936},serviceWorkers:'block'});
+  try {
+    await checkManualRebalanceAmount(await context.newPage(), true);
   } finally {
     await context.close();
   }

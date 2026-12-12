@@ -203,7 +203,52 @@ def _compact_daily_returns(closes) -> dict:
     return out
 
 
-def _dated_daily_returns(series) -> dict:
+def _activity_20d(closes, volumes) -> str | None:
+    """Verify positive-volume participation on the same 21 closes as return_20d.
+
+    Zero is observed provider evidence only when every matched session has a
+    finite non-negative reported volume; unknown/malformed remains unknown.
+    """
+    if len(closes) != 21 or len(volumes) != len(closes):
+        return None
+
+    def finite_number(raw):
+        kind = type(raw)
+        if isinstance(raw, (str, bytes, bool)) or (
+            kind.__module__.startswith("numpy") and kind.__name__ in ("bool", "bool_")
+        ):
+            return None
+        try:
+            value = float(raw)
+        except (ValueError, TypeError, OverflowError):
+            return None
+        return value if math.isfinite(value) else None
+
+    prices = [finite_number(v) for v in closes]
+    trades = [finite_number(v) for v in volumes]
+    if any(v is None or v <= 0 for v in prices) or any(v is None or v < 0 for v in trades):
+        return None
+    return "positive_reported_volume" if any(v > 0 for v in trades) else "zero_reported_volume"
+
+
+def _batch_activity_20d(series, valid, volume):
+    # No silent compression around missing closes: the activity proof must
+    # cover the exact unbroken Yahoo input range and its aligned volume rows.
+    if volume is None or len(valid) < 21 or not series.index.is_unique:
+        return None
+    try:
+        index = valid.index[-21:]
+        original = series.loc[index[0]:index[-1]]
+        if (len(original) != 21 or not original.index.equals(index)
+                or not index.is_monotonic_increasing or not volume.index.is_unique
+                or (index[-1] - index[0]).days > 44):
+            return None
+        return _activity_20d(original.tolist(), volume.reindex(index).tolist())
+    except (AttributeError, IndexError, KeyError, TypeError, ValueError):
+        return None
+
+
+def _dated_daily_returns(series, volume=None) -> dict:
     """Attach UTC session date to the daily close window to forbid mismatched comparisons."""
     try:
         valid=series.dropna()
@@ -215,6 +260,9 @@ def _dated_daily_returns(series) -> dict:
             metrics["market_daily_close"] = float(valid.iloc[-1])
             if "market_return_20d_pct" in metrics and len(valid) >= 21:
                 metrics["market_return_20d_dates"] = [str(d)[:10] for d in valid.index[-21:]]
+                activity = _batch_activity_20d(series, valid, volume)
+                if activity is not None:
+                    metrics["market_return_20d_activity"] = activity
         return metrics
     except (TypeError, ValueError, IndexError, AttributeError):
         return {}
@@ -237,27 +285,26 @@ def _download_daily_return_batch(batch: list[str]) -> dict[str, dict]:
         )
         if df is None or df.empty:
             return out
-        if len(batch) == 1:
-            t = batch[0]
-            if "Close" in df.columns:
-                out[t] = _dated_daily_returns(df["Close"])
-            return out
 
         lvl0 = set(map(str, df.columns.get_level_values(0))) if getattr(df.columns, "nlevels", 1) > 1 else set()
         lvl1 = set(map(str, df.columns.get_level_values(1))) if getattr(df.columns, "nlevels", 1) > 1 else set()
         for t in batch:
-            series = None
+            series, volume = None, None
             try:
-                if t in lvl0:
+                if len(batch) == 1 and not lvl0 and "Close" in df.columns:
+                    series, volume = df["Close"], df.get("Volume")
+                elif t in lvl0:
                     part = df[t]
                     if "Close" in part.columns:
-                        series = part["Close"]
+                        series, volume = part["Close"], part.get("Volume")
                 elif "Close" in lvl0 and t in lvl1:
                     series = df["Close"][t]
+                    if "Volume" in lvl0:
+                        volume = df["Volume"].get(t)
             except Exception:
                 series = None
             if series is not None:
-                out[t] = _dated_daily_returns(series)
+                out[t] = _dated_daily_returns(series, volume)
     except Exception as exc:
         log.warning("daily return batch failed (%d tickers): %s", len(batch), exc)
     return out
@@ -283,6 +330,7 @@ def _download_direct_daily_returns(ticker: str) -> dict:
         from zoneinfo import ZoneInfo
         timestamps = result.get("timestamp") or []
         closes = q.get("close") or []
+        volumes = q.get("volume") or []
         if not timestamps or len(timestamps) != len(closes):
             return {}
         zone = ZoneInfo(result.get("meta", {}).get("exchangeTimezoneName") or "UTC")
@@ -307,6 +355,10 @@ def _download_direct_daily_returns(ticker: str) -> dict:
             out[key] = round((window[-1] / window[0] - 1.0) * 100.0, 4)
             if periods == 20:
                 out["market_return_20d_dates"] = [d.isoformat() for d in days]
+                if len(volumes) == len(closes):
+                    activity = _activity_20d(window, volumes[-periods - 1:])
+                    if activity is not None:
+                        out["market_return_20d_activity"] = activity
         if out:
             out["market_return_asof_date"] = dates[-1].isoformat()
             out["market_daily_close"] = float(closes[-1])
