@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections import defaultdict
 from random import Random
 from market_turning_feature_lab import feature_row, future_reversal_labels, series
-from market_turning_walkforward import fit, predict, metrics, PURGE, FOLD, HORIZONS
+from market_turning_walkforward import fit, predict, metrics, PURGE, FOLD, HORIZONS, disjoint_closed_windows, CLOSED_WINDOW_SAMPLING
 
 KEYS = ("vix_percentile_126", "vix_1m_3m_ratio",
         "rsi_daily_5", "rsi_weekly_14", "mfi_daily_14",
@@ -181,7 +181,7 @@ def conditional_evaluate(raw, *, feature_rows=None):
             if any(model is None for model in fitted.values()):continue
             independent=[]
             for row in test:
-                if row["index"]-last<HORIZON:continue
+                if not disjoint_closed_windows(row["index"],last,HORIZON):continue
                 independent.append(row)
                 last=row["index"]
             if not independent:continue
@@ -224,6 +224,7 @@ def conditional_evaluate(raw, *, feature_rows=None):
             "evaluated":True,"research_only":True,"probability_calibrated":False,
             "live_prediction_enabled":False,
             "horizon_sessions":HORIZON,
+            "test_window_sampling":CLOSED_WINDOW_SAMPLING,
             "eligibility":{"bottom":"SPY <= 93% of trailing 126-session close high",
                            "top":"SPY >= 107% of trailing 126-session close low",
                            "asof_only":True,"eligibility_feature_excluded_from_predictors":True},
