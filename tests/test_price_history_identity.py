@@ -2,7 +2,7 @@ from pathlib import Path
 import sys
 import types
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
@@ -93,7 +93,10 @@ class PriceHistoryIdentityTests(unittest.TestCase):
         for feed in (frame, pd.concat({"XYZ": frame}, axis=1),
                      pd.concat({"XYZ": frame}, axis=1).swaplevel(axis=1)):
             with self.subTest(feed=feed.columns):
-                with patch.object(insider_prices.yf, "download", return_value=feed) as download:
+                # Other suites may install a ticker-only yfinance stub.
+                # This test owns its independent batch provider in all test orders.
+                download = Mock(return_value=feed)
+                with patch.object(insider_prices, "yf", types.SimpleNamespace(download=download)):
                     actual = insider_prices._download_daily_return_batch(["XYZ"])
                 download.assert_called_once()
                 self.assertEqual(actual["XYZ"]["market_return_20d_activity"], "zero_reported_volume")
