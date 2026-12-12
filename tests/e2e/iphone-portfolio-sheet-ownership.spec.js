@@ -501,22 +501,31 @@ async function checkColdPortfolioEtfOverlap(page, desktop) {
     await page.locator(desktop ? '#sidebar [data-view="market"]' : '#navMarket').click();
     await page.waitForFunction(() => window.VestraMarket?.ensureLoaded && window.VestraMarketData?.hydratePortfolio);
     await page.evaluate(() => window.VestraMarket.ensureLoaded());
-    await page.locator('[data-market-tool="portfolio"]').first().click();
     const sheet = page.locator('#marketSheet[data-tool="portfolio"]');
+    const card = sheet.locator('[data-ux-kind="overlap"]');
+    const results = card.locator('.vpd-overlap-results');
+    // Observe the first render directly. Holding the requests while Playwright
+    // scrolls through three visual controls can hit the actual shard deadline.
+    const [coldResults] = await Promise.all([
+      expect(results).toContainText('0/2 ETFs com holdings detalhados').then(async () => {
+        const firstNode = await results.elementHandle();
+        releaseShards();
+        return firstNode;
+      }),
+      page.locator('[data-market-tool="portfolio"]').first().click(),
+    ]);
     await sheet.locator('button[data-vpu-open-analysis]').click();
     await sheet.locator('button[data-vpu-tab="monitor"]').click();
-    const card = sheet.locator('[data-ux-kind="overlap"]');
     await card.locator(':scope > [data-collapse-toggle]').click();
-    const results = card.locator('.vpd-overlap-results');
-    await expect(results).toContainText('0/2 ETFs com holdings detalhados');
 
-    releaseShards();
     // Assert the actual canonical shard hydration succeeded in both references.
     await page.waitForFunction(() => ['VTI','VGT'].every(ticker =>
-      window.VestraMarket.resolvePortfolioStock({ticker,class:'Ações/ETFs'})?.top_holdings?.length));
+      window.VestraMarket.resolvePortfolioStock({ticker,class:'Ações/ETFs'})?.top_holdings?.length),
+      null, {timeout:8_000});
     await expect(results).toContainText('2/2 ETFs com holdings detalhados');
+    await expect(coldResults.evaluate(el => el.isConnected && el.textContent.includes('2/2 ETFs'))).resolves.toBe(true);
     await expect(results.locator('.vpd-overlap-row').filter({hasText:'VTI × VGT'})).toBeVisible();
-    // The short update must not reset the analysis tab or close the open card.
+    // The same sheet and card must remain usable after hydration.
     await expect(sheet.locator('button[data-vpu-tab="monitor"]')).toHaveAttribute('aria-selected','true');
     await expect(card).not.toHaveClass(/is-collapsed/);
   } finally {
