@@ -55,7 +55,7 @@ class PortfolioObserverPipelineTests(unittest.TestCase):
         self.assertIn("window.VestraPortfolioDossierRouting={version:VERSION,tickerFrom,decorate,openTicker}",routing)
         self.assertIn("version:'1.2'",swap)
         self.assertIn("version:'4.0'",ui)
-        self.assertIn("version:'1.2'",diagnostics)
+        self.assertIn("version:'1.3'",diagnostics)
         self.assertIn("const VERSION='1.5'",routing)
 
     def test_observer_ignores_presentation_only_mutations(self):
@@ -222,7 +222,7 @@ class PortfolioObserverPipelineTests(unittest.TestCase):
         lazy_order=[
             "vestra-swap-lab.js?v=1.2",
             "vestra-portfolio-ui.js?v=3.5",
-            "portfolio-diagnostics.js?v=1.2",
+            "portfolio-diagnostics.js?v=1.3",
             "portfolio-dossier-routing.js?v=1.5",
             "vestra-portfolio-hierarchy.js?v=2.4",
             "vestra-ai-brief.js?v=1.2",

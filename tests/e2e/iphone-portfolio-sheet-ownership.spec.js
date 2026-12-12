@@ -428,3 +428,53 @@ test('desktop Market portfolio respects patrimonial privacy in positions and ana
     await context.close();
   }
 });
+
+async function checkDollarWeightedEtfOverlap(page, desktop) {
+  await page.goto('/index.html');
+  await page.waitForFunction(() => window.__vestraAppHydrated === true);
+  await page.evaluate(() => {
+    state.settings.autoRefreshQuotes = false;
+    state.assets = [
+      {id:'overlap-vti',ticker:'VTI',name:'Vanguard Total Stock Market ETF',class:'Ações/ETFs',value:800},
+      {id:'overlap-vgt',ticker:'VGT',name:'Vanguard Information Technology ETF',class:'Ações/ETFs',value:200},
+    ];
+  });
+  await page.locator(desktop ? '#sidebar [data-view="market"]' : '#navMarket').click();
+  await page.waitForFunction(() => window.VestraMarket?.ensureLoaded && window.VestraMarketData?.hydratePortfolio);
+  await page.evaluate(async () => {
+    await window.VestraMarket.ensureLoaded();
+    // Pin a simplified holdings payload so live fund rebalances never affect
+    // this quantitative regression. The rest of the actual Market UI runs.
+    window.VestraMarket.upsertRemoteStock({ticker:'VTI',quote_type:'ETF',top_holdings:[
+      {symbol:'AAPL',weight:0.07}, {symbol:'NVDA',weight:0.07},
+    ]});
+    window.VestraMarket.upsertRemoteStock({ticker:'VGT',quote_type:'ETF',top_holdings:[
+      {symbol:'AAPL',weight:0.15}, {symbol:'NVDA',weight:0.18},
+    ]});
+  });
+  await page.locator('[data-market-tool="portfolio"]').first().click();
+  const sheet = page.locator('#marketSheet[data-tool="portfolio"]');
+  await sheet.locator('button[data-vpu-open-analysis]').click();
+  await sheet.locator('button[data-vpu-tab="monitor"]').click();
+  const overlap = sheet.locator('[data-ux-kind="overlap"]');
+  await overlap.locator(':scope > [data-collapse-toggle]').click();
+  const pair = overlap.locator('.vpd-overlap-row').filter({hasText:'VTI × VGT'});
+
+  await expect(pair).toBeVisible();
+  await expect(pair).toContainText('14.0% de top holdings comuns');
+  // AAPL duplicates min(5.6%, 3.0%) and NVDA min(5.6%, 3.6%).
+  await expect(pair.locator('b')).toHaveText('6.60%');
+}
+
+test('iPhone Market portfolio overlap weights each common holding by euros invested', async ({page}) => {
+  await checkDollarWeightedEtfOverlap(page, false);
+});
+
+test('desktop Market portfolio overlap weights each common holding by euros invested', async ({browser,baseURL}) => {
+  const context = await browser.newContext({baseURL,viewport:{width:1363,height:936},serviceWorkers:'block'});
+  try {
+    await checkDollarWeightedEtfOverlap(await context.newPage(), true);
+  } finally {
+    await context.close();
+  }
+});

@@ -28,7 +28,7 @@ class PortfolioHierarchyArchitectureTests(unittest.TestCase):
         expected = (
             "vestra-swap-lab.js?v=1.2",
             "vestra-portfolio-ui.js?v=3.5",
-            "portfolio-diagnostics.js?v=1.2",
+            "portfolio-diagnostics.js?v=1.3",
             "portfolio-dossier-routing.js?v=1.5",
             "vestra-portfolio-hierarchy.js?v=2.4",
             "vestra-ai-brief.js?v=1.2",
