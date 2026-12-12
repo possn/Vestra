@@ -609,6 +609,9 @@
     if(r.stale) return `<section class="dms-turning"><span>INVERSÕES · EM INVESTIGAÇÃO</span><strong>Dados desatualizados</strong><p>Última sessão observada: ${esc(r.asOf||'indisponível')}. Sem leitura atual de stress, fundo ou topo.</p></section>`;
     const cap=r.capitulation;
     const stress=r.phase?.label||'Fase indeterminada';
+    // Stress describes the observed regime; directional confluence is a
+    // separate, experimental reading and must not disappear behind it.
+    const confluence=r.direction==='bottom'?'fundo':r.direction==='top'?'topo':null;
     const factors=r.factors.map(f=>`<li><span>${esc(f.name)}</span><b>${esc(f.value)}</b><small>${f.bottom===null?'Sem dados':f.bottom?'Pista favorável a fundo':f.top?'Pista favorável a topo':'Sem confirmação'}</small></li>`).join('');
     const proximity=r.proximity?.available?r.proximity:null;
     const scale=(kind,label,score,caption)=>`<div class="dms-turning-proximity-item dms-turning-proximity-${kind}">
@@ -636,6 +639,7 @@
     ].filter(Boolean).map(x=>`<li>${esc(x)}</li>`).join('');
     return `<section class="dms-turning" aria-label="Contexto de stress e sinais de possível inversão">
       <span>INVERSÕES · EXPERIMENTAL</span><strong>${esc(stress)}</strong>
+      ${confluence?`<p data-dms-turning-confluence>Confluência experimental para ${confluence}.</p>`:''}
       <div class="dms-turning-summary">${visibleSupport}</div>
       <p class="dms-turning-caveat">${esc(cap?.exhaustion?.label||"Exaustão não avaliada")}. ${esc(r.priceStructure.label)}. Fundo ainda não confirmado; classificação observacional, sem confirmação do mínimo ou máximo final.</p>
       <button type="button" class="dms-turning-toggle" data-dms-turning-toggle aria-expanded="${S.turningExpanded?'true':'false'}" aria-controls="dmsTurningEvidence">${S.turningExpanded?'Ocultar análise':'Ver análise e indicadores'} <span aria-hidden="true">${S.turningExpanded?'−':'+'}</span></button>

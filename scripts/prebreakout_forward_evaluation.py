@@ -24,7 +24,7 @@ def _series(rows):
             raise ValueError("invalid OHLC date/close") from exc
     return sorted(result.items())
 
-def evaluate(signal, asset_bars, benchmark_bars, horizons=HORIZONS):
+def evaluate(signal, asset_bars, benchmark_bars, horizons=HORIZONS, *, require_exact_sessions=False):
     """Start with the first common trading session strictly after signal date.
     All entry and exit prices are adjusted closes; these are NOT executable fills.
     Never pad missing benchmark sessions or forward fill asset prices.
@@ -41,6 +41,8 @@ def evaluate(signal, asset_bars, benchmark_bars, horizons=HORIZONS):
     future=[d for d in sessions if d>day]
     if not future:return {"ticker":signal.get("ticker"),"entry":None,"results":{}}
     entry=future[0]; index=sessions.index(entry)
+    if require_exact_sessions and next((d for d in a if d>day),None)!=entry:
+        return {"ticker":signal.get("ticker"),"entry":None,"results":{}}
     results={}
     for h in horizons:
         if not isinstance(h,int) or h<1:raise ValueError("invalid horizon")
@@ -50,6 +52,12 @@ def evaluate(signal, asset_bars, benchmark_bars, horizons=HORIZONS):
         if any(d not in a for d in window):
             results[h]=None
             continue
+        if require_exact_sessions:
+            from prebreakout_forward_events import has_unexplained_calendar_gap
+            actual=[d for d in a if day<d<=window[-1]]
+            if actual!=window or has_unexplained_calendar_gap(window):
+                results[h]=None
+                continue
         exit_day=sessions[end]
         r=a[exit_day]/a[entry]-1
         bench=b[exit_day]/b[entry]-1
@@ -58,7 +66,8 @@ def evaluate(signal, asset_bars, benchmark_bars, horizons=HORIZONS):
                     "excess_return":r-bench,"max_adverse_excursion":min(prices)}
     return {"ticker":signal.get("ticker"),"entry":entry.isoformat(),"results":results}
 
-def evaluate_archived(snapshot, ticker, asset_bars, benchmark_bars, horizons=HORIZONS):
+def evaluate_archived(snapshot, ticker, asset_bars, benchmark_bars, horizons=HORIZONS, *,
+                      require_exact_sessions=False):
     """Evaluate only a verifiably published signal from its first subsequent session.
 
     Never use the signal's market session as the executable entry when a later
@@ -82,7 +91,8 @@ def evaluate_archived(snapshot, ticker, asset_bars, benchmark_bars, horizons=HOR
     if signal_day>publication_day:raise ValueError("future-dated signal")
     # Start strictly after both the original session and actual publication day.
     delayed={**original,"date":max(signal_day,publication_day).isoformat()}
-    outcome=evaluate(delayed,asset_bars,benchmark_bars,horizons=horizons)
+    outcome=evaluate(delayed,asset_bars,benchmark_bars,horizons=horizons,
+                     require_exact_sessions=require_exact_sessions)
     outcome["published_at"]=published.isoformat()
     outcome["signal_date"]=signal_day.isoformat()
     outcome["stage"]=original.get("stage")

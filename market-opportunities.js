@@ -561,6 +561,13 @@
       if(['ETF','FUND','CRYPTO','CRYPTOCURRENCY','MUTUALFUND'].includes(qt))return false;
       // Low52 is first a factual price observation, not a Discovery recommendation.
       // Preserve risk/insufficient classifications on the cards; never promote them.
+      // A provider-only extreme has no observed session provenance.
+      const basis=t(s?.low52_price_basis);
+      if(!['observed_weekly_closes_approximately_52weeks','observed_daily_closes_minimum_200_sessions'].includes(basis))return false;
+      const low=n(s?.low52_price_low),high=n(s?.low52_price_high);
+      // A repeated quote can stamp dozens of dates without measuring a range.
+      // Do not turn identical observed extremes into a 0%-above-low badge.
+      if(low==null||low<=0||high==null||high<=low)return false;
       const above=low52Above(s);
       const observed=t(s?.low52_observed_last_session);
       const age=observed?((Date.now()-Date.parse(observed.slice(0,10)+'T23:59:59Z'))/86400000):null;

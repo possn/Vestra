@@ -134,6 +134,21 @@ class ForwardPriceRefreshTests(unittest.TestCase):
     def test_collects_real_archive_without_current_day_lookahead(self):
         with tempfile.TemporaryDirectory() as tmp:
             archive=Path(tmp);self.archive(archive)
+            capture=archive/"2026"/"slots"/"2026-10-15-slot2.json"
+            payload=json.loads(capture.read_text())
+            digest="a"*64
+            payload["universe_provenance_audit"]={"source_index_sha256":digest}
+            payload["research_observations"]={
+                "point_in_time_capture_not_historical_reconstruction":True,
+                "rows":[{"ticker":"AAA","last_session":"2026-10-15",
+                         "prebreakout_validation_benchmark_identity_status":"verified_same_slot",
+                         "prebreakout_validation_benchmark_identity":{
+                             "ticker":"AAA","benchmark":"SPY",
+                             "policy":"geometry_watch_us_usd_broad_market_v1","source_index_sha256":digest,
+                             "quote_currency":"USD","quote_type":"EQUITY","canonical_region":"United States",
+                             "provider_chart_listing_exchange":"NYQ","price_basis":"yahoo_auto_adjusted_daily_close"}
+                         }]}
+            capture.write_text(json.dumps(payload))
             requests=[]
             def download(ticker,**kwargs):
                 requests.append((ticker,kwargs))

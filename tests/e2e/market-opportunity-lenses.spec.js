@@ -45,7 +45,9 @@ test('iPhone/WebKit: each opportunity lens ranks canonical Discovery independent
     candidate('RECOV', { estimate_signal: 'improving', recovery_status: 'confirmed', opportunity_timing_score: 66 }),
     candidate('ESTONLY', { estimate_signal: 'improving', thesis_direction: 'up', recovery_status: 'unconfirmed', opportunity_timing_score: 67 }),
     candidate('FAILREC', { estimate_signal: 'improving', thesis_direction: 'up', recovery_status: 'failed', opportunity_timing_score: 67 }),
-    candidate('LOW52', { low52_above_low_pct: 2.1, low52_status: 'watch', low52_observed_last_session: new Date().toISOString().slice(0,10), opportunity_timing_score: 55 }),
+    candidate('LOW52', { low52_above_low_pct: 2.1, low52_status: 'watch', low52_price_low: 7.5, low52_price_high: 12.5,
+      low52_price_basis: 'observed_weekly_closes_approximately_52weeks',
+      low52_observed_last_session: new Date().toISOString().slice(0,10), opportunity_timing_score: 55 }),
     candidate('NOTIMING', {
       opportunity_timing_score: null,
       fair_value_upside_pct: 25,
@@ -308,19 +310,26 @@ test('iPhone/WebKit: FUND and CRYPTOCURRENCY cannot enter equity opportunity len
 });
 
 
-test('iPhone/WebKit: 52-week low rejects negative zero, stale and undated claims', async ({ page }) => {
+test('iPhone/WebKit: 52-week low requires a real range where extremes are known', async ({ page }) => {
   await waitForLaunch(page);
   const observed = await page.evaluate(() => {
     const api = window.VestraMarketOpportunities;
     const today = new Date().toISOString().slice(0, 10);
     const old = new Date(Date.now() - 21 * 86400000).toISOString().slice(0, 10);
-    const base = { ticker: 'TEST', quote_type: 'EQUITY', low52_status: 'insufficient' };
+    const base = { ticker: 'TEST', quote_type: 'EQUITY', low52_status: 'insufficient',
+                   low52_price_low: 7.5, low52_price_high: 12.5,
+                   low52_price_basis: 'observed_weekly_closes_approximately_52weeks' };
     return {
       verified: api.lensEligible({ ...base, low52_above_low_pct: 0, low52_observed_last_session: today }, 'low52'),
+      flat: api.lensEligible({ ...base, low52_price_high: 7.5, low52_above_low_pct: 0, low52_observed_last_session: today }, 'low52'),
+      inverted: api.lensEligible({ ...base, low52_price_high: 7, low52_above_low_pct: 0, low52_observed_last_session: today }, 'low52'),
+      noRange: api.lensEligible({ ...base, low52_price_high: null, low52_above_low_pct: 0, low52_observed_last_session: today }, 'low52'),
+      noBasis: api.lensEligible({ ...base, low52_price_basis: null, low52_above_low_pct: 0, low52_observed_last_session: today }, 'low52'),
+      providerOnly: api.lensEligible({ ...base, low52_price_basis: 'provider_reported_52week_extrema', low52_above_low_pct: 0, low52_observed_last_session: today }, 'low52'),
       below: api.lensEligible({ ...base, low52_above_low_pct: -0.001, low52_observed_last_session: today }, 'low52'),
       missingDate: api.lensEligible({ ...base, low52_above_low_pct: 0, low52_observed_last_session: null }, 'low52'),
       stale: api.lensEligible({ ...base, low52_above_low_pct: 0, low52_observed_last_session: old }, 'low52'),
     };
   });
-  expect(observed).toEqual({ verified: true, below: false, missingDate: false, stale: false });
+  expect(observed).toEqual({ verified: true, flat: false, inverted: false, noRange: false, noBasis: false, providerOnly: false, below: false, missingDate: false, stale: false });
 });

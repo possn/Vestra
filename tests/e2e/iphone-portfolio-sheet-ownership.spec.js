@@ -501,22 +501,31 @@ async function checkColdPortfolioEtfOverlap(page, desktop) {
     await page.locator(desktop ? '#sidebar [data-view="market"]' : '#navMarket').click();
     await page.waitForFunction(() => window.VestraMarket?.ensureLoaded && window.VestraMarketData?.hydratePortfolio);
     await page.evaluate(() => window.VestraMarket.ensureLoaded());
-    await page.locator('[data-market-tool="portfolio"]').first().click();
     const sheet = page.locator('#marketSheet[data-tool="portfolio"]');
+    const card = sheet.locator('[data-ux-kind="overlap"]');
+    const results = card.locator('.vpd-overlap-results');
+    // Observe the first render directly. Holding the requests while Playwright
+    // scrolls through three visual controls can hit the actual shard deadline.
+    const [coldResults] = await Promise.all([
+      expect(results).toContainText('0/2 ETFs com holdings detalhados').then(async () => {
+        const firstNode = await results.elementHandle();
+        releaseShards();
+        return firstNode;
+      }),
+      page.locator('[data-market-tool="portfolio"]').first().click(),
+    ]);
     await sheet.locator('button[data-vpu-open-analysis]').click();
     await sheet.locator('button[data-vpu-tab="monitor"]').click();
-    const card = sheet.locator('[data-ux-kind="overlap"]');
     await card.locator(':scope > [data-collapse-toggle]').click();
-    const results = card.locator('.vpd-overlap-results');
-    await expect(results).toContainText('0/2 ETFs com holdings detalhados');
 
-    releaseShards();
     // Assert the actual canonical shard hydration succeeded in both references.
     await page.waitForFunction(() => ['VTI','VGT'].every(ticker =>
-      window.VestraMarket.resolvePortfolioStock({ticker,class:'Ações/ETFs'})?.top_holdings?.length));
+      window.VestraMarket.resolvePortfolioStock({ticker,class:'Ações/ETFs'})?.top_holdings?.length),
+      null, {timeout:8_000});
     await expect(results).toContainText('2/2 ETFs com holdings detalhados');
+    await expect(coldResults.evaluate(el => el.isConnected && el.textContent.includes('2/2 ETFs'))).resolves.toBe(true);
     await expect(results.locator('.vpd-overlap-row').filter({hasText:'VTI × VGT'})).toBeVisible();
-    // The short update must not reset the analysis tab or close the open card.
+    // The same sheet and card must remain usable after hydration.
     await expect(sheet.locator('button[data-vpu-tab="monitor"]')).toHaveAttribute('aria-selected','true');
     await expect(card).not.toHaveClass(/is-collapsed/);
   } finally {
@@ -532,6 +541,62 @@ test('desktop Market portfolio overlap updates on first visit when real fund hol
   const context = await browser.newContext({baseURL,viewport:{width:1363,height:936},serviceWorkers:'block'});
   try {
     await checkColdPortfolioEtfOverlap(await context.newPage(), true);
+  } finally {
+    await context.close();
+  }
+});
+
+async function checkQualifiedPortfolioOverlap(page, desktop) {
+  await page.goto('/index.html');
+  await page.waitForFunction(() => window.__vestraAppHydrated === true);
+  await page.evaluate(() => {
+    state.settings.autoRefreshQuotes = false;
+    state.assets = [
+      {id:'identity-ewq',ticker:'EWQ',name:'iShares MSCI France ETF',class:'Ações/ETFs',value:400},
+      {id:'identity-ewp',ticker:'EWP',name:'iShares MSCI Spain ETF',class:'Ações/ETFs',value:400},
+      {id:'identity-san',ticker:'SAN.MC',name:'Banco Santander',class:'Ações/ETFs',value:100},
+      {id:'identity-su',ticker:'SU',name:'Suncor Energy',class:'Ações/ETFs',value:100},
+    ];
+  });
+  await page.locator(desktop ? '#sidebar [data-view="market"]' : '#navMarket').click();
+  await page.waitForFunction(() => window.VestraMarket?.ensureLoaded && window.VestraMarketData?.hydratePortfolio);
+  await page.evaluate(async () => {
+    await window.VestraMarket.ensureLoaded();
+    // Pin real constituent examples; do not rely on future rebalance dates.
+    window.VestraMarket.upsertRemoteStock({ticker:'EWQ',quote_type:'ETF',top_holdings:[
+      {symbol:'SAN.PA',name:'Sanofi SA',weight:0.0443197},
+      {symbol:'SU.PA',name:'Schneider Electric SE',weight:0.0896213},
+    ]});
+    window.VestraMarket.upsertRemoteStock({ticker:'EWP',quote_type:'ETF',top_holdings:[
+      {symbol:'SAN.MC',name:'Banco Santander SA',weight:0.1922395},
+    ]});
+  });
+  await page.locator('[data-market-tool="portfolio"]').first().click();
+  const sheet = page.locator('#marketSheet[data-tool="portfolio"]');
+  await sheet.locator('button[data-vpu-open-analysis]').click();
+  await sheet.locator('button[data-vpu-tab="monitor"]').click();
+  const overlap = sheet.locator('[data-ux-kind="overlap"]');
+  await overlap.locator(':scope > [data-collapse-toggle]').click();
+  const results = overlap.locator('.vpd-overlap-results');
+  await expect(results).toContainText('2/2 ETFs com holdings detalhados');
+  const rows = results.locator('.vpd-overlap-row');
+  // France's Sanofi and Spain's Santander share a root, not an instrument.
+  await expect(rows.filter({hasText:'EWQ × EWP'})).toHaveCount(0);
+  // Neither Sanofi nor Schneider Electric is a direct portfolio holding.
+  await expect(rows.filter({hasText:'EWQ'})).toHaveCount(0);
+  const match = rows.filter({hasText:'SAN.MC também dentro de EWP'});
+  await expect(match).toBeVisible();
+  await expect(match.locator('b')).toHaveText('7.69%');
+}
+
+test('iPhone Market overlap keeps distinct listing identities', async ({page}) => {
+  await checkQualifiedPortfolioOverlap(page, false);
+});
+
+test('desktop Market overlap keeps distinct listing identities', async ({browser,baseURL}) => {
+  const context = await browser.newContext({baseURL,viewport:{width:1363,height:936},serviceWorkers:'block'});
+  try {
+    await checkQualifiedPortfolioOverlap(await context.newPage(), true);
   } finally {
     await context.close();
   }

@@ -12,9 +12,9 @@ from datetime import datetime, timezone, date, timedelta
 from pathlib import Path
 from prebreakout_forward_evaluation import evaluate_archived
 from prebreakout_stage_evidence import report
-from prebreakout_forward_events import breakout_event
+from prebreakout_forward_events import breakout_event, has_unexplained_calendar_gap
 from prebreakout_research_features import research_features
-from prebreakout_joint_outcome_forward import report as joint_outcome_report
+from prebreakout_joint_outcome_forward import _frozen_identities, report as joint_outcome_report
 from prebreakout_ma_geometry_forward import select as select_ma_geometry
 
 STAGES={"compressão","pré-breakout","confirmado"}
@@ -654,10 +654,10 @@ def benchmark_followthrough(bars:list[dict]|None, event_date:str|None, window:in
     if idx+window>=len(asset_dates):
         return None
     selected=asset_dates[idx:idx+window+1]
-    if any(selected[i]-selected[i-1]>timedelta(days=7) for i in range(1,len(selected))):
+    if has_unexplained_calendar_gap(selected):
         return None
     spy_map=dict(zip(spy_dates,spy_closes))
-    if any(day not in spy_map for day in selected):
+    if [day for day in spy_dates if anchor<=day<=selected[-1]]!=selected:
         return None
     return spy_map[selected[-1]]/spy_map[anchor]-1
 
@@ -722,6 +722,9 @@ def daily_focus_forward_evidence(archive:Path, event_prices:dict|None=None, benc
     for group in by_tier.values():
         for cell in group["by_horizon"].values():
             cell["post_confirmation_payoff"]={str(w):{"confirmed":0,"completed":0,"pending_or_unverifiable":0,"positive_gross":0,"positive_net_after_20bp":0,"gross_sum":0.0,"net_sum":0.0,"benchmark_paired":0,"benchmark_missing":0,"excess_sum":0.0} for w in (3,5,10,20)}
+    identities=_frozen_identities(archive,[
+        {"observed_at":stamp.isoformat(),"ticker":row["ticker"],"signal_session":str(row["date"])[:10]}
+        for stamp,row,_ in selected.values()])
     for stamp,row,tier in selected.values():
         by_tier[tier]["selected"]+=1
         snapshot={"schema":"vestra_prebreakout_v1","generated_at":stamp.isoformat(),"signals":[row]}
@@ -748,7 +751,8 @@ def daily_focus_forward_evidence(archive:Path, event_prices:dict|None=None, benc
                             payoff["positive_net_after_20bp"]+=int(value>0.002)
                             payoff["gross_sum"]+=value
                             payoff["net_sum"]+=value-0.002
-                            benchmark=benchmark_followthrough(benchmark_bars,event.get("event_date"),int(window),prices)
+                            benchmark=(benchmark_followthrough(benchmark_bars,event.get("event_date"),int(window),prices)
+                                       if identities.get((stamp.isoformat(),row["ticker"])) is True else None)
                             if benchmark is None: payoff["benchmark_missing"]+=1
                             else:
                                 payoff["benchmark_paired"]+=1
@@ -784,6 +788,7 @@ def daily_focus_forward_evidence(archive:Path, event_prices:dict|None=None, benc
                 payoff["execution_verified"]=False
                 payoff["cost_scenario_round_trip_fraction"]=0.002
     return {"method":"first_archived_qualified_daily_focus_asof","archive_days":len(archive_days),
+        "benchmark_basis":"verified_same_slot_us_usd_and_exact_observed_spy_sessions",
         "days_with_verifiable_daily_pick":len(selected),
         "days_without_verifiable_daily_pick":len(archive_days)-len(selected),
         "days_with_archived_candidate_publication":len(candidate_publication_days),
@@ -797,18 +802,28 @@ def daily_focus_forward_evidence(archive:Path, event_prices:dict|None=None, benc
 def build(archive:Path,prices:dict,benchmark_bars:list[dict],event_prices:dict|None=None,
           *,joint_event_prices:dict|None=None)->dict:
     cases=cohorts(archive)
+    identities=_frozen_identities(archive,[
+        {"observed_at":case["published_at"],"ticker":case["ticker"],"signal_session":case["signal_date"]}
+        for case in cases])
     outcomes=[]
     for case in cases:
         bars=prices.get(case["ticker"])
-        if not isinstance(bars,list) or not isinstance(benchmark_bars,list):
-            outcome={"ticker":case["ticker"],"stage":case["stage"],"published_at":case["published_at"],
-                     "signal_date":case["signal_date"],"entry":None,"results":{}}
-        else:
+        proven=identities.get((case["published_at"],case["ticker"])) is True
+        outcome={"ticker":case["ticker"],"stage":case["stage"],"published_at":case["published_at"],
+                 "signal_date":case["signal_date"],"entry":None,"results":{}}
+        if proven and isinstance(bars,list) and isinstance(benchmark_bars,list):
             try:
-                outcome=evaluate_archived(case["snapshot"],case["ticker"],bars,benchmark_bars)
+                outcome=evaluate_archived(case["snapshot"],case["ticker"],bars,benchmark_bars,
+                                          require_exact_sessions=True)
             except (ValueError,TypeError,KeyError,ZeroDivisionError):
-                outcome={"ticker":case["ticker"],"stage":case["stage"],"published_at":case["published_at"],
-                         "signal_date":case["signal_date"],"entry":None,"results":{}}
+                pass
+        # The existing archived return evaluator uses SPY as its clock. A
+        # calendar cannot be guessed from a ticker or borrowed from another
+        # instrument, even to calculate an ostensibly asset-only return.
+        outcome["benchmark_identity_at_capture"]=("verified_same_slot" if proven
+                                                   else "missing_or_unverified")
+        if not proven:
+            outcome["outcome_status"]="frozen_listing_currency_or_session_calendar_unverified"
         outcomes.append(outcome)
     events=[]
     for case in cases:
@@ -916,7 +931,13 @@ def build(archive:Path,prices:dict,benchmark_bars:list[dict],event_prices:dict|N
         "pre_pivot_joint_outcome_forward":joint_outcome_report(
             archive,select_ma_geometry(archive,per_group=32,at_risk_only=True,joint_only=True),
             event_prices if joint_event_prices is None else joint_event_prices,benchmark_bars),
-        "evaluation_method":"adjusted_daily_close_after_publication",
+        "evaluation_method":"adjusted_daily_close_after_publication_verified_same_slot_identity_and_exact_observed_spy_sessions",
+        "published_return_basis":{"verified_same_slot":sum(
+            outcome["benchmark_identity_at_capture"]=="verified_same_slot" for outcome in outcomes),
+            "unverified_same_slot":sum(outcome["benchmark_identity_at_capture"]!="verified_same_slot"
+                                       for outcome in outcomes),
+            "reference_session_calendar":"observed_spy_not_independent_exchange_calendar",
+            "legacy_unverified_calendar_returns_abstain":True},
         "cohort_policy":"first_immutable_publication_per_ticker_stage_and_verified_base_start",
         "historical_only":True,"cohort_count":len(cases),
         "anchor_provenance_audit":anchor_provenance,

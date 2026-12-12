@@ -396,17 +396,16 @@ function ageText(){ return marketRowUI?.ageText() || ''; }
 
 
   function low52Stats(s){
-    // The startup market index deliberately omits the full 1Y history. Use the
-    // compact 52-week bounds there; once a dossier is hydrated the complete
-    // history remains available and takes precedence.
-    const hist=Array.isArray(s?.price_history_1y)?s.price_history_1y:[];
-    const closes=hist.map(x=>n(x?.close)).filter(x=>x!=null&&x>0);
-    const current=n(s?.current_price) ?? (closes.length?closes[closes.length-1]:null);
-    const low=closes.length?Math.min(...closes):(n(s?.low52_price_low)??n(s?.fifty_two_week_low));
-    const high=closes.length?Math.max(...closes):(n(s?.low52_price_high)??n(s?.fifty_two_week_high));
-    if(current==null || current<=0 || low==null || low<=0) return null;
-    const above=(current/low-1)*100;
-    return {low,high:high??low,current,above};
+    // Use the canonical observed extrema, never an arbitrarily short or
+    // partially hydrated dossier history or provider-reported intraday quotes.
+    const basis=txt(s?.low52_price_basis);
+    if(!['observed_weekly_closes_approximately_52weeks','observed_daily_closes_minimum_200_sessions'].includes(basis))return null;
+    const observed=txt(s?.low52_observed_last_session);
+    const age=observed?((Date.now()-Date.parse(observed.slice(0,10)+'T23:59:59Z'))/86400000):null;
+    if(!observed||!Number.isFinite(age)||age < -1||age > 10)return null;
+    const current=n(s?.current_price),low=n(s?.low52_price_low),high=n(s?.low52_price_high);
+    if(current==null||current<=0||low==null||low<=0||high==null||high<=low)return null;
+    return {low,high,current,above:(current/low-1)*100};
   }
 
   function low52OpportunityRank(s){
@@ -1525,7 +1524,9 @@ function ageText(){ return marketRowUI?.ageText() || ''; }
   }
 
   function holdingSymbol(h){
-    return txt(h?.symbol||h?.ticker||h?.holdingSymbol||h?.holding_symbol).toUpperCase().replace(/\.[A-Z]+$/,'');
+    // The full listing symbol is evidence; the shared root isn't (SAN.PA
+    // and SAN.MC identify different issuers).
+    return txt(h?.symbol||h?.ticker||h?.holdingSymbol||h?.holding_symbol).toUpperCase();
   }
   function holdingWeight(h){
     let w=n(h?.weight??h?.holdingPercent??h?.holding_percent??h?.percent??h?.percentage);
@@ -1535,7 +1536,7 @@ function ageText(){ return marketRowUI?.ageText() || ''; }
   }
 
   function indirectExposurePct(stock, etfs){
-    const symbol=txt(stock?.ticker).toUpperCase().replace(/\.[A-Z]+$/,'');
+    const symbol=txt(stock?.ticker).toUpperCase();
     if(!symbol) return 0;
     let exposure=0;
     for(const e of etfs||[]){
@@ -2309,6 +2310,7 @@ function ageText(){ return marketRowUI?.ageText() || ''; }
     const review=actionRows.filter(r=>['review','replace'].includes(r.action?.key)).sort(comparePortfolioReview).slice(0,3);
 
     const overlaps=[];
+    const heldListings=new Set(ranked.map(r=>txt(r.stock.ticker).toUpperCase()));
     const etfs=etfsForFit;
     for(let i=0;i<etfs.length;i++) for(let j=i+1;j<etfs.length;j++){
       const a=new Map(etfs[i].stock.top_holdings.map(h=>[holdingSymbol(h),holdingWeight(h)]).filter(([k,w])=>k&&w!=null));
@@ -2320,7 +2322,7 @@ function ageText(){ return marketRowUI?.ageText() || ''; }
     for(const e of etfs){
       for(const h of e.stock.top_holdings){
         const sym=holdingSymbol(h), w=holdingWeight(h);
-        if(sym&&w!=null&&w>=2&&heldTickers.has(sym)&&sym!==txt(e.stock.ticker).toUpperCase().replace(/\.[A-Z]+$/,'')) overlaps.push(`${sym} também está dentro de ${e.stock.ticker} · ~${w.toFixed(1)}% do ETF`);
+        if(sym&&w!=null&&w>=2&&heldListings.has(sym)&&sym!==txt(e.stock.ticker).toUpperCase()) overlaps.push(`${sym} também está dentro de ${e.stock.ticker} · ~${w.toFixed(1)}% do ETF`);
       }
     }
 
