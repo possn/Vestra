@@ -1896,10 +1896,12 @@ def anticipatory_base(bars, technical, relative):
 
 def main():
     from prebreakout_recovery_setup import recovery_setup
+    from equity_fund_identity import exclude_verified_funds
     import yfinance as yf
     now=datetime.now(timezone.utc)
     index_bytes=INDEX.read_bytes()
     stocks=json.loads(index_bytes).get("stocks",[])
+    stocks,fund_exclusions=exclude_verified_funds(stocks,now.date())
     benchmark_identity_rows={}
     chart_observations={}
     for stock in stocks:
@@ -1941,6 +1943,7 @@ def main():
         "not_successful_ohlcv_count":True,"short_history_retry":retry_audit}
     rotation_plan=rotation_plan_audit(stocks,now.date(),watch)
     universe_provenance=universe_provenance_audit(stocks,previous,index_bytes)
+    universe_provenance["reviewed_fund_identity_exclusions"] = fund_exclusions
     # Coverage refers to this slot, not the entire eligible investment universe.
     eligible=eligible_universe_size(stocks)
     found=[];shadow_cases=[];research_rows=[];checked=0;successful=[];failures=[]
@@ -2241,7 +2244,8 @@ def main():
                 failures.append(f"{ticker}:{type(exc).__name__}")
     # A failed OHLCV download is not an observed rejection. Invalidate only a\n    # ticker whose bars were actually read; per-row 18h expiry still applies.
     # A rechecked ticker which now fails must disappear; never promote stale cache.
-    retained=recent_verified_signals(previous,successful,now)
+    retained=[r for r in recent_verified_signals(previous,successful,now)
+              if r["ticker"] not in fund_exclusions]
     by={signal["ticker"]:signal for signal in retained}
     by.update({signal["ticker"]:signal for signal in found})
     audit=scanner_coverage_audit(previous,successful,successful,now,eligible,retained,found,

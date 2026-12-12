@@ -16,48 +16,11 @@ from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:sys.path.insert(0,str(ROOT))
+from scripts.equity_fund_identity import verified_fund_identity
 from scripts.refresh_prebreakout_scanner import EARLY_SETUP_POLICY_VERSION
 DEFAULT_OUTPUT=ROOT/"data"/"breakout-lab-smallcap-ohlcv-research.json"
 MAX_PER_RUN=96
 MIN_BARS=220
-
-# Review dated exact listings, not name heuristics. The provider can mark a
-# closed-end fund's listed shares EQUITY even though it is not an operating
-# issuer. Evidence is re-reviewable and deliberately expires; no live fetch.
-FUND_IDENTITY_VERIFIED=date(2026,12,10)
-FUND_IDENTITY_REVIEW_BY=date(2027,3,10)
-CONFIRMED_FUND_IDENTITIES={
-    "DSU":("Blackrock Debt Strategies Fund,",
-           "https://www.blackrock.com/us/individual/literature/press-release/11-20-2026-pr-2027-discount-management-program.pdf"),
-    "ECAT":("BlackRock ESG Capital Allocation Term Trust",
-            "https://www.blackrock.com/us/individual/literature/press-release/11-20-2026-pr-2027-discount-management-program.pdf"),
-    "FFC":("Flaherty & Crumrine Preferred S",
-           "https://www.sec.gov/Archives/edgar/data/1174164/000138713121005181/ffc-424b2_042821.htm"),
-    "FINS":("Angel Oak Financial Strategies Income Term Trust",
-            "https://www.sec.gov/Archives/edgar/data/1745059/000119312526488493/d107812dn2.htm"),
-    "FTHY":("First Trust High Yield Opportunities 2027 Term Fund",
-            "https://www.ftportfolios.com/Retail/cef/ceflist.aspx"),
-    "GF":("New Germany Fund, Inc. (The)",
-          "https://www.deutsche-am.com/en-us/products/closed-end-funds/GF-the-new-germany-fund-inc/"),
-    "IIF":("Morgan Stanley India Investment Fund, Inc.",
-           "https://www.sec.gov/Archives/edgar/data/916618/000141036826023635/primary_doc.xml"),
-    "PAXS":("PIMCO Access Income Fund",
-            "https://www.pimco.com/us/en/documents/5247cf24bf1548b13af1c353bc0001557e3c98b1890d2df2493e929961081f5a4218a3b9319ec0d701eebe1c19ca30bb7887ff9c1d426af13eee7ed78c4ab2b7"),
-    "PCQ":("PIMCO California Municipal Income Fund",
-           "https://www.pimco.com/us/en/documents/5247cf24bf1548b13af1c353bc0001557e3c98b1890d2df2493e929961081f5a4218a3b9319ec0d701eebe1c19ca30bb7887ff9c1d426af13eee7ed78c4ab2b7"),
-    "VBF":("Invesco Bond Fund","https://www.invesco.com/us/en/financial-products/closed-end-funds.html"),
-    "VCX":("Fundrise Growth Tech Fund, LLC",
-           "https://www.sec.gov/Archives/edgar/data/1867090/000199937126026416/vcx-ncsrs_093026.htm"),
-}
-
-
-def verified_fund_identity(symbol,row,as_of):
-    evidence=CONFIRMED_FUND_IDENTITIES.get(symbol)
-    name=row.get("name")
-    return (evidence is not None and isinstance(name,str)
-            and FUND_IDENTITY_VERIFIED<=as_of<FUND_IDENTITY_REVIEW_BY
-            and name.strip().casefold()==evidence[0].casefold())
-
 
 def cohort(rows, *, as_of=None):
     """Select index-classified EQUITY; fail closed on ambiguous ticker identities.
