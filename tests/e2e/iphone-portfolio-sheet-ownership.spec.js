@@ -478,3 +478,61 @@ test('desktop Market portfolio overlap weights each common holding by euros inve
     await context.close();
   }
 });
+
+async function checkColdPortfolioEtfOverlap(page, desktop) {
+  const shards = require('../../data/dossiers-manifest.json').tickers;
+  const fundPaths = new Set([shards.VTI, shards.VGT].map(shard => `/data/dossiers/${shard}.json`));
+  let releaseShards;
+  const delayedShards = new Promise(resolve => { releaseShards = resolve; });
+  await page.route(url => fundPaths.has(url.pathname), async route => {
+    await delayedShards;
+    await route.continue();
+  });
+  try {
+    await page.goto('/index.html');
+    await page.waitForFunction(() => window.__vestraAppHydrated === true);
+    await page.evaluate(() => {
+      state.settings.autoRefreshQuotes = false;
+      state.assets = [
+        {id:'cold-vti',ticker:'VTI',name:'Vanguard Total Stock Market ETF',class:'Ações/ETFs',value:800},
+        {id:'cold-vgt',ticker:'VGT',name:'Vanguard Information Technology ETF',class:'Ações/ETFs',value:200},
+      ];
+    });
+    await page.locator(desktop ? '#sidebar [data-view="market"]' : '#navMarket').click();
+    await page.waitForFunction(() => window.VestraMarket?.ensureLoaded && window.VestraMarketData?.hydratePortfolio);
+    await page.evaluate(() => window.VestraMarket.ensureLoaded());
+    await page.locator('[data-market-tool="portfolio"]').first().click();
+    const sheet = page.locator('#marketSheet[data-tool="portfolio"]');
+    await sheet.locator('button[data-vpu-open-analysis]').click();
+    await sheet.locator('button[data-vpu-tab="monitor"]').click();
+    const card = sheet.locator('[data-ux-kind="overlap"]');
+    await card.locator(':scope > [data-collapse-toggle]').click();
+    const results = card.locator('.vpd-overlap-results');
+    await expect(results).toContainText('0/2 ETFs com holdings detalhados');
+
+    releaseShards();
+    // Assert the actual canonical shard hydration succeeded in both references.
+    await page.waitForFunction(() => ['VTI','VGT'].every(ticker =>
+      window.VestraMarket.resolvePortfolioStock({ticker,class:'Ações/ETFs'})?.top_holdings?.length));
+    await expect(results).toContainText('2/2 ETFs com holdings detalhados');
+    await expect(results.locator('.vpd-overlap-row').filter({hasText:'VTI × VGT'})).toBeVisible();
+    // The short update must not reset the analysis tab or close the open card.
+    await expect(sheet.locator('button[data-vpu-tab="monitor"]')).toHaveAttribute('aria-selected','true');
+    await expect(card).not.toHaveClass(/is-collapsed/);
+  } finally {
+    releaseShards();
+  }
+}
+
+test('iPhone Market portfolio overlap updates on first visit when real fund holdings arrive', async ({page}) => {
+  await checkColdPortfolioEtfOverlap(page, false);
+});
+
+test('desktop Market portfolio overlap updates on first visit when real fund holdings arrive', async ({browser,baseURL}) => {
+  const context = await browser.newContext({baseURL,viewport:{width:1363,height:936},serviceWorkers:'block'});
+  try {
+    await checkColdPortfolioEtfOverlap(await context.newPage(), true);
+  } finally {
+    await context.close();
+  }
+});

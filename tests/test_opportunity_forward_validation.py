@@ -1,5 +1,7 @@
 import datetime as dt
 import importlib.util
+import json
+import tempfile
 from pathlib import Path
 import unittest
 from unittest import mock
@@ -36,6 +38,139 @@ def observation(score=80, support="strong", label="Prioridade alta", price=100):
 
 
 class OpportunityForwardValidationTests(unittest.TestCase):
+    def test_dated_cohort_and_outcome_use_close_dates_without_lookahead(self):
+        freeze_day = dt.date(2026, 11, 13)
+        rows = {
+            "A": {"current_price": 100, "market_daily_close": 100,
+                  "market_return_asof_date": "2026-11-12", "currency": "USD",
+                  "opportunity_score": 80},
+            "MISMATCH": {"current_price": 99, "market_daily_close": 100,
+                         "market_return_asof_date": "2026-11-12", "currency": "USD",
+                         "opportunity_score": 80},
+            "FUTURE": {"current_price": 100, "market_daily_close": 100,
+                       "market_return_asof_date": "2026-11-14", "currency": "USD",
+                       "opportunity_score": 80},
+        }
+        rows["BOOLEAN_CLOSE"] = {**rows["A"], "current_price": 1, "market_daily_close": True}
+        snap = MOD.make_snapshot(freeze_day, rows)
+        self.assertEqual(snap["quote_basis"], MOD.QUOTE_BASIS)
+        self.assertEqual(set(snap["observations"]), {"A"})
+        self.assertEqual(snap["observations"]["A"]["observed_price_date"], "2026-11-12")
+
+        terminal = {"A": {"current_price": 115, "market_daily_close": 115,
+                          "market_return_asof_date": "2026-12-10", "currency": "USD"}}
+        dec_11 = dt.date(2026, 12, 11)
+        outcomes = []
+        self.assertEqual(MOD.materialise_outcomes(
+            dec_11, [snap], terminal, outcomes, require_dated_prices=True), 0)
+        audit = MOD.missing_outcome_diagnostics(
+            dec_11, [snap], outcomes, 28, terminal, require_dated_prices=True)
+        self.assertEqual(audit["missing_terminal_quote_reasons"],
+                         {"dated_close_before_evaluation_window": 1})
+        self.assertEqual(audit["price_available_within_window_count"], 0)
+
+        terminal["A"]["market_return_asof_date"] = "2026-12-11"
+        terminal["A"]["pipeline_status"] = "equity_carried_forward_rotating"
+        legacy = {"date": "2026-11-09", "observations": {"A": observation()}}
+        dec_12 = dt.date(2026, 12, 12)
+        self.assertEqual(MOD.materialise_outcomes(
+            dec_12, [legacy, snap], terminal, outcomes, require_dated_prices=True), 1)
+        result = outcomes[0]
+        self.assertEqual(result["observed_price_date"], "2026-11-12")
+        self.assertEqual(result["evaluated_date"], "2026-12-11")
+        self.assertEqual(result["recorded_date"], "2026-12-12")
+        self.assertEqual(result["actual_days"], 28)
+        self.assertEqual(result["return_pct"], 15)
+        self.assertTrue(MOD.outcome_has_verified_evaluation_window(result, 28, dec_12))
+        self.assertFalse(MOD.outcome_has_verified_evaluation_window(
+            {**result, "recorded_date": "2026-12-10"}, 28, dec_12))
+        self.assertFalse(MOD.outcome_has_verified_evaluation_window(
+            {**result, "observed_price_date": "2026-11-14"}, 28, dec_12))
+
+    def test_dated_distribution_requires_same_close_date_and_quote_unit(self):
+        def quote(price, date, unit="USD"):
+            return {"current_price": price, "market_daily_close": price,
+                    "market_return_asof_date": date, "currency": unit,
+                    "opportunity_score": 80}
+
+        today = dt.date(2026, 10, 29)
+        snap = MOD.make_snapshot(dt.date(2026, 9, 30), {
+            "CTVA": quote(100, "2026-09-30"),
+            "GBP.L": quote(100, "2026-09-30", "GBp"),
+        })
+        for child_day, currency, expected in (
+            ("2026-10-29", "USD", False), ("2026-10-28", "EUR", False),
+            ("2026-10-28", "USD", True),
+        ):
+            with self.subTest(child_day=child_day, currency=currency):
+                rows = {"CTVA": quote(90, "2026-10-28"),
+                        "VYLR": quote(20, child_day, currency),
+                        "GBP.L": quote(100, "2026-10-28", "GBP")}
+                outcomes = []
+                self.assertEqual(MOD.materialise_outcomes(
+                    today, [snap], rows, outcomes, require_dated_prices=True), 2)
+                parent, unit_mismatch = outcomes
+                self.assertIs(parent["validation_eligible"], expected)
+                self.assertIs(parent["corporate_action_unresolved"], not expected)
+                self.assertEqual(parent["distribution_value_per_parent"], 20 if expected else None)
+                self.assertFalse(unit_mismatch["quote_currency_comparable"])
+                self.assertFalse(unit_mismatch["validation_eligible"])
+                capture = MOD.quote_currency_capture_diagnostic([snap], rows)["counts"]
+                self.assertEqual(capture["known_currency_mismatch"], 1)
+                self.assertEqual(capture["known_currency_match"], 1)
+
+    def test_main_preserves_legacy_but_never_reports_it_as_verified(self):
+        day = dt.date(2026, 12, 12)
+
+        class FrozenDate(dt.date):
+            @classmethod
+            def today(cls):
+                return cls(day.year, day.month, day.day)
+
+        legacy_snap = {"date": "2026-11-09",
+                       "observations": {"A": {**observation(), "currency": "USD"}}}
+        legacy_result = {"cohort_date": "2026-11-09", "evaluated_date": "2026-12-12",
+                         "actual_days": 33, "horizon_days": 28, "ticker": "A",
+                         "return_pct": 15, "validation_eligible": True}
+        valid = {"ticker": "A", "quote_type": "EQUITY", "current_price": 115,
+                 "market_daily_close": 115, "market_return_asof_date": "2026-12-11",
+                 "opportunity_eligible": True, "opportunity_score": 82, "currency": "USD"}
+        carried = {**valid, "ticker": "CARRY", "pipeline_status": "equity_carried_forward_rotating"}
+        missing = {**valid, "ticker": "NO_CLOSE", "market_daily_close": None}
+        dupe = {**valid, "ticker": "DUPE"}
+        duplicate_fund = {**dupe, "quote_type": "ETF", "opportunity_eligible": False}
+        payload = {"stocks": [valid, carried, missing, dupe, duplicate_fund]}
+        self.assertNotIn("CARRY", MOD.current_rows(payload))
+        self.assertIn("CARRY", MOD.outcome_price_rows(payload))
+        self.assertEqual(MOD.missing_terminal_quote_reason(
+            "NO_CLOSE", {}, MOD.terminal_quote_catalog(payload), day),
+            "missing_stale_or_unmatched_daily_close")
+        with tempfile.TemporaryDirectory() as work:
+            index, history, report, ledger = [Path(work) / name for name in
+                                              ("stocks.json", "history.json", "report.json", "ledger.json")]
+            index.write_text(json.dumps(payload))
+            history.write_text(json.dumps({"schema_version": 1, "snapshots": [legacy_snap],
+                                           "outcomes": [legacy_result]}))
+            with mock.patch.multiple(MOD, INDEX=index, HISTORY=history, REPORT=report,
+                                     DIVIDEND_EVIDENCE=ledger):
+                with mock.patch.object(MOD.dt, "date", FrozenDate):
+                    MOD.main()
+                    MOD.main()  # a second build on the same UTC day is idempotent
+            committed = json.loads(history.read_text())
+            self.assertEqual(committed["snapshots"][0], legacy_snap)
+            self.assertEqual(committed["outcomes"], [legacy_result])
+            self.assertEqual(len(committed["snapshots"]), 2)
+            self.assertEqual(set(committed["snapshots"][1]["observations"]), {"A"})
+            report = json.loads(report.read_text())
+            self.assertEqual(report["schema_version"], 1)
+            self.assertEqual(report["quote_basis"], MOD.QUOTE_BASIS)
+            self.assertEqual(report["legacy_quote_date_archive"], {
+                "snapshots": 1, "recorded_outcomes": 1, "excluded_from_verified_statistics": True,
+            })
+            self.assertEqual(report["horizons"]["28"]["n"], 0)
+            self.assertEqual(report["horizons"]["28"]["first_possible_maturity_date"], "2027-01-09")
+            self.assertEqual(report["evidence_policy"]["status"], "observe_only")
+
     def test_boolean_price_and_score_cannot_enter_forward_cohorts(self):
         # NumPy 1.x and 2.x scalar identities without a NumPy CI dependency.
         def fake_numpy_bool(name):

@@ -22,12 +22,12 @@ except ModuleNotFoundError:
     from discovery_dividend_evidence import validated_events, documented_dividend_cash, load_verified_ledger
 
 try:
-    from scripts.score_forward_validation import corporate_action_adjusted_return
+    from scripts.score_forward_validation import corporate_action_adjusted_return, dated_close as score_dated_close
 except ModuleNotFoundError:
-    from score_forward_validation import corporate_action_adjusted_return
+    from score_forward_validation import corporate_action_adjusted_return, dated_close as score_dated_close
 
 ROOT = Path(__file__).resolve().parents[1]
-INDEX = ROOT / "data" / "stocks-index.json"
+INDEX = ROOT / "data" / "stocks.json"  # startup index omits quote provenance
 HISTORY = ROOT / "data" / "opportunity_validation_history.json"
 REPORT = ROOT / "data" / "opportunity_validation_report.json"
 DIVIDEND_EVIDENCE = ROOT / "data" / "verified_dividend_events.json"
@@ -35,6 +35,11 @@ HORIZONS = (28, 84, 168)
 MAX_HORIZON_LATENESS_DAYS = 10
 RETENTION_DAYS = 800
 MIN_CORRELATION_N = 12
+QUOTE_BASIS = "exact_dated_canonical_closes_v1"
+STALE_OR_CATALOG = {
+    "equity_catalog_only", "equity_carried_forward",
+    "catalog_only", "catalog_carried_forward",
+}
 
 NUMERIC_FIELDS = (
     "opportunity_score",
@@ -77,6 +82,20 @@ def num(v):
         return None
 
 
+def verified_dated_close(row, today):
+    # Shared date/rounding rule, with Opportunity's stricter numeric checks.
+    # In Python True == 1: a Boolean daily close cannot verify a $1 quote.
+    if num(row.get("current_price")) is None or num(row.get("market_daily_close")) is None:
+        return None
+    return score_dated_close(row, today)
+
+
+def raw_quote_unit(row):
+    # Case is meaningful for provider price units (GBP pounds vs GBp pence).
+    value = row.get("currency")
+    return value.strip() if diagnostic_currency_code(value) else ""
+
+
 def load_json(path, fallback):
     try:
         value = json.loads(path.read_text(encoding="utf-8"))
@@ -109,8 +128,8 @@ def load_validation_history(path):
     return data
 
 
-def current_rows():
-    payload = load_json(INDEX, {})
+def current_rows(payload=None):
+    payload = load_json(INDEX, {}) if payload is None else payload
     out = {}
     ambiguous = set()
     for row in payload.get("stocks") or []:
@@ -125,7 +144,8 @@ def current_rows():
             continue
         if str(row.get("quote_type") or "").upper() in {"ETF", "CRYPTO", "CRYPTOCURRENCY", "FUND", "MUTUALFUND"}:
             continue
-        if str(row.get("pipeline_status") or "") in {"equity_catalog_only", "equity_carried_forward"}:
+        status = str(row.get("pipeline_status") or "")
+        if status in STALE_OR_CATALOG or status == "equity_carried_forward_rotating":
             continue
         if ticker in ambiguous:
             continue
@@ -138,14 +158,16 @@ def current_rows():
     return out
 
 
-def outcome_price_rows():
+def outcome_price_rows(payload=None):
     """All current valid equity prices, independent of today's Discovery eligibility.
 
     Eligibility is frozen at the *selection* date. Filtering this lookup by
     current eligibility would selectively drop past winners/losers when their
-    investment thesis or risk gate changes (survivorship bias).
+    investment thesis or risk gate changes (survivorship bias). A rotating
+    carry has stale fundamentals, but can still have an exact dated close;
+    the production verification below, not the label, decides that price.
     """
-    payload = load_json(INDEX, {})
+    payload = load_json(INDEX, {}) if payload is None else payload
     out = {}
     ambiguous = set()
     for row in payload.get("stocks") or []:
@@ -159,9 +181,7 @@ def outcome_price_rows():
             "ETF", "CRYPTO", "CRYPTOCURRENCY", "FUND", "MUTUALFUND"
         }:
             continue
-        if str(row.get("pipeline_status") or "") in {
-            "equity_catalog_only", "equity_carried_forward"
-        }:
+        if str(row.get("pipeline_status") or "") in STALE_OR_CATALOG:
             continue
         if ticker in ambiguous:
             continue
@@ -174,13 +194,13 @@ def outcome_price_rows():
     return out
 
 
-def terminal_quote_catalog():
+def terminal_quote_catalog(payload=None):
     """Describe why frozen tickers lack a currently usable outcome price.
 
     This catalog is diagnostic only; missing from the current index is NOT
     evidence of delisting, bankruptcy, or a zero/negative return.
     """
-    payload = load_json(INDEX, {})
+    payload = load_json(INDEX, {}) if payload is None else payload
     catalog = defaultdict(list)
     for row in payload.get("stocks") or []:
         if not isinstance(row, dict):
@@ -191,7 +211,7 @@ def terminal_quote_catalog():
     return dict(catalog)
 
 
-def missing_terminal_quote_reason(ticker, current_prices, catalog):
+def missing_terminal_quote_reason(ticker, current_prices, catalog, today=None):
     if ticker in current_prices:
         return "usable_quote_not_captured"
     if catalog is None:
@@ -205,11 +225,13 @@ def missing_terminal_quote_reason(ticker, current_prices, catalog):
     quote_type = str(row.get("quote_type") or "").upper()
     if quote_type in {"ETF", "CRYPTO", "CRYPTOCURRENCY", "FUND", "MUTUALFUND"}:
         return "currently_non_equity_type"
-    if str(row.get("pipeline_status") or "") in {"equity_catalog_only", "equity_carried_forward"}:
+    if str(row.get("pipeline_status") or "") in STALE_OR_CATALOG:
         return "quote_excluded_stale_or_catalog"
     price = num(row.get("current_price"))
     if price is None or price <= 0:
         return "invalid_or_missing_current_price"
+    if today is not None and verified_dated_close(row, today) is None:
+        return "missing_stale_or_unmatched_daily_close"
     return "other_current_index_exclusion"
 
 
@@ -242,9 +264,18 @@ def make_observation(row):
 
 
 def make_snapshot(today, rows):
+    observations = {}
+    for ticker, row in rows.items():
+        close_date = verified_dated_close(row, today)
+        if close_date is not None:
+            observations[ticker] = {
+                **make_observation(row), "observed_price_date": close_date.isoformat(),
+                "observed_quote_unit": raw_quote_unit(row),
+            }
     return {
         "date": today.isoformat(),
-        "observations": {ticker: make_observation(row) for ticker, row in rows.items()},
+        "quote_basis": QUOTE_BASIS,
+        "observations": observations,
     }
 
 
@@ -267,6 +298,7 @@ def quote_currency_capture_diagnostic(snapshots, outcome_prices):
         return {"status": "no_frozen_snapshot", "scope": "latest_frozen_snapshot",
                 "counts": None, "not_validated_outcomes": True}
     observations = snapshot["observations"]
+    has_dated_units = snapshot.get("quote_basis") == QUOTE_BASIS
     counts = {
         "frozen_tickers": 0,
         "missing_frozen_currency": 0,
@@ -279,7 +311,8 @@ def quote_currency_capture_diagnostic(snapshots, outcome_prices):
         if not isinstance(old, dict):
             continue
         counts["frozen_tickers"] += 1
-        initial = diagnostic_currency_code(old.get("currency"))
+        initial = (old.get("observed_quote_unit") if has_dated_units
+                   else diagnostic_currency_code(old.get("currency")))
         if not initial:
             counts["missing_frozen_currency"] += 1
             continue
@@ -287,7 +320,8 @@ def quote_currency_capture_diagnostic(snapshots, outcome_prices):
         if not isinstance(now, dict):
             counts["missing_terminal_quote"] += 1
             continue
-        terminal = diagnostic_currency_code(now.get("currency"))
+        terminal = (raw_quote_unit(now) if has_dated_units
+                    else diagnostic_currency_code(now.get("currency")))
         if not terminal:
             counts["missing_terminal_currency"] += 1
         elif terminal != initial:
@@ -318,6 +352,14 @@ def outcome_has_verified_evaluation_window(item, horizon, today):
         if evaluated > today or not (horizon <= actual <= horizon + MAX_HORIZON_LATENESS_DAYS):
             return False
         recorded = item.get("actual_days")
+        if item.get("quote_basis") == QUOTE_BASIS:
+            captured = dt.date.fromisoformat(item["recorded_date"])
+            reference = dt.date.fromisoformat(item["observed_price_date"])
+            last_capture = cohort + dt.timedelta(days=horizon + MAX_HORIZON_LATENESS_DAYS)
+            return (type(recorded) is int and recorded == actual
+                    and 0 <= (cohort - reference).days <= 4
+                    and evaluated <= captured <= min(today, last_capture)
+                    and (captured - evaluated).days <= 4)
         if recorded is not None and (isinstance(recorded, bool) or
                                       int(recorded) != actual):
             return False
@@ -330,16 +372,26 @@ def outcome_key(cohort_date, horizon, ticker):
     return f"{cohort_date}|{int(horizon)}|{ticker}"
 
 
-def materialise_outcomes(today, snapshots, rows, outcomes, dividend_events=None):
+def materialise_outcomes(today, snapshots, rows, outcomes, dividend_events=None,
+                         *, require_dated_prices=False):
     existing = {
         outcome_key(x.get("cohort_date"), x.get("horizon_days"), x.get("ticker"))
         for x in outcomes if isinstance(x, dict)
     }
+    prices_by_basis = defaultdict(dict)
+    if require_dated_prices:
+        for ticker, row in rows.items():
+            day = verified_dated_close(row, today)
+            unit = raw_quote_unit(row)
+            if day is not None and unit:
+                prices_by_basis[day, unit][ticker] = row
     added = 0
     for snap in snapshots:
         try:
             snap_date = dt.date.fromisoformat(str(snap.get("date")))
         except Exception:
+            continue
+        if require_dated_prices and snap.get("quote_basis") != QUOTE_BASIS:
             continue
         age = (today - snap_date).days
         observations = snap.get("observations") or {}
@@ -353,26 +405,52 @@ def materialise_outcomes(today, snapshots, rows, outcomes, dividend_events=None)
                 now = rows.get(ticker)
                 if not now:
                     continue
+                evaluated = verified_dated_close(now, today) if require_dated_prices else today
+                if evaluated is None:
+                    continue
+                observed_age = (evaluated - snap_date).days
+                if not horizon <= observed_age <= horizon + MAX_HORIZON_LATENESS_DAYS:
+                    continue
+                if require_dated_prices:
+                    try:
+                        start_close = dt.date.fromisoformat(old["observed_price_date"])
+                    except (KeyError, TypeError, ValueError):
+                        continue
+                    if not 0 <= (snap_date - start_close).days <= 4:
+                        continue
                 p0 = num(old.get("price"))
                 p1 = num(now.get("current_price"))
                 opp = num(old.get("opportunity_score"))
                 if p0 is None or p1 is None or p0 <= 0 or opp is None:
                     continue
+                # Corporate actions follow the two actual reference closes,
+                # not the later time at which we froze the Selection score.
+                reference_date = (start_close if require_dated_prices else snap_date).isoformat()
+                terminal_unit = raw_quote_unit(now)
+                adjustment_rows = (prices_by_basis.get((evaluated, terminal_unit), {})
+                                   if require_dated_prices else rows)
                 adjustment = corporate_action_adjusted_return(
-                    ticker, snap["date"], today.isoformat(), p0, p1, rows
+                    ticker, reference_date, evaluated.isoformat(), p0, p1, adjustment_rows
                 )
                 if adjustment is None:
                     continue
                 # Documented cash is diagnostic, not proof of complete dividend coverage.
+                cash_unit = old.get("observed_quote_unit") if require_dated_prices else old.get("currency")
+                # The issuer ledger uses ISO cash currencies; do not combine
+                # e.g. a GBP distribution with a price quoted in GBp.
+                cash_events = dividend_events or []
+                if require_dated_prices and (not cash_unit or not cash_unit.isupper() or cash_unit == "GBX"):
+                    cash_events = []
                 cash = documented_dividend_cash(
-                    ticker, snap["date"], today.isoformat(),
-                    old.get("currency"), dividend_events or [],
+                    ticker, reference_date, evaluated.isoformat(), cash_unit, cash_events,
                 )
                 # Price-only forward returns require comparable quote units.
                 # The dividend check alone was insufficient: a currency change
                 # with no documented dividends could masquerade as alpha.
-                initial_currency = str(old.get("currency") or "").strip().upper()
-                terminal_currency = str(now.get("currency") or "").strip().upper()
+                initial_currency = (old.get("observed_quote_unit") if require_dated_prices
+                                    else str(old.get("currency") or "").strip().upper())
+                terminal_currency = (terminal_unit if require_dated_prices
+                                     else str(now.get("currency") or "").strip().upper())
                 currency_comparable = bool(initial_currency and terminal_currency
                                            and initial_currency == terminal_currency)
                 if not currency_comparable:
@@ -381,8 +459,8 @@ def materialise_outcomes(today, snapshots, rows, outcomes, dividend_events=None)
                     adjustment = {**adjustment, "validation_eligible": False}
                 item = {
                     "cohort_date": snap["date"],
-                    "evaluated_date": today.isoformat(),
-                    "actual_days": age,
+                    "evaluated_date": evaluated.isoformat(),
+                    "actual_days": observed_age,
                     "horizon_days": horizon,
                     "ticker": ticker,
                     "start_price": round(p0, 8),
@@ -408,6 +486,9 @@ def materialise_outcomes(today, snapshots, rows, outcomes, dividend_events=None)
                     ),
                     **{k: v for k, v in old.items() if k != "price"},
                 }
+                if require_dated_prices:
+                    item["quote_basis"] = QUOTE_BASIS
+                    item["recorded_date"] = today.isoformat()
                 outcomes.append(item)
                 existing.add(key)
                 added += 1
@@ -790,7 +871,8 @@ def score_quintile_capture(today, snapshots, outcomes, horizon):
     }
 
 
-def missing_outcome_diagnostics(today, snapshots, outcomes, horizon, current_prices, sample_limit=12, terminal_catalog=None):
+def missing_outcome_diagnostics(today, snapshots, outcomes, horizon, current_prices,
+                                sample_limit=12, terminal_catalog=None, *, require_dated_prices=False):
     """Audit missing future returns without assuming a delisting or a loss.
 
     Current ticker absence only means the canonical current index cannot supply
@@ -810,7 +892,8 @@ def missing_outcome_diagnostics(today, snapshots, outcomes, horizon, current_pri
         if not isinstance(snap, dict):
             continue
         try:
-            age = (today - dt.date.fromisoformat(str(snap.get("date")))).days
+            cohort_date = dt.date.fromisoformat(str(snap.get("date")))
+            age = (today - cohort_date).days
         except (TypeError, ValueError):
             continue
         if age < horizon:
@@ -823,7 +906,14 @@ def missing_outcome_diagnostics(today, snapshots, outcomes, horizon, current_pri
                 continue
             is_priced = ticker in current_prices
             is_late = age > horizon + MAX_HORIZON_LATENESS_DAYS
-            reason = missing_terminal_quote_reason(ticker, current_prices, terminal_catalog)
+            reason = missing_terminal_quote_reason(
+                ticker, current_prices, terminal_catalog, today if require_dated_prices else None
+            )
+            if is_priced and not is_late and require_dated_prices:
+                observed = verified_dated_close(current_prices[ticker], today)
+                if observed is None or (observed - cohort_date).days < horizon:
+                    is_priced = False
+                    reason = "dated_close_before_evaluation_window"
             source_reasons[reason] += 1
             recoverable += int(is_priced and not is_late)
             unavailable += int(not is_priced)
@@ -1010,12 +1100,17 @@ def evidence_policy(report_horizons):
 
 def main():
     today = dt.date.today()
-    rows = current_rows()
-    outcome_prices = outcome_price_rows()
-    quote_catalog = terminal_quote_catalog()
+    quote_catalog = terminal_quote_catalog(load_json(INDEX, {}))
+    # Resolve exact identity before type/eligibility filters: an ETF or stale
+    # alternate row must not let a conflicting symbol become valid by omission.
+    payload = {"stocks": [matches[0] for matches in quote_catalog.values() if len(matches) == 1]}
+    rows = {ticker: row for ticker, row in current_rows(payload).items()
+            if verified_dated_close(row, today) is not None}
+    outcome_prices = {ticker: row for ticker, row in outcome_price_rows(payload).items()
+                      if verified_dated_close(row, today) is not None}
     history = load_validation_history(HISTORY)
     if not rows or not outcome_prices:
-        raise ValueError("No usable current Discovery equities/prices; refusing to publish or alter frozen validation history")
+        raise ValueError("No verified dated Discovery equity closes/prices; refusing to publish or alter frozen validation history")
     snapshots = history.setdefault("snapshots", [])
     outcomes = history.setdefault("outcomes", [])
 
@@ -1025,7 +1120,9 @@ def main():
             latest_date = max(dt.date.fromisoformat(str(s.get("date"))) for s in snapshots)
         except Exception:
             latest_date = None
-    if latest_date is None or (today - latest_date).days >= 7:
+    has_dated_baseline = any(s.get("quote_basis") == QUOTE_BASIS for s in snapshots)
+    if (latest_date is None or (today - latest_date).days >= 7
+            or (not has_dated_baseline and latest_date < today)):
         snapshots.append(make_snapshot(today, rows))
 
     cutoff = today - dt.timedelta(days=RETENTION_DAYS)
@@ -1034,30 +1131,38 @@ def main():
 
     # Missing ledger means no documented payments. Invalid evidence stops publication.
     dividend_events = validated_events(load_verified_ledger(DIVIDEND_EVIDENCE))
-    added = materialise_outcomes(today, snapshots, outcome_prices, outcomes, dividend_events)
+    # Keep raw legacy rows unchanged, but never mix their assumed dates with
+    # newly frozen, explicitly dated closes or backfill legacy windows.
+    dated_snapshots = [s for s in snapshots if s.get("quote_basis") == QUOTE_BASIS]
+    dated_cohort_dates = {s["date"] for s in dated_snapshots}
+    added = materialise_outcomes(today, dated_snapshots, outcome_prices, outcomes, dividend_events,
+                                 require_dated_prices=True)
+    dated_outcomes = [o for o in outcomes if o.get("quote_basis") == QUOTE_BASIS
+                      and o.get("cohort_date") in dated_cohort_dates]
 
     horizon_report = {}
     for horizon in HORIZONS:
         vals, unique_audit = unique_validated_outcomes_for_statistics(
-            today, snapshots, outcomes, horizon
+            today, dated_snapshots, dated_outcomes, horizon
         )
-        expected = expected_matured_count(today, snapshots, horizon)
+        expected = expected_matured_count(today, dated_snapshots, horizon)
         pack = summarize_horizon(vals, expected)
         pack["unique_outcome_statistics_audit"] = unique_audit
-        pack.update(observation_capture(today, snapshots, outcomes, horizon))
-        pack["score_quintile_capture"] = score_quintile_capture(today, snapshots, outcomes, horizon)
-        pack["outcome_exclusion_reasons"] = outcome_exclusion_reasons(today, snapshots, outcomes, horizon)
-        pack.update(missing_outcome_diagnostics(today, snapshots, outcomes, horizon, outcome_prices,
-                                                terminal_catalog=quote_catalog))
+        pack.update(observation_capture(today, dated_snapshots, dated_outcomes, horizon))
+        pack["score_quintile_capture"] = score_quintile_capture(today, dated_snapshots, dated_outcomes, horizon)
+        pack["outcome_exclusion_reasons"] = outcome_exclusion_reasons(today, dated_snapshots, dated_outcomes, horizon)
+        pack.update(missing_outcome_diagnostics(today, dated_snapshots, dated_outcomes, horizon, outcome_prices,
+                                                terminal_catalog=quote_catalog,
+                                                require_dated_prices=True))
         pack["documented_dividend_outcomes"] = sum(
             1 for x in vals if (x.get("documented_dividend_event_count") or 0) > 0
         )
         pack["documented_dividend_cash_is_complete"] = False
         pack["legacy_or_unresolved_outcomes"] = sum(
-            1 for x in outcomes if int(x.get("horizon_days") or 0) == horizon
+            1 for x in dated_outcomes if int(x.get("horizon_days") or 0) == horizon
             and x.get("validation_eligible") is not True
         )
-        first, pending = maturity_dates(today, snapshots, horizon)
+        first, pending = maturity_dates(today, dated_snapshots, horizon)
         pack["first_possible_maturity_date"] = first.isoformat() if first else None
         pack["next_pending_maturity_date"] = pending.isoformat() if pending else None
         horizon_report[str(horizon)] = pack
@@ -1073,12 +1178,20 @@ def main():
     report = {
         "schema_version": 1,
         "generated_at": dt.datetime.now(dt.timezone.utc).isoformat(),
-        "methodology": "prospective weekly Opportunity cohorts; persistent realised price returns; no historical reconstruction",
+        "methodology": "prospective weekly Opportunity cohorts; exact dated quote-price-matched canonical closes; no historical reconstruction",
+        "quote_basis": QUOTE_BASIS,
+        "dated_snapshots_available": len(dated_snapshots),
+        "dated_realised_outcomes": len(dated_outcomes),
+        "legacy_quote_date_archive": {
+            "snapshots": len(snapshots) - len(dated_snapshots),
+            "recorded_outcomes": len(outcomes) - len(dated_outcomes),
+            "excluded_from_verified_statistics": True,
+        },
         "horizons_days": list(HORIZONS),
         "snapshots_available": len(snapshots),
         "realised_outcomes": len(outcomes),
         "new_outcomes_this_run": added,
-        "latest_cohort_currency_capture": quote_currency_capture_diagnostic(snapshots, outcome_prices),
+        "latest_cohort_currency_capture": quote_currency_capture_diagnostic(dated_snapshots, outcome_prices),
         "horizons": horizon_report,
         "evidence_policy": evidence_policy(horizon_report),
         "interpretation": {
@@ -1089,7 +1202,8 @@ def main():
             "no_auto_tuning": "This report is diagnostic only and never changes production Opportunity rules.",
             "return_basis": "Ranking uses price returns with known splits/spin-offs. Separately, issuer-documented cash dividends may be shown for windows with verified payments; neither series proves full total shareholder return.",
             "dividend_evidence": "Only source-linked confirmed payments after the snapshot ex-date and paid by evaluation date are counted. Missing events are unknown, not zero; incomplete coverage never changes ranking IC or evidence readiness.",
-            "legacy": "Existing historical outcomes without validation_eligible are preserved but excluded from adjusted ranking statistics; do not mislabel them as action-adjusted.",
+            "quote_date": "Horizon age uses the observed terminal close date versus the frozen selection date, not the workflow date. Both the close and its recording must fall within the capture window. The starting reference close may predate selection and does not prove executable entry.",
+            "legacy": "Cohorts and outcomes without frozen quote date proof are preserved in the ledger but excluded from verified ranking, observation capture, and evidence readiness. No historical dates are inferred.",
             "survivorship": "Missing or delisted tickers are not given synthetic returns; observation capture must be checked before interpreting IC or spread.",
             "missing_outcomes": "Missing price is not evidence of delisting. Missing outcomes are itemised separately by cohort and capture-window status, without invented zero or -100% returns.",
         },
