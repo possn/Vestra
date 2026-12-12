@@ -7,9 +7,10 @@ on:
     # check_prebreakout_scan_due.py still permits only one immutable archive per slot.
     - cron: '17,47 2-4,8-10,14-16,20-22 * * 1-5'
     - cron: '17 5,11,17,23 * * 1-5'
-    # Friday US daily candle is guaranteed complete only on Saturday UTC.
-    - cron: '17,47 2-4,8-10 * * 6'
-    - cron: '17 5,11 * * 6'
+    # Friday bars are eligible only on Saturday UTC. The early slot
+    # frequently had unpriced terminal sessions; retain two later slots.
+    - cron: '17,47 8-10,14-16 * * 6'
+    - cron: '17 11,17 * * 6'
   workflow_dispatch: {}
   push:
     branches: [main]

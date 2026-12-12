@@ -19,6 +19,14 @@ FOLD = 252
 MIN_TRAIN = 1008
 EPS = 1e-9
 
+CLOSED_WINDOW_SAMPLING = "next_anchor_strictly_after_previous_maturity_not_independent_market_cycles"
+
+
+def disjoint_closed_windows(anchor, previous_anchor, horizon):
+    """The anchor and maturity closes both belong to the outcome interval."""
+    return anchor > previous_anchor + horizon
+
+
 def sigmoid(value):
     value = max(-35., min(35., value))
     return 1. / (1. + math.exp(-value))
@@ -123,7 +131,7 @@ def evaluate(raw, *, feature_rows=None):
                 # forward outcomes from masquerading as independent episodes.
                 sampled=[]
                 for item in testing:
-                    if item["index"]-last_anchor < horizon:
+                    if not disjoint_closed_windows(item["index"],last_anchor,horizon):
                         continue
                     sampled.append(item)
                     last_anchor=item["index"]
@@ -147,7 +155,7 @@ def evaluate(raw, *, feature_rows=None):
             "horizons_sessions":list(HORIZONS),
             "purge_sessions":PURGE,"fold_sessions":FOLD,
             "min_training_sessions":MIN_TRAIN,
-            "independence":"test anchors >= horizon sessions; not independent market cycles",
+            "independence":CLOSED_WINDOW_SAMPLING,
             "baseline":"expanding training prevalence, not full-sample prevalence",
             "limitations":["retrospectively adjusted historical series are not original PIT vintages",
               "no event-cluster confidence intervals","no out-of-sample calibration approval",

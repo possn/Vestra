@@ -1,7 +1,7 @@
 """Predeclared 23 Nov protocol targets; research only, never live probabilities."""
 from collections import Counter
 from market_turning_feature_lab import series, feature_row
-from market_turning_walkforward import fit, predict, metrics
+from market_turning_walkforward import fit, predict, metrics, disjoint_closed_windows, CLOSED_WINDOW_SAMPLING
 from market_turning_conditional_ablations import episode_block_skill_ci, year_block_brier_skill_ci
 
 TARGETS = {
@@ -85,7 +85,7 @@ def evaluate_protocol(raw, observations=None, *, feature_rows=None):
             prevalence = sum(r["label"] for r in train)/len(train)
             for r in samples:
                 i = r["index"]
-                if not start<=i<start+252 or i-last<horizon:
+                if not start<=i<start+252 or not disjoint_closed_windows(i,last,horizon):
                     continue
                 last=i
                 y=r["label"]
@@ -107,7 +107,7 @@ def evaluate_protocol(raw, observations=None, *, feature_rows=None):
                 continue
             for r in samples:
                 i = r["index"]
-                if not start<=i<start+252 or i-weighted_last<horizon:
+                if not start<=i<start+252 or not disjoint_closed_windows(i,weighted_last,horizon):
                     continue
                 weighted_last=i
                 y=r["label"]
@@ -128,7 +128,7 @@ def evaluate_protocol(raw, observations=None, *, feature_rows=None):
                 continue
             for r in vvix_samples:
                 i = r["index"]
-                if not start<=i<start+252 or i-vvix_last<horizon:
+                if not start<=i<start+252 or not disjoint_closed_windows(i,vvix_last,horizon):
                     continue
                 vvix_last=i
                 y=r["label"]
@@ -149,7 +149,7 @@ def evaluate_protocol(raw, observations=None, *, feature_rows=None):
                 continue
             for r in dynamic_samples:
                 i = r["index"]
-                if not start<=i<start+252 or i-dynamic_last<horizon:
+                if not start<=i<start+252 or not disjoint_closed_windows(i,dynamic_last,horizon):
                     continue
                 dynamic_last=i
                 y=r["label"]
@@ -174,7 +174,7 @@ def evaluate_protocol(raw, observations=None, *, feature_rows=None):
                     continue
                 for row in complete:
                     i = row["index"]
-                    if not start<=i<start+252 or i-last_anchor<horizon:
+                    if not start<=i<start+252 or not disjoint_closed_windows(i,last_anchor,horizon):
                         continue
                     last_anchor=i
                     y=row["label"]
@@ -214,4 +214,5 @@ def evaluate_protocol(raw, observations=None, *, feature_rows=None):
             "vs_price_only_episode_ci":episode_block_skill_ci(full,price_only,blocks),
             "vs_price_only_year_ci":year_block_brier_skill_ci(full,price_only,years)}
     return {"research_only":True,"live_probability_authorized":False,
+            "test_window_sampling":CLOSED_WINDOW_SAMPLING,
             "original_vintages_verified":False,"targets":result}
