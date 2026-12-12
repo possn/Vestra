@@ -10,10 +10,10 @@ import argparse
 import hashlib
 import json
 from collections import Counter
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, timezone
 from math import isfinite
 from pathlib import Path
-from zoneinfo import ZoneInfo
+from us_cash_session_clock import us_cash_session_open
 
 from market_turning_feature_lab import series, feature_row, future_reversal_labels
 from market_turning_walkforward import fit, predict
@@ -117,7 +117,7 @@ def forecast_session_timing(forecast, index, spy):
     if started is None or started.astimezone(timezone.utc).date().isoformat() <= forecast["observation_date"]:
         return "invalid_forecast_start_clock"
     next_day = date.fromisoformat(spy[index+1]["date"])
-    session_open = datetime.combine(next_day, time(9,30), ZoneInfo("America/New_York"))
+    session_open = us_cash_session_open(next_day)
     if started >= session_open:
         return "started_at_or_after_first_forward_session_open"
     committed = stamp("freeze_commitment_at")

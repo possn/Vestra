@@ -115,7 +115,7 @@ class AccumulationTests(unittest.TestCase):
         spy.update({d:201+i for i,d in enumerate(dates)})
         mature=reconcile_accumulation(later,{"observations":[]},history,spy,datetime(2026,12,4,tzinfo=timezone.utc))
         report=mature["accumulation_audit"]["distance_band_experiment"]["prospective"]["by_band"]
-        self.assertEqual(report["emerging_15_25"]["horizons"]["5"]["observed"],1)
+        self.assertEqual(report["emerging_15_25"]["horizons"]["5"]["reference_close_observed"],1)
         self.assertEqual(report["near_0_8"]["episodes"],0)
         self.assertEqual(first["distance_band_episodes"][0]["outcomes"],{})
 
@@ -182,6 +182,6 @@ class AccumulationTests(unittest.TestCase):
         spy.update({d:201+i for i,d in enumerate(dates)})
         mature=reconcile_accumulation(later,{"observations":[]},history,spy,datetime(2026,12,4,tzinfo=timezone.utc))
         report=mature["accumulation_audit"]["distance_band_experiment"]["paired_atr_experiment"]["incremental_prospective"]["by_band"]
-        self.assertEqual(report["early_8_15"]["horizons"]["5"]["observed"],1)
+        self.assertEqual(report["early_8_15"]["horizons"]["5"]["reference_close_observed"],1)
         self.assertEqual(report["early_8_15"]["horizons"]["5"]["median_max_drawdown_pct"],0)
         self.assertEqual(first["incremental_atr_episodes"][0]["outcomes"],{})
