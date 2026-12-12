@@ -218,7 +218,7 @@ async function testForegroundAcrossCompletedSessionCutoff(){
     turningInputs:{date:'2026-11-30'}};
   const key='vestra-market-sentiment-v6';
   store.set(key,JSON.stringify({ts:now,data:prior}));
-  let calls=0;
+  let calls=0, aaiiCalls=0;
   const register=(name,cb)=>{listeners[name]=cb;};
   const env={window:{addEventListener:register},document:{readyState:'loading',
     getElementById:()=>null,createElement:()=>({}),head:{appendChild(){}},addEventListener:register},
@@ -228,6 +228,7 @@ async function testForegroundAcrossCompletedSessionCutoff(){
     async fetch(url){
       const market=url.includes('/market?ticker=');
       if(market) calls++;
+      if(url.includes('aaii')) aaiiCalls++;
       const payload=market?detailsWithNewDay[decodeURIComponent(url.split('=').at(-1))]:
         url.includes('aaii')?{weeks:[{date:'2026-11-25',bullish:35,bearish:35}]}:
         url.includes('fear')?{source:'cnn',score:40}:{status:'unavailable'};
@@ -253,6 +254,20 @@ async function testForegroundAcrossCompletedSessionCutoff(){
   assert.equal(calls,11,'one existing Worker request batch, not two');
   listeners.focus();
   assert.equal(idle.length,0,'repeating focus that day adds no market batch');
+  assert.equal(aaiiCalls,1,'unchanged AAII throttle deduplicates immediate foreground events');
+  now=Date.parse('2026-12-02T00:20:00Z');
+  listeners.focus();
+  await drain();
+  assert.equal(aaiiCalls,2,'focus still refreshes AAII after the existing interval');
+  now=Date.parse('2026-12-02T00:40:00Z');
+  env.document.hidden=true;
+  listeners.visibilitychange();
+  assert.equal(aaiiCalls,2,'background does not refresh AAII');
+  env.document.hidden=false;
+  listeners.visibilitychange();
+  await drain();
+  assert.equal(aaiiCalls,3,'visible foreground still refreshes AAII after the interval');
+  assert.equal(idle.length,0,'the refreshed AAII does not trigger a market batch');
 }
 testForegroundAcrossCompletedSessionCutoff().then(
   ()=>console.log('Market turning-point observational invariants passed'),
