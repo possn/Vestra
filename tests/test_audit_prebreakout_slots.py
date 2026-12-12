@@ -68,6 +68,21 @@ class MissedSlotAuditTests(unittest.TestCase):
             self.assertIsNone(friday["archive_publication_pct"])
             self.assertEqual(sunday["closed_expected_slots"], 0)
 
+    def test_audit_shares_real_weekend_policy_and_preserves_earlier_saturdays(self):
+        with tempfile.TemporaryDirectory() as td:
+            archive=Path(td)
+            # At 18:00 both new Saturday slots have closed. Archive one
+            # actual slot and a historical off-schedule forced slot.
+            slots=archive/'2026'/'slots'
+            slots.mkdir(parents=True)
+            for name in ('2026-12-19-slot0.json','2026-12-19-slot1.json'):
+                (slots/name).write_text('{}')
+            for day, expected, missing in ((12,2,[0,1]),(18,3,[0,1,2]),(19,2,[2]),(20,0,[])):
+                now=datetime(2026,12,day,18,tzinfo=timezone.utc)
+                stats=slot_publication_summary(now,archive,0)
+                self.assertEqual(stats['closed_expected_slots'],expected)
+                self.assertEqual([x['slot'] for x in stats['missing_closed_slots']],missing)
+
     def test_actions_step_summary_is_explicit_about_unknown_execution(self):
         data = {
             "closed_expected_slots": 2,

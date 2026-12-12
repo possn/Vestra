@@ -5,6 +5,7 @@ import json
 import os
 from datetime import datetime, timezone
 from pathlib import Path
+from prebreakout_scan_calendar import SLOT_HOURS, scheduled_scan_slots
 
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -12,12 +13,10 @@ def should_scan(now:datetime, archive:Path, *, force_current_slot:bool=False)->b
     if now.tzinfo is None:
         raise ValueError("UTC-aware clock required")
     now=now.astimezone(timezone.utc)
-    # Friday US cash session closes after the 20:10 UTC scanner slot.
-    # Saturday 02:10 UTC is the first guaranteed weekly-complete snapshot.
-    if not force_current_slot and (now.weekday()==6 or (now.weekday()==5 and now.hour>=12)):
-        return False
     slot=now.hour//6
-    scheduled_hour=(2,8,14,20)[slot]
+    if not force_current_slot and slot not in scheduled_scan_slots(now.date()):
+        return False
+    scheduled_hour=SLOT_HOURS[slot]
     # Never manufacture an earlier slot's snapshot or run ahead of its scheduled time.
     if not force_current_slot and (now.hour,now.minute)<(scheduled_hour,10):
         return False

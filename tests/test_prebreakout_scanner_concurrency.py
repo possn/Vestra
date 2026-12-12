@@ -18,8 +18,8 @@ class PrebreakoutScannerConcurrencyContract(unittest.TestCase):
         source = WORKFLOW.read_text(encoding="utf-8")
         self.assertIn("17,47 2-4,8-10,14-16,20-22 * * 1-5", source)
         self.assertIn("17 5,11,17,23 * * 1-5", source)
-        self.assertIn("17,47 2-4,8-10 * * 6", source)
-        self.assertIn("17 5,11 * * 6", source)
+        self.assertIn("17,47 8-10,14-16 * * 6", source)
+        self.assertIn("17 11,17 * * 6", source)
         self.assertNotIn("10 2,8,14,20 * * 1-5", source)
 
     def test_post_run_archive_diagnostics_are_visible_even_after_failure(self):
