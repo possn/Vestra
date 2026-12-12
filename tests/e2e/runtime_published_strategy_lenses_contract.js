@@ -34,5 +34,9 @@ const recovery=stocks.filter(s=>['confirmed','recovering'].includes(s.recovery_s
 const low52=stocks.filter(s=>['opportunity','watch'].includes(s.low52_status));
 assertLens('recovery',recovery.length);
 assertLens('low52',low52.length);
+const invalidObservedRange=stocks.filter(s=>s.low52_price_low>0&&s.low52_price_high!=null&&
+  s.low52_price_high<=s.low52_price_low&&s.low52_observed_last_session);
+assert(invalidObservedRange.every(s=>!api.lensEligible(s,'low52')),
+  'Published flat or inverted close ranges are not evidence of a 52-week low');
 // Backend strategies are distinct from final actionability; these counts must
 // never be presented as success probabilities or guaranteed recommendations.

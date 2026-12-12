@@ -536,3 +536,59 @@ test('desktop Market portfolio overlap updates on first visit when real fund hol
     await context.close();
   }
 });
+
+async function checkQualifiedPortfolioOverlap(page, desktop) {
+  await page.goto('/index.html');
+  await page.waitForFunction(() => window.__vestraAppHydrated === true);
+  await page.evaluate(() => {
+    state.settings.autoRefreshQuotes = false;
+    state.assets = [
+      {id:'identity-ewq',ticker:'EWQ',name:'iShares MSCI France ETF',class:'Ações/ETFs',value:400},
+      {id:'identity-ewp',ticker:'EWP',name:'iShares MSCI Spain ETF',class:'Ações/ETFs',value:400},
+      {id:'identity-san',ticker:'SAN.MC',name:'Banco Santander',class:'Ações/ETFs',value:100},
+      {id:'identity-su',ticker:'SU',name:'Suncor Energy',class:'Ações/ETFs',value:100},
+    ];
+  });
+  await page.locator(desktop ? '#sidebar [data-view="market"]' : '#navMarket').click();
+  await page.waitForFunction(() => window.VestraMarket?.ensureLoaded && window.VestraMarketData?.hydratePortfolio);
+  await page.evaluate(async () => {
+    await window.VestraMarket.ensureLoaded();
+    // Pin real constituent examples; do not rely on future rebalance dates.
+    window.VestraMarket.upsertRemoteStock({ticker:'EWQ',quote_type:'ETF',top_holdings:[
+      {symbol:'SAN.PA',name:'Sanofi SA',weight:0.0443197},
+      {symbol:'SU.PA',name:'Schneider Electric SE',weight:0.0896213},
+    ]});
+    window.VestraMarket.upsertRemoteStock({ticker:'EWP',quote_type:'ETF',top_holdings:[
+      {symbol:'SAN.MC',name:'Banco Santander SA',weight:0.1922395},
+    ]});
+  });
+  await page.locator('[data-market-tool="portfolio"]').first().click();
+  const sheet = page.locator('#marketSheet[data-tool="portfolio"]');
+  await sheet.locator('button[data-vpu-open-analysis]').click();
+  await sheet.locator('button[data-vpu-tab="monitor"]').click();
+  const overlap = sheet.locator('[data-ux-kind="overlap"]');
+  await overlap.locator(':scope > [data-collapse-toggle]').click();
+  const results = overlap.locator('.vpd-overlap-results');
+  await expect(results).toContainText('2/2 ETFs com holdings detalhados');
+  const rows = results.locator('.vpd-overlap-row');
+  // France's Sanofi and Spain's Santander share a root, not an instrument.
+  await expect(rows.filter({hasText:'EWQ × EWP'})).toHaveCount(0);
+  // Neither Sanofi nor Schneider Electric is a direct portfolio holding.
+  await expect(rows.filter({hasText:'EWQ'})).toHaveCount(0);
+  const match = rows.filter({hasText:'SAN.MC também dentro de EWP'});
+  await expect(match).toBeVisible();
+  await expect(match.locator('b')).toHaveText('7.69%');
+}
+
+test('iPhone Market overlap keeps distinct listing identities', async ({page}) => {
+  await checkQualifiedPortfolioOverlap(page, false);
+});
+
+test('desktop Market overlap keeps distinct listing identities', async ({browser,baseURL}) => {
+  const context = await browser.newContext({baseURL,viewport:{width:1363,height:936},serviceWorkers:'block'});
+  try {
+    await checkQualifiedPortfolioOverlap(await context.newPage(), true);
+  } finally {
+    await context.close();
+  }
+});

@@ -22,6 +22,23 @@ class ImmutableCohortTests(unittest.TestCase):
         slot(2,"2026-10-15","14:10","compressão")
         slot(3,"2026-10-15","20:10","pré-breakout")
 
+    def verified_us_first_slot(self,root):
+        path=root/"2026"/"slots"/"2026-10-15-slot1.json"
+        snap=json.loads(path.read_text())
+        digest="c"*64
+        snap["universe_provenance_audit"]={"source_index_sha256":digest}
+        snap["research_observations"]={
+            "point_in_time_capture_not_historical_reconstruction":True,
+            "rows":[{"ticker":"AAA","last_session":"2026-10-15",
+                     "prebreakout_validation_benchmark_identity_status":"verified_same_slot",
+                     "prebreakout_validation_benchmark_identity":{
+                         "ticker":"AAA","benchmark":"SPY","policy":"geometry_watch_us_usd_broad_market_v1",
+                         "source_index_sha256":digest,"quote_currency":"USD","quote_type":"EQUITY",
+                         "canonical_region":"United States","provider_chart_listing_exchange":"NYQ",
+                         "price_basis":"yahoo_auto_adjusted_daily_close"}
+                     }]}
+        path.write_text(json.dumps(snap))
+
     def bars(self):
         start=date(2026,10,15)
         return [{"date":(start+timedelta(days=i)).isoformat(),"close":100+i} for i in range(13)]
@@ -76,11 +93,37 @@ class ImmutableCohortTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path=Path(tmp);self.fixture(path)
             bars=self.bars()
-            result=build(path,{"AAA":bars},[{"date":r["date"],"close":100} for r in bars])
+            benchmark=[{"date":r["date"],"close":100} for r in bars]
+            self.verified_us_first_slot(path)
+            result=build(path,{"AAA":bars},benchmark)
             self.assertEqual(result["cohort_count"],2)
-            self.assertEqual(result["outcomes"][0]["entry"],"2026-10-16")
+            outcome,later=result["outcomes"]
+            self.assertEqual(outcome["entry"],"2026-10-16")
+            self.assertGreater(outcome["results"][5]["excess_return"],0)
+            self.assertEqual(outcome["benchmark_identity_at_capture"],"verified_same_slot")
+            self.assertEqual(later["results"],{})
+            self.assertEqual(later["outcome_status"],"frozen_listing_currency_or_session_calendar_unverified")
+            self.assertEqual(result["published_return_basis"]["unverified_same_slot"],1)
             self.assertEqual(result["stage_evidence"]["stages"]["compressão"]["5"]["n"],1)
             self.assertNotIn("hit_rate",result["stage_evidence"]["stages"]["compressão"]["5"])
+
+    def test_matching_closes_do_not_prove_instrument_identity_or_calendar(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp);self.fixture(path)
+            bars=self.bars()
+            result=build(path,{"AAA":bars},bars)
+            self.assertEqual(result["cohort_count"],2)
+            self.assertEqual(result["published_return_basis"]["unverified_same_slot"],2)
+            self.assertTrue(all(not case["results"] for case in result["outcomes"]))
+            self.verified_us_first_slot(path)
+            for asset,benchmark in ((bars[:4]+bars[5:],bars),
+                                    (bars,bars[:4]+bars[5:]),
+                                    (bars[2:],bars),
+                                    (bars,bars[:5])):
+                with self.subTest(asset=len(asset),benchmark=len(benchmark)):
+                    result=build(path,{"AAA":asset},benchmark)
+                    self.assertIsNone(result["outcomes"][0]["results"].get(5))
+                    self.assertEqual(result["stage_evidence"]["stages"]["compressão"]["5"]["n"],0)
 
     def test_joint_prices_are_optional_and_explicit_empty_is_not_legacy_fallback(self):
         with tempfile.TemporaryDirectory() as tmp:

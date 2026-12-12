@@ -16,9 +16,17 @@ class Low52UiContractTests(unittest.TestCase):
         self.assertIn("x.stats.above>=-0.5 && x.stats.above<=5", self.source)
         self.assertIn("Sem oportunidades Discovery elegíveis até 5% do mínimo de 52 semanas.", self.source)
 
-    def test_visual_shortlist_can_use_compact_52_week_bounds(self):
-        self.assertIn("n(s?.low52_price_low)??n(s?.fifty_two_week_low)", self.source)
-        self.assertIn("n(s?.low52_price_high)??n(s?.fifty_two_week_high)", self.source)
+    def test_visual_shortlist_uses_only_complete_dated_observed_compact_bounds(self):
+        start = self.source.index("function low52Stats(s)")
+        end = self.source.index("function low52OpportunityRank(s)", start)
+        stats = self.source[start:end]
+        for field in ("observed_weekly_closes_approximately_52weeks",
+                      "observed_daily_closes_minimum_200_sessions",
+                      "low52_observed_last_session", "n(s?.low52_price_low)",
+                      "n(s?.low52_price_high)", "high<=low"):
+            self.assertIn(field, stats)
+        self.assertNotIn("price_history_1y", stats)
+        self.assertNotIn("fifty_two_week", stats)
 
     def test_low52_rows_keep_standard_dossier_click_contract(self):
         self.assertIn("return renderRow(s,meta);", self.source)

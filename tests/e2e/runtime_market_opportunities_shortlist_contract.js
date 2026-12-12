@@ -117,14 +117,24 @@ function candidate(ticker, score, sector, industry) {
   }
 }
 
+function observedLow52(row) {
+  Object.assign(row, {
+    low52_price_low: 7.5,
+    low52_price_high: 12.5,
+    low52_price_basis: 'observed_weekly_closes_approximately_52weeks',
+  });
+}
+
 
 {
   const stronger = candidate('DISCOVERY80', 80, 'Technology', 'Software');
+  observedLow52(stronger);
   stronger.low52_above_low_pct = 5;
   stronger.low52_observed_last_session = new Date().toISOString().slice(0,10);
   stronger.low52_status = 'opportunity';
   stronger.opportunity_timing_score = 60;
   const weaker = candidate('DISCOVERY79', 79, 'Healthcare', 'Biotechnology');
+  observedLow52(weaker);
   weaker.low52_above_low_pct = 0;
   weaker.low52_observed_last_session = new Date().toISOString().slice(0,10);
   weaker.low52_status = 'watch';
@@ -143,6 +153,7 @@ function candidate(ticker, score, sector, industry) {
   const statuses = ['structural_risk', 'value_trap_risk', 'insufficient', 'uncertain', 'not_near_low', '', 'unknown'];
   for (const status of statuses) {
     const stock = candidate('UNSAFE', 95, 'Technology', 'Software');
+    observedLow52(stock);
     stock.low52_above_low_pct = 1;
     stock.low52_observed_last_session = new Date().toISOString().slice(0,10);
     stock.opportunity_timing_score = 85;

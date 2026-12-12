@@ -39,6 +39,7 @@ test('iPhone/WebKit: turning evidence opens by touch and survives market-card re
   const toggle=card.locator('[data-dms-turning-toggle]');
   const evidence=card.locator('#dmsTurningEvidence');
   await expect(toggle).toBeVisible({timeout:15000});
+  await expect(card.locator('[data-dms-turning-confluence]')).toHaveCount(0);
   await expect(toggle).toHaveAttribute('aria-expanded','false');
   await toggle.tap();
   await expect(toggle).toHaveAttribute('aria-expanded','true');
@@ -53,6 +54,38 @@ test('iPhone/WebKit: turning evidence opens by touch and survives market-card re
   await expect(toggle).toHaveAttribute('aria-expanded','false');
   await expect(evidence).toBeHidden();
 });
+
+for(const scenario of [{side:'bottom',label:'fundo'},{side:'top',label:'topo'}]){
+  test(`iPhone/WebKit: visible experimental confluence for ${scenario.side} does not replace the stress regime`,async({page})=>{
+    await page.addInitScript(({side})=>{
+      const yesterday=new Date(Date.now()-86400000).toISOString().slice(0,10);
+      localStorage.setItem('vestra-market-sentiment-v6',JSON.stringify({ts:Date.now(),data:{
+        current:{score:50,parts:[]},generatedAt:new Date().toISOString(),
+        priceFreshness:{date:yesterday,coverage:7},
+        turningInputs:{date:yesterday,spyDaily:Array.from({length:60},()=>({close:100})),
+          capitulation:{available:true,level:'not_detected',vix:18,vixPercentile:25,spyDrawdown126:-2,
+            qqqDrawdown126:null,exhaustion:{available:true,recentStress:false}},
+          factors:['Volatilidade','RSI','Preço','Participação'].map((name,i)=>({name,value:'Observado',
+            bottom:side==='bottom'&&i<3,top:side==='top'&&i<3})),
+        },
+      }}));
+    },scenario);
+    await page.route('**/data/{aaii-sentiment,cnn-fear-greed,nyse-advance-decline}.json',route=>route.fulfill({status:503}));
+    await page.route('**/turning-confluence.html',route=>route.fulfill({
+      contentType:'text/html; charset=utf-8',body:`<!doctype html><html lang="pt"><head>
+      <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>
+      <div id="viewDashboard"><div id="dashboardTodayBrief"></div></div>
+      <script>window.state={settings:{workerUrl:'https://example.invalid'}};</script>
+      <script src="/dashboard-market-sentiment.js"></script>
+      </body></html>`,
+    }));
+    await page.goto('/turning-confluence.html');
+    const card=page.locator('#vestraMarketSentimentCard .dms-turning');
+    await expect(card.locator(':scope > strong')).toHaveText('Sem stress relevante ou inversão confirmada');
+    await expect(card.locator('[data-dms-turning-confluence]')).toHaveText(`Confluência experimental para ${scenario.label}.`);
+    await expect(card.locator('#dmsTurningEvidence')).toBeHidden();
+  });
+}
 
 test('iPhone/WebKit: full app loads market sentiment CSS before showing the card',async({page})=>{
   await page.goto('/index.html');
