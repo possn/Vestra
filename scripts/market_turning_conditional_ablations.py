@@ -141,7 +141,7 @@ def conservative_research_gate(result):
     return output
 
 
-def conditional_evaluate(raw):
+def conditional_evaluate(raw, *, feature_rows=None):
     hist = {key: series(raw,key) for key in
             ("SPY", "^VIX", "^VVIX", "^COR1M", "^VIX3M", "HYG", "LQD")}
     spy=hist["SPY"]
@@ -150,7 +150,8 @@ def conditional_evaluate(raw):
     # Compute all as-of features once, only on completed days.
     observations = []
     for i in range(125,len(spy)-HORIZON):
-        feats=feature_row(hist,spy[i]["date"])
+        day=spy[i]["date"]
+        feats=feature_row(hist,day) if feature_rows is None else feature_rows[day]
         if feats is not None and all(feats[k] is not None for k in KEYS):
             observations.append({"index":i,"date":spy[i]["date"],"features":feats})
     report={}

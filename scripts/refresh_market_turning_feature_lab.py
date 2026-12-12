@@ -10,7 +10,7 @@ import json
 import math
 from datetime import date, datetime, timezone
 from pathlib import Path
-from market_turning_feature_lab import lab_report
+from market_turning_feature_lab import lab_report, research_feature_rows
 from market_turning_walkforward import evaluate
 from market_turning_conditional_ablations import conditional_evaluate
 from market_turning_protocol_targets import evaluate_protocol
@@ -75,12 +75,13 @@ def collect(downloader, now=None, start="2004-01-01"):
             failures.setdefault(ticker, "missing_or_invalid_completed_bars")
     if len(prices["SPY"]) < 750:
         raise ValueError("SPY history insufficient for long-horizon research")
-    result = lab_report(prices)
+    feature_rows = research_feature_rows(prices)
+    result = lab_report(prices, feature_rows=feature_rows)
     # Exploratory chronological benchmark; retrospective provider vintages remain unverified.
-    result["holdout"] = evaluate(prices)
+    result["holdout"] = evaluate(prices, feature_rows=feature_rows)
     # Distinguish recognition of drawdown from prospective turning-point skill.
-    result["stress_conditioned_ablation"] = conditional_evaluate(prices)
-    result["protocol_targets"] = evaluate_protocol(prices)
+    result["stress_conditioned_ablation"] = conditional_evaluate(prices, feature_rows=feature_rows)
+    result["protocol_targets"] = evaluate_protocol(prices, feature_rows=feature_rows)
     result["generated_at"] = now.isoformat()
     result["source_provenance"] = {
         "provider": "yahoo_finance",
