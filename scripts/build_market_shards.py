@@ -88,7 +88,7 @@ INDEX_KEYS = {
     "insider_status", "insider_buy_count_30d", "insider_sell_count_30d",
     "insider_buy_value_30d", "insider_sell_value_30d", "insider_net_value_30d",
     # opportunity summaries used outside the Scanner tool
-    "scanner_best", "scanner_best_score", "qarp_score", "qarp_label",
+    "scanner_best", "scanner_best_score", "qarp_score",
     "opportunity_score", "opportunity_score_raw", "opportunity_label",
     "opportunity_upside_support", 
     "opportunity_revision_evidence", 
@@ -116,15 +116,15 @@ INDEX_KEYS = {
     "drawdown_diagnosis_status", "drawdown_primary_driver", "drawdown_primary_label",
     "drawdown_driver_trend", "sector_relative_peer_count", "return_1y_pct",
     "sector_median_return_1y_pct", "sector_relative_return_1y_pct",
-    "sector_relative_drawdown_label", "sector_relative_drawdown_tone",
+    "sector_relative_drawdown_label",
     "recovery_status", "recovery_label", "recovery_score", "recovery_price_score",
     "recovery_fundamental_score", "recovery_return_20d_pct", "recovery_return_60d_pct",
     "recovery_return_4w_pct", "recovery_return_12w_pct", "recovery_price_basis",
     "recovery_observed_last_session",
     # structural overlays used by ranking/portfolio UI
-    "capital_allocation_intelligence_score", "capital_allocation_intelligence_label",
-    "moat_score", "moat_label", "sector_native_score", "sector_native_label",
-    "value_trap_risk_score", "value_trap_label",
+    "capital_allocation_intelligence_score",
+    "moat_score", "sector_native_score",
+    "value_trap_risk_score",
     # fund list
     "expense_ratio", "fund_total_assets", "fund_region", "fund_theme", "fund_style", "fund_ucits",
 }
@@ -138,6 +138,9 @@ DETAIL_ONLY_LIST_KEYS = {
 }
 DETAIL_ONLY_SCALAR_KEYS = {
     "thesis_slug", "thesis_summary",
+    # Persist in the full dossier; no startup, scanner or portfolio consumer.
+    "qarp_label", "sector_relative_drawdown_tone", "capital_allocation_intelligence_label",
+    "moat_label", "sector_native_label", "value_trap_label",
 }
 
 

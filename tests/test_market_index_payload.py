@@ -61,6 +61,34 @@ class MarketIndexPayloadTests(unittest.TestCase):
         self.assertEqual(row["score"], 82.0)
         self.assertEqual(row["dossier_shard"], "A0")
 
+    def test_unused_overlay_copy_stays_in_dossier_not_either_startup_format(self):
+        overlays = {
+            "capital_allocation_intelligence_label": "Strong allocation",
+            "sector_relative_drawdown_tone": "neutral",
+            "value_trap_label": "Limited evidence",
+            "sector_native_label": "Banks",
+            "qarp_label": "Quality at a reasonable price",
+            "moat_label": "Wide",
+        }
+        active = {
+            "ticker": "TEST", "name": "Test Ltd", "quote_type": "EQUITY",
+            "currency": "USD", "market_cap": 1_904_000_000,
+            "capital_allocation_intelligence_score": 0, "moat_score": 61,
+            "sector_native_score": 73, "qarp_score": 66, "value_trap_risk_score": 33,
+            "sector_relative_drawdown_label": "Alongside peers",
+            "low52_price_basis": "observed_daily_closes_minimum_200_sessions",
+            "opportunity_featured": False, "risk_gate": "unknown",
+        }
+        source = dict(active, **overlays)
+        projected = shards.index_row(source)
+        payload = {"stocks": [projected]}
+        for rendered in (shards.sparse_legacy_index(payload),
+                         shards.unpack_index_payload(shards.pack_index_payload(payload))):
+            row = rendered["stocks"][0]
+            self.assertTrue(overlays.keys().isdisjoint(row))
+            self.assertEqual({key: row.get(key) for key in active}, active)
+        self.assertEqual(source, dict(active, **overlays))
+
     def test_dossier_shards_are_deterministic_and_split_each_prefix(self):
         self.assertEqual(shards.SHARD_BUCKETS, 4)
         self.assertEqual(shards.shard_for("AAPL"), "A0")
