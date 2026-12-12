@@ -33,6 +33,23 @@ class EquityFundIdentityTests(unittest.TestCase):
         self.assertEqual(cohort(self.rows,as_of=self.as_of),["FUND"])
         self.assertEqual(len(self.rows),5)
 
+    def test_latest_watch_funds_match_exact_reviewed_names_in_both_collectors(self):
+        names={"ACP":"Aberdeen Income Credit Strategi","DHF":"Dreyfus High Yield Strategies F",
+               "EIC":"Eagle Point Income Company Inc.","FPF":"First Trust Intermediate Durati"}
+        rows=[{"ticker":ticker,"name":name,"quote_type":"EQUITY","market_cap":500e6}
+              for ticker,name in names.items()]
+        filtered,removed=exclude_verified_funds(rows,self.as_of)
+        self.assertEqual(filtered,[])
+        self.assertEqual(set(removed),set(names))
+        self.assertEqual(cohort(rows,as_of=self.as_of),[])
+        for row in rows:
+            ticker=row["ticker"]
+            self.assertFalse(verified_fund_identity(ticker,row,date(2026,12,11)))
+            self.assertFalse(verified_fund_identity(ticker,row,date(2027,3,10)))
+            changed={**row,"name":row["name"]+" Other Issuer"}
+            self.assertFalse(verified_fund_identity(ticker,changed,self.as_of))
+            self.assertEqual(cohort([changed],as_of=self.as_of),[ticker])
+
     def test_name_conflict_and_registry_expiry_cannot_exclude_operating_company(self):
         different={"ticker":"IFN","name":"Other Issuer","quote_type":"EQUITY","market_cap":500e6}
         filtered,removed=exclude_verified_funds([self.rows[0],different],self.as_of)

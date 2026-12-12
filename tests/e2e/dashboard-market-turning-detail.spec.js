@@ -4,7 +4,7 @@ test('iPhone/WebKit: turning evidence opens by touch and survives market-card re
   await page.addInitScript(()=>{
     const today=new Date().toISOString().slice(0,10);
     const yesterday=new Date(Date.now()-86400000).toISOString().slice(0,10);
-    localStorage.setItem('vestra-market-sentiment-v5',JSON.stringify({ts:Date.now(),data:{
+    localStorage.setItem('vestra-market-sentiment-v6',JSON.stringify({ts:Date.now(),data:{
       current:{score:50,trend:50,momentum:50,participation:50,vol:{score:50,current:25},parts:[]},
       previousDay:null,previousWeek:null,
       priceFreshness:{date:today,coverage:7},generatedAt:new Date().toISOString(),
