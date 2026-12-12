@@ -150,7 +150,18 @@ assert.equal(same.capitulation.available,true);
 assert.equal(same.vvixContext.observed,true);
 assert.equal(same.impliedCorrelation.observed,true);
 assert.equal(same.creditContext.observed,true);
-assert.equal(same.factors[3].value,'6/6 mercados comparáveis');
+assert.equal(same.factors[3].value,'5/5 ETFs comparáveis');
+for(const sign of [-1,1]){
+  const side=sign===-1?'top':'bottom';
+  const slope=dated(i=>480+sign*i*.2),flat=dated(()=>100);
+  const three={...aligned,SPY:slope,ACWI:slope,QQQ:slope,IWM:slope,EFA:flat,EEM:flat};
+  const onlyThree=api.turningPointInputs(three,holidayClock);
+  assert.equal(onlyThree.factors[2][side],true,'SPY still supplies the price clue');
+  assert.equal(onlyThree.factors[3][side],false,'SPY cannot be the fourth ETF supporting its own clue');
+  const four=api.turningPointInputs({...three,EFA:slope,EEM:null},holidayClock);
+  assert.equal(four.factors[3].value,'4/5 ETFs comparáveis');
+  assert.equal(four.factors[3][side],true,'four genuine aligned ETF proxies are still sufficient');
+}
 const aj=sessions.length-1;
 const ratio=i=>(80+i*.3)/(105+i*.05);
 assert.ok(Math.abs(same.creditContext.change5-100*(ratio(aj)/ratio(aj-5)-1))<1e-10);
@@ -179,7 +190,7 @@ assert.equal(mismatched.factors[0].top,null);
 assert.equal(mismatched.vvixContext.observed,false);
 assert.equal(mismatched.impliedCorrelation.observed,false);
 assert.equal(mismatched.creditContext.observed,false,'even an identical HYG/LQD gap cannot be filled with an older SPY date');
-assert.equal(mismatched.factors[3].value,'4/6 mercados comparáveis');
+assert.equal(mismatched.factors[3].value,'3/5 ETFs comparáveis');
 assert.equal(mismatched.factors[3].top,null,'absent participation is not a negative vote');
 const creditExtra={
   ...aligned,HYG:{price_history_1y:[...aligned.HYG.price_history_1y,{date:'2026-11-26',close:99}]},

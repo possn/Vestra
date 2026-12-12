@@ -4,7 +4,7 @@
 
   const STYLE_ID='vestraDashboardMarketSentimentStyle';
   const CARD_ID='vestraMarketSentimentCard';
-  const CACHE_KEY='vestra-market-sentiment-v5';
+  const CACHE_KEY='vestra-market-sentiment-v6';
   const CACHE_TTL_MS=15*60*1000;
   const FETCH_TIMEOUT_MS=10000;
   // Optional implied-correlation quote must not hold the Home hostage.
@@ -22,6 +22,9 @@
     {ticker:'EFA',name:'Desenvolvidos ex-EUA',weight:.10},
     {ticker:'EEM',name:'Emergentes',weight:.10},
   ];
+  // The reversal price factor already uses SPY. It remains in the overall
+  // barometer, but cannot independently corroborate its own reversal vote.
+  const TURNING_PARTICIPATION_ASSETS=RISK_ASSETS.filter(asset=>asset.ticker!=='SPY');
   const VIX_TICKER='^VIX';
   const VVIX_TICKER='^VVIX'; // Optional volatility-of-volatility context, not a sixth vote.
   const CORRELATION_TICKER='^COR1M'; // Optional Cboe 1-month implied correlation; never fabricated if absent.
@@ -413,7 +416,7 @@
     }else factors.push({name:'S&P 500',value:'Histórico insuficiente',bottom:null,top:null});
 
     let coverage=0,recovering=0,deteriorating=0;
-    for(const asset of RISK_ASSETS){
+    for(const asset of TURNING_PARTICIPATION_ASSETS){
       const rows=completedHistory(details[asset.ticker],asOf).filter(row=>row.date<=anchor);
       const aligned=sameCompletedSessionWindow(spy,rows,10);
       if(rows.length<21||!aligned) continue;
@@ -423,9 +426,11 @@
       if(last>prior&&last>ma10) recovering++;
       if(last<prior&&last<ma10) deteriorating++;
     }
-    factors.push({name:'Participação · 6 mercados proxy',value:`${coverage}/6 mercados comparáveis`,
-      bottom:coverage>=5?recovering>=4:null,
-      top:coverage>=5?deteriorating>=4:null});
+    // The old coverage floor of five included the already-aligned SPY.
+    // Keep four comparable other ETFs and four affirmations as the minima.
+    factors.push({name:'Participação · proxy ETF sem SPY',value:`${coverage}/${TURNING_PARTICIPATION_ASSETS.length} ETFs comparáveis`,
+      bottom:coverage>=4?recovering>=4:null,
+      top:coverage>=4?deteriorating>=4:null});
     return {date:anchor,factors,spyDaily:spy.slice(-90),
       impliedCorrelation:correlation,
       capitulation:capitulationContext(details,anchor,asOf),
@@ -544,7 +549,7 @@
   function turningPointReading(base,cnn,aaii,asOf=new Date(),nyse=null){
     if(!base||!Array.isArray(base.factors)) return null;
     const breadth=nyseBreadthFactor(nyse,base.spyDaily,base.date);
-    // NYSE breadth supersedes, rather than double-counts, the six-ETF proxy.
+    // NYSE breadth supersedes, rather than double-counts, the ETF proxy.
     const factors=[...base.factors];
     if(typeof breadth.bottom==='boolean') factors[3]=breadth;
     factors.push(turningSentiment(aaii,base.date,asOf));
