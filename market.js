@@ -796,11 +796,9 @@ function ageText(){ return marketRowUI?.ageText() || ''; }
   function resolvePortfolioStock(asset){
     if(!researchEligibleAsset(asset)) return null;
     const raw=assetTicker(asset); if(!raw) return null;
-    if(M.byTicker.has(raw)) return M.byTicker.get(raw);
-    const base=raw.replace(/\.[A-Z]+$/,'');
-    const exactBase=M.stocks.filter(x=>txt(x.ticker).toUpperCase().replace(/\.[A-Z]+$/,'')===base);
-    if(exactBase.length===1) return exactBase[0];
-    return null;
+    // Exchange suffixes identify distinct listings and can even distinguish
+    // unrelated issuers (AAL versus AAL.L). Unmatched assets stay unanalysed.
+    return M.byTicker.get(raw) || null;
   }
 
   async function openPortfolioAsset(asset){
@@ -2417,8 +2415,7 @@ function ageText(){ return marketRowUI?.ageText() || ''; }
     const eligible=assets.filter(researchEligibleAsset);
     const rowMap=new Map();
     for(const a of eligible){
-      const t=assetTicker(a); if(!t) continue; const base=t.replace(/\.[A-Z]+$/,'');
-      const stock=M.byTicker.get(t)||M.stocks.find(x=>txt(x.ticker).toUpperCase().replace(/\.[A-Z]+$/,'')===base);
+      const stock=resolvePortfolioStock(a);
       if(!stock) continue;
       const key=txt(stock.ticker).toUpperCase(); const prev=rowMap.get(key)||{stock,value:0}; prev.value+=portfolioValue(a); rowMap.set(key,prev);
     }
@@ -2507,8 +2504,7 @@ function ageText(){ return marketRowUI?.ageText() || ''; }
     const eligible=assets.filter(researchEligibleAsset);
     const rowMap=new Map();
     for(const a of eligible){
-      const t=assetTicker(a); if(!t) continue; const base=t.replace(/\.[A-Z]+$/,'');
-      const stock=M.byTicker.get(t)||M.stocks.find(x=>txt(x.ticker).toUpperCase().replace(/\.[A-Z]+$/,'')===base);
+      const stock=resolvePortfolioStock(a);
       if(!stock) continue;
       const key=txt(stock.ticker).toUpperCase();
       const prev=rowMap.get(key)||{stock,value:0}; prev.value+=portfolioValue(a); rowMap.set(key,prev);
@@ -2571,8 +2567,7 @@ function ageText(){ return marketRowUI?.ageText() || ''; }
     const researchTotal=assets.reduce((sum,a)=>sum+portfolioValue(a),0);
     const rowMap=new Map();
     for(const a of assets){
-      const t=assetTicker(a); if(!t) continue; const base=t.replace(/\.[A-Z]+$/,'');
-      const stock=M.byTicker.get(t)||M.stocks.find(x=>txt(x.ticker).toUpperCase().replace(/\.[A-Z]+$/,'')===base); if(!stock) continue;
+      const stock=resolvePortfolioStock(a); if(!stock) continue;
       const key=txt(stock.ticker).toUpperCase(); const prev=rowMap.get(key)||{stock,value:0}; prev.value+=portfolioValue(a); rowMap.set(key,prev);
     }
     const rows=[...rowMap.values()]; const analysed=rows.reduce((sum,r)=>sum+r.value,0)||1; const currentBase=researchTotal||analysed; const afterTotal=currentBase+fresh;
@@ -2676,11 +2671,10 @@ function ageText(){ return marketRowUI?.ageText() || ''; }
         const eligible=assets.filter(researchEligibleAsset);
         const crypto=assets.filter(a=>txt(a?.class).toLowerCase().includes('cripto'));
         const other=assets.filter(a=>!researchEligibleAsset(a)&&!txt(a?.class).toLowerCase().includes('cripto'));
-        const rowMap=new Map();
+        const rowMap=new Map(), unmatched=[];
         for(const a of eligible){
-          const t=assetTicker(a); if(!t) continue; const base=t.replace(/\.[A-Z]+$/,'');
-          const stock=M.byTicker.get(t)||M.stocks.find(x=>txt(x.ticker).toUpperCase().replace(/\.[A-Z]+$/,'')===base);
-          if(!stock) continue;
+          const stock=resolvePortfolioStock(a);
+          if(!stock){ unmatched.push(a); continue; }
           const key=txt(stock.ticker).toUpperCase();
           const prev=rowMap.get(key)||{stock,value:0,classes:new Set()};
           prev.value+=portfolioValue(a); prev.classes.add(txt(a.class)||'Ações/ETFs'); rowMap.set(key,prev);
@@ -2694,11 +2688,12 @@ function ageText(){ return marketRowUI?.ageText() || ''; }
         const restRows = rest.length?`<details class="market-detail-disclosure"><summary>Ver mais ${rest.length} posições analisáveis</summary><div class="market-list" style="margin-top:7px">${rest.map(r=>renderRow(r.stock,`${[...r.classes].join(' · ')} · ${euro(r.value)}`)).join('')}</div></details>`:'';
         const aggregateAssets=(list)=>{ const m=new Map(); for(const a of list){ const key=assetTicker(a)||`${txt(a.class)}|${txt(a.name)}`; const prev=m.get(key)||{...a,value:0}; prev.value+=portfolioValue(a); m.set(key,prev); } return [...m.values()].sort((a,b)=>portfolioValue(b)-portfolioValue(a)); };
         const cryptoGrouped=aggregateAssets(crypto), otherGrouped=aggregateAssets(other);
-        const assetPlainRow=(a,tone='other')=>`<div class="market-asset-row"><div><div class="market-asset-row__title"><strong>${esc(a.name||assetTicker(a)||'Ativo')}</strong><span class="market-class-badge market-class-badge--${tone}">${esc(a.class||'Outro')}</span></div><div class="market-asset-row__meta">${assetTicker(a)?esc(assetTicker(a))+' · ':''}${tone==='crypto'?'Criptoativo — métricas empresariais não se aplicam.':'Gerido na Carteira, fora do scanner fundamental.'}</div></div><div class="market-asset-row__value">${euro(portfolioValue(a))}</div></div>`;
+        const assetPlainRow=(a,tone='other')=>`<div class="market-asset-row"><div><div class="market-asset-row__title"><strong>${esc(a.name||assetTicker(a)||'Ativo')}</strong><span class="market-class-badge market-class-badge--${tone}">${esc(a.class||'Outro')}</span></div><div class="market-asset-row__meta">${assetTicker(a)?esc(assetTicker(a))+' · ':''}${tone==='crypto'?'Criptoativo — métricas empresariais não se aplicam.':tone==='unmatched'?'Sem dados de research confirmados para esta posição.':'Gerido na Carteira, fora do scanner fundamental.'}</div></div><div class="market-asset-row__value">${euro(portfolioValue(a))}</div></div>`;
         c.innerHTML=`<div class="market-detail-head"><div><div class="market-kicker">CARTEIRA × MERCADO</div><h2>As minhas posições</h2><p>Primeiro o que é analisável. Cripto e outros ativos ficam separados para não serem confundidos com empresas.</p></div><button class="market-close" data-market-close>×</button></div>
           <div class="market-portfolio-summary" hidden data-vpu-positions="${assets.length}" data-vpu-research="${rows.length}" data-vpu-coverage="${researchTotal>0?Math.round(analysed/researchTotal*100):0}"></div>
           ${portfolioIntelligence(rows,researchTotal)}
           <div class="market-portfolio-section"><div class="market-portfolio-section__head"><h3>Ações, ETFs e fundos</h3><span>${rows.length} reconhecidas</span></div><div class="market-asset-note">Ordenadas pelo valor que tens em carteira. Toca numa posição para abrir o Investment Case e ver o que mudou.</div><div class="market-list">${researchRows||'<div class="market-empty">Ainda não encontrei posições elegíveis no universo do scanner.</div>'}</div>${restRows}</div>
+          ${unmatched.length?`<div class="market-portfolio-section" data-portfolio-unmatched><div class="market-portfolio-section__head"><h3>Sem correspondência exata</h3><span>${unmatched.length}</span></div><div class="market-asset-note">Continuam na carteira, mas ficam fora da análise para não atribuir dados de outro instrumento.</div>${unmatched.slice(0,6).map(a=>assetPlainRow(a,'unmatched')).join('')}${unmatched.length>6?`<details class="market-detail-disclosure"><summary>Ver mais ${unmatched.length-6} posições</summary>${unmatched.slice(6).map(a=>assetPlainRow(a,'unmatched')).join('')}</details>`:''}</div>`:''}
           ${cryptoGrouped.length?`<div class="market-portfolio-section"><div class="market-portfolio-section__head"><h3>Criptoativos</h3><span>${cryptoGrouped.length}</span></div><div class="market-asset-note">Separados de empresas de propósito. Um símbolo como ATOM não será interpretado como uma ação com o mesmo ticker.</div>${cryptoGrouped.slice(0,6).map(a=>assetPlainRow(a,'crypto')).join('')}${cryptoGrouped.length>6?`<details class="market-detail-disclosure"><summary>Ver mais ${cryptoGrouped.length-6} criptoativos</summary><div style="margin-top:7px">${cryptoGrouped.slice(6).map(a=>assetPlainRow(a,'crypto')).join('')}</div></details>`:''}</div>`:''}
           ${otherGrouped.length?`<details class="market-detail-disclosure"><summary>Outros ativos da carteira · ${otherGrouped.length}</summary><div class="market-asset-note">Depósitos, imobiliário, metais, liquidez e outros ativos continuam no património, mas não entram no research de empresas.</div>${otherGrouped.slice(0,12).map(a=>assetPlainRow(a,'other')).join('')}${otherGrouped.length>12?`<div class="market-asset-note">+ ${otherGrouped.length-12} ativos adicionais na Carteira.</div>`:''}</details>`:''}`;
       }
