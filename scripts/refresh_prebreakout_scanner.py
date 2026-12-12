@@ -1810,7 +1810,32 @@ def geometry_watch_benchmark_identity(ticker, canonical_row, quote_currency, sou
             "price_basis":"yahoo_auto_adjusted_daily_close"}
 
 
-def freeze_joint_outcome_benchmark_identities(rows, canonical_rows, chart_observations, digest, now):
+def prospective_spy_identity(ticker, canonical_row, quote_currency, digest, chart_metadata,
+                             directory, now):
+    from prebreakout_listing_class import issuer_filing_evidence, verified_directory_common_stock_declaration
+    from equity_fund_identity import verified_fund_identity
+    if (directory is None or verified_fund_identity(ticker,canonical_row,now.date()) or not isinstance(canonical_row,dict)
+        or canonical_row.get("ticker")!=ticker or canonical_row.get("quote_type")!="EQUITY"
+        or canonical_row.get("region")!="United States" or canonical_row.get("currency")!="USD"):
+        return None,None
+    listing=directory.lookup(ticker)
+    issuer=issuer_filing_evidence(listing,ticker,now)
+    if issuer is not None:
+        consistency=("directory_issuer_conflict" if
+            listing.get("security_class")=="directory_declares_common_stock"
+            and issuer["security_class"]!="common_stock" else "consistent_with_issuer_filing")
+        listing={**listing,"issuer_filing_evidence":issuer,"listing_class_consistency":consistency}
+    identity=geometry_watch_benchmark_identity(ticker,canonical_row,quote_currency,digest,chart_metadata)
+    if (identity is None or issuer is None or issuer["security_class"]!="common_stock"
+        or not verified_directory_common_stock_declaration(
+        listing,ticker,identity["provider_chart_listing_exchange"],now)):
+        return None,listing
+    return {**identity,"policy":"geometry_watch_us_usd_broad_market_v2",
+            "listing_class_evidence":listing,"issuer_domicile_verified":False},listing
+
+
+def freeze_joint_outcome_benchmark_identities(rows, canonical_rows, chart_observations, digest, now,
+                                               *, directory=None):
     """Archive identity for eligible geometry/MA candidates and same-slot controls only."""
     from prebreakout_joint_outcome_forward import matching_key
     from prebreakout_ma_geometry_forward import asof_activity_quality
@@ -1861,8 +1886,10 @@ def freeze_joint_outcome_benchmark_identities(rows, canonical_rows, chart_observ
         ticker=row.get("ticker")
         match=chart_observations.get(ticker)
         quote_currency=match.get("currency") if isinstance(match,dict) else None
-        certified=geometry_watch_benchmark_identity(ticker,canonical_rows.get(ticker),
-            quote_currency,digest,match)
+        certified,listing=prospective_spy_identity(
+            ticker,canonical_rows.get(ticker),quote_currency,digest,match,directory,now)
+        if listing is not None:
+            row["prebreakout_validation_benchmark_listing_class"]=listing
         row["prebreakout_validation_benchmark_identity_status"]=(
             "verified_same_slot" if certified is not None else "unverified_same_slot")
         if certified is not None:
@@ -1937,6 +1964,8 @@ def main():
     from equity_fund_identity import exclude_verified_funds
     import yfinance as yf
     now=datetime.now(timezone.utc)
+    from prebreakout_listing_class import ListingDirectory, POLICY as listing_identity_policy
+    listing_directory=ListingDirectory(now)
     index_bytes=INDEX.read_bytes()
     stocks=json.loads(index_bytes).get("stocks",[])
     stocks,fund_exclusions=exclude_verified_funds(stocks,now.date())
@@ -2173,8 +2202,11 @@ def main():
                         except Exception:
                             chart_metadata=None
                         _record_scan_chart_metadata(chart_observations,ticker,chart_metadata,geometry_currency)
-                        identity=geometry_watch_benchmark_identity(ticker,benchmark_identity_rows.get(ticker),
-                            geometry_currency,universe_provenance["source_index_sha256"],chart_metadata)
+                        identity,listing=prospective_spy_identity(ticker,benchmark_identity_rows.get(ticker),
+                            geometry_currency,universe_provenance["source_index_sha256"],
+                            chart_observations.get(ticker),listing_directory,now)
+                        if listing is not None:
+                            geometry_watch["benchmark_listing_class"]=listing
                         if identity is not None:
                             geometry_watch["benchmark_identity"]=identity
                 watch_base_audit={}
@@ -2345,13 +2377,15 @@ def main():
             except (KeyError,TypeError,ValueError):
                 continue
     joint_identity_capture=freeze_joint_outcome_benchmark_identities(
-        research_rows,benchmark_identity_rows,chart_observations,universe_provenance["source_index_sha256"],now)
+        research_rows,benchmark_identity_rows,chart_observations,universe_provenance["source_index_sha256"],
+        now,directory=listing_directory)
     payload={"schema":"vestra_prebreakout_v1","generated_at":now.isoformat(),
              "early_setup_policy_version":EARLY_SETUP_POLICY_VERSION,
              "attempted":len(tickers),"with_ohlcv":checked,"evaluable_ohlcv":len(set(successful)),"eligible_universe":eligible,"universe_provenance_audit":universe_provenance,"coverage_this_slot":round(checked/eligible,4) if eligible else None,"coverage_scope":"rotating_single_scan_slot_not_full_universe","daily_capacity_ceiling":daily_coverage_capacity(eligible),"rotation_plan_audit":rotation_plan,"slot_selection_audit":slot_selection_audit,"scan_unique_tickers":len(set(tickers)),"download_batches_planned":len(batches),"download_batch_size":15,"provider_batch_grouping":"quoted_suffix_calendar_proxy_not_verified_exchange","scan_slot_telemetry":slot_telemetry,"scan_quality_audit":scan_quality,"scan_anchor_duplicates":0,"new_signals":len(found),"retained_verified_signals":len(retained),"ranked_scope":"verified_recent_cross_slot_not_full_universe","coverage_audit_24h":{k:v for k,v in audit.items() if k!="observations"},"coverage_observations_24h":audit["observations"],"liquidity_currency_checked":currency_checked,"liquidity_currency_rejected":currency_rejected,"quality_model":"vcp_before_pivot_v3","scan_slot_utc":now.hour//6,
              "research_observations":{"scope":"current_observed_slot_only","source":"yahoo_auto_adjusted_daily_ohlcv",
                  "captured_at":now.isoformat(),"rows":sorted(research_rows,key=lambda r:r["ticker"]),
                  "joint_outcome_benchmark_identity_capture":joint_identity_capture,
+                 "benchmark_listing_identity_policy":listing_identity_policy,
                  "point_in_time_capture_not_historical_reconstruction":True,
                  "no_future_labels_or_success_probabilities":True},
              "errors":failures[:8],"gate_funnel":{"scope":"current_observed_slot_only","method":"first_failing_gate_in_order_not_independent_gate_intersections",

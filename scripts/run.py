@@ -945,7 +945,8 @@ def main():
         metrics = daily_return_map.get(ticker) or {}
         # Never carry a prior run's daily return observations into a fresh ranking.
         for key in ("market_return_5d_pct", "market_return_20d_pct",
-                    "market_return_60d_pct", "market_return_asof_date", "market_daily_close"):
+                    "market_return_60d_pct", "market_return_asof_date", "market_daily_close",
+                    "market_return_20d_activity"):
             row.pop(key, None)
         if metrics:
             # Preserve the observation date, but not internal session arrays.

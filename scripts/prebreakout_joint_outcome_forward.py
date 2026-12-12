@@ -94,10 +94,10 @@ def _frozen_identities(archive, cases):
                     or capture.get("scan_slot_utc") != slot):
                     raise ValueError("unverified capture")
                 cache[path] = (capture.get("universe_provenance_audit", {}).get("source_index_sha256"),
-                               block["rows"])
+                               block["rows"],block.get("benchmark_listing_identity_policy") is not None)
             except (OSError, KeyError, TypeError, ValueError, AttributeError):
-                cache[path] = (None, [])
-        digest, rows = cache[path]
+                cache[path] = (None, [], False)
+        digest, rows, require_listing = cache[path]
         matching = [r for r in rows if isinstance(r, dict) and r.get("ticker") == case["ticker"]]
         if len(matching) != 1 or matching[0].get("last_session") != case["signal_session"]:
             continue
@@ -111,22 +111,38 @@ def _frozen_identities(archive, cases):
         if not isinstance(identity, dict):
             watch = row.get("geometry_watch")
             identity = watch.get("benchmark_identity") if isinstance(watch, dict) else None
-        if _spy_identity_verified(identity, case["ticker"], digest):
+        if _spy_identity_verified(identity, case["ticker"], digest,
+                                  observed_at=stamp,require_listing_class=require_listing):
             results[(case["observed_at"], case["ticker"])] = True
     return results
 
 
-def _spy_identity_verified(identity, ticker, digest):
-    return (isinstance(identity, dict) and isinstance(digest, str)
-            and re.fullmatch(r"[a-f0-9]{64}", digest) is not None
-            and identity.get("source_index_sha256") == digest
-            and identity.get("policy") == "geometry_watch_us_usd_broad_market_v1"
-            and identity.get("ticker") == ticker and identity.get("benchmark") == "SPY"
-            and identity.get("quote_currency") == "USD"
-            and identity.get("canonical_region") == "United States"
-            and identity.get("quote_type") == "EQUITY"
-            and identity.get("provider_chart_listing_exchange") in US_EXCHANGES
-            and identity.get("price_basis") == "yahoo_auto_adjusted_daily_close")
+def _spy_identity_verified(identity, ticker, digest, *, observed_at=None, require_listing_class=False):
+    """Common reader for strict and Watch; v1 remains historical only."""
+    exact=(isinstance(identity,dict) and isinstance(digest,str)
+           and re.fullmatch(r"[a-f0-9]{64}",digest) is not None
+           and identity.get("source_index_sha256")==digest
+           and identity.get("ticker")==ticker and identity.get("benchmark")=="SPY"
+           and identity.get("quote_currency")=="USD"
+           and identity.get("canonical_region")=="United States"
+           and identity.get("quote_type")=="EQUITY"
+           and identity.get("provider_chart_listing_exchange") in US_EXCHANGES
+           and identity.get("price_basis")=="yahoo_auto_adjusted_daily_close")
+    if not exact:
+        return False
+    if identity.get("policy")=="geometry_watch_us_usd_broad_market_v1":
+        return not require_listing_class
+    if (identity.get("policy")!="geometry_watch_us_usd_broad_market_v2"
+        or identity.get("issuer_domicile_verified") is not False or not isinstance(observed_at,datetime)):
+        return False
+    from prebreakout_listing_class import issuer_filing_evidence, verified_directory_common_stock_declaration
+    listing=identity.get("listing_class_evidence")
+    issuer=issuer_filing_evidence(listing,ticker,observed_at)
+    return (issuer is not None and issuer.get("security_class")=="common_stock"
+            and listing.get("issuer_filing_evidence")==issuer
+            and verified_directory_common_stock_declaration(listing,ticker,identity["provider_chart_listing_exchange"],
+                                       observed_at))
+
 
 
 def _close_path(rows):

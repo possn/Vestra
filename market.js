@@ -2368,12 +2368,12 @@ function ageText(){ return marketRowUI?.ageText() || ''; }
 
     const rebalSourceRows=actionRows.filter(r=>r.value>0&&r.conviction!=null).slice().sort((a,b)=>(a.conviction??999)-(b.conviction??999));
     const defaultSource=rebalSourceRows[0]||null;
-    // The usual prefill and input maximum can expose the full source position.
-    // The simulator still validates and caps a manually entered amount.
-    const rebalancerAmountDefaults=defaultSource&&!privatePortfolioValues()
-      ? ` max="${Math.max(1,Math.floor(defaultSource.value))}" value="${Math.max(1,Math.min(1000,Math.round(defaultSource.value)||1))}"`
+    // The source selector can change, so validate against that position at
+    // simulation time, not against an input maximum copied from the first asset.
+    const rebalancerAmountDefault=defaultSource&&!privatePortfolioValues()
+      ? ` value="${Math.min(1000,Math.floor(defaultSource.value*100)/100)}"`
       : '';
-    const rebalancerHtml=defaultSource?`<div class="market-detail-card market-rebalancer" data-rebalancer-card><div class="market-perspective-head"><div><small>ASSISTED REBALANCER</small><h4>Onde melhora mais este capital?</h4></div><span class="market-data-age">simulação</span></div><p class="market-case-note">Escolhe a posição de origem e o montante. A Vestra mantém o valor total da carteira e compara destinos elegíveis por convicção, concentração, overlap e Risk Budget.</p><div class="market-rebalancer-controls"><label><span>Libertar de</span><select data-rebalance-source>${rebalSourceRows.map(r=>`<option value="${esc(r.stock.ticker)}">${esc(r.stock.ticker)} · ${euro(r.value)} · conv. ${Math.round(r.conviction)}</option>`).join('')}</select></label><label><span>Montante</span><input data-rebalance-amount type="number" min="1" step="1"${rebalancerAmountDefaults}></label><button type="button" data-rebalance-run>Simular</button></div><div class="market-rebalancer-results" data-rebalance-results><p class="market-case-note">Toca em Simular para comparar os melhores destinos.</p></div><p class="market-case-note">Research assistido; não considera fiscalidade, custos de transação, liquidez pessoal ou ordens reais.</p></div>`:'';
+    const rebalancerHtml=defaultSource?`<div class="market-detail-card market-rebalancer" data-rebalancer-card><div class="market-perspective-head"><div><small>ASSISTED REBALANCER</small><h4>Onde melhora mais este capital?</h4></div><span class="market-data-age">simulação</span></div><p class="market-case-note">Escolhe a posição de origem e o montante. A Vestra mantém o valor total da carteira e compara destinos elegíveis por convicção, concentração, overlap e Risk Budget.</p><div class="market-rebalancer-controls"><label><span>Libertar de</span><select data-rebalance-source>${rebalSourceRows.map(r=>`<option value="${esc(r.stock.ticker)}">${esc(r.stock.ticker)} · ${euro(r.value)} · conv. ${Math.round(r.conviction)}</option>`).join('')}</select></label><label><span>Montante</span><input data-rebalance-amount type="number" min="0.01" step="0.01"${rebalancerAmountDefault}></label><button type="button" data-rebalance-run>Simular</button></div><div class="market-rebalancer-results" data-rebalance-results><p class="market-case-note">Toca em Simular para comparar os melhores destinos.</p></div><p class="market-case-note">Research assistido; não considera fiscalidade, custos de transação, liquidez pessoal ou ordens reais.</p></div>`:'';
     const targets=loadPortfolioTargets();
     const targetPositionBreaches=ranked.map(r=>({ticker:r.stock.ticker,pct:r.value/portfolioBase*100})).filter(x=>x.pct>targets.maxPosition).sort((a,b)=>b.pct-a.pct);
     const targetSectorBreaches=sectorRows.filter(x=>x.pct>targets.maxSector);
@@ -2521,7 +2521,7 @@ function ageText(){ return marketRowUI?.ageText() || ''; }
     return `<div class="market-plan-summary"><strong>${impact}</strong><span>${euro(plan.totalMoved)} realocados · Δ convicção ${plan.totalConvDelta>=0?'+':''}${plan.totalConvDelta.toFixed(2)} · Δ overlap ${plan.totalOverlapDelta>=0?'+':''}${plan.totalOverlapDelta.toFixed(1)} pp</span></div><div class="market-plan-list">${plan.moves.map((m,i)=>`<div class="market-plan-row"><span class="market-rebalance-rank">${i+1}</span><div><strong>${esc(m.from.ticker)} → ${esc(m.to.ticker)} · ${euro(m.amount)}</strong><small>Δ convicção ${m.convDelta>=0?'+':''}${m.convDelta.toFixed(2)} · overlap ${m.overlapDelta>=0?'+':''}${m.overlapDelta.toFixed(1)} pp</small></div></div>`).join('')}</div><p class="market-case-note">Plano indicativo e conservador: só inclui movimentos com melhoria líquida positiva e sem agravamento material dos limites. Não considera impostos, spreads, comissões, liquidez nem preferências pessoais.</p>`;
   }
 
-  function rebalanceSimulation(sourceTicker, amount){
+  function rebalanceSimulation(sourceTicker, amount, {manual=false}={}){
     const source=txt(sourceTicker).toUpperCase();
     const assets=portfolioAssets().slice();
     const eligible=assets.filter(researchEligibleAsset);
@@ -2536,7 +2536,12 @@ function ageText(){ return marketRowUI?.ageText() || ''; }
     const analysed=rows.reduce((sum,r)=>sum+r.value,0)||1;
     const portfolioBase=researchUniverseValue(assets)||analysed;
     const src=rows.find(r=>txt(r.stock.ticker).toUpperCase()===source); if(!src) return {error:'Posição de origem não encontrada.'};
-    const move=Math.max(0,Math.min(n(amount)||0,src.value)); if(move<=0) return {error:'Indica um montante válido.'};
+    const requested=n(amount)||0;
+    if(manual && Math.abs(requested*100-Math.round(requested*100))>1e-6) return {error:'Indica um montante com, no máximo, duas casas decimais.'};
+    if(manual && requested>src.value) return {error:'O montante excede o valor da posição selecionada. Indica um montante menor.'};
+    // Keep the existing cap for the automatic plan; never silently resize a
+    // manually requested transfer.
+    const move=Math.max(0,Math.min(requested,src.value)); if(move<=0) return {error:'Indica um montante válido.'};
     const srcConv=portfolioConviction(src.stock); if(srcConv==null) return {error:'A posição de origem não tem convicção calculável.'};
     const sectors=new Map(); for(const r of rows){ const k=txt(r.stock.sector)||'Sem setor'; sectors.set(k,(sectors.get(k)||0)+r.value); }
     const etfs=rows.filter(r=>isFund(r.stock)&&Array.isArray(r.stock.top_holdings)&&r.stock.top_holdings.length).map(r=>({...r,portfolioPct:r.value/portfolioBase*100}));
@@ -2578,10 +2583,13 @@ function ageText(){ return marketRowUI?.ageText() || ''; }
 
   function renderRebalanceResults(sim){
     if(sim?.error) return `<p class="market-case-note">${esc(sim.error)}</p>`;
-    if(!sim?.results?.length) return '<p class="market-case-note">Sem candidatos sequer para research. Revê o universo de dados ou os Portfolio Targets.</p>';
+    if(!sim) return '';
+    const simulatedAmount=privatePortfolioValues()?euro(sim.amount):money(sim.amount,'EUR');
+    const summary=`<p class="market-case-note">Montante simulado: <strong>${simulatedAmount}</strong></p>`;
+    if(!sim.results?.length) return summary+'<p class="market-case-note">Sem candidatos sequer para research. Revê o universo de dados ou os Portfolio Targets.</p>';
     const t=loadPortfolioTargets();
     const tierLabel=r=>r.autoEligible?'Elegível p/ plano':r.tier==='preferred'?'Preferido · manual':r.tier==='acceptable'?'Aceitável · manual':'Research';
-    return `<div class="market-target-summary">Limites: posição ${t.maxPosition}% · setor ${t.maxSector}% · ${t.overlap==='reduce'?'reduzir overlap':'overlap neutro'} · ${esc(t.tilt)}</div><div class="market-rebalance-list">${sim.results.map((r,i)=>`<button type="button" class="market-rebalance-row" data-market-ticker="${esc(r.stock.ticker)}"><span class="market-rebalance-rank">${i+1}</span><span><strong>${esc(r.stock.ticker)} · ${esc(r.stock.name||'')}</strong><small>${tierLabel(r)} · ${r.existing?'já em carteira':'nova posição'} · conv. ${Math.round(r.conv)} · ganho ${r.convictionGain>=0?'+':''}${r.convictionGain.toFixed(1)} · peso após ${r.positionPct.toFixed(1)}% · setor ${r.sectorPct.toFixed(0)}%</small><small>Δ carteira ${r.convDelta>=0?'+':''}${r.convDelta.toFixed(2)} · overlap ${r.overlapDelta>=0?'+':''}${r.overlapDelta.toFixed(1)} pp${r.warnings?.length?' · ⚠ '+esc(r.warnings.slice(0,2).join(' · ')):''}</small></span></button>`).join('')}</div><p class="market-case-note">A ordem usa critérios explícitos: elegibilidade, evidência, ganho de convicção, overlap, Risk Budget, diversificação e headroom. Não existe um score composto de Portfolio Fit. Os restantes ficam visíveis apenas para comparação manual.</p>`;
+    return summary+`<div class="market-target-summary">Limites: posição ${t.maxPosition}% · setor ${t.maxSector}% · ${t.overlap==='reduce'?'reduzir overlap':'overlap neutro'} · ${esc(t.tilt)}</div><div class="market-rebalance-list">${sim.results.map((r,i)=>`<button type="button" class="market-rebalance-row" data-market-ticker="${esc(r.stock.ticker)}"><span class="market-rebalance-rank">${i+1}</span><span><strong>${esc(r.stock.ticker)} · ${esc(r.stock.name||'')}</strong><small>${tierLabel(r)} · ${r.existing?'já em carteira':'nova posição'} · conv. ${Math.round(r.conv)} · ganho ${r.convictionGain>=0?'+':''}${r.convictionGain.toFixed(1)} · peso após ${r.positionPct.toFixed(1)}% · setor ${r.sectorPct.toFixed(0)}%</small><small>Δ carteira ${r.convDelta>=0?'+':''}${r.convDelta.toFixed(2)} · overlap ${r.overlapDelta>=0?'+':''}${r.overlapDelta.toFixed(1)} pp${r.warnings?.length?' · ⚠ '+esc(r.warnings.slice(0,2).join(' · ')):''}</small></span></button>`).join('')}</div><p class="market-case-note">A ordem usa critérios explícitos: elegibilidade, evidência, ganho de convicção, overlap, Risk Budget, diversificação e headroom. Não existe um score composto de Portfolio Fit. Os restantes ficam visíveis apenas para comparação manual.</p>`;
   }
 
   function freshCapitalPlan(amount){
@@ -2849,7 +2857,7 @@ function ageText(){ return marketRowUI?.ageText() || ''; }
       const source=card?.querySelector('[data-rebalance-source]')?.value;
       const amount=card?.querySelector('[data-rebalance-amount]')?.value;
       const out=card?.querySelector('[data-rebalance-results]');
-      if(out) out.innerHTML=renderRebalanceResults(rebalanceSimulation(source,amount));
+      if(out) out.innerHTML=renderRebalanceResults(rebalanceSimulation(source,amount,{manual:true}));
       return;
     }
     const close=e.target.closest('[data-market-close]'); if(close) closeSheet();

@@ -1,0 +1,153 @@
+"""Reviewed Nasdaq Trader listing evidence for prospective US benchmark identity.
+
+The directory declares a listed security's class and market, not the issuer's
+domicile, liquidity, investment type or point-in-time price basis.
+"""
+from datetime import datetime, timedelta, timezone
+from hashlib import sha256
+import re
+from urllib.request import Request, urlopen
+from zoneinfo import ZoneInfo
+
+POLICY="nasdaq_trader_exact_common_stock_at_capture_v1"
+MAX_BYTES=1_500_000
+MAX_AGE=timedelta(hours=72)
+# Official layout: https://www.nasdaqtrader.com/Trader.aspx?id=SymbolDirDefs
+BASE="https://www.nasdaqtrader.com/dynamic/symdir/"
+FILES={
+    "nasdaqlisted.txt":("Symbol","Security Name","Market Category","Test Issue",
+                        "Financial Status","Round Lot Size","ETF","NextShares"),
+    "otherlisted.txt":("ACT Symbol","Security Name","Exchange","CQS Symbol","ETF",
+                       "Round Lot Size","Test Issue","NASDAQ Symbol"),
+}
+EXCHANGES={"nasdaqlisted.txt":{"Q":"NMS","G":"NGM","S":"NCM"},
+           "otherlisted.txt":{"N":"NYQ","A":"ASE","P":"PCX","Z":"BTS"}}
+
+
+def _in_time(stamp,observed):
+    return (stamp.tzinfo is not None and observed.tzinfo is not None
+            and timedelta(0)<=observed-stamp<=MAX_AGE)
+
+
+# Bounded exact issuer-filing pilot. Directory labels are not legal proof:
+# HMC is called Common Stock in the directory yet its filed NYSE class is ADS.
+ISSUER_REVIEWED="2026-12-12"
+ISSUER_REVIEW_BY="2027-03-12"
+ISSUER_CLASS={
+    "AAPL":("NMS","Apple Inc. - Common Stock","common_stock",
+            "https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm"),
+    "GILD":("NMS","Gilead Sciences, Inc. - Common Stock","common_stock",
+            "https://www.sec.gov/Archives/edgar/data/882095/000088209526000039/gild-20260930.htm"),
+    "UDR":("NYQ","UDR, Inc. Common Stock","common_stock",
+           "https://www.sec.gov/Archives/edgar/data/74208/000007420826000073/R1.htm"),
+    "HMC":("NYQ","Honda Motor Company, Ltd. Common Stock","depositary_share",
+           "https://www.sec.gov/Archives/edgar/data/715153/000119312526274991/d116494d20f.htm"),
+}
+
+
+def _classify(name):
+    if re.search(r"\b(depositary|depository|ADR|ADS)\b",name,re.I):
+        return "depositary_receipt_or_share"
+    if re.search(r"\b(warrants?|rights?|units?|preferred|convertible|notes?|debentures?|bonds?)\b",name,re.I):
+        return "compound_or_other_security"
+    if re.search(r"\bcommon stock(?:\s*[,]?\s+class\s+[a-z0-9-]+)?\s*$",name,re.I):
+        return "directory_declares_common_stock"
+    return "unverified"
+
+
+def issuer_filing_evidence(listing,ticker,observed):
+    entry=ISSUER_CLASS.get(ticker)
+    as_of=observed.astimezone(timezone.utc).date().isoformat()
+    if (entry is None or not isinstance(listing,dict)
+        or not ISSUER_REVIEWED<=as_of<ISSUER_REVIEW_BY):
+        return None
+    exchange,name,kind,source=entry
+    if listing.get("ticker")!=ticker or listing.get("exchange")!=exchange or listing.get("security_name")!=name:
+        return None
+    return {"ticker":ticker,"exchange":exchange,"security_class":kind,"issuer_filing_url":source,
+            "reviewed_on":ISSUER_REVIEWED,"review_by":ISSUER_REVIEW_BY}
+
+
+def _file(source,data,observed):
+    """Require the documented header and exactly one trailing ET creation stamp."""
+    if not isinstance(data,bytes) or not data or len(data)>MAX_BYTES:
+        raise ValueError("invalid listing file size")
+    lines=data.decode("utf-8-sig").splitlines()
+    if len(lines)<3 or tuple(lines[0].split("|"))!=FILES[source]:
+        raise ValueError("unrecognized directory schema")
+    marker=re.fullmatch(r"File Creation Time: (\d{10}:\d{2})\|+",lines[-1])
+    if not marker:
+        raise ValueError("directory creation time missing")
+    local=datetime.strptime(marker.group(1),"%m%d%Y%H:%M").replace(tzinfo=ZoneInfo("America/New_York"))
+    if local.utcoffset()!=local.replace(fold=1).utcoffset():
+        raise ValueError("ambiguous directory creation clock")
+    stamp=local.astimezone(timezone.utc)
+    if not _in_time(stamp,observed):
+        raise ValueError("directory not current at capture")
+    fields=FILES[source]
+    date_value=stamp.isoformat()
+    digest=sha256(data).hexdigest()
+    rows={}
+    for line in lines[1:-1]:
+        raw=line.split("|")
+        if len(raw)!=len(fields) or not raw[0] or raw[0].startswith("File Creation Time"):
+            raise ValueError("malformed directory row")
+        row=dict(zip(fields,raw))
+        ticker=raw[0]
+        if ticker in rows:
+            rows[ticker]=None
+            continue
+        exchange=EXCHANGES[source].get(row.get("Market Category",row.get("Exchange")))
+        name=row["Security Name"]
+        security_class=(_classify(name) if row["ETF"]=="N" and row["Test Issue"]=="N"
+                        and row.get("NextShares","N")=="N" else "unverified")
+        rows[ticker]={"policy":POLICY,"ticker":ticker,"security_name":name,
+                      "security_class":security_class,"exchange":exchange,
+                      "source":source,"source_sha256":digest,"source_created_at":date_value}
+    return rows,date_value
+
+
+def _download(source):
+    request=Request(BASE+source,headers={"User-Agent":"Vestra public listed-security identity"})
+    with urlopen(request,timeout=5) as response:
+        return response.read(MAX_BYTES+1)
+
+
+class ListingDirectory:
+    """Get each of two bounded directory files at most once, only on demand."""
+    def __init__(self,now,fetch=_download):
+        self.now=now
+        self.fetch=fetch
+        self._rows=None
+
+    def lookup(self,ticker):
+        if self._rows is None:
+            self._rows={}
+            try:
+                first,stamp1=_file("nasdaqlisted.txt",self.fetch("nasdaqlisted.txt"),self.now)
+                second,stamp2=_file("otherlisted.txt",self.fetch("otherlisted.txt"),self.now)
+                if stamp1==stamp2:
+                    self._rows={**first,**second}
+                    for conflict in first.keys() & second.keys():
+                        self._rows[conflict]=None
+            except (OSError,ValueError,TypeError):
+                pass
+        return self._rows.get(ticker)
+
+
+def verified_directory_common_stock_declaration(proof,ticker,exchange,observed):
+    if (not isinstance(proof,dict) or proof.get("policy")!=POLICY
+        or proof.get("ticker")!=ticker or proof.get("exchange")!=exchange
+        or proof.get("security_class")!="directory_declares_common_stock"):
+        return False
+    source=proof.get("source")
+    digest=proof.get("source_sha256")
+    name=proof.get("security_name")
+    if (not isinstance(source,str) or exchange not in EXCHANGES.get(source,{}).values()
+        or not isinstance(digest,str) or re.fullmatch(r"[a-f0-9]{64}",digest) is None
+        or not isinstance(name,str) or _classify(name)!="directory_declares_common_stock"):
+        return False
+    try:
+        return _in_time(datetime.fromisoformat(proof["source_created_at"]),observed)
+    except (ValueError,TypeError,KeyError):
+        return False
