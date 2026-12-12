@@ -1110,7 +1110,7 @@ def main():
                       if verified_dated_close(row, today) is not None}
     history = load_validation_history(HISTORY)
     if not rows or not outcome_prices:
-        raise ValueError("No verified dated Discovery equity closes/prices; refusing to publish or alter frozen validation history")
+        raise ValueError("No usable verified dated Discovery equity closes/prices; refusing to publish or alter frozen validation history")
     snapshots = history.setdefault("snapshots", [])
     outcomes = history.setdefault("outcomes", [])
 
