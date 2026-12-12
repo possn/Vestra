@@ -167,6 +167,14 @@ test('portfolio opened from Market keeps the desktop close in view with the side
 });
 
 async function checkNewestCostSnapshot(page, desktop) {
+  // This journey asserts the imported report, not a live mark-to-market.
+  // Leave the post-import refresh running, but return no competing quotes for
+  // the two fixture holdings (ordinary successful worker response, no rows).
+  await page.route(/\/quotes\?tickers=/, async route => {
+    const tickers = new URL(route.request().url()).searchParams.get('tickers')?.split(',') ?? [];
+    if (!tickers.some(ticker => ticker === 'AAPL' || ticker === 'MSFT')) return route.fallback();
+    return route.fulfill({ json: {} });
+  });
   await page.goto('/index.html');
   await page.waitForFunction(() => window.__vestraAppHydrated === true);
   await page.locator(desktop ? '#sidebar [data-view="cashflow"]' : '#navCashflow').click();
@@ -200,9 +208,9 @@ async function checkNewestCostSnapshot(page, desktop) {
   await expect(sheet.locator('.market-portfolio-section .market-list [data-market-ticker="MSFT"]')).toHaveCount(1);
   const positionState = await page.evaluate(() => {
     const asset = state.assets.find(a => a.generatedFromBroker && a.ticker === 'AAPL');
-    return { qty: asset?.qty, costBasis: asset?.costBasis };
+    return { qty: asset?.qty, costBasis: asset?.costBasis, value: asset?.value, snapshotDate: asset?.brokerSnapshotDate };
   });
-  expect(positionState).toEqual({ qty: 3, costBasis: 315 });
+  expect(positionState).toEqual({ qty: 3, costBasis: 315, value: 333, snapshotDate: '2026-10-02' });
 }
 
 test('iPhone Market portfolio uses the newest cost snapshot, not the largest holding', async ({page}) => {
