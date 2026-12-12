@@ -106,13 +106,12 @@
   }
 
   function reopenPortfolioAnalysis(){
-    const trigger=document.querySelector('[data-market-tool="portfolio"], .market-portfolio-access');
-    if(!trigger) return false;
-    trigger.click();
-    requestAnimationFrame(()=>{
-      const sh=sheet();
-      if(sh){ sh.dataset.tool='portfolio'; sh.dataset.returnView='assets'; }
-    });
+    const api=window.VestraMarket;
+    if(!api?.openPortfolio) return false;
+    // The trigger's document capture handler replays its own click. Replaying a
+    // click on that same element is ignored while HTMLElement.click is active.
+    api.openPortfolio();
+    window.VestraMarketData?.hydratePortfolio?.()?.catch(()=>{});
     return true;
   }
 
