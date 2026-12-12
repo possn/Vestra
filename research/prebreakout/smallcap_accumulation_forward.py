@@ -2,7 +2,7 @@
 from datetime import date, timedelta
 import math
 from collections import Counter
-from research.prebreakout.smallcap_watch_forward import _outcome, _finite_positive, HORIZONS
+from research.prebreakout.smallcap_watch_forward import _outcome, _finite_positive, HORIZONS, reference_only_outcome
 
 POLICY="accumulation_v2"
 def _num(v):
@@ -128,8 +128,8 @@ def reconcile_distance_episodes(previous, fresh_rows, fresh_histories, spy_histo
                 and isinstance(e.get("anchor_session"),str)
                 and cutoff<=e["anchor_session"]<now.date().isoformat()
                 and _finite_positive(e.get("anchor_close"))
-                and _finite_positive(e.get("anchor_spy_close")) and isinstance(e.get("outcomes"),dict)):
-            episodes[e["episode_id"]]={**e,"outcomes":dict(e["outcomes"])}
+                and isinstance(e.get("outcomes"),dict)):
+            episodes[e["episode_id"]]={**e,"outcomes":{h:reference_only_outcome(v) for h,v in e["outcomes"].items()}}
     dispositions=Counter()
     for row in fresh_rows:
         band=atr_comparator_band(row,now) if atr_comparator else experimental_distance_band(row,now,atr_limit=1.0 if incremental_atr else .8)
@@ -139,10 +139,10 @@ def reconcile_distance_episodes(previous, fresh_rows, fresh_histories, spy_histo
         if not history or history[-1][0]!=day:
             dispositions["fresh_history_missing"]+=1
             continue
-        close,spy=history[-1][1],spy_history.get(day)
+        close=history[-1][1]
         a=row["technical_base_anchor"]
-        if not _finite_positive(close) or not _finite_positive(spy) or abs(close/a["adjusted_close"]-1)>.001:
-            dispositions["anchor_or_benchmark_invalid"]+=1
+        if not _finite_positive(close) or abs(close/a["adjusted_close"]-1)>.001:
+            dispositions["anchor_invalid"]+=1
             continue
         if any(e["ticker"]==ticker and e["anchor_session"]>=(now-timedelta(days=95)).date().isoformat() for e in episodes.values()):
             dispositions["existing_episode"]+=1
@@ -151,7 +151,7 @@ def reconcile_distance_episodes(previous, fresh_rows, fresh_histories, spy_histo
         episodes[key]={"episode_id":key,"policy":policy,"ticker":ticker,
             "anchor_atr_limit":2.0 if atr_comparator else (1.0 if incremental_atr else .8),
             "anchor_band":band,"anchor_session":day,"captured_at":now.isoformat(),
-            "anchor_close":close,"anchor_spy_close":spy,"anchor_pivot":a["adjusted_pivot_high"],
+            "anchor_close":close,"anchor_pivot":a["adjusted_pivot_high"],
             "anchor_lineage":dict(row["technical_prebreakout_lineage"]),
             "anchor_technical_evidence":dict(row["technical_evidence_shadow"]),
             "outcomes":{},"research_only_not_signal":True}
@@ -175,7 +175,9 @@ def reconcile_distance_episodes(previous, fresh_rows, fresh_histories, spy_histo
             by_band[band]["horizons"][str(h)]={"observed":len(values),
                 "median_excess_return_pct_points":median(values) if values else None,
                 "median_max_drawdown_pct":median(drawdowns) if drawdowns else None,
-                "positive_excess_count":sum(v>0 for v in values)}
+                "positive_excess_count":sum(v>0 for v in values) if values else None,
+                "reference_close_observed":sum(_num(r.get("return_pct")) for r in observed),
+                "reference_close_not_executable":True}
     return ordered,{"policy":policy,"by_band":by_band,"anchor_dispositions":dict(dispositions),
         "research_only_not_signal":True,"no_predictive_validation":True,
         "no_control_group_or_executable_entry_or_calendar_verification":True}
@@ -191,9 +193,8 @@ def reconcile_accumulation(previous,current,fresh_histories,spy_history,now):
                 and isinstance(row.get("anchor_session"),str)
                 and cutoff<=row["anchor_session"]<now.date().isoformat()
                 and _finite_positive(row.get("anchor_close"))
-                and _finite_positive(row.get("anchor_spy_close"))
                 and isinstance(row.get("outcomes"),dict)):
-            episodes[row["episode_id"]]={**row,"outcomes":dict(row["outcomes"])}
+            episodes[row["episode_id"]]={**row,"outcomes":{h:reference_only_outcome(v) for h,v in row["outcomes"].items()}}
     matched=[]
     first_rejections=Counter()
     anchor_dispositions=Counter()
@@ -236,10 +237,9 @@ def reconcile_accumulation(previous,current,fresh_histories,spy_history,now):
             anchor_dispositions["fresh_history_missing"]+=1
             continue
         close=history[-1][1]
-        spy=spy_history.get(day)
         a=row["technical_base_anchor"]
-        if not _finite_positive(close) or not _finite_positive(spy) or abs(close/a["adjusted_close"]-1)>.001:
-            anchor_dispositions["anchor_or_benchmark_invalid"]+=1
+        if not _finite_positive(close) or abs(close/a["adjusted_close"]-1)>.001:
+            anchor_dispositions["anchor_invalid"]+=1
             continue
         if any(e["ticker"]==ticker and e["anchor_session"]>=(now-timedelta(days=95)).date().isoformat() for e in episodes.values()):
             anchor_dispositions["existing_episode"]+=1
@@ -248,7 +248,7 @@ def reconcile_accumulation(previous,current,fresh_histories,spy_history,now):
         key=f"{POLICY}:{ticker}:{day}"
         episodes[key]={"episode_id":key,"policy":POLICY,"ticker":ticker,
             "anchor_session":day,"captured_at":now.isoformat(),
-            "anchor_close":close,"anchor_spy_close":spy,
+            "anchor_close":close,
             "anchor_pivot":a["adjusted_pivot_high"],
             "anchor_lineage":row["technical_prebreakout_lineage"],
             "anchor_technical_evidence":row["technical_evidence_shadow"],
