@@ -354,3 +354,77 @@ test('desktop Market portfolio watch star updates in the sheet and agrees with t
     await context.close();
   }
 });
+
+async function checkPortfolioPrivacy(page, desktop) {
+  await page.goto('/index.html');
+  await page.waitForFunction(() => window.__vestraAppHydrated === true);
+  await page.evaluate(() => {
+    state.settings.autoRefreshQuotes = false;
+    state.assets = [
+      {id:'private-aapl',ticker:'AAPL',name:'Apple',class:'Ações/ETFs',value:731},
+      {id:'private-msft',ticker:'MSFT',name:'Microsoft',class:'Ações/ETFs',value:83},
+    ];
+  });
+  const eye = page.locator('#vestraIntelligenceHome button[data-vi-privacy]');
+  await expect(eye).toHaveAccessibleName('Ocultar valores patrimoniais');
+  await eye.click();
+  await expect(eye).toHaveAttribute('aria-pressed','true');
+
+  const enterMarket = () => page.locator(desktop ? '#sidebar [data-view="market"]' : '#navMarket').click();
+  const enterPortfolio = () => page.locator('[data-market-tool="portfolio"]').first().click();
+  await enterMarket();
+  await page.waitForFunction(() => window.VestraMarket?.ensureLoaded);
+  await page.evaluate(() => window.VestraMarket.ensureLoaded());
+  await enterPortfolio();
+  const sheet = page.locator('#marketSheet[data-tool="portfolio"]');
+  const alert = sheet.locator('.market-portfolio-section .market-list [data-market-ticker="AAPL"] .market-row__meta');
+  await sheet.locator('button[data-vpu-positions]').click();
+  await expect(alert).toBeVisible();
+  const positionMeta = await alert.textContent();
+  await sheet.locator('button[data-vpu-open-analysis]').click();
+  await sheet.locator('button[data-vpu-tab="optimize"]').click();
+  await sheet.locator('button[data-vpu-guide="rebalance"]').click();
+  const source = sheet.locator('[data-rebalance-source]');
+  const amount = sheet.locator('[data-rebalance-amount]');
+  await expect(source).toBeVisible();
+  await expect(amount).toBeVisible();
+  const rebalancer = {
+    options: await source.textContent(),
+    value: await amount.inputValue(),
+    max: await amount.getAttribute('max'),
+  };
+
+  expect(positionMeta).toContain('•••• €');
+  expect(positionMeta).not.toContain('731');
+  expect(rebalancer.options).toContain('•••• €');
+  expect(rebalancer.options).not.toContain('731');
+  expect(rebalancer.value).toBe('');
+  expect(rebalancer.max).toBeNull();
+  // Manual simulation remains available while private defaults are concealed.
+  await amount.fill('25');
+  await sheet.locator('[data-rebalance-run]').click();
+  await expect(sheet.locator('[data-rebalance-results]')).not.toContainText('Toca em Simular');
+
+  await sheet.locator(':scope > .market-close-persistent').click();
+  await page.locator(desktop ? '#sidebar [data-view="dashboard"]' : '#navDashboard').click();
+  await expect(eye).toHaveAccessibleName('Mostrar valores patrimoniais');
+  await eye.click();
+  await expect(eye).toHaveAttribute('aria-pressed','false');
+  await enterMarket();
+  await enterPortfolio();
+  await sheet.locator('button[data-vpu-positions]').click();
+  await expect(alert).toContainText(/731\s*€/);
+}
+
+test('iPhone Market portfolio respects patrimonial privacy in positions and analysis', async ({page}) => {
+  await checkPortfolioPrivacy(page, false);
+});
+
+test('desktop Market portfolio respects patrimonial privacy in positions and analysis', async ({browser,baseURL}) => {
+  const context = await browser.newContext({baseURL,viewport:{width:1363,height:936},serviceWorkers:'block'});
+  try {
+    await checkPortfolioPrivacy(await context.newPage(), true);
+  } finally {
+    await context.close();
+  }
+});
