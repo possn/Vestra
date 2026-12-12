@@ -46,6 +46,11 @@ def evaluate(case,bars, *, include_sessions=False):
             if (not _verified_watch_base(a)
                     or base[0]["date"]!=a["watch_base_evidence"]["base_start_session"]):
                 return out
+            reset=a.get("new_base_after_confirmed_breakout")
+            if reset is not None:
+                reset_index=i+1-span-41
+                if reset_index<0 or bars[reset_index]["date"]!=reset["reset_start_session"]:
+                    return out
         pivot=max(b["high"] for b in base[:-20])
         if abs(pivot-a["pivot"])>0.00002 or abs(bars[i]["close"]-a["close"])>0.00002 or any(b["high"]>=min(pivot,a["pivot"]) for b in base[-20:]):return out
         out["anchor_status"]="reconciled"
@@ -143,7 +148,7 @@ def report_geometry_comparison(groups,totals,prices):
 PUBLISHED_GEOMETRY_WATCH_LIMIT=24
 
 
-def _verified_watch_base(watch):
+def _verified_watch_base(watch, *, state="verified_pre_pivot"):
     """Check original capture provenance without inferring a missing proof."""
     proof=watch.get("watch_base_evidence")
     if not isinstance(proof,dict):
@@ -156,14 +161,16 @@ def _verified_watch_base(watch):
         return False
     span=watch["base_sessions"]
     return (proof.get("schema")=="vestra_watch_pre_pivot_evidence_v1"
-            and proof.get("state")=="verified_pre_pivot"
+            and proof.get("state")==state
             and proof.get("research_only") is True
             and proof.get("basis")=="yahoo_auto_adjusted_daily_ohlcv_at_capture"
             and proof.get("base_sessions")==span
             and proof.get("history_sessions")==span+41
             and proof.get("reference_lookback_sessions")==40
             and proof.get("prior_breakout_history_complete") is True
-            and proof.get("confirmed_breakout_sessions")==[]
+            and (proof.get("confirmed_breakout_sessions")==[] if state=="verified_pre_pivot"
+                 else isinstance(proof.get("confirmed_breakout_sessions"),list)
+                 and bool(proof["confirmed_breakout_sessions"]))
             and proof.get("corporate_action_adjustment_verified") is False
             and proof["observed_session"]==watch["last_session"]
             and dates[0]<dates[1]
@@ -171,6 +178,39 @@ def _verified_watch_base(watch):
             and proof.get("adjusted_pivot")==watch["pivot"]
             and isinstance(digest,str) and len(digest)==64
             and all(c in "0123456789abcdef" for c in digest))
+
+
+def _watch_matches_frozen_geometry(watch, shadow):
+    anchor=("last_session","close","pivot","base_sessions")
+    if all(watch.get(key)==shadow.get(key) for key in anchor):
+        return "new_base_after_confirmed_breakout" not in watch
+    transition=watch.get("new_base_after_confirmed_breakout")
+    if (not isinstance(transition,dict) or not _verified_watch_base(watch)
+        or transition.get("policy")!="verified_41_closed_bar_reset_after_previous_base_breakout"
+        or transition.get("research_only") is not True or transition.get("reset_sessions")!=41
+        or any(watch.get(key)!=shadow.get(key) for key in ("last_session","close"))
+        or watch.get("base_sessions") not in shadow.get("eligible_windows",[])
+        or watch["base_sessions"]>=shadow.get("base_sessions",0)
+        or watch["pivot"]>shadow.get("pivot",0)):
+        return False
+    old=transition.get("original_longer_base_evidence")
+    if not isinstance(old,dict):
+        return False
+    try:
+        breaches=old["confirmed_breakout_sessions"]
+        latest=transition["last_prior_breakout_session"]
+        reset=transition["reset_start_session"]
+        return (old.get("state")=="confirmed_prior_breakout"
+                and isinstance(breaches,list) and bool(breaches)
+                and max(breaches)==latest
+                and all(date.fromisoformat(old["base_start_session"])<=date.fromisoformat(day)
+                    for day in breaches)
+                and date.fromisoformat(latest)<date.fromisoformat(reset)
+                <date.fromisoformat(watch["watch_base_evidence"]["base_start_session"])
+                and _verified_watch_base({**shadow,"watch_base_evidence":old},
+                                         state="confirmed_prior_breakout"))
+    except (KeyError,TypeError,ValueError):
+        return False
 
 
 def select_published_geometry_watch(archive, limit=PUBLISHED_GEOMETRY_WATCH_LIMIT, *, as_of=None,
@@ -217,8 +257,7 @@ def select_published_geometry_watch(archive, limit=PUBLISHED_GEOMETRY_WATCH_LIMI
                     or watch.get("unbroken_recent_pivot") is not True
                     or shadow.get("policy")!="geometry_first_v1"):
                     continue
-                anchor=("last_session","close","pivot","base_sessions")
-                if any(watch.get(key)!=shadow.get(key) for key in anchor):continue
+                if not _watch_matches_frozen_geometry(watch,shadow):continue
                 turn=watch["usd_turnover20"]
                 floor=floors[watch["cap_group_index_units"]]
                 if type(turn) not in (int,float) or not math.isfinite(turn) or turn<floor:continue

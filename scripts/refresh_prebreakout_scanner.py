@@ -1753,6 +1753,44 @@ def watch_base_evidence(bars, watch, closed_before):
             "corporate_action_adjustment_verified":False}
 
 
+def select_geometry_watch_base(bars, watch, closed_before):
+    """Prefer the original longest base; allow only a verified distinct reset."""
+    proof=watch_base_evidence(bars,watch,closed_before)
+    if proof["state"]!="confirmed_prior_breakout" or proof.get("prior_breakout_history_complete") is not True:
+        return watch,proof
+    try:
+        last_breakout=max(date.fromisoformat(x) for x in proof["confirmed_breakout_sessions"])
+        choices,_=anticipatory_geometry(bars[-300:])
+        # An alternative cannot crop a rupture out of its own warm-up. It
+        # must contain the same independently validated 41-bar reference
+        # entirely after the original base's last volume-confirmed breakout.
+        for span,pivot,distance,width,recent_width in reversed(choices):
+            if span>=watch["base_sessions"] or span not in watch["eligible_windows"]:
+                continue
+            reset_index=len(bars)-span-41
+            if reset_index<0:
+                continue
+            reset=date.fromisoformat(bars[reset_index]["date"])
+            if reset<=last_breakout:
+                continue
+            alternative={**watch,"base_sessions":span,"pivot":pivot,
+                "distance_pct":round(distance,3),"base_width_pct":round(width,3),
+                "recent_width_pct":round(recent_width,3)}
+            verified=watch_base_evidence(bars,alternative,closed_before)
+            if verified["state"]!="verified_pre_pivot":
+                continue
+            alternative["new_base_after_confirmed_breakout"]={
+                "policy":"verified_41_closed_bar_reset_after_previous_base_breakout",
+                "original_longer_base_evidence":proof,
+                "reset_start_session":reset.isoformat(),"reset_sessions":41,
+                "last_prior_breakout_session":last_breakout.isoformat(),
+                "research_only":True}
+            return alternative,verified
+    except (KeyError,ValueError,TypeError,OverflowError):
+        pass
+    return watch,proof
+
+
 def geometry_watch_benchmark_identity(ticker, canonical_row, quote_currency, source_index_sha256,
                                       chart_metadata):
     """Freeze the independently observed USD unit and exact index identity."""
@@ -2148,7 +2186,7 @@ def main():
                     else:
                         early["watch_base_evidence"]=proof
                 if geometry_watch is not None:
-                    proof=watch_base_evidence(validated,geometry_watch,now.date())
+                    geometry_watch,proof=select_geometry_watch_base(validated,geometry_watch,now.date())
                     watch_base_audit["geometry_watch_v1"]=proof
                     if proof["state"] in ("confirmed_prior_breakout","anchor_conflict"):
                         geometry_watch=None
