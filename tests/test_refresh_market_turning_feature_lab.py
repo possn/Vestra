@@ -5,7 +5,9 @@ from datetime import datetime, date, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from refresh_market_turning_feature_lab import collect, normalize_yahoo
+from refresh_market_turning_feature_lab import (
+    collect, normalize_yahoo, replay_normalized, research_input_manifest, SYMBOLS,
+)
 from market_turning_feature_lab import lab_report, research_feature_rows
 from market_turning_walkforward import evaluate
 from market_turning_conditional_ablations import conditional_evaluate
@@ -77,6 +79,45 @@ class HistoricalTurningRefreshTests(unittest.TestCase):
             collect(lambda ticker, **kwargs: Frame(self.days()),
                     now=datetime(2026, 11, 21, tzinfo=timezone.utc))
         self.assertEqual(extract.call_count,len(fixture)-125)
+
+    def test_replay_preserves_report_and_manifest_without_publishing_inputs(self):
+        now = datetime(2026, 12, 12, tzinfo=timezone.utc)
+        frame = Frame(self.days())
+        original = collect(lambda ticker, **kwargs: frame if ticker != "^COR1M" else None, now=now)
+        normalized = {symbol:normalize_yahoo(frame,now.date()) if symbol!="^COR1M" else []
+                      for symbol in SYMBOLS}
+        recorded = original["normalized_input_manifest"]
+        replay = replay_normalized(dict(reversed(list(normalized.items()))),now.date(),
+                                   now=now,expected_sha256=recorded["snapshot_sha256"])
+        self.assertEqual(replay["normalized_input_manifest"],recorded)
+        for key in ("sample","feature_coverage","holdout","protocol_targets","stress_conditioned_ablation"):
+            self.assertEqual(original[key],replay[key],key)
+        self.assertEqual(replay["source_provenance"]["provider"],"supplied_normalized_replay")
+        self.assertFalse(replay["source_provenance"]["adjusted_historical_ohlcv_retrieved_now"])
+        self.assertFalse(replay["source_provenance"]["point_in_time_original_vintage_verified"])
+        self.assertEqual(recorded["series"]["^COR1M"]["fields"]["close"]["observed"],0)
+        self.assertEqual(set(recorded["series"]["SPY"]["fields"]["high"]),
+                         {"observed","first","last","sha256"})
+
+    def test_same_size_revision_localized_and_replay_stops_on_wrong_digest(self):
+        now = datetime(2026,12,12,tzinfo=timezone.utc)
+        normalized = {symbol:[] for symbol in SYMBOLS}
+        normalized["SPY"] = normalize_yahoo(Frame(self.days(12)),now.date())
+        old = research_input_manifest(normalized)
+        normalized["SPY"][5]["high"] += 0.1
+        new = research_input_manifest(normalized)
+        self.assertNotEqual(old["snapshot_sha256"],new["snapshot_sha256"])
+        self.assertEqual(old["series"]["SPY"]["sessions"],new["series"]["SPY"]["sessions"])
+        self.assertEqual(old["series"]["SPY"]["fields"]["close"],new["series"]["SPY"]["fields"]["close"])
+        self.assertNotEqual(old["series"]["SPY"]["fields"]["high"]["sha256"],
+                            new["series"]["SPY"]["fields"]["high"]["sha256"])
+        self.assertEqual(old["series"]["SPY"]["fields"]["high"]["observed"],
+                         new["series"]["SPY"]["fields"]["high"]["observed"])
+        with self.assertRaisesRegex(ValueError,"SHA-256 mismatch"):
+            replay_normalized(normalized,now.date(),now=now,expected_sha256=old["snapshot_sha256"])
+        normalized["SPY"][-1]["date"] = now.date().isoformat()
+        with self.assertRaisesRegex(ValueError,"not completed"):
+            replay_normalized(normalized,now.date(),now=now)
 
     def test_missing_spy_is_not_a_zero_probability(self):
         with self.assertRaises(ValueError):
