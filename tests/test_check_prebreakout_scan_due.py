@@ -70,16 +70,27 @@ class DueContract(unittest.TestCase):
             self.assertTrue(mod.should_scan(at(18,15),archive))
             self.assertFalse(mod.should_scan(at(20,15),archive))
 
-    def test_force_current_slot_allows_code_change_but_never_overwrites(self):
+    def test_code_push_can_start_a_scheduled_slot_early_but_not_add_one(self):
         with tempfile.TemporaryDirectory() as directory:
             archive=Path(directory)
-            saturday=self.at(19,44,day=17)
-            self.assertFalse(mod.should_scan(saturday,archive))
-            self.assertTrue(mod.should_scan(saturday,archive,force_current_slot=True))
-            path=archive/"2026"/"slots"/"2026-10-17-slot3.json"
+            thursday=self.at(19,44)
+            self.assertFalse(mod.should_scan(thursday,archive))
+            self.assertTrue(mod.should_scan(thursday,archive,force_current_slot=True))
+            path=archive/'2026'/'slots'/'2026-10-15-slot3.json'
             path.parent.mkdir(parents=True)
-            path.write_text("{}")
-            self.assertFalse(mod.should_scan(saturday,archive,force_current_slot=True))
+            path.write_text('{}')
+            self.assertFalse(mod.should_scan(thursday,archive,force_current_slot=True))
+            # The prior Saturday calendar ended after its first two windows;
+            # a deploy now must not add another download for that Saturday.
+            for instant in (
+                datetime(2026,12,12,13,51,tzinfo=timezone.utc),
+                datetime(2026,12,19,3,51,tzinfo=timezone.utc),
+                datetime(2026,12,20,13,51,tzinfo=timezone.utc),
+            ):
+                self.assertFalse(mod.should_scan(instant,archive,force_current_slot=True))
+            new_window=datetime(2026,12,19,13,51,tzinfo=timezone.utc)
+            self.assertFalse(mod.should_scan(new_window,archive))
+            self.assertTrue(mod.should_scan(new_window,archive,force_current_slot=True))
 
     def test_naive_clock_rejected(self):
         with tempfile.TemporaryDirectory() as directory:

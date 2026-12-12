@@ -62,7 +62,11 @@ function assetTicker(a){ return portfolioContext?.assetTicker(a) || ''; }
 function portfolioTickers(){ return portfolioContext?.portfolioTickers() || new Set(); }
 function portfolioValue(a){ return portfolioContext?.portfolioValue(a) ?? 0; }
 function researchUniverseValue(assets=portfolioAssets()){ return (assets||[]).filter(researchEligibleAsset).reduce((sum,a)=>sum+portfolioValue(a),0); }
-function euro(v){ return portfolioContext?.euro(v) || '—'; }
+function privatePortfolioValues(){ return typeof dashboardPrivacyEnabled==='function' && dashboardPrivacyEnabled(); }
+function euro(v){
+  if(privatePortfolioValues() && n(v)!=null) return '•••• €';
+  return portfolioContext?.euro(v) || '—';
+}
 function inPortfolio(ticker){ return portfolioContext?.inPortfolio(ticker) || false; }
 
   function workerBase(){
@@ -2362,7 +2366,12 @@ function ageText(){ return marketRowUI?.ageText() || ''; }
 
     const rebalSourceRows=actionRows.filter(r=>r.value>0&&r.conviction!=null).slice().sort((a,b)=>(a.conviction??999)-(b.conviction??999));
     const defaultSource=rebalSourceRows[0]||null;
-    const rebalancerHtml=defaultSource?`<div class="market-detail-card market-rebalancer" data-rebalancer-card><div class="market-perspective-head"><div><small>ASSISTED REBALANCER</small><h4>Onde melhora mais este capital?</h4></div><span class="market-data-age">simulação</span></div><p class="market-case-note">Escolhe a posição de origem e o montante. A Vestra mantém o valor total da carteira e compara destinos elegíveis por convicção, concentração, overlap e Risk Budget.</p><div class="market-rebalancer-controls"><label><span>Libertar de</span><select data-rebalance-source>${rebalSourceRows.map(r=>`<option value="${esc(r.stock.ticker)}">${esc(r.stock.ticker)} · ${euro(r.value)} · conv. ${Math.round(r.conviction)}</option>`).join('')}</select></label><label><span>Montante</span><input data-rebalance-amount type="number" min="1" max="${Math.max(1,Math.floor(defaultSource.value))}" step="1" value="${Math.max(1,Math.min(1000,Math.round(defaultSource.value)||1))}"></label><button type="button" data-rebalance-run>Simular</button></div><div class="market-rebalancer-results" data-rebalance-results><p class="market-case-note">Toca em Simular para comparar os melhores destinos.</p></div><p class="market-case-note">Research assistido; não considera fiscalidade, custos de transação, liquidez pessoal ou ordens reais.</p></div>`:'';
+    // The usual prefill and input maximum can expose the full source position.
+    // The simulator still validates and caps a manually entered amount.
+    const rebalancerAmountDefaults=defaultSource&&!privatePortfolioValues()
+      ? ` max="${Math.max(1,Math.floor(defaultSource.value))}" value="${Math.max(1,Math.min(1000,Math.round(defaultSource.value)||1))}"`
+      : '';
+    const rebalancerHtml=defaultSource?`<div class="market-detail-card market-rebalancer" data-rebalancer-card><div class="market-perspective-head"><div><small>ASSISTED REBALANCER</small><h4>Onde melhora mais este capital?</h4></div><span class="market-data-age">simulação</span></div><p class="market-case-note">Escolhe a posição de origem e o montante. A Vestra mantém o valor total da carteira e compara destinos elegíveis por convicção, concentração, overlap e Risk Budget.</p><div class="market-rebalancer-controls"><label><span>Libertar de</span><select data-rebalance-source>${rebalSourceRows.map(r=>`<option value="${esc(r.stock.ticker)}">${esc(r.stock.ticker)} · ${euro(r.value)} · conv. ${Math.round(r.conviction)}</option>`).join('')}</select></label><label><span>Montante</span><input data-rebalance-amount type="number" min="1" step="1"${rebalancerAmountDefaults}></label><button type="button" data-rebalance-run>Simular</button></div><div class="market-rebalancer-results" data-rebalance-results><p class="market-case-note">Toca em Simular para comparar os melhores destinos.</p></div><p class="market-case-note">Research assistido; não considera fiscalidade, custos de transação, liquidez pessoal ou ordens reais.</p></div>`:'';
     const targets=loadPortfolioTargets();
     const targetPositionBreaches=ranked.map(r=>({ticker:r.stock.ticker,pct:r.value/portfolioBase*100})).filter(x=>x.pct>targets.maxPosition).sort((a,b)=>b.pct-a.pct);
     const targetSectorBreaches=sectorRows.filter(x=>x.pct>targets.maxSector);
