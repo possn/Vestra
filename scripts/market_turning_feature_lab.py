@@ -196,10 +196,9 @@ def future_reversal_labels(spy, index, forward=20, nearby=5,
     """
     if index < 125 or index + forward >= len(spy):
         return {"bottom": None, "top": None}
-    closes = [row["close"] for row in spy]
-    last = closes[index]
-    past = closes[index - 125:index + 1]
-    future = closes[index:index + forward + 1]
+    last = spy[index]["close"]
+    past = [row["close"] for row in spy[index - 125:index + 1]]
+    future = [row["close"] for row in spy[index:index + forward + 1]]
     initial = future[:nearby + 1]
     low = min(initial)
     low_at = initial.index(low)
@@ -227,7 +226,15 @@ def pearson(x, y):
     return sum((a - mx) * (b - my) for a, b in zip(x, y)) / math.sqrt(sx * sy) if sx > 0 and sy > 0 else None
 
 
-def lab_report(raw, max_rows=None):
+def research_feature_rows(raw):
+    """Build the same causal feature vector once per SPY date within a refresh."""
+    histories = {k: series(raw,k) for k in ("SPY","^VIX","^VVIX","^COR1M",
+                                             "^VIX3M","HYG","LQD","RSP","IWM")}
+    return {row["date"]:feature_row(histories,row["date"])
+            for row in histories["SPY"][125:]}
+
+
+def lab_report(raw, max_rows=None, *, feature_rows=None):
     histories = {k: series(raw, k) for k in ("SPY", "^VIX", "^VVIX",
                   "^COR1M", "^VIX3M", "HYG", "LQD", "RSP", "IWM")}
     spy = histories["SPY"]
@@ -236,7 +243,7 @@ def lab_report(raw, max_rows=None):
     observations = []
     for i in range(125, len(spy)):
         asof = spy[i]["date"]
-        values = feature_row(histories, asof)
+        values = feature_row(histories, asof) if feature_rows is None else feature_rows[asof]
         if values is None:
             continue
         observations.append({

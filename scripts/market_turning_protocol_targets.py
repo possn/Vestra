@@ -34,14 +34,15 @@ def outcome(closes, i, target):
                 return True
     return hit
 
-def evaluate_protocol(raw, observations=None):
+def evaluate_protocol(raw, observations=None, *, feature_rows=None):
     histories = {k: series(raw,k) for k in ("SPY", "^VIX", "^VVIX", "^COR1M", "^VIX3M", "HYG", "LQD", "RSP", "IWM")}
     spy = histories["SPY"]
     closes = [row["close"] for row in spy]
     if observations is None:
         observations = []
         for i in range(125,len(spy)-20):
-            features = feature_row(histories,spy[i]["date"])
+            day = spy[i]["date"]
+            features = feature_row(histories,day) if feature_rows is None else feature_rows[day]
             if features is not None:
                 observations.append({"index":i,"date":spy[i]["date"],"features":features})
     result = {}

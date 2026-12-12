@@ -217,3 +217,57 @@ test('desktop Market portfolio uses the newest cost snapshot, not the largest ho
     await context.close();
   }
 });
+
+async function checkPortfolioListingIdentity(page, desktop) {
+  // Retain the real index; freeze only the missing US listing in this case.
+  await page.route(/\/data\/stocks-(?:startup|index)\.json(?:\?|$)/, async route => {
+    const response = await route.fetch();
+    const data = await response.json();
+    if (Array.isArray(data.stocks)) {
+      data.stocks = data.stocks.filter(s => s.ticker !== 'AAL');
+    } else {
+      const tickerIndex = data.fields.indexOf('ticker');
+      data.rows = data.rows.filter(row => row[tickerIndex] !== 'AAL');
+    }
+    await route.fulfill({response, json:data});
+  });
+  await page.goto('/index.html');
+  await page.waitForFunction(() => window.__vestraAppHydrated === true);
+  await page.evaluate(() => {
+    state.settings.autoRefreshQuotes = false;
+    state.assets = [
+      {id:'aal-us',ticker:'AAL',name:'American Airlines',class:'Ações/ETFs',value:700},
+      {id:'aal-uk',ticker:'AAL.L',name:'Anglo American',class:'Ações/ETFs',value:300},
+    ];
+  });
+  await page.locator(desktop ? '#sidebar [data-view="market"]' : '#navMarket').click();
+  await page.waitForFunction(() => window.VestraMarket?.ensureLoaded);
+  await page.evaluate(() => window.VestraMarket.ensureLoaded());
+  await page.locator('[data-market-tool="portfolio"]').first().click();
+  const sheet = page.locator('#marketSheet[data-tool="portfolio"]');
+  await sheet.locator('button[data-vpu-positions]').click();
+  const matched = sheet.locator('.market-portfolio-section .market-list [data-market-ticker="AAL.L"]');
+  await expect(matched.locator('.market-row__meta')).toContainText(/300\s*€/);
+  await expect(sheet.locator('.market-portfolio-summary')).toHaveAttribute('data-vpu-coverage', '30');
+  const unmatched = sheet.locator('[data-portfolio-unmatched]');
+  await expect(unmatched).toBeVisible();
+  await expect(unmatched).toContainText('Sem correspondência exata');
+  await expect(unmatched).toContainText('American Airlines');
+  await expect(unmatched).toContainText(/700\s*€/);
+  await expect(unmatched.locator('[data-market-ticker], [data-market-watch]')).toHaveCount(0);
+  await matched.locator('.market-row__ticker').click();
+  await expect(page.locator('#marketSheet')).toHaveAttribute('data-ticker', 'AAL.L');
+}
+
+test('iPhone Market portfolio never attributes a missing listing to a different issuer', async ({page}) => {
+  await checkPortfolioListingIdentity(page, false);
+});
+
+test('desktop Market portfolio never attributes a missing listing to a different issuer', async ({browser,baseURL}) => {
+  const context = await browser.newContext({baseURL,viewport:{width:1363,height:936},serviceWorkers:'block'});
+  try {
+    await checkPortfolioListingIdentity(await context.newPage(), true);
+  } finally {
+    await context.close();
+  }
+});

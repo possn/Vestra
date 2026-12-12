@@ -82,7 +82,7 @@ def metrics(pairs):
             "brier": round(brier,6), "log_loss": round(logloss,6),
             "calibration_bins": bins}
 
-def evaluate(raw):
+def evaluate(raw, *, feature_rows=None):
     histories = {key: series(raw,key) for key in TICKERS}
     spy = histories["SPY"]
     if len(spy) < MIN_TRAIN+PURGE+FOLD+125:
@@ -90,7 +90,7 @@ def evaluate(raw):
     rows = []
     for index in range(125,len(spy)):
         day = spy[index]["date"]
-        features = feature_row(histories,day)
+        features = feature_row(histories,day) if feature_rows is None else feature_rows[day]
         if features is not None:
             rows.append((index,day,features))
     results = {}
