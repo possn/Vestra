@@ -14,7 +14,8 @@ def should_scan(now:datetime, archive:Path, *, force_current_slot:bool=False)->b
         raise ValueError("UTC-aware clock required")
     now=now.astimezone(timezone.utc)
     slot=now.hour//6
-    if not force_current_slot and slot not in scheduled_scan_slots(now.date()):
+    # Deploys may start an approved window early, not add weekend windows.
+    if slot not in scheduled_scan_slots(now.date()):
         return False
     scheduled_hour=SLOT_HOURS[slot]
     # Never manufacture an earlier slot's snapshot or run ahead of its scheduled time.
@@ -28,7 +29,7 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser()
     parser.add_argument("--archive",type=Path,default=ROOT/"data/prebreakout-history")
     parser.add_argument("--force-current-slot",action="store_true",
-                        help="allow a code-change scan in the current slot while preserving slot immutability")
+                        help="allow a code-change scan early in a scheduled slot, never outside the calendar")
     args=parser.parse_args()
     now=datetime.now(timezone.utc)
     enabled=should_scan(now,args.archive,force_current_slot=args.force_current_slot)
