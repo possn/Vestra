@@ -1,26 +1,34 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-12T11:28:09.517513+00:00",
-  "methodology": "prospective weekly Opportunity cohorts; persistent realised price returns; no historical reconstruction",
+  "generated_at": "2026-12-12T22:35:44.618215+00:00",
+  "methodology": "prospective weekly Opportunity cohorts; exact dated quote-price-matched canonical closes; no historical reconstruction",
+  "quote_basis": "exact_dated_canonical_closes_v1",
+  "dated_snapshots_available": 1,
+  "dated_realised_outcomes": 0,
+  "legacy_quote_date_archive": {
+    "snapshots": 11,
+    "recorded_outcomes": 10542,
+    "excluded_from_verified_statistics": true
+  },
   "horizons_days": [
     28,
     84,
     168
   ],
-  "snapshots_available": 11,
+  "snapshots_available": 12,
   "realised_outcomes": 10542,
-  "new_outcomes_this_run": 3,
+  "new_outcomes_this_run": 0,
   "latest_cohort_currency_capture": {
     "status": "observed_diagnostic_only",
     "scope": "latest_frozen_snapshot",
-    "snapshot_date": "2026-12-07",
+    "snapshot_date": "2026-12-12",
     "counts": {
-      "frozen_tickers": 366,
+      "frozen_tickers": 351,
       "missing_frozen_currency": 0,
-      "missing_terminal_quote": 79,
+      "missing_terminal_quote": 0,
       "missing_terminal_currency": 0,
       "known_currency_mismatch": 0,
-      "known_currency_match": 287
+      "known_currency_match": 351
     },
     "counting": "disjoint_first_reason_missing_frozen_currency_then_missing_quote_then_missing_terminal_currency_then_mismatch_or_match",
     "not_validated_outcomes": true,
@@ -28,623 +36,131 @@
   },
   "horizons": {
     "28": {
-      "n": 1456,
-      "cohort_count": 2,
-      "expected_matured_cohorts": 7,
-      "cohort_capture_pct": 28.6,
-      "rank_information_coefficient": 0.2917,
-      "median_cohort_rank_ic": 0.1431,
-      "positive_ic_cohorts": 1,
-      "median_cohort_top_minus_bottom_pct": 15.65,
-      "positive_spread_cohorts": 2,
-      "median_return_pct": -1.95,
-      "by_upside_support": {
-        "moderate": {
-          "n": 192,
-          "mean_return_pct": -2.1,
-          "median_return_pct": -0.31,
-          "positive_return_pct": 47.9
-        },
-        "negative": {
-          "n": 633,
-          "mean_return_pct": -0.89,
-          "median_return_pct": -0.32,
-          "positive_return_pct": 47.4
-        },
-        "strong": {
-          "n": 12,
-          "mean_return_pct": -5.48,
-          "median_return_pct": -3.93,
-          "positive_return_pct": 25.0
-        },
-        "unavailable": {
-          "n": 478,
-          "mean_return_pct": -2.35,
-          "median_return_pct": -10.09,
-          "positive_return_pct": 25.5
-        },
-        "weak": {
-          "n": 141,
-          "mean_return_pct": -2.51,
-          "median_return_pct": -1.51,
-          "positive_return_pct": 41.8
-        }
-      },
-      "by_label": {
-        "Acompanhar": {
-          "n": 813,
-          "mean_return_pct": -1.72,
-          "median_return_pct": -0.69,
-          "positive_return_pct": 44.4
-        },
-        "Baixa prioridade": {
-          "n": 414,
-          "mean_return_pct": -1.74,
-          "median_return_pct": -13.28,
-          "positive_return_pct": 25.8
-        },
-        "Interessante": {
-          "n": 209,
-          "mean_return_pct": -1.78,
-          "median_return_pct": -0.51,
-          "positive_return_pct": 47.4
-        },
-        "Oportunidade forte": {
-          "n": 20,
-          "mean_return_pct": -0.83,
-          "median_return_pct": -0.22,
-          "positive_return_pct": 45.0
-        }
-      },
-      "by_rotation_signal": {
-        "inflow": {
-          "n": 254,
-          "mean_return_pct": -5.46,
-          "median_return_pct": -3.79,
-          "positive_return_pct": 30.7
-        },
-        "mixed": {
-          "n": 43,
-          "mean_return_pct": -6.46,
-          "median_return_pct": -2.31,
-          "positive_return_pct": 39.5
-        },
-        "outflow": {
-          "n": 100,
-          "mean_return_pct": -6.46,
-          "median_return_pct": -8.68,
-          "positive_return_pct": 34.0
-        },
-        "strong_inflow": {
-          "n": 314,
-          "mean_return_pct": 1.57,
-          "median_return_pct": -5.08,
-          "positive_return_pct": 31.5
-        },
-        "strong_outflow": {
-          "n": 165,
-          "mean_return_pct": -2.65,
-          "median_return_pct": -1.89,
-          "positive_return_pct": 34.5
-        },
-        "unknown": {
-          "n": 580,
-          "mean_return_pct": -0.44,
-          "median_return_pct": 0.08,
-          "positive_return_pct": 50.2
-        }
-      },
-      "by_rotation_etf_confirmation": {
-        "unknown": {
-          "n": 1456,
-          "mean_return_pct": -1.72,
-          "median_return_pct": -1.95,
-          "positive_return_pct": 39.6
-        }
-      },
-      "by_market_regime": {
-        "neutral": {
-          "n": 1439,
-          "mean_return_pct": -1.79,
-          "median_return_pct": -1.95,
-          "positive_return_pct": 39.5
-        },
-        "supportive": {
-          "n": 17,
-          "mean_return_pct": 3.88,
-          "median_return_pct": -1.73,
-          "positive_return_pct": 41.2
-        }
-      },
-      "by_event_risk": {
-        "earnings_imminent": {
-          "n": 71,
-          "mean_return_pct": 5.85,
-          "median_return_pct": -6.94,
-          "positive_return_pct": 36.6
-        },
-        "earnings_near": {
-          "n": 130,
-          "mean_return_pct": -9.54,
-          "median_return_pct": -6.47,
-          "positive_return_pct": 30.0
-        },
-        "none": {
-          "n": 1255,
-          "mean_return_pct": -1.34,
-          "median_return_pct": -1.66,
-          "positive_return_pct": 40.7
-        }
-      },
-      "by_revision_evidence": {
-        "current": {
-          "n": 652,
-          "mean_return_pct": -3.16,
-          "median_return_pct": -1.53,
-          "positive_return_pct": 41.6
-        },
-        "limited": {
-          "n": 356,
-          "mean_return_pct": -4.13,
-          "median_return_pct": -4.19,
-          "positive_return_pct": 34.3
-        },
-        "stale": {
-          "n": 120,
-          "mean_return_pct": -1.82,
-          "median_return_pct": -1.21,
-          "positive_return_pct": 43.3
-        },
-        "unavailable": {
-          "n": 328,
-          "mean_return_pct": 3.76,
-          "median_return_pct": -1.81,
-          "positive_return_pct": 39.9
-        }
-      },
-      "by_valuation_evidence": {
-        "dispersed": {
-          "n": 921,
-          "mean_return_pct": -2.47,
-          "median_return_pct": -1.05,
-          "positive_return_pct": 44.4
-        },
-        "limited": {
-          "n": 297,
-          "mean_return_pct": 1.08,
-          "median_return_pct": -16.22,
-          "positive_return_pct": 24.2
-        },
-        "robust": {
-          "n": 238,
-          "mean_return_pct": -2.33,
-          "median_return_pct": -1.29,
-          "positive_return_pct": 39.9
-        }
-      },
-      "by_sector": {
-        "Basic Materials": {
-          "n": 94,
-          "mean_return_pct": 11.65,
-          "median_return_pct": -6.87,
-          "positive_return_pct": 31.9
-        },
-        "Communication Services": {
-          "n": 57,
-          "mean_return_pct": 2.53,
-          "median_return_pct": 1.62,
-          "positive_return_pct": 63.2
-        },
-        "Consumer Cyclical": {
-          "n": 140,
-          "mean_return_pct": 0.16,
-          "median_return_pct": -3.37,
-          "positive_return_pct": 32.1
-        },
-        "Consumer Defensive": {
-          "n": 76,
-          "mean_return_pct": 1.03,
-          "median_return_pct": 2.04,
-          "positive_return_pct": 67.1
-        },
-        "Energy": {
-          "n": 82,
-          "mean_return_pct": -3.61,
-          "median_return_pct": -1.28,
-          "positive_return_pct": 36.6
-        },
-        "Financial Services": {
-          "n": 195,
-          "mean_return_pct": -6.52,
-          "median_return_pct": -4.77,
-          "positive_return_pct": 28.7
-        },
-        "Healthcare": {
-          "n": 226,
-          "mean_return_pct": -2.18,
-          "median_return_pct": -1.72,
-          "positive_return_pct": 43.4
-        },
-        "Industrials": {
-          "n": 207,
-          "mean_return_pct": -3.9,
-          "median_return_pct": -0.29,
-          "positive_return_pct": 47.8
-        },
-        "Materials": {
-          "n": 5,
-          "mean_return_pct": -14.71,
-          "median_return_pct": -6.94,
-          "positive_return_pct": 20.0
-        },
-        "Real Estate": {
-          "n": 62,
-          "mean_return_pct": -2.55,
-          "median_return_pct": -1.36,
-          "positive_return_pct": 37.1
-        },
-        "Technology": {
-          "n": 242,
-          "mean_return_pct": -2.72,
-          "median_return_pct": -7.66,
-          "positive_return_pct": 28.1
-        },
-        "Unknown": {
-          "n": 3,
-          "mean_return_pct": -13.01,
-          "median_return_pct": -13.52,
-          "positive_return_pct": 0.0
-        },
-        "Utilities": {
-          "n": 67,
-          "mean_return_pct": -0.82,
-          "median_return_pct": 0.79,
-          "positive_return_pct": 58.2
-        }
-      },
-      "cohorts": [
-        {
-          "cohort_date": "2026-10-05",
-          "n": 17,
-          "rank_information_coefficient": -0.0062,
-          "median_top_minus_bottom_pct": 15.94,
-          "median_return_pct": -1.73
-        },
-        {
-          "cohort_date": "2026-11-09",
-          "n": 1439,
-          "rank_information_coefficient": 0.2925,
-          "median_top_minus_bottom_pct": 15.37,
-          "median_return_pct": -1.95
-        }
-      ],
+      "n": 0,
+      "cohort_count": 0,
+      "expected_matured_cohorts": 0,
+      "cohort_capture_pct": null,
+      "rank_information_coefficient": null,
+      "median_cohort_rank_ic": null,
+      "positive_ic_cohorts": 0,
+      "median_cohort_top_minus_bottom_pct": null,
+      "positive_spread_cohorts": 0,
+      "median_return_pct": null,
+      "by_upside_support": {},
+      "by_label": {},
+      "by_rotation_signal": {},
+      "by_rotation_etf_confirmation": {},
+      "by_market_regime": {},
+      "by_event_risk": {},
+      "by_revision_evidence": {},
+      "by_valuation_evidence": {},
+      "by_sector": {},
+      "cohorts": [],
       "status": "collecting_evidence",
       "unique_outcome_statistics_audit": {
         "method": "one validated identical record per frozen matured cohort/horizon/ticker",
         "duplicate_records_ignored_for_statistics": 0,
         "conflicting_outcome_keys_excluded_from_statistics": 0,
-        "validated_unique_outcomes_in_statistics": 1456,
+        "validated_unique_outcomes_in_statistics": 0,
         "invalid_or_unverified_evaluation_windows": 0
       },
-      "expected_matured_observations": 11118,
-      "realised_matured_observations": 10542,
-      "missing_matured_observations": 576,
-      "observation_capture_pct": 94.8,
-      "validated_matured_observations": 1456,
-      "unvalidated_matured_observations": 9086,
-      "validated_capture_pct": 13.1,
+      "expected_matured_observations": 0,
+      "realised_matured_observations": 0,
+      "missing_matured_observations": 0,
+      "observation_capture_pct": null,
+      "validated_matured_observations": 0,
+      "unvalidated_matured_observations": 0,
+      "validated_capture_pct": null,
       "score_quintile_capture": {
         "method": "quintiles of all frozen scored observations, ascending original opportunity_score, within each matured cohort",
-        "matured_cohorts": 7,
+        "matured_cohorts": 0,
         "missing_or_invalid_score_count": 0,
         "quintiles": [
           {
             "quintile": 1,
-            "expected": 2227,
-            "recorded": 1961,
-            "validated": 259,
-            "missing": 266,
-            "unvalidated": 1702,
-            "validated_capture_pct": 11.6
+            "expected": 0,
+            "recorded": 0,
+            "validated": 0,
+            "missing": 0,
+            "unvalidated": 0,
+            "validated_capture_pct": null
           },
           {
             "quintile": 2,
-            "expected": 2223,
-            "recorded": 2038,
-            "validated": 271,
-            "missing": 185,
-            "unvalidated": 1767,
-            "validated_capture_pct": 12.2
+            "expected": 0,
+            "recorded": 0,
+            "validated": 0,
+            "missing": 0,
+            "unvalidated": 0,
+            "validated_capture_pct": null
           },
           {
             "quintile": 3,
-            "expected": 2224,
-            "recorded": 2202,
-            "validated": 318,
-            "missing": 22,
-            "unvalidated": 1884,
-            "validated_capture_pct": 14.3
+            "expected": 0,
+            "recorded": 0,
+            "validated": 0,
+            "missing": 0,
+            "unvalidated": 0,
+            "validated_capture_pct": null
           },
           {
             "quintile": 4,
-            "expected": 2223,
-            "recorded": 2164,
-            "validated": 301,
-            "missing": 59,
-            "unvalidated": 1863,
-            "validated_capture_pct": 13.5
+            "expected": 0,
+            "recorded": 0,
+            "validated": 0,
+            "missing": 0,
+            "unvalidated": 0,
+            "validated_capture_pct": null
           },
           {
             "quintile": 5,
-            "expected": 2221,
-            "recorded": 2177,
-            "validated": 307,
-            "missing": 44,
-            "unvalidated": 1870,
-            "validated_capture_pct": 13.8
+            "expected": 0,
+            "recorded": 0,
+            "validated": 0,
+            "missing": 0,
+            "unvalidated": 0,
+            "validated_capture_pct": null
           }
         ],
-        "validated_capture_spread_pp": 2.7,
-        "selection_bias_status": "unresolved",
+        "validated_capture_spread_pp": null,
+        "selection_bias_status": "not_yet_mature",
         "interpretation": "Diagnostic only: a correlation on surviving priced outcomes cannot establish prospective alpha. No missing outcome is imputed or delisting assumed."
       },
       "outcome_exclusion_reasons": {
-        "cohort_exclusion_breakdown": [
-          {
-            "cohort_date": "2026-09-28",
-            "expected": 1636,
-            "recorded": 1536,
-            "duplicate_records_ignored": 0,
-            "duplicate_conflicts": 0,
-            "exclusion_reasons": {
-              "eligible": 0,
-              "legacy_missing_eligibility": 1536,
-              "invalid_return": 0,
-              "invalid_evaluation_window": 0,
-              "unresolved_corporate_action": 0,
-              "incomparable_quote_currency": 0,
-              "explicitly_ineligible_other": 0
-            },
-            "missing": 100,
-            "validated_capture_pct": 0.0,
-            "unvalidated_recorded": 1536
-          },
-          {
-            "cohort_date": "2026-10-05",
-            "expected": 1544,
-            "recorded": 1487,
-            "duplicate_records_ignored": 0,
-            "duplicate_conflicts": 0,
-            "exclusion_reasons": {
-              "eligible": 17,
-              "legacy_missing_eligibility": 1437,
-              "invalid_return": 0,
-              "invalid_evaluation_window": 0,
-              "unresolved_corporate_action": 0,
-              "incomparable_quote_currency": 33,
-              "explicitly_ineligible_other": 0
-            },
-            "missing": 57,
-            "validated_capture_pct": 1.1,
-            "unvalidated_recorded": 1470
-          },
-          {
-            "cohort_date": "2026-10-12",
-            "expected": 1560,
-            "recorded": 1507,
-            "duplicate_records_ignored": 0,
-            "duplicate_conflicts": 0,
-            "exclusion_reasons": {
-              "eligible": 0,
-              "legacy_missing_eligibility": 0,
-              "invalid_return": 0,
-              "invalid_evaluation_window": 0,
-              "unresolved_corporate_action": 0,
-              "incomparable_quote_currency": 1507,
-              "explicitly_ineligible_other": 0
-            },
-            "missing": 53,
-            "validated_capture_pct": 0.0,
-            "unvalidated_recorded": 1507
-          },
-          {
-            "cohort_date": "2026-10-19",
-            "expected": 1616,
-            "recorded": 1533,
-            "duplicate_records_ignored": 0,
-            "duplicate_conflicts": 0,
-            "exclusion_reasons": {
-              "eligible": 0,
-              "legacy_missing_eligibility": 0,
-              "invalid_return": 0,
-              "invalid_evaluation_window": 0,
-              "unresolved_corporate_action": 0,
-              "incomparable_quote_currency": 1533,
-              "explicitly_ineligible_other": 0
-            },
-            "missing": 83,
-            "validated_capture_pct": 0.0,
-            "unvalidated_recorded": 1533
-          },
-          {
-            "cohort_date": "2026-10-26",
-            "expected": 1619,
-            "recorded": 1548,
-            "duplicate_records_ignored": 0,
-            "duplicate_conflicts": 0,
-            "exclusion_reasons": {
-              "eligible": 0,
-              "legacy_missing_eligibility": 0,
-              "invalid_return": 0,
-              "invalid_evaluation_window": 0,
-              "unresolved_corporate_action": 0,
-              "incomparable_quote_currency": 1548,
-              "explicitly_ineligible_other": 0
-            },
-            "missing": 71,
-            "validated_capture_pct": 0.0,
-            "unvalidated_recorded": 1548
-          },
-          {
-            "cohort_date": "2026-11-02",
-            "expected": 1542,
-            "recorded": 1492,
-            "duplicate_records_ignored": 0,
-            "duplicate_conflicts": 0,
-            "exclusion_reasons": {
-              "eligible": 0,
-              "legacy_missing_eligibility": 0,
-              "invalid_return": 0,
-              "invalid_evaluation_window": 0,
-              "unresolved_corporate_action": 0,
-              "incomparable_quote_currency": 1492,
-              "explicitly_ineligible_other": 0
-            },
-            "missing": 50,
-            "validated_capture_pct": 0.0,
-            "unvalidated_recorded": 1492
-          },
-          {
-            "cohort_date": "2026-11-09",
-            "expected": 1601,
-            "recorded": 1439,
-            "duplicate_records_ignored": 0,
-            "duplicate_conflicts": 0,
-            "exclusion_reasons": {
-              "eligible": 1439,
-              "legacy_missing_eligibility": 0,
-              "invalid_return": 0,
-              "invalid_evaluation_window": 0,
-              "unresolved_corporate_action": 0,
-              "incomparable_quote_currency": 0,
-              "explicitly_ineligible_other": 0
-            },
-            "missing": 162,
-            "validated_capture_pct": 89.9,
-            "unvalidated_recorded": 0
-          }
-        ],
+        "cohort_exclusion_breakdown": [],
         "scope": "unique recorded outcomes from matured frozen cohorts only",
-        "expected_observations": 11118,
-        "recorded_observations": 10542,
-        "missing_observations": 576,
+        "expected_observations": 0,
+        "recorded_observations": 0,
+        "missing_observations": 0,
         "duplicate_records_ignored": 0,
         "duplicate_conflict_keys": 0,
         "exclusion_reasons": {
-          "eligible": 1456,
-          "legacy_missing_eligibility": 2973,
+          "eligible": 0,
+          "legacy_missing_eligibility": 0,
           "invalid_return": 0,
           "invalid_evaluation_window": 0,
           "unresolved_corporate_action": 0,
-          "incomparable_quote_currency": 6113,
+          "incomparable_quote_currency": 0,
           "explicitly_ineligible_other": 0
         },
-        "unvalidated_recorded_observations": 9086,
+        "unvalidated_recorded_observations": 0,
         "classification": "diagnostic_only_no_backfill",
         "interpretation": "Historical records without explicit corporate-action eligibility remain unvalidated. Duplicate conflicts are counted and must be investigated; neither duplicate outcomes nor missing prices prove alpha or delisting."
       },
-      "missing_outcome_count": 576,
-      "missing_price_now_count": 522,
+      "missing_outcome_count": 0,
+      "missing_price_now_count": 0,
       "price_available_within_window_count": 0,
-      "capture_window_expired_count": 414,
-      "missing_outcome_samples": [
-        {
-          "cohort_date": "2026-09-28",
-          "ticker": "ACET",
-          "price_available_now": false,
-          "capture_window_expired": true,
-          "terminal_quote_status": "absent_from_current_index"
-        },
-        {
-          "cohort_date": "2026-09-28",
-          "ticker": "ACH",
-          "price_available_now": false,
-          "capture_window_expired": true,
-          "terminal_quote_status": "absent_from_current_index"
-        },
-        {
-          "cohort_date": "2026-09-28",
-          "ticker": "ACOG",
-          "price_available_now": true,
-          "capture_window_expired": true,
-          "terminal_quote_status": "usable_quote_not_captured"
-        },
-        {
-          "cohort_date": "2026-09-28",
-          "ticker": "AGIG",
-          "price_available_now": false,
-          "capture_window_expired": true,
-          "terminal_quote_status": "absent_from_current_index"
-        },
-        {
-          "cohort_date": "2026-09-28",
-          "ticker": "AIFC",
-          "price_available_now": false,
-          "capture_window_expired": true,
-          "terminal_quote_status": "absent_from_current_index"
-        },
-        {
-          "cohort_date": "2026-09-28",
-          "ticker": "ALDX",
-          "price_available_now": true,
-          "capture_window_expired": true,
-          "terminal_quote_status": "usable_quote_not_captured"
-        },
-        {
-          "cohort_date": "2026-09-28",
-          "ticker": "ANNA",
-          "price_available_now": false,
-          "capture_window_expired": true,
-          "terminal_quote_status": "absent_from_current_index"
-        },
-        {
-          "cohort_date": "2026-09-28",
-          "ticker": "AP",
-          "price_available_now": false,
-          "capture_window_expired": true,
-          "terminal_quote_status": "absent_from_current_index"
-        },
-        {
-          "cohort_date": "2026-09-28",
-          "ticker": "ARMP",
-          "price_available_now": false,
-          "capture_window_expired": true,
-          "terminal_quote_status": "absent_from_current_index"
-        },
-        {
-          "cohort_date": "2026-09-28",
-          "ticker": "AVD",
-          "price_available_now": false,
-          "capture_window_expired": true,
-          "terminal_quote_status": "absent_from_current_index"
-        },
-        {
-          "cohort_date": "2026-09-28",
-          "ticker": "BAFN",
-          "price_available_now": true,
-          "capture_window_expired": true,
-          "terminal_quote_status": "usable_quote_not_captured"
-        },
-        {
-          "cohort_date": "2026-09-28",
-          "ticker": "BANX",
-          "price_available_now": true,
-          "capture_window_expired": true,
-          "terminal_quote_status": "usable_quote_not_captured"
-        }
-      ],
-      "missing_terminal_quote_reasons": {
-        "absent_from_current_index": 522,
-        "usable_quote_not_captured": 54
-      },
-      "missing_terminal_quote_reason_total": 576,
+      "capture_window_expired_count": 0,
+      "missing_outcome_samples": [],
+      "missing_terminal_quote_reasons": {},
+      "missing_terminal_quote_reason_total": 0,
       "missing_terminal_quote_interpretation": "Describes current index evidence only. Absence or stale quotes cannot establish delisting, bankruptcy or realised loss; expired windows are never backfilled with today's price.",
       "delisting_status": "unverified",
       "documented_dividend_outcomes": 0,
       "documented_dividend_cash_is_complete": false,
-      "legacy_or_unresolved_outcomes": 9086,
-      "first_possible_maturity_date": "2026-10-26",
-      "next_pending_maturity_date": "2026-12-14"
+      "legacy_or_unresolved_outcomes": 0,
+      "first_possible_maturity_date": "2027-01-09",
+      "next_pending_maturity_date": "2027-01-09"
     },
     "84": {
       "n": 0,
@@ -770,8 +286,8 @@
       "documented_dividend_outcomes": 0,
       "documented_dividend_cash_is_complete": false,
       "legacy_or_unresolved_outcomes": 0,
-      "first_possible_maturity_date": "2026-12-21",
-      "next_pending_maturity_date": "2026-12-21"
+      "first_possible_maturity_date": "2027-03-06",
+      "next_pending_maturity_date": "2027-03-06"
     },
     "168": {
       "n": 0,
@@ -897,8 +413,8 @@
       "documented_dividend_outcomes": 0,
       "documented_dividend_cash_is_complete": false,
       "legacy_or_unresolved_outcomes": 0,
-      "first_possible_maturity_date": "2027-03-15",
-      "next_pending_maturity_date": "2027-03-15"
+      "first_possible_maturity_date": "2027-05-29",
+      "next_pending_maturity_date": "2027-05-29"
     }
   },
   "evidence_policy": {
@@ -911,14 +427,15 @@
         "reasons": [
           "fewer_than_8_matured_cohorts",
           "overall_validated_capture_below_80pct",
+          "fewer_than_100_validated_outcomes",
           "frozen_score_quintile_capture_below_80pct_or_unavailable"
         ],
         "quintile_validated_capture_pct": [
-          11.6,
-          12.2,
-          14.3,
-          13.5,
-          13.8
+          null,
+          null,
+          null,
+          null,
+          null
         ]
       },
       "84": {
@@ -964,7 +481,8 @@
     "no_auto_tuning": "This report is diagnostic only and never changes production Opportunity rules.",
     "return_basis": "Ranking uses price returns with known splits/spin-offs. Separately, issuer-documented cash dividends may be shown for windows with verified payments; neither series proves full total shareholder return.",
     "dividend_evidence": "Only source-linked confirmed payments after the snapshot ex-date and paid by evaluation date are counted. Missing events are unknown, not zero; incomplete coverage never changes ranking IC or evidence readiness.",
-    "legacy": "Existing historical outcomes without validation_eligible are preserved but excluded from adjusted ranking statistics; do not mislabel them as action-adjusted.",
+    "quote_date": "Horizon age uses the observed terminal close date versus the frozen selection date, not the workflow date. Both the close and its recording must fall within the capture window. The starting reference close may predate selection and does not prove executable entry.",
+    "legacy": "Cohorts and outcomes without frozen quote date proof are preserved in the ledger but excluded from verified ranking, observation capture, and evidence readiness. No historical dates are inferred.",
     "survivorship": "Missing or delisted tickers are not given synthetic returns; observation capture must be checked before interpreting IC or spread.",
     "missing_outcomes": "Missing price is not evidence of delisting. Missing outcomes are itemised separately by cohort and capture-window status, without invented zero or -100% returns."
   }
