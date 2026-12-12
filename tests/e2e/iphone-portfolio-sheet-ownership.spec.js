@@ -271,3 +271,86 @@ test('desktop Market portfolio never attributes a missing listing to a different
     await context.close();
   }
 });
+
+async function checkPortfolioWatchControls(page, desktop) {
+  await page.goto('/index.html');
+  await page.waitForFunction(() => window.__vestraAppHydrated === true);
+  await page.evaluate(() => {
+    state.settings.autoRefreshQuotes = false;
+    state.assets = [
+      {id:'watch-aapl',ticker:'AAPL',name:'Apple',class:'Ações/ETFs',value:700},
+      {id:'watch-msft',ticker:'MSFT',name:'Microsoft',class:'Ações/ETFs',value:300},
+    ];
+  });
+  await page.locator(desktop ? '#sidebar [data-view="market"]' : '#navMarket').click();
+  await page.waitForFunction(() => window.VestraMarket?.ensureLoaded);
+  await page.evaluate(() => window.VestraMarket.ensureLoaded());
+  await page.locator('[data-market-tool="portfolio"]').first().click();
+
+  const sheet = page.locator('#marketSheet');
+  const positions = sheet.locator('button[data-vpu-positions]');
+  await positions.click();
+  const aapl = sheet.locator('.market-portfolio-section .market-list [data-market-ticker="AAPL"]');
+  const watch = aapl.locator('button[data-market-watch="AAPL"]');
+  const other = sheet.locator('.market-portfolio-section .market-list [data-market-ticker="MSFT"] button[data-market-watch="MSFT"]');
+  const storedWatchlist = () => page.evaluate(() => JSON.parse(localStorage.getItem('vestra-market-watchlist-v1') || '[]'));
+
+  await expect(watch).toHaveText('☆');
+  await expect(watch).toHaveAccessibleName('Guardar para acompanhar');
+  await watch.click();
+  await expect.poll(storedWatchlist).toEqual(['AAPL']);
+  await expect(watch).toHaveText('★');
+  await expect(watch).toHaveClass(/is-active/);
+  await expect(watch).toHaveAccessibleName('Remover da lista');
+  await expect(other).toHaveText('☆');
+  await expect(sheet).toHaveAttribute('data-tool', 'portfolio');
+  await expect(sheet).toHaveAttribute('data-ticker', '');
+
+  // Real dossier navigation must consume exactly the same watch state.
+  await aapl.locator('.market-row__ticker').click();
+  await expect(sheet).toHaveAttribute('data-ticker', 'AAPL');
+  const dossierWatch = desktop
+    ? sheet.locator(':scope > .market-watch--detail[data-market-watch="AAPL"]')
+    : page.locator('#marketDossierActionPortal [data-portal-watch]');
+  await expect(dossierWatch).toBeVisible();
+  await expect(dossierWatch).toHaveText('★');
+  const dossierClose = desktop
+    ? sheet.locator(':scope > .market-close-persistent')
+    : page.locator('#marketDossierActionPortal [data-portal-close]');
+  await expect.poll(() => sheet.evaluate(el => el.scrollHeight - el.clientHeight)).toBeGreaterThan(150);
+  // Dossier hydration can schedule a final top reset just after first paint.
+  // Wait for a scroll that survives the next visual frame before tapping X.
+  await expect.poll(() => sheet.evaluate(async el => {
+    el.scrollTop = Math.min(300, el.scrollHeight - el.clientHeight);
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    return el.scrollTop;
+  })).toBeGreaterThan(0);
+  await dossierClose.click();
+  await expect(sheet).toHaveAttribute('data-tool', 'portfolio');
+  await expect(sheet).toHaveAttribute('data-ticker', '');
+  await expect(sheet.locator('.market-detail-head h2')).toHaveText('As minhas posições');
+  await expect.poll(() => sheet.evaluate(el => el.scrollTop)).toBe(0);
+  await positions.click();
+  await expect(watch).toHaveText('★');
+
+  await watch.click();
+  await expect.poll(storedWatchlist).toEqual([]);
+  await expect(watch).toHaveText('☆');
+  await expect(watch).not.toHaveClass(/is-active/);
+  await expect(watch).toHaveAccessibleName('Guardar para acompanhar');
+  await expect(sheet).toHaveAttribute('data-tool', 'portfolio');
+  await expect(sheet).toHaveAttribute('data-ticker', '');
+}
+
+test('iPhone Market portfolio watch star updates in the sheet and agrees with the dossier', async ({page}) => {
+  await checkPortfolioWatchControls(page, false);
+});
+
+test('desktop Market portfolio watch star updates in the sheet and agrees with the dossier', async ({browser,baseURL}) => {
+  const context = await browser.newContext({baseURL,viewport:{width:1363,height:936},serviceWorkers:'block'});
+  try {
+    await checkPortfolioWatchControls(await context.newPage(), true);
+  } finally {
+    await context.close();
+  }
+});

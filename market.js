@@ -126,6 +126,18 @@ function toggleWatch(ticker){
   if(M.watchlist.has(t)) M.watchlist.delete(t); else M.watchlist.add(t);
   saveWatchlist(); if(M.loaded) syncSnapshots(); renderPrimary();
   const sh=$m('marketSheet');
+  // renderPrimary redraws Mercado, not its open portfolio sheet. Update the
+  // same listing's stars in place, preserving scroll, focus and open analyses.
+  if(sh && !sh.hidden && sh.dataset.tool==='portfolio' && !sh.dataset.ticker){
+    const watched=M.watchlist.has(t);
+    for(const button of sh.querySelectorAll('button[data-market-watch]')){
+      if(txt(button.dataset.marketWatch).toUpperCase()!==t) continue;
+      button.classList.toggle('is-active',watched);
+      button.textContent=watched?'★':'☆';
+      button.setAttribute('aria-label',watched?'Remover da lista':'Guardar para acompanhar');
+      button.title=watched?'A acompanhar':'Acompanhar';
+    }
+  }
   if(sh && sh.dataset.ticker && sh.dataset.ticker.toUpperCase()===t){
     const s=M.byTicker.get(t); if(s){ const active=sh.querySelector('.market-tab.is-active')?.dataset.detailTab||'overview'; $m('marketSheetContent').innerHTML=detailBase(s); renderDetailTab(s,active); const tab=sh.querySelector(`[data-detail-tab="${active}"]`); if(tab){sh.querySelectorAll('.market-tab').forEach(x=>x.classList.toggle('is-active',x===tab));} notifyMarketSheetChanged('ticker-rerender'); }
   }
@@ -2898,6 +2910,7 @@ function ageText(){ return marketRowUI?.ageText() || ''; }
 
   loadWatchlist();
   window.VestraMarket={ensureLoaded,openTicker,openPortfolioAsset,resolvePortfolioStock,upsertRemoteStock,toggleWatch};
+  window.VestraMarket.openPortfolio=()=>openTool('portfolio');
 
   function applyActionMapFilter(map,requested=''){
     if(!map)return;
