@@ -7,6 +7,7 @@ from datetime import date
 FUND_IDENTITY_VERIFIED=date(2026,12,10)
 FUND_IDENTITY_REVIEW_BY=date(2027,3,10)
 ABERDEEN_LISTING_VERIFIED=date(2026,12,12)
+WATCH_FUND_REVIEWED={"ACP","DHF","EIC","FPF"}
 ABERDEEN_LISTING_SOURCE=(
     "https://www.sec.gov/Archives/edgar/data/1635977/000110465926135177/tm2627282d9_ex99-xcx2.htm")
 CONFIRMED_FUND_IDENTITIES={
@@ -16,6 +17,16 @@ CONFIRMED_FUND_IDENTITIES={
     # SEC CIK 884121 documents Tekla as the former name of NYSE HQL.
     "HQL":("TeklaLife Sciences Investors",ABERDEEN_LISTING_SOURCE),
     "IFN":("India Fund, Inc. (The)",ABERDEEN_LISTING_SOURCE),
+    # Primary issuer/filing evidence for the exact canonical Watch listings.
+    "ACP":("Aberdeen Income Credit Strategi",
+           "https://www.aberdeeninvestments.com/docs?editionId=55d867bb-f9ed-4944-b6a9-1c9bcdf0af0d"),
+    # SEC CIK 1057861 explicitly ties the former Dreyfus name to NYSE DHF.
+    "DHF":("Dreyfus High Yield Strategies F",
+           "https://www.sec.gov/Archives/edgar/data/1057861/000105786120000006/lp1-430.htm"),
+    "EIC":("Eagle Point Income Company Inc.",
+           "https://www.eaglepointincome.com/"),
+    "FPF":("First Trust Intermediate Durati",
+           "https://www.ftportfolios.com/Retail/Cef/CefSummary.aspx?Ticker=FPF"),
     "DSU":("Blackrock Debt Strategies Fund,",
            "https://www.blackrock.com/us/individual/literature/press-release/11-20-2026-pr-2027-discount-management-program.pdf"),
     "ECAT":("BlackRock ESG Capital Allocation Term Trust",
@@ -45,7 +56,7 @@ def verified_fund_identity(symbol,row,as_of):
     name=row.get("name") if isinstance(row,dict) else None
     if evidence is None or not isinstance(name,str):
         return False
-    reviewed=(ABERDEEN_LISTING_VERIFIED if evidence[1]==ABERDEEN_LISTING_SOURCE
+    reviewed=(ABERDEEN_LISTING_VERIFIED if evidence[1]==ABERDEEN_LISTING_SOURCE or symbol in WATCH_FUND_REVIEWED
               else FUND_IDENTITY_VERIFIED)
     return (reviewed<=as_of<FUND_IDENTITY_REVIEW_BY
             and name.strip().casefold()==evidence[0].casefold())
