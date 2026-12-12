@@ -8,9 +8,9 @@ import json
 import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from prebreakout_scan_calendar import SLOT_HOURS, scheduled_scan_slots
 
 ROOT = Path(__file__).resolve().parents[1]
-SLOT_HOURS = (2, 8, 14, 20)
 
 def missing_closed_slots(now, archive, lookback_days=3):
     if now.tzinfo is None:
@@ -19,13 +19,8 @@ def missing_closed_slots(now, archive, lookback_days=3):
     misses = []
     for offset in range(max(0, lookback_days) + 1):
         day = (now - timedelta(days=offset)).date()
-        # Sunday is closed. Saturday has two scheduled catch-up scans
-        # (02:10 and 08:10 UTC) to capture the completed Friday US session.
-        if day.weekday() == 6:
-            continue
-        for slot, hour in enumerate(SLOT_HOURS):
-            if day.weekday() == 5 and slot >= 2:
-                continue
+        for slot in scheduled_scan_slots(day):
+            hour = SLOT_HOURS[slot]
             start = datetime(day.year, day.month, day.day, hour, 10, tzinfo=timezone.utc)
             # Allow the existing catch-up window through hour+3:35.
             recovery_end = start + timedelta(hours=3, minutes=25)
@@ -51,11 +46,8 @@ def slot_publication_summary(now, archive, lookback_days=3):
     published = []
     for offset in range(max(0, lookback_days) + 1):
         day = (now - timedelta(days=offset)).date()
-        if day.weekday() == 6:
-            continue
-        for slot, hour in enumerate(SLOT_HOURS):
-            if day.weekday() == 5 and slot >= 2:
-                continue
+        for slot in scheduled_scan_slots(day):
+            hour = SLOT_HOURS[slot]
             scheduled = datetime(day.year, day.month, day.day, hour, 10, tzinfo=timezone.utc)
             if now <= scheduled + timedelta(hours=3, minutes=25):
                 continue

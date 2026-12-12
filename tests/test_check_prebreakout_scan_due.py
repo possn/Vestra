@@ -1,10 +1,12 @@
 import importlib.util
+import sys
 import tempfile
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/"scripts"))
 spec=importlib.util.spec_from_file_location("due", ROOT/"scripts/check_prebreakout_scan_due.py")
 mod=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
@@ -45,6 +47,28 @@ class DueContract(unittest.TestCase):
             done.parent.mkdir(parents=True)
             done.write_text('{}')
             self.assertFalse(mod.should_scan(self.at(3,day=17),archive))
+
+    def test_weekend_waits_for_confirmed_provider_availability_in_two_slots(self):
+        def at(day,hour,minute=35):
+            return datetime(2026,12,day,hour,minute,tzinfo=timezone.utc)
+        with tempfile.TemporaryDirectory() as directory:
+            archive=Path(directory)
+            # Old Saturday snapshots are still valid for their original weeks.
+            self.assertTrue(mod.should_scan(at(12,2),archive))
+            self.assertFalse(mod.should_scan(at(12,14),archive))
+            # New Saturday schedule: two slots, no same-slot repeats.
+            self.assertFalse(mod.should_scan(at(19,2),archive))
+            self.assertFalse(mod.should_scan(at(19,8,9),archive))
+            self.assertTrue(mod.should_scan(at(19,8,10),archive))
+            self.assertFalse(mod.should_scan(at(19,14,9),archive))
+            self.assertTrue(mod.should_scan(at(19,14,10),archive))
+            self.assertFalse(mod.should_scan(at(19,20),archive))
+            path=archive/'2026'/'slots'/'2026-12-19-slot2.json'
+            path.parent.mkdir(parents=True)
+            path.write_text('{}')
+            self.assertFalse(mod.should_scan(at(19,16),archive))
+            self.assertTrue(mod.should_scan(at(18,15),archive))
+            self.assertFalse(mod.should_scan(at(20,15),archive))
 
     def test_force_current_slot_allows_code_change_but_never_overwrites(self):
         with tempfile.TemporaryDirectory() as directory:
