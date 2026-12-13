@@ -625,21 +625,26 @@
       });
       const qualified = rows.filter(row => row.stage === 'pré-breakout' && row.volumeDry === true)
         .sort((a,b) => b.score-a.score || a.distancePct-b.distancePct || a.ticker.localeCompare(b.ticker));
-      const count = feed.with_ohlcv+'/'+feed.attempted;
+      const slot = feed.scan_slot_telemetry;
+      const hasVerifiedEvaluableCount = slot?.rows_attempted === feed.attempted &&
+        slot.rows_with_any_ohlcv === feed.with_ohlcv && Number.isInteger(slot.rows_evaluable) &&
+        slot.rows_evaluable >= 0 && slot.rows_evaluable <= feed.with_ohlcv && feed.with_ohlcv <= feed.attempted;
+      const count = hasVerifiedEvaluableCount
+        ? slot.rows_evaluable+'/'+feed.attempted+' avaliáveis neste ciclo'
+        : feed.with_ohlcv+'/'+feed.attempted+' com dados recebidos; número avaliável por verificar';
       const audit = feed.coverage_audit_24h;
       const universe = feed.eligible_universe;
-      const observed = audit?.distinct_ohlcv_tickers;
-      // A rotating slot is not a market-wide scan; abstain from a coverage claim
-      // when 24h observation counts cannot be independently checked against the universe.
+      // Use the reconciled in-universe count. The raw distinct total also
+      // includes observations for instruments since removed from the roster.
       const coverageValid = Number.isInteger(universe) && universe > 0 &&
-        Number.isInteger(observed) && observed >= 0 && observed <= universe &&
+        Number.isInteger(scopedCount) && scopedCount >= 0 && scopedCount <= universe &&
         audit?.eligible_universe === universe && audit?.window_hours === 24 &&
         feed.coverage_scope === 'rotating_single_scan_slot_not_full_universe';
       const coverageText = coverageValid
-        ? 'Cobertura OHLCV 24h: '+observed+'/'+universe+' ('+
-          (100*observed/universe).toFixed(1).replace('.',',')+'%) · ranking parcial'
+        ? 'Cobertura OHLCV 24h: '+scopedCount+'/'+universe+' ('+
+          observed24h.toFixed(2).replace('.',',')+'%) · ranking parcial'
         : 'Cobertura global não verificada · ranking parcial';
-      const source = 'OHLCV Yahoo · '+count+' títulos com dados nesta execução · '+
+      const source = 'OHLCV Yahoo · '+count+' · '+
         coverageText+' · '+new Date(stamp).toLocaleString('pt-PT')+
         ' · Score técnico, não probabilidade';
       // New feeds publish a canonical, quality-ranked focus from the backend.

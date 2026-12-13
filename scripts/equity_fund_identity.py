@@ -1,5 +1,9 @@
 """Shared exact, reviewed fund identity for company-only scanner universes."""
 from datetime import date
+from functools import lru_cache
+import json
+from pathlib import Path
+import re
 
 # Review dated exact listings, not name heuristics. The provider can mark a
 # closed-end fund's listed shares EQUITY even though it is not an operating
@@ -111,22 +115,72 @@ CONFIRMED_FUND_IDENTITIES={
 }
 
 
+@lru_cache(maxsize=1)
+def _sec_reviews():
+    """Only bundled, prospectively reviewed positive entries; never fetch."""
+    try:
+        path=Path(__file__).with_name("sec_cef_reviewed.json")
+        with path.open("rb") as source:
+            raw=source.read(256_001)
+        if len(raw)>256_000:
+            return {}
+        review=json.loads(raw)
+        entries=review.get("entries")
+        if review.get("schema")!="vestra_sec_cef_review_v1" or not isinstance(entries,dict) or len(entries)>256:
+            return {}
+        return entries
+    except (OSError,ValueError,TypeError,AttributeError):
+        return {}
+
+
+def _reviewed_sec_source(symbol,row,as_of):
+    evidence=_sec_reviews().get(symbol)
+    if not isinstance(evidence,dict) or not isinstance(row,dict):
+        return None
+    if (evidence.get("ticker")!=symbol
+            or not isinstance(evidence.get("canonical_name"),str)
+            or row.get("name")!=evidence["canonical_name"]
+            or (row.get("region"),row.get("currency"),row.get("quote_type"))
+            !=("United States","USD","EQUITY")
+            or (evidence.get("canonical_summary") is not None
+                and row.get("business_summary")!=evidence["canonical_summary"])):
+        return None
+    try:
+        start=date.fromisoformat(evidence["effective_on"])
+        end=date.fromisoformat(evidence["review_by"])
+        source=evidence["source_url"]
+        if start<=as_of<end and re.fullmatch(
+                r"https://www\.sec\.gov/Archives/edgar/data/\d{1,10}/\d{18}/primary_doc\.xml",
+                source):
+            return source
+    except (KeyError,ValueError,TypeError):
+        pass
+    return None
+
+
 def verified_fund_identity(symbol,row,as_of):
+    return _fund_identity_source(symbol,row,as_of) is not None
+
+
+def _fund_identity_source(symbol,row,as_of):
+    source=_reviewed_sec_source(symbol,row,as_of)
+    if source is not None:
+        return source
     evidence=CONFIRMED_FUND_IDENTITIES.get(symbol)
     name=row.get("name") if isinstance(row,dict) else None
     if evidence is None or not isinstance(name,str):
-        return False
+        return None
     reviewed=(ABERDEEN_LISTING_VERIFIED if evidence[1]==ABERDEEN_LISTING_SOURCE or symbol in WATCH_FUND_REVIEWED
               else FUND_IDENTITY_VERIFIED)
     if symbol in _DEC13_CEF_IDENTITIES:
         if row.get("region")!="United States" or row.get("currency")!="USD":
-            return False
+            return None
         summaries=_DEC13_EXACT_SUMMARIES.get(symbol)
         if summaries is not None and row.get("business_summary") not in summaries:
-            return False
+            return None
         reviewed=DEC13_CEF_REVIEWED
-    return (reviewed<=as_of<FUND_IDENTITY_REVIEW_BY
-            and name.strip().casefold()==evidence[0].casefold())
+    return (evidence[1] if reviewed<=as_of<FUND_IDENTITY_REVIEW_BY
+            and name.strip().casefold()==evidence[0].casefold() else None)
 
 
 # Listed issuer securities that are not common shares; kept separate from funds.
@@ -160,10 +214,10 @@ def exclude_verified_funds(rows, as_of):
         ticker=str(row.get("ticker") or "").strip().upper()
         if ticker:
             identities.setdefault(ticker,[]).append(row)
-    removals={
-        ticker:CONFIRMED_FUND_IDENTITIES[ticker][1]
-        for ticker, bucket in identities.items()
-        if all(verified_fund_identity(ticker,row,as_of) for row in bucket)
-    }
+    removals={}
+    for ticker,bucket in identities.items():
+        sources={_fund_identity_source(ticker,row,as_of) for row in bucket}
+        if len(sources)==1 and None not in sources:
+            removals[ticker]=sources.pop()
     return ([row for row in rows if not isinstance(row, dict)
              or str(row.get("ticker") or "").strip().upper() not in removals],removals)
