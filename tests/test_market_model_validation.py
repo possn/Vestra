@@ -13,7 +13,7 @@ class MarketModelValidationTests(unittest.TestCase):
 
     def test_canonical_market_bootstrap_loads_validation_once(self):
         text = BOOTSTRAP.read_text(encoding="utf-8")
-        self.assertIn("market-model-validation.js?v=1.0", text)
+        self.assertIn("market-model-validation.js?v=1.1", text)
         self.assertIn("vestra-model-validation-script", text)
         self.assertIn("loadResearchDiagnostics()", text)
 

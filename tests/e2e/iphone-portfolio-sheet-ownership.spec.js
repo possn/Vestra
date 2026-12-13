@@ -735,10 +735,10 @@ test('desktop portfolio simulators retain exact destination listings', async ({b
 });
 
 test('first iPhone touch stays on Minhas posições when lazy tools arrive', async ({page}) => {
-  let releaseTools;
-  const toolsGate = new Promise(resolve => { releaseTools = resolve; });
-  await page.route(/\/market-stock-themes-tools\.js\?/, async route => {
-    await toolsGate;
+  let releaseCompanions;
+  const companionGate = new Promise(resolve => { releaseCompanions = resolve; });
+  await page.route(/\/market-(?:stock-themes-tools|data-health|model-validation)\.js\?/, async route => {
+    await companionGate;
     await route.continue();
   });
   await page.goto('/index.html');
@@ -756,8 +756,11 @@ test('first iPhone touch stays on Minhas posições when lazy tools arrive', asy
     start = await button.boundingBox();
     expect(start.y).toBeGreaterThan(0);
     expect(start.y + start.height).toBeLessThan(800);
-  } finally { releaseTools(); }
+  } finally { releaseCompanions(); }
   await expect(page.locator('.market-analysis-tools')).toBeVisible();
+  const status = page.locator('#marketResearchStatus');
+  await expect(status.locator('#vestraDataHealth > summary')).toBeVisible();
+  await expect(status.getByRole('button',{name:'Validação do modelo'})).toBeVisible();
   await expect(page.locator('#vestraStockThemesToolsStyles')).toBeAttached();
   await page.waitForFunction(() => Boolean(document.getElementById('vestraStockThemesToolsStyles')?.sheet));
   const end = await button.boundingBox();
@@ -769,8 +772,17 @@ test('first iPhone touch stays on Minhas posições when lazy tools arrive', asy
   expect(end.y).toBe(start.y);
   expect(hit[0]).toBe('portfolio');
   await page.touchscreen.tap(x,y);
-  await expect(page.locator('#marketSheet[data-tool="portfolio"]')).toBeVisible();
-  await expect(page.locator('#marketSheet[data-tool="portfolio"] .market-portfolio-section .market-list [data-market-ticker="AAPL"]')).toHaveCount(1);
+  const sheet = page.locator('#marketSheet[data-tool="portfolio"]');
+  await expect(sheet).toBeVisible();
+  await expect(sheet.locator('.market-portfolio-section .market-list [data-market-ticker="AAPL"]')).toHaveCount(1);
+  await sheet.locator('.market-close-persistent').tap();
+  await expect(sheet).toBeHidden();
+
+  const health = status.locator('#vestraDataHealth');
+  await health.locator('summary').tap();
+  await expect(health).toHaveAttribute('open', '');
+  await status.getByRole('button',{name:'Validação do modelo'}).tap();
+  await expect(page.getByRole('dialog',{name:'Validação do modelo'})).toContainText('Validação do modelo');
 });
 
 test('iPhone portfolio opens from a native button activation without redispatch', async ({page}) => {
