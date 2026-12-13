@@ -138,7 +138,7 @@ test('an open Market expires Heartbeat rows and recovers the published pre-break
       probability_calibrated:false,small_caps:rows,mid_large_caps:[]}});
   const older=observation('OLDER',start-36*hours+5*60*1000);
   const recent=observation('RECENT',start-35*hours);
-  const next=observation('NEW',start+81*60*1000);
+  const next=observation('NEW',start+60*60*1000);
   let published=report(start-35*hours,[older,recent]);
   await page.clock.install({time:new Date(start)});
   await page.addInitScript(()=>{
@@ -165,16 +165,12 @@ test('an open Market expires Heartbeat rows and recovers the published pre-break
   await expect(heartbeat.locator('[data-market-ticker="RECENT"]')).toBeVisible();
   expect(await requests()).toBe(1);
 
-  const expiredRecheck=page.waitForResponse(r=>r.url().endsWith('/data/prebreakout-signals.json'));
   await page.clock.fastForward(55*60*1000);
-  await (await expiredRecheck).finished();
-  await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
   await expect(page.locator('#marketPrimary .market-list')).toContainText('último relatório publicado está desatualizado');
   await expect(heartbeat).toHaveCount(0);
-  await expect.poll(requests).toBe(2);
+  expect(await requests()).toBe(1);
 
-  published=report(start+81*60*1000,[next]);
-  await page.clock.fastForward(21*60*1000);
+  published=report(start+60*60*1000,[next]);
   await page.evaluate(()=>{
     document.dispatchEvent(new Event('visibilitychange'));
     window.dispatchEvent(new Event('pageshow'));
@@ -182,5 +178,5 @@ test('an open Market expires Heartbeat rows and recovers the published pre-break
   await expect(heartbeat.locator('[data-market-ticker="NEW"]')).toBeVisible();
   await expect(heartbeat.locator('[data-market-ticker]')).toHaveCount(1);
   await expect(page.locator('#marketPrimary .market-list')).toContainText('Sem sinais de pré-breakout elegíveis');
-  expect(await requests()).toBe(3);
+  expect(await requests()).toBe(2);
 });

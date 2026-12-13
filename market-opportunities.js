@@ -150,11 +150,9 @@
       .filter(row=>currentHeartbeatObservation(row,now)).map(row=>Date.parse(row.verified_at)+PREBREAKOUT_MAX_AGE_MS);
     const next=Math.min(reportExpiry,...rowExpiries);
     prebreakoutExpiryTimer=setTimeout(()=>{
-      const expired=expirePrebreakoutSnapshot();
-      if(breakoutPanelVisible()){
-        opportunities();
-        if(expired)requestPrebreakoutFeed();
-      }
+      expirePrebreakoutSnapshot();
+      // Expiration only invalidates local UI; fetch on user lens/foreground.
+      if(breakoutPanelVisible())opportunities();
       schedulePrebreakoutExpiry();
     },Math.max(1,next-now));
   }
