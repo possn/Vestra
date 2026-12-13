@@ -13,6 +13,24 @@
   let smallcapSwingWatch=[];
   let smallcapFeedStatus='loading';
   let smallcapCoveragePct=null;
+  let smallcapCoverageEvidence='';
+  function smallcapCoverageCopy(payload){
+    const count=value=>Number.isSafeInteger(value)&&value>=0;
+    const rolling=payload.evaluable_ohlcv, universe=payload.universe_100m_2b_count, hours=payload.coverage_window_hours;
+    const parts=[];
+    if(count(rolling)&&count(universe)&&universe>0&&rolling<=universe&&count(hours)&&hours>0){
+      parts.push(`OHLCV avaliável nas últimas ${hours} h: ${rolling}/${universe} ações.`);
+    }else if(smallcapCoveragePct!=null){
+      parts.push(`Cobertura OHLCV observada: ${smallcapCoveragePct.toFixed(1)}%.`);
+    }
+    const attempted=payload.provider_tickers_attempted, statuses=payload.provider_attempt_status_counts;
+    const evaluable=statuses?.evaluable_ohlcv, interrupted=statuses?.zero_volume_interrupted_history;
+    if(count(attempted)&&attempted>0&&count(evaluable)&&evaluable<=attempted){
+      const volume=count(interrupted)&&interrupted<=attempted-evaluable?`; ${interrupted} com histórico de volume interrompido`:'';
+      parts.push(`Último ciclo: ${evaluable}/${attempted} avaliáveis${volume}.`);
+    }
+    return parts.length?' '+parts.join(' '):'';
+  }
   let smallcapFeedGeneratedAt=null;
   function smallcapProvenanceLabel(){
     if(smallcapFeedStatus==='loading')return 'OHLCV · a verificar';
@@ -31,8 +49,9 @@
       const payload=await response.json();
       if(payload?.schema!=='vestra_breakout_lab_smallcap_ohlcv_research_v1'||!Array.isArray(payload.signals))throw new Error('smallcap feed invalid schema');
       smallcapFeedGeneratedAt=payload.generated_at;
-      const coverage=n(payload.universe_coverage_pct);
-      smallcapCoveragePct=coverage!=null&&coverage>=0&&coverage<=100?coverage:null;
+      const coverage=payload.universe_coverage_pct;
+      smallcapCoveragePct=Number.isFinite(coverage)&&coverage>=0&&coverage<=100?coverage:null;
+      smallcapCoverageEvidence=smallcapCoverageCopy(payload);
       const age=(Date.now()-Date.parse(payload.generated_at))/3600000;
       if(!Number.isFinite(age)||age< -1||age>96){
         smallcapFeed=new Map();
@@ -83,6 +102,8 @@
       if(activeLens==='smallcap_breakout')opportunities();
     }catch(error){
       smallcapFeedGeneratedAt=null;
+      smallcapCoveragePct=null;
+      smallcapCoverageEvidence='';
       smallcapFeed=new Map();
       smallcapGeometryWatch=[];
       smallcapSwingWatch=[];
@@ -1074,11 +1095,10 @@
       list.insertAdjacentElement('beforebegin',panel);
     }
     if(activeLens==='smallcap_breakout'&&!qualifiedRows.length){
-      const coverage=smallcapCoveragePct!=null?' Cobertura OHLCV observada: '+smallcapCoveragePct.toFixed(1)+'%.':'';
       const message=smallcapFeedStatus==='loading'?'A verificar dados das Small Caps…'
         :smallcapFeedStatus==='outdated'?'Small Caps indisponíveis: relatório técnico desatualizado.'
         :smallcapFeedStatus==='unavailable'?'Small Caps indisponíveis: relatório técnico não verificável.'
-        :'Sem small caps em pré-breakout elegíveis na amostra observada.'+coverage+' Não representa todo o universo.';
+        :'Sem small caps em pré-breakout elegíveis na amostra observada.'+smallcapCoverageEvidence+' Não representa todo o universo.';
       const watch=smallcapFeedStatus==='ready'?smallcapGeometryWatch:[];
       const watchRows=watch.map(item=>{
         const passed=item.base_width_pass?'Largura da base':'Contrações sequenciais';

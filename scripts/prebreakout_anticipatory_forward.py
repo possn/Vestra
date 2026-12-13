@@ -33,6 +33,24 @@ def select(archive, limit=64):
         except (OSError,ValueError,TypeError,KeyError,AttributeError):continue
     return list(selected.values())[:limit],len(selected)
 
+def _observed_prior_breakouts(bars, dates, start, end):
+    """Positive contradictions only, after independently reconciling the old pivot."""
+    from refresh_prebreakout_scanner import historical_breakout_dates
+
+    # Use only closes known before or on the frozen anchor, with the same
+    # 40 reference sessions and exact trigger predicate as the live scanner.
+    first=max(0,start-41)
+    window=[{**bar,"day":day} for bar,day in zip(bars[first:end+1],dates[first:end+1])]
+    if any(not all(type(bar.get(k)) in (int,float) and math.isfinite(bar[k])
+                   for k in ("close","high","low","volume"))
+           or not 0<bar["low"]<=bar["close"]<=bar["high"]
+           or bar["volume"]<=0 for bar in window):
+        return []
+    if has_unexplained_calendar_gap(dates[first:end+1]):
+        return []
+    return historical_breakout_dates(window,start-first,len(window))
+
+
 def evaluate(case,bars, *, include_sessions=False):
     out={**case,"anchor_status":"unverified","outcomes":{}}
     if not bars:return out
@@ -55,6 +73,9 @@ def evaluate(case,bars, *, include_sessions=False):
         pivot=max(b["high"] for b in base[:-20])
         if abs(pivot-a["pivot"])>0.00002 or abs(bars[i]["close"]-a["close"])>0.00002 or any(b["high"]>=min(pivot,a["pivot"]) for b in base[-20:]):return out
         out["anchor_status"]="reconciled"
+        prior=[]
+        if case.get("capture_type")!="usd_liquidity_gated_verified_pre_pivot_geometry_watch":
+            prior=_observed_prior_breakouts(bars,dates,i+1-span,i)
         snapshot={"schema":"vestra_prebreakout_v1","generated_at":case["published_at"],"signals":[{"ticker":case["ticker"],"date":a["last_session"],"signalClose":a["close"],"resistance":a["pivot"],"signalPriceBasis":"yahoo_auto_adjusted_asof_publication"}]}
         cutoff=max(dates[i],datetime.fromisoformat(case["published_at"]).date())
         future=[b for b,d in zip(bars,dates) if d>cutoff]
@@ -68,9 +89,19 @@ def evaluate(case,bars, *, include_sessions=False):
                 window=future[1:h+1]
                 result["return_pct"]=100*(window[-1]["close"]/entry-1)
                 result["mae_pct"]=100*min(0,min(b["low"]/entry-1 for b in window))
-                if include_sessions:
+                if include_sessions or prior:
                     result["observed_session_dates"]=[future[0]["date"],*(b["date"] for b in window)]
-            out["outcomes"][str(h)]=result
+            if prior:
+                out.setdefault("follow_up_after_prior_breakout",{})[str(h)]=result
+            else:
+                out["outcomes"][str(h)]=result
+        if prior:
+            out["pre_pivot_reconstruction"]={
+                "status":"contradicted_prior_confirmed_breakout_in_base",
+                "observed_prior_breakout_dates":prior,
+                "reference_basis":"later_same_basis_ohlcv_reconciled_to_frozen_close_and_pivot",
+                "not_contemporaneous_attestation":True,
+                "not_eligible_for_pre_pivot_outcomes":True}
     except (ValueError,TypeError,KeyError,ZeroDivisionError,OverflowError):
         out["anchor_status"]="unverified"
         out["outcomes"]={}
@@ -78,6 +109,8 @@ def evaluate(case,bars, *, include_sessions=False):
 
 def report(cases,total,prices, *, include_sessions=False):
     records=[evaluate(c,prices.get(c["ticker"]),include_sessions=include_sessions) for c in cases]
+    excluded_prior=sum(r.get("pre_pivot_reconstruction",{}).get("not_eligible_for_pre_pivot_outcomes") is True
+                       for r in records)
     horizons={}
     for h in HORIZONS:
         rows=[r["outcomes"].get(str(h),{}) for r in records]
@@ -85,8 +118,8 @@ def report(cases,total,prices, *, include_sessions=False):
         leads=[e["observed_sessions"] for e in events if e["status"]=="confirmed"]
         returns=[r["return_pct"] for r in rows if r.get("return_pct") is not None]
         risks=[r["mae_pct"] for r in rows if r.get("mae_pct") is not None]
-        horizons[str(h)]={"matured":len(events),"confirmed":len(leads),"not_confirmed":len(events)-len(leads),"unknown_or_pending":len(records)-len(events),"median_sessions_to_breakout":median(leads) if leads else None,"return_count":len(returns),"median_return_pct":median(returns) if returns else None,"median_mae_pct":median(risks) if risks else None}
-    return {"schema":"vestra_anticipatory_forward_v1","research_only":True,"probability_calibrated":False,"exchange_calendar_verified":False,"control_group_available":False,"sensitivity_not_measured":True,"selected_count":len(cases),"eligible_unique_first_publications":total,"anchor_status_counts":dict(Counter(r["anchor_status"] for r in records)),"horizons":horizons,"records":records}
+        horizons[str(h)]={"matured":len(events),"confirmed":len(leads),"not_confirmed":len(events)-len(leads),"unknown_or_pending":len(records)-len(events)-excluded_prior,"excluded_prior_breakout":excluded_prior,"median_sessions_to_breakout":median(leads) if leads else None,"return_count":len(returns),"median_return_pct":median(returns) if returns else None,"median_mae_pct":median(risks) if risks else None}
+    return {"schema":"vestra_anticipatory_forward_v1","research_only":True,"probability_calibrated":False,"exchange_calendar_verified":False,"control_group_available":False,"sensitivity_not_measured":True,"selected_count":len(cases),"eligible_unique_first_publications":total,"contradicted_prior_breakout_excluded_from_outcomes":excluded_prior,"anchor_status_counts":dict(Counter(r["anchor_status"] for r in records)),"horizons":horizons,"records":records}
 
 
 GROUPS=("both","alternative_only","original_only","neither")

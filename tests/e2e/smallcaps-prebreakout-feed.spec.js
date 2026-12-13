@@ -73,3 +73,54 @@ test('iPhone: verified independent small-cap setup appears in the existing oppor
   await expect(page.locator('#marketPrimary .vestra-rejected-research[open]')).toHaveCount(0);
   await expect(page.locator('#viewMarket [data-market-mode="smallcaps"]')).toHaveCount(0);
 });
+
+const smallcapCycle = {
+  schema:'vestra_breakout_lab_smallcap_ohlcv_research_v1',
+  status:'observed_research_only_not_breakout_signals',
+  // Frozen fields from 553acfa, 2026-12-13 17:48 UTC. Rolling and cycle counts
+  // have different denominators; neither is a count of investable signals.
+  universe_100m_2b_count:1346, coverage_window_hours:96, evaluable_ohlcv:609,
+  universe_coverage_pct:45.25, provider_tickers_attempted:96,
+  provider_attempt_status_counts:{
+    evaluable_ohlcv:7, zero_volume_interrupted_history:77,
+    currency_not_verified_usd:1, insufficient_ohlcv:2, invalid_ohlcv:9
+  },
+  validated_prebreakout_setups:0, signals:[],
+};
+
+async function openSmallcapCycle(page, fields={}) {
+  await page.route('**/data/breakout-lab-smallcap-ohlcv-research.json',route=>route.fulfill({
+    json:{...smallcapCycle,generated_at:new Date().toISOString(),...fields},
+  }));
+  await page.goto('/index.html');
+  await page.waitForFunction(()=>window.__vestraAppHydrated===true);
+  await page.locator('#navMarket').click();
+  await page.locator('#viewMarket [data-vestra-lens="smallcap_breakout"]').click();
+  return page.locator('#marketPrimary .market-list > .market-empty');
+}
+
+test('iPhone Small Caps separates 96h OHLCV coverage from the latest cycle',async({page})=>{
+  const empty=await openSmallcapCycle(page);
+  await expect(empty).toContainText('Sem small caps em pré-breakout elegíveis na amostra observada.');
+  await expect(empty).toContainText('OHLCV avaliável nas últimas 96 h: 609/1346 ações.');
+  await expect(empty).toContainText('Último ciclo: 7/96 avaliáveis; 77 com histórico de volume interrompido.');
+  await expect(empty).toContainText('Não representa todo o universo.');
+  await expect(page.locator('#marketPrimary .market-list .market-row[data-market-ticker]')).toHaveCount(0);
+});
+
+test('iPhone Small Caps keeps legacy coverage and rejects malformed cycle counts',async({page})=>{
+  const empty=await openSmallcapCycle(page,{
+    evaluable_ohlcv:'609', provider_attempt_status_counts:{evaluable_ohlcv:7,zero_volume_interrupted_history:97},
+  });
+  await expect(empty).toContainText('Cobertura OHLCV observada: 45.3%.');
+  await expect(empty).toContainText('Último ciclo: 7/96 avaliáveis.');
+  await expect(empty).not.toContainText('609/1346');
+  await expect(empty).not.toContainText('volume interrompido');
+});
+
+test('iPhone Small Caps never shows latest-cycle counts from a stale report',async({page})=>{
+  const empty=await openSmallcapCycle(page,{generated_at:'2025-01-01T00:00:00Z'});
+  await expect(empty).toContainText('relatório técnico desatualizado');
+  await expect(empty).not.toContainText('609/1346');
+  await expect(empty).not.toContainText('7/96');
+});
