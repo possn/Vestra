@@ -2885,8 +2885,21 @@ function ageText(){ return marketRowUI?.ageText() || ''; }
     handleActionMapClick(e);
   });
 
+  window.addEventListener('keydown', e=>{
+    if(e.key!=='Escape'||e.defaultPrevented) return;
+    const sh=$m('marketSheet');
+    if(!sh||sh.hidden||document.querySelector('.modal[aria-hidden="false"], #modelValidationOverlay, #quoteErrorSafeSheet')) return;
+    // The visible sheet owns Escape before the app's document handlers.
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if(e.repeat) return;
+    // Use the same origin-aware close as the visible dossier X.
+    if(sh.dataset.ticker&&sh.dataset.returnView==='portfolio'&&
+      window.VestraPortfolioSheetNavigation?.reopenPortfolioAnalysis?.()) return;
+    closeSheet();
+  },true);
+
   document.addEventListener('keydown', e=>{
-    if(e.key==='Escape') closeSheet();
     if(e.key==='Enter' && e.target?.id==='marketSearch' && M.query){
       ensureLoaded().then(()=>{
         const exact=M.byTicker.get(M.query.toUpperCase());
