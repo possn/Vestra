@@ -7,13 +7,13 @@ Missing/incomplete price evidence remains unknown, not an unsuccessful signal.
 """
 from __future__ import annotations
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 import hashlib
 import json
 import math
 from pathlib import Path
 
-from prebreakout_forward_events import breakout_event
+from prebreakout_forward_events import breakout_event, has_unexplained_calendar_gap
 from prebreakout_joint_outcome_forward import matching_key, qualifies_candidate
 
 GROUPS = (
@@ -187,7 +187,7 @@ def select(archive: Path, per_group: int = 32, *, at_risk_only: bool = False,
                 "signalClose": close, "resistance": pivot,
                 **({"frozen_base_window": {key: anchor.get(key) for key in (
                     "basis", "base_start_session", "observed_last_high", "closed_bar_snapshot_sha256"
-                )}} if joint_only else {}),
+                )}} if at_risk_only else {}),
                 # Frozen at the first point-in-time observation; never
                 # reconstructed from later adjusted historical prices.
                 "unbroken_at_capture": unbroken,
@@ -252,6 +252,48 @@ def select(archive: Path, per_group: int = 32, *, at_risk_only: bool = False,
     }
 
 
+def _frozen_opening_prior_breakout(case, bars):
+    """Prove the old first-session blind spot, never infer from a later candle."""
+    from refresh_prebreakout_scanner import historical_breakout_dates
+
+    proof=case.get("frozen_base_window")
+    if (case.get("unbroken_at_capture") is not True or not isinstance(proof,dict)
+        or proof.get("basis")!="yahoo_auto_adjusted_daily_ohlcv_at_capture"
+        or not isinstance(bars,list)):
+        return None
+    try:
+        anchor=[i for i,row in enumerate(bars) if row["date"]==case["signal_session"]]
+        if len(anchor)!=1 or anchor[0]<80:
+            return None
+        # 41 warm-up bars then the 40 declared base bars; never use future sessions.
+        sample=bars[anchor[0]-80:anchor[0]+1]
+        sorted_days=[date.fromisoformat(row["date"]) for row in sample]
+        if (sample[41]["date"]!=proof["base_start_session"]
+            or any(a>=b for a,b in zip(sorted_days,sorted_days[1:]))
+            or has_unexplained_calendar_gap(sorted_days)):
+            return None
+        clean=[]
+        for row,day in zip(sample,sorted_days):
+            close,high,low,volume=(row[k] for k in ("close","high","low","volume"))
+            if (not all(type(v) in (int,float) and math.isfinite(v) for v in (close,high,low,volume))
+                or not 0<low<=close<=high or volume<=0):
+                return None
+            clean.append({"day":day,"close":float(close),"high":float(high),
+                          "low":float(low),"volume":float(volume)})
+        base=clean[41:]
+        compact=[[row["day"].isoformat(), *(row[k] for k in ("close","high","low","volume"))]
+                 for row in base]
+        digest=hashlib.sha256(json.dumps(compact,separators=(",",":"),allow_nan=False).encode()).hexdigest()
+        if (digest!=proof["closed_bar_snapshot_sha256"]
+            or base[-1]["close"]!=case["signalClose"] or base[-1]["high"]!=proof["observed_last_high"]
+            or max(row["high"] for row in base[:-1])!=case["resistance"]):
+            return None
+        dated=historical_breakout_dates(clean,41,42)
+        return dated[0] if dated else None
+    except (ValueError,TypeError,KeyError,AttributeError,OverflowError):
+        return None
+
+
 def compare(selected: dict, event_prices: dict | None) -> dict:
     result = {
         "schema": ("vestra_prebreakout_ma_geometry_at_risk_forward_v2"
@@ -269,11 +311,25 @@ def compare(selected: dict, event_prices: dict | None) -> dict:
     }
     for name in GROUPS:
         cases = selected["groups"][name]
+        contradictions={}
+        at_risk=selected.get("at_risk_baseline_only") is True
+        if at_risk:
+            for i,case in enumerate(cases):
+                dated=_frozen_opening_prior_breakout(case,(event_prices or {}).get(case["ticker"]))
+                if dated is not None:
+                    contradictions[i]=dated
+        eligible_count=len(cases)-len(contradictions)
         activity_counts = Counter(case.get("activity_quality_at_capture", "unmeasured") for case in cases)
         swing_counts = Counter(case.get("swing_concordance_at_capture", "unmeasured") for case in cases)
         canonical_counts = Counter(case.get("canonical_quality_at_capture", "unmeasured") for case in cases)
         bucket = {
             "selected_tickers": len(cases),
+            **({"observationally_eligible_tickers_after_opening_session_check":eligible_count,
+                "historical_opening_session_exclusions":[
+                    {"ticker":cases[i]["ticker"],"observed_at":cases[i]["observed_at"],
+                     "prior_breakout_session":day,
+                     "basis":"later_same_source_ohlcv_exact_frozen_base_digest"}
+                    for i,day in contradictions.items()]} if at_risk else {}),
             **({"cross_method_concordance_at_capture": {
                 "swing_geometry_counts": dict(sorted(swing_counts.items())),
                 "canonical_gate_counts": dict(sorted(canonical_counts.items())),
@@ -299,11 +355,14 @@ def compare(selected: dict, event_prices: dict | None) -> dict:
             },
             "by_horizon": {
                 str(h): {"confirmed_matured": 0, "not_confirmed_matured": 0,
-                         "unknown_pending_or_unverified": 0, "unknown_reasons": {}}
+                         "unknown_pending_or_unverified": 0, "unknown_reasons": {},
+                         **({"excluded_prior_breakout":len(contradictions)} if at_risk else {})}
                 for h in HORIZONS
             },
         }
-        for case in cases:
+        for case_index,case in enumerate(cases):
+            if case_index in contradictions:
+                continue
             signal = {
                 "ticker": case["ticker"], "date": case["signal_session"],
                 "signalClose": case["signalClose"], "resistance": case["resistance"],
@@ -344,10 +403,10 @@ def compare(selected: dict, event_prices: dict | None) -> dict:
         for cell in bucket["by_horizon"].values():
             n = cell["confirmed_matured"] + cell["not_confirmed_matured"]
             cell["matured_evaluable"] = n
-            cell["matured_coverage"] = round(n / len(cases), 4) if cases else None
+            cell["matured_coverage"] = round(n / eligible_count, 4) if eligible_count else None
             cell["observed_confirmed_fraction_descriptive"] = (
                 round(cell["confirmed_matured"] / n, 4)
-                if n >= 30 and n / len(cases) >= 0.8 else None
+                if n >= 30 and n / eligible_count >= 0.8 else None
             )
             cell["probability_calibrated"] = False
         result["groups"][name] = bucket

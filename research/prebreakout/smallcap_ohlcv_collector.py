@@ -32,6 +32,55 @@ _RETIRED_LISTING_IDENTITIES={
     ("OMH","Ohmyhome Limited","United States","USD"): date(2026,12,9),
 }
 
+# The canonical fundamentals loader already uses the mapped current ticker,
+# but can keep the historical key. Bind only the reviewed successor issuer;
+# e.g. a legacy Bitfarms row is not evidence of Keel's current capitalisation.
+# SEC succession + official listing: https://www.sec.gov/Archives/edgar/data/1812477/000121390026038080/ea028450001ex99-1.htm
+_REVIEWED_CURRENT_SUCCESSOR_ROWS={
+    ("BITF","KEEL"):("Keel Infrastructure Corp.","United States","USD","EQUITY"),
+}
+
+
+def current_listing_start(ticker, row):
+    from scripts.ticker_successors import successor_for
+
+    actual=tuple(row.get(field) for field in ("name","region","currency","quote_type"))
+    for (predecessor,active),identity in _REVIEWED_CURRENT_SUCCESSOR_ROWS.items():
+        if ticker==active and actual==identity:
+            successor=successor_for(predecessor)
+            if successor is not None and successor["successor"]==ticker:
+                return successor["effective_date"]
+    return None
+
+
+def current_listing_rows(rows, as_of, *, rotation_aliases=None):
+    from scripts.ticker_successors import successor_for
+
+    counts=Counter(str(row.get("ticker") or "").strip().upper()
+                   for row in rows if isinstance(row,dict))
+    normalized=[]
+    for row in rows:
+        if not isinstance(row,dict):
+            normalized.append(row)
+            continue
+        ticker=str(row.get("ticker") or "").strip().upper()
+        successor=successor_for(ticker)
+        active=successor["successor"] if successor else None
+        expected=_REVIEWED_CURRENT_SUCCESSOR_ROWS.get((ticker,active))
+        actual=tuple(row.get(field) for field in ("name","region","currency","quote_type"))
+        if (counts[ticker]==1 and expected is not None and actual==expected
+                and as_of>date.fromisoformat(successor["effective_date"])):
+            # An independently represented exact current row wins; duplicates
+            # remain ambiguous when cohort() checks them. Never merge histories.
+            if not counts[active]:
+                normalized.append({**row,"ticker":active})
+                if rotation_aliases is not None:
+                    rotation_aliases[active]=ticker
+            continue
+        normalized.append(row)
+    return normalized
+
+
 def cohort(rows, *, as_of=None):
     """Select index-classified EQUITY; fail closed on ambiguous ticker identities.
 
@@ -324,7 +373,7 @@ def relative_strength_20(stock_bars, spy_closes):
         return None
 
 
-def inspect(ticker,frame,currency,checked_at,*,spy_closes=None):
+def inspect(ticker,frame,currency,checked_at,*,spy_closes=None,listing_start=None):
     if currency!="USD":
         return {"ticker":ticker,"status":"currency_not_verified_usd","currency":currency}
     if frame is None or getattr(frame,"empty",True):
@@ -343,6 +392,10 @@ def inspect(ticker,frame,currency,checked_at,*,spy_closes=None):
             day=timestamp.date().isoformat()
             # A bar stamped today may reflect an unfinished trading session.
             # Exclude it conservatively instead of treating partial volume as final.
+            # Provider history under a successor ticker can include old
+            # predecessor bars. They are outside the verified listing basis.
+            if listing_start is not None and day<listing_start:
+                continue
             if day == checked_at.date().isoformat():
                 continue
             fields=("Open","High","Low","Close","Volume")
@@ -557,7 +610,7 @@ def pick_research_tickers(names,slot,budget,previous,checked_at,ttl_hours=96,
     return sorted(chosen,key=lambda ticker:positions[ticker])
 
 
-def verify_zero_volume_recheck(original, replacement, checked_at):
+def verify_zero_volume_recheck(original, replacement, checked_at, *, listing_start=None):
     """Require the same closed dates and prices, and matching positive volume.
 
     A second same-provider retrieval is not independent exchange evidence.
@@ -569,7 +622,7 @@ def verify_zero_volume_recheck(original, replacement, checked_at):
         result={}
         for timestamp,row in deque(frame.iterrows(),maxlen=253):
             day=timestamp.date().isoformat()
-            if day>=checked_at.date().isoformat():continue
+            if day>=checked_at.date().isoformat() or (listing_start is not None and day<listing_start):continue
             if day in result or (result and day<=next(reversed(result))):
                 raise ValueError("unordered_sessions")
             raw=[row[k] for k in ("Open","High","Low","Close","Volume")]
@@ -646,11 +699,17 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
         raise ValueError(f"slot must be >=0 and budget between 1 and {MAX_PER_RUN}")
     checked_at=checked_at or datetime.now(timezone.utc)
     if checked_at.tzinfo is None:raise ValueError("checked_at must be timezone-aware")
+    rotation_aliases={}
+    rows=current_listing_rows(rows,checked_at.astimezone(timezone.utc).date(),rotation_aliases=rotation_aliases)
     names=cohort(rows,as_of=checked_at.date())
     # Stable identity of the eligible ticker population; a change in the
     # denominator alone must never be presented as coverage improvement.
     cohort_sha256=hashlib.sha256("\n".join(names).encode("utf-8")).hexdigest()
     scan_queue,incompatible_units=usd_collection_queue(rows,names)
+    # Keep the canonical alias's place in the rotation, not its old OHLCV,
+    # retry priority or observations. Other slots should not be reshuffled
+    # merely because the same canonical row now requests the active listing.
+    scan_queue.sort(key=lambda ticker:rotation_aliases.get(ticker,ticker))
     selected=pick_research_tickers(scan_queue,slot,budget,previous,checked_at)
     observed=[]
     fresh_histories={}
@@ -659,6 +718,8 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
     volume_recheck_results=Counter()
     cap_by_ticker={str(row.get("ticker") or "").strip().upper():row.get("market_cap")
                    for row in rows if isinstance(row,dict)}
+    listing_start_by_ticker={str(row.get("ticker") or "").strip().upper(): current_listing_start(
+        str(row.get("ticker") or "").strip().upper(),row) for row in rows if isinstance(row,dict)}
     # Resolve currency independently before fetching prices. Parallelise only
     # metadata; yfinance.download has shared state in older supported versions.
     from concurrent.futures import ThreadPoolExecutor
@@ -715,7 +776,10 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
             if frame is None:
                 frame=provider.download(ticker,period="18mo",interval="1d",auto_adjust=True,
                                         threads=False,progress=False,timeout=20,multi_level_index=False)
-            result=inspect(ticker,frame,currency,checked_at,spy_closes=spy_closes)
+            listing_start=listing_start_by_ticker.get(ticker)
+            result=inspect(ticker,frame,currency,checked_at,spy_closes=spy_closes,listing_start=listing_start)
+            if listing_start is not None:
+                result["verified_listing_start_session"]=listing_start
             if result["status"]=="zero_volume_interrupted_history":
                 volume_recheck_pending.append((len(observed),frame,currency))
             history=result.pop("__closed_history",None)
@@ -733,6 +797,7 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
     for index,frame,currency in volume_rechecks:
         result=observed[index]
         ticker=result["ticker"]
+        listing_start=listing_start_by_ticker.get(ticker)
         try:
             instrument=provider.Ticker(ticker)
             alternative=instrument.history(period="18mo",interval="1d",
@@ -741,9 +806,11 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
             if meta.get("symbol")!=ticker or meta.get("currency")!=currency:
                 verdict="alternative_identity_or_quote_currency_conflict"
             else:
-                verdict=verify_zero_volume_recheck(frame,alternative,checked_at)
+                verdict=verify_zero_volume_recheck(frame,alternative,checked_at,listing_start=listing_start)
             if verdict=="verified":
-                revised=inspect(ticker,alternative,currency,checked_at,spy_closes=spy_closes)
+                revised=inspect(ticker,alternative,currency,checked_at,spy_closes=spy_closes,listing_start=listing_start)
+                if listing_start is not None:
+                    revised["verified_listing_start_session"]=listing_start
                 if revised["status"]=="evaluable_ohlcv":
                     history=revised.pop("__closed_history",None)
                     if isinstance(history,list):fresh_histories[ticker]=history

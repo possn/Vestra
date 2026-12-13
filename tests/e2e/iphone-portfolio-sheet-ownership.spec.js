@@ -884,3 +884,52 @@ test('desktop WebKit Escape from a portfolio dossier returns to positions', asyn
     await context.close();
   }
 });
+
+async function checkPortfolioAlternativeEvidence(page, desktop) {
+  // Real listings; deliberately let conviction improve while raw Score falls.
+  const evidence = {quote_type:'EQUITY',sector:'Technology',value_pct:70,risk_gate:'clear',
+    confidence_score:90,score_reliability:'robust',data_coverage_pct:90,critical_metric_coverage_pct:90};
+  const stocks = [
+    {...evidence,ticker:'AAPL',name:'Apple',score:60,valuation_signal:'overvalued',estimate_momentum_score:20},
+    {...evidence,ticker:'MSFT',name:'Microsoft',score:58,valuation_signal:'undervalued',estimate_momentum_score:80},
+  ];
+  const fields = Object.keys(stocks[0]);
+  await page.route('**/data/stocks-startup.json', route => route.fulfill({
+    json:{layout:'field_rows_v1',fields,rows:stocks.map(stock=>fields.map(field=>stock[field]))},
+  }));
+  await page.route('**/data/dossiers/*.json', route => route.fulfill({json:{}}));
+  await page.goto('/index.html');
+  await page.waitForFunction(() => window.__vestraAppHydrated === true);
+  await page.evaluate(() => {
+    state.settings.autoRefreshQuotes = false;
+    state.assets = [{id:'alternative-aapl',ticker:'AAPL',name:'Apple',class:'Ações/ETFs',value:731}];
+  });
+  await page.locator(desktop ? '#sidebar [data-view="market"]' : '#navMarket').click();
+  await page.waitForFunction(() => window.VestraMarket?.ensureLoaded);
+  await page.evaluate(() => window.VestraMarket.ensureLoaded());
+  await page.locator('[data-market-tool="portfolio"]').first().click();
+
+  const sheet = page.locator('#marketSheet[data-tool="portfolio"]');
+  await sheet.locator('button[data-vpu-open-analysis]').click();
+  await sheet.locator('button[data-vpu-tab="optimize"]').click();
+  await sheet.locator('button[data-vpu-guide="swap"]').click();
+  const card = sheet.locator('[data-ux-kind="swap"]');
+  const candidate = card.locator('.market-row[data-market-ticker="MSFT"] .market-row__meta');
+  await expect(candidate).toBeVisible();
+  await expect(candidate).toContainText('Alternativa a AAPL · Convicção +17 · Score Vestra -2');
+  await expect(card).toContainText('A variação do Score Vestra é informativa.');
+  await expect(card).not.toContainText('Score ≥3');
+}
+
+test('iPhone Portfolio alternatives distinguish conviction from a lower Score', async ({page}) => {
+  await checkPortfolioAlternativeEvidence(page, false);
+});
+
+test('desktop Portfolio alternatives distinguish conviction from a lower Score', async ({browser,baseURL}) => {
+  const context = await browser.newContext({baseURL,viewport:{width:1363,height:936},serviceWorkers:'block'});
+  try {
+    await checkPortfolioAlternativeEvidence(await context.newPage(), true);
+  } finally {
+    await context.close();
+  }
+});

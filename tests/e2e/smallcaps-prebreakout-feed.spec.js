@@ -124,3 +124,63 @@ test('iPhone Small Caps never shows latest-cycle counts from a stale report',asy
   await expect(empty).not.toContainText('609/1346');
   await expect(empty).not.toContainText('7/96');
 });
+
+test('an open Market expires Heartbeat rows and recovers the published pre-breakout without a reload',async({page})=>{
+  const start=Date.UTC(2026,11,13,20,30);
+  const hours=60*60*1000;
+  const iso=ms=>new Date(ms).toISOString();
+  const observation=(ticker,verified)=>({ticker,breakout_already_observed:false,probability:null,
+    score_kind:'heuristic_not_calibrated',setup_score:75,evidence_weight_pct:95,
+    close:10,ma150:9,resistance:11,ma150_slope10_pct:1,sessions_since_cross:5,
+    verified_at:iso(verified),last_session:'2026-12-11',heartbeat_turns:5,distance_pct:10});
+  const report=(generated,rows)=>({schema:'vestra_prebreakout_v1',early_setup_policy_version:'initial_base_lineage_v2',
+    generated_at:iso(generated),signals:[],recovery_setup_rankings:{scope:'rolling_36h_last_observation',
+      probability_calibrated:false,small_caps:rows,mid_large_caps:[]}});
+  const older=observation('OLDER',start-36*hours+5*60*1000);
+  const recent=observation('RECENT',start-35*hours);
+  const next=observation('NEW',start+81*60*1000);
+  let published=report(start-35*hours,[older,recent]);
+  await page.clock.install({time:new Date(start)});
+  await page.addInitScript(()=>{
+    const fetch=window.fetch;
+    window.__marketPrebreakoutRequests=0;
+    window.fetch=(url,options)=>{
+      // The Home radar requests the same file via './data/…'; count only Market.
+      if(url==='data/prebreakout-signals.json')window.__marketPrebreakoutRequests++;
+      return fetch.call(window,url,options);
+    };
+  });
+  const requests=()=>page.evaluate(()=>window.__marketPrebreakoutRequests);
+  await page.route('**/data/prebreakout-signals.json',route=>route.fulfill({json:published}));
+  await page.goto('/index.html');
+  await page.waitForFunction(()=>window.__vestraAppHydrated===true);
+  await page.locator('#navMarket').click();
+  await page.locator('#viewMarket [data-vestra-lens="breakout"]').click();
+  const heartbeat=page.locator('#marketPrimary .vestra-heartbeat-research');
+  await expect(heartbeat.locator('[data-market-ticker]')).toHaveCount(2);
+  expect(await requests()).toBe(1);
+
+  await page.clock.fastForward(6*60*1000);
+  await expect(heartbeat.locator('[data-market-ticker="OLDER"]')).toHaveCount(0);
+  await expect(heartbeat.locator('[data-market-ticker="RECENT"]')).toBeVisible();
+  expect(await requests()).toBe(1);
+
+  const expiredRecheck=page.waitForResponse(r=>r.url().endsWith('/data/prebreakout-signals.json'));
+  await page.clock.fastForward(55*60*1000);
+  await (await expiredRecheck).finished();
+  await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+  await expect(page.locator('#marketPrimary .market-list')).toContainText('último relatório publicado está desatualizado');
+  await expect(heartbeat).toHaveCount(0);
+  await expect.poll(requests).toBe(2);
+
+  published=report(start+81*60*1000,[next]);
+  await page.clock.fastForward(21*60*1000);
+  await page.evaluate(()=>{
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event('pageshow'));
+  });
+  await expect(heartbeat.locator('[data-market-ticker="NEW"]')).toBeVisible();
+  await expect(heartbeat.locator('[data-market-ticker]')).toHaveCount(1);
+  await expect(page.locator('#marketPrimary .market-list')).toContainText('Sem sinais de pré-breakout elegíveis');
+  expect(await requests()).toBe(3);
+});

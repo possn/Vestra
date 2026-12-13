@@ -499,6 +499,31 @@ class ResearchCollectorTests(unittest.TestCase):
         self.assertIn("steps.collection_due.outputs.collect == 'true'",workflow)
 
 
+    def test_reviewed_successor_uses_one_current_listing_slot(self):
+        old={"ticker":"BITF","name":"Keel Infrastructure Corp.","quote_type":"EQUITY",
+             "region":"United States","currency":"USD","market_cap":772_354_880}
+        active={**old,"ticker":"KEEL","market_cap":40_000_000}
+        now=datetime(2026,12,13,17,48,tzinfo=timezone.utc)
+        self.assertEqual(mod.current_listing_rows([old],date(2026,4,6)),[old])
+        self.assertEqual(mod.current_listing_rows([old,active],now.date()),[active])
+        unknown={**old,"name":"Bitfarms Ltd."}
+        self.assertEqual(mod.current_listing_rows([unknown],now.date()),[unknown])
+        self.assertEqual(mod.current_listing_rows([old,unknown],now.date()),[old,unknown])
+        provider=Provider()
+        mid={**old,"ticker":"D","name":"Unaffiliated D"}
+        report=mod.collect([old,mid],provider,slot=0,budget=1,checked_at=now)
+        self.assertEqual(report["universe_tickers"],["D","KEEL"])
+        self.assertEqual(report["provider_tickers_attempted"],1)
+        self.assertEqual([x["ticker"] for x in report["observations"]],["KEEL"])
+        self.assertEqual(report["observations"][0]["status"],"insufficient_ohlcv")
+        self.assertEqual(report["observations"][0]["verified_listing_start_session"],"2026-04-06")
+        self.assertLess(report["observations"][0]["bars"],mod.MIN_BARS)
+        self.assertEqual(report["signals"],[])
+        self.assertEqual(report["geometry_watch_observations"],[])
+        self.assertEqual([r for r in provider.calls if r[0]=="currency"],[("currency","KEEL")])
+        self.assertNotIn(("download","BITF"),provider.calls)
+        self.assertIn(("download","KEEL"),provider.calls)
+
     def test_retired_omh_does_not_consume_a_live_smallcap_slot(self):
         retired={"ticker":"OMH","name":"Ohmyhome Limited","quote_type":"EQUITY",
                  "region":"United States","currency":"USD","market_cap":144_494_480}

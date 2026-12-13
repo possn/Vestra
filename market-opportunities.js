@@ -119,6 +119,60 @@
   let prebreakoutFeedStatus='loading';
   const EARLY_SETUP_POLICY_VERSION='initial_base_lineage_v2';
   let prebreakoutFeedGeneratedAt=null;
+  const PREBREAKOUT_MAX_AGE_MS=36*60*60*1000;
+  const PREBREAKOUT_RECHECK_MS=20*60*1000;
+  let prebreakoutRequest=null,prebreakoutLastCheck=-Infinity,prebreakoutExpiryTimer;
+  function isBreakoutLens(){return activeLens==='breakout'||activeLens==='smallcap_breakout';}
+  function currentHeartbeatObservation(row,now=Date.now()){
+    const verified=Date.parse(row.verified_at);
+    return Number.isFinite(verified)&&verified<=now&&now<verified+PREBREAKOUT_MAX_AGE_MS;
+  }
+  function expirePrebreakoutSnapshot(now=Date.now()){
+    if(prebreakoutFeedStatus!=='ready'||now<Date.parse(prebreakoutFeedGeneratedAt)+PREBREAKOUT_MAX_AGE_MS)return false;
+    prebreakoutFeedStatus='outdated';
+    prebreakoutFeed=new Map();
+    recoveryRankings=null;
+    anticipatoryRows=[];
+    prebreakoutSlotEvidence=null;
+    prebreakoutCoverageEvidence=null;
+    prebreakoutResearchWatch=[];
+    prebreakoutContinuationWatch=[];
+    return true;
+  }
+  function breakoutPanelVisible(){
+    return isBreakoutLens()&&document.visibilityState!=='hidden'&&document.body?.dataset.view==='market';
+  }
+  function schedulePrebreakoutExpiry(){
+    clearTimeout(prebreakoutExpiryTimer);
+    if(prebreakoutFeedStatus!=='ready')return;
+    const now=Date.now(),reportExpiry=Date.parse(prebreakoutFeedGeneratedAt)+PREBREAKOUT_MAX_AGE_MS;
+    const rowExpiries=Object.values(recoveryRankings||{}).flat()
+      .filter(row=>currentHeartbeatObservation(row,now)).map(row=>Date.parse(row.verified_at)+PREBREAKOUT_MAX_AGE_MS);
+    const next=Math.min(reportExpiry,...rowExpiries);
+    prebreakoutExpiryTimer=setTimeout(()=>{
+      const expired=expirePrebreakoutSnapshot();
+      if(breakoutPanelVisible()){
+        opportunities();
+        if(expired)requestPrebreakoutFeed();
+      }
+      schedulePrebreakoutExpiry();
+    },Math.max(1,next-now));
+  }
+  function requestPrebreakoutFeed(){
+    const now=Date.now();
+    if(prebreakoutRequest||now-prebreakoutLastCheck<PREBREAKOUT_RECHECK_MS)return prebreakoutRequest;
+    prebreakoutLastCheck=now;
+    prebreakoutRequest=loadPrebreakoutFeed().finally(()=>{
+      prebreakoutRequest=null;
+      schedulePrebreakoutExpiry();
+    });
+    return prebreakoutRequest;
+  }
+  function onPrebreakoutForeground(){
+    if(!breakoutPanelVisible())return;
+    opportunities();
+    requestPrebreakoutFeed();
+  }
   let prebreakoutSlotEvidence=null;
   let prebreakoutCoverageEvidence=null;
   let prebreakoutResearchWatch=[];
@@ -199,21 +253,24 @@
     return evidence.state==='incomplete_prior_breakout_history'?'incomplete':'blocked';
   }
   async function loadPrebreakoutFeed(){
-    // During publication checks, never present locally inferred setups as current signals.
+    // Keep an already verified snapshot while checking for a replacement. A
+    // failed refresh never extends its lifetime or revives local inference.
     prebreakoutFeedAuthoritative=true;
-    recoveryRankings=null;
-    anticipatoryRows=[];
-    prebreakoutFeedStatus='loading';
-    prebreakoutFeedGeneratedAt=null;
-    prebreakoutSlotEvidence=null;
-    prebreakoutCoverageEvidence=null;
-    prebreakoutResearchWatch=[];
-    prebreakoutContinuationWatch=[];
     try{
-      const response=await fetch('data/prebreakout-signals.json',{cache:'no-store'});
+      const options={cache:'no-store'};
+      if(typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function')options.signal=AbortSignal.timeout(10000);
+      const response=await fetch('data/prebreakout-signals.json',options);
       if(!response.ok)throw new Error(`prebreakout feed HTTP ${response.status}`);
       const payload=await response.json();
       if(payload?.schema!=='vestra_prebreakout_v1'||!Array.isArray(payload.signals))throw new Error('prebreakout feed invalid schema');
+      recoveryRankings=null;
+      anticipatoryRows=[];
+      prebreakoutFeedStatus='loading';
+      prebreakoutFeedGeneratedAt=null;
+      prebreakoutSlotEvidence=null;
+      prebreakoutCoverageEvidence=null;
+      prebreakoutResearchWatch=[];
+      prebreakoutContinuationWatch=[];
       // A report from before the lineage filter may look fresh but still
       // classify an already-broken-out share as a new pre-breakout.
       if(payload.early_setup_policy_version!==EARLY_SETUP_POLICY_VERSION){
@@ -246,8 +303,8 @@
       // scans remain authoritative; stale snapshots must not revive candidates.
       prebreakoutFeedGeneratedAt=payload.generated_at;
       const generated=Date.parse(payload.generated_at);
-      const ageHours=(Date.now()-generated)/3600000;
-      if(!Number.isFinite(generated)||ageHours< -1||ageHours>36){
+      const age=Date.now()-generated;
+      if(!Number.isFinite(generated)||age< -3600000||age>=PREBREAKOUT_MAX_AGE_MS){
         prebreakoutFeed=new Map();
         prebreakoutResearchWatch=[];
         prebreakoutContinuationWatch=[];
@@ -306,6 +363,10 @@
       prebreakoutFeedStatus='ready';
       if(activeLens==='breakout'||activeLens==='smallcap_breakout')opportunities();
     }catch(error){
+      if(expirePrebreakoutSnapshot()||prebreakoutFeedStatus==='ready'||prebreakoutFeedStatus==='outdated'){
+        if(isBreakoutLens())opportunities();
+        return;
+      }
       prebreakoutFeed=new Map();
       anticipatoryRows=[];
       prebreakoutResearchWatch=[];
@@ -388,6 +449,7 @@
   function breakoutSetup(stock){
     const lens=arguments[1]||'breakout';
     if(lens==='smallcap_breakout')return smallcapFeed.get(t(stock?.ticker).toUpperCase())||null;
+    expirePrebreakoutSnapshot();
     const published=prebreakoutFeed.get(t(stock?.ticker).toUpperCase());
     if(published)return published;
     // Once the verified publisher answers, local legacy scoring may not resurrect
@@ -1042,13 +1104,14 @@
       return [];
     }
     const active=section.querySelector('[data-market-sector].is-active');const sec=t(sectorOverride)||t(active?.dataset.marketSector)||t(section.querySelector('[data-market-sector-select]')?.value)||'all';
-    const isBreakout=activeLens==='breakout'||activeLens==='smallcap_breakout';
+    const isBreakout=isBreakoutLens();
+    if(isBreakout)expirePrebreakoutSnapshot();
     const heartbeatSource=isBreakout&&prebreakoutFeedStatus==='ready'&&recoveryRankings
       ? (activeLens==='smallcap_breakout'?recoveryRankings.small_caps:
         [...recoveryRankings.small_caps,...recoveryRankings.mid_large_caps].sort((a,b)=>b.setup_score-a.setup_score||a.ticker.localeCompare(b.ticker)))
       : null;
     const displayedHeartbeat=heartbeatSource===null?[]:
-      heartbeatSource.filter(x=>sec==='all'||universe.some(s=>t(s.ticker).toUpperCase()===x.ticker&&t(s.sector)===sec)).slice(0,25);
+      heartbeatSource.filter(x=>currentHeartbeatObservation(x)&&(sec==='all'||universe.some(s=>t(s.ticker).toUpperCase()===x.ticker&&t(s.sector)===sec))).slice(0,25);
     const heartbeatTickers=new Set(displayedHeartbeat.map(x=>t(x.ticker).toUpperCase()));
     const qualifiedRows=rankLens(universe,activeLens,{limit:12,sector:sec});
     const overlap=new Map(qualifiedRows.filter(s=>heartbeatTickers.has(t(s.ticker).toUpperCase())).map(s=>[t(s.ticker).toUpperCase(),breakoutSetup(s,activeLens)]));
@@ -1136,7 +1199,12 @@
     }else renderPrebreakoutHistory(section);
     return qualifiedRows;
   }
-  function selectLens(lens,sectorOverride=''){activeLens=LENSES.has(t(lens))?t(lens):'all';return opportunities(activeLens,sectorOverride);}
+  function selectLens(lens,sectorOverride=''){
+    activeLens=LENSES.has(t(lens))?t(lens):'all';
+    const rows=opportunities(activeLens,sectorOverride);
+    if(breakoutPanelVisible())requestPrebreakoutFeed();
+    return rows;
+  }
 
   function style(){if(document.getElementById('vestra-market-opportunities-style'))return;const link=document.createElement('link');link.id='vestra-market-opportunities-style';link.rel='stylesheet';link.href='market-opportunities.css?v=20261108-compact-evidence';document.head.appendChild(link);}
 
@@ -1149,7 +1217,9 @@
   function start(){
     style();
     opportunities();
-    loadPrebreakoutFeed();
+    requestPrebreakoutFeed();
+    document.addEventListener('visibilitychange',onPrebreakoutForeground);
+    window.addEventListener('pageshow',onPrebreakoutForeground);
     loadSmallcapFeed();
     loadPrebreakoutObservations();
     const root=document.getElementById('marketPrimary');if(!root)return;
