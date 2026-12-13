@@ -9,7 +9,6 @@
   const dossierPerf = [];
   const dossierOpenMarks = new Map();
   let manifestPromise = null;
-  let bypassClick = false;
   let dossierHydrationSeq = 0;
 
   function recordDossierPerf(entry){
@@ -327,7 +326,6 @@
   }
 
   document.addEventListener('click',e=>{
-    if(bypassClick) return;
     const watch=e.target.closest?.('[data-market-watch]');
     if(watch) return;
     const row=e.target.closest?.('[data-market-ticker]');
@@ -349,9 +347,12 @@
 
     const portfolio=e.target.closest?.('[data-market-tool="portfolio"]');
     if(portfolio){
+      // A native activation already in progress ignores a nested click on
+      // the same button. Open through the canonical action instead.
+      const api=window.VestraMarket;
+      if(typeof api?.openPortfolio!=='function') return; // early intent belongs to the lazy loader
       e.preventDefault(); e.stopImmediatePropagation();
-      bypassClick=true;
-      try{ portfolio.click(); } finally { bypassClick=false; }
+      api.openPortfolio();
       hydratePortfolio().catch(()=>{});
     }
   },true);

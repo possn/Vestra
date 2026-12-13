@@ -733,3 +733,60 @@ test('desktop portfolio simulators retain exact destination listings', async ({b
     await context.close();
   }
 });
+
+test('first iPhone touch stays on Minhas posições when lazy tools arrive', async ({page}) => {
+  let releaseTools;
+  const toolsGate = new Promise(resolve => { releaseTools = resolve; });
+  await page.route(/\/market-stock-themes-tools\.js\?/, async route => {
+    await toolsGate;
+    await route.continue();
+  });
+  await page.goto('/index.html');
+  await page.waitForFunction(() => window.__vestraAppHydrated === true);
+  await page.evaluate(() => {
+    state.settings.autoRefreshQuotes = false;
+    state.assets = [{id:'portfolio-touch',ticker:'AAPL',name:'Apple',class:'Ações/ETFs',value:333}];
+  });
+  await page.locator('#navMarket').click();
+  const button = page.getByRole('button',{name:'Abrir inteligência das minhas posições'});
+  let start;
+  try {
+    await expect(button).toBeVisible();
+    await expect(page.locator('.market-analysis-tools')).toHaveCount(0);
+    start = await button.boundingBox();
+    expect(start.y).toBeGreaterThan(0);
+    expect(start.y + start.height).toBeLessThan(800);
+  } finally { releaseTools(); }
+  await expect(page.locator('.market-analysis-tools')).toBeVisible();
+  await expect(page.locator('#vestraStockThemesToolsStyles')).toBeAttached();
+  await page.waitForFunction(() => Boolean(document.getElementById('vestraStockThemesToolsStyles')?.sheet));
+  const end = await button.boundingBox();
+  const x = start.x + start.width / 2, y = start.y + start.height / 2;
+  const hit = await page.evaluate(({x,y}) => {
+    const n=document.elementFromPoint(x,y);
+    return [n?.closest('[data-market-tool]')?.dataset.marketTool,n?.className,n?.textContent?.trim().slice(0,40)];
+  },{x,y});
+  expect(end.y).toBe(start.y);
+  expect(hit[0]).toBe('portfolio');
+  await page.touchscreen.tap(x,y);
+  await expect(page.locator('#marketSheet[data-tool="portfolio"]')).toBeVisible();
+  await expect(page.locator('#marketSheet[data-tool="portfolio"] .market-portfolio-section .market-list [data-market-ticker="AAPL"]')).toHaveCount(1);
+});
+
+test('iPhone portfolio opens from a native button activation without redispatch', async ({page}) => {
+  await page.goto('/index.html');
+  await page.waitForFunction(() => window.__vestraAppHydrated === true);
+  await page.evaluate(() => {
+    state.settings.autoRefreshQuotes = false;
+    state.assets = [{id:'portfolio-activation',ticker:'AAPL',name:'Apple',class:'Ações/ETFs',value:333}];
+  });
+  await page.locator('#navMarket').click();
+  await page.waitForFunction(() => window.VestraMarket?.ensureLoaded);
+  await page.evaluate(() => window.VestraMarket.ensureLoaded());
+  // Native activation has an in-progress guard: a nested HTMLElement.click()
+  // on this same button is ignored. The owner must call the actual action.
+  await page.locator('[data-market-tool="portfolio"]').first().evaluate(button => button.click());
+  const sheet = page.locator('#marketSheet[data-tool="portfolio"]');
+  await expect(sheet).toBeVisible();
+  await expect(sheet.locator('.market-portfolio-section .market-list [data-market-ticker="AAPL"]')).toHaveCount(1);
+});
