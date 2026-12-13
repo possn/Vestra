@@ -7,7 +7,7 @@ test('iPhone/WebKit: Ideias coexist with a separate broad stock-theme browser', 
   await page.goto('/index.html');
   await page.waitForFunction(() => typeof window.setView === 'function');
   await page.evaluate(() => window.setView('market'));
-  await page.waitForFunction(() => window.VestraMarketStockThemesTools?.version === '1.5');
+  await page.waitForFunction(() => window.VestraMarketStockThemesTools?.version === '1.6');
   // First render: Lab is in the viewport, without requiring horizontal scrolling.
   await expect(page.locator('#viewMarket .market-mode-grid > .market-breakout-lab-tab')).toBeInViewport();
 

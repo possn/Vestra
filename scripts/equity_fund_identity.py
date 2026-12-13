@@ -10,7 +10,58 @@ ABERDEEN_LISTING_VERIFIED=date(2026,12,12)
 WATCH_FUND_REVIEWED={"ACP","CPZ","DHF","EIC","FPF"}
 ABERDEEN_LISTING_SOURCE=(
     "https://www.sec.gov/Archives/edgar/data/1635977/000110465926135177/tm2627282d9_ex99-xcx2.htm")
+# Reviewed against the exact 2026-12-12 22:31 UTC canonical index.
+# Numeric display names are not identity. Match both the exact reviewed
+# compact/full issuer summary and the independently verified listing.
+DEC13_CEF_REVIEWED=date(2026,12,13)
+_BLACKROCK_CEF_REPORT=(
+    "https://www.sec.gov/Archives/edgar/data/1320375/000119312526093621/d45858dncsr.htm")
+_EATON_CEF_REPORT=(
+    "https://www.eatonvance.com/resources/closed-end-fund-distribution-notices-19a.html")
+_DEC13_NUMERIC_NAME_SUMMARIES={
+    "DHY": (
+        "UBS Asset Management High Yield Credit Fund is a closed ended fixed income mutual fund launched and…",
+        "UBS Asset Management High Yield Credit Fund is a closed ended fixed income mutual fund launched and managed by Credit Suisse Asset Management, LLC.",
+    ),
+    "FTF": (
+        "Franklin Limited Duration Income Trust is a closed-ended fixed income mutual fund launched by…",
+        "Franklin Limited Duration Income Trust is a closed-ended fixed income mutual fund launched by Franklin Resources, Inc.",
+    ),
+}
+_DEC13_CEF_IDENTITIES={
+    "AOD":("Aberdeen Total Dynamic Dividend",
+           "https://www.aberdeeninvestments.com/en-us/investor/funds/view-all-funds/abrdn-total-dynamic-dividend-fund-us00326l1008"),
+    "BGB":("Blackstone / GSO Strategic Cred",
+           "https://www.blackstone.com/wp-content/uploads/sites/2/2023/01/fp0080961-1_blackstone-bgb_nportex_bannerless.pdf"),
+    "BGR":("BlackRock Energy and Resources",_BLACKROCK_CEF_REPORT),
+    "BGY":("Blackrock Enhanced Internationa",_BLACKROCK_CEF_REPORT),
+    "BLW":("Blackrock Limited Duration Inco",
+           "https://www.blackrock.com/us/individual/literature/press-release/11-20-2026-pr-2027-discount-management-program.pdf"),
+    "BMEZ":("BlackRock Health Sciences Trust",_BLACKROCK_CEF_REPORT),
+    "DHY":("146692",
+           "https://www.sec.gov/Archives/edgar/data/1061353/000119312526167236/d215267d424b5.htm"),
+    "ETB":("Eaton Vance Tax-Managed Buy-Wri",_EATON_CEF_REPORT),
+    "ETJ":("Eaton Vance Risk-Managed Divers",_EATON_CEF_REPORT),
+    "ETO":("Eaton Vance Tax-Advantage Globa",_EATON_CEF_REPORT),
+    "ETW":("Eaton Vance Corporation Eaton V",_EATON_CEF_REPORT),
+    "FSCO":("FS Credit Opportunities Corp.",
+            "https://www.sec.gov/Archives/edgar/data/1568194/000162828026058855/fsco63026n-csr.htm"),
+    "FTF":("52385",
+           "https://www.sec.gov/Archives/edgar/data/1233087/000119312526487228/d417895d8k.htm"),
+    "GGT":("Gabelli Multi-Media Trust, Inc.",
+           "https://www.sec.gov/Archives/edgar/data/921671/000182912626011976/ggt_n2.htm"),
+    # CIK 1383441: exact former issuer name, unchanged listing ticker.
+    "NIE":("AllianzGI Equity & Convertible",
+           "https://www.sec.gov/Archives/edgar/data/1383441/000119312513455085/d634374d497.htm"),
+    "OXLC":("Oxford Lane Capital Corp.",
+            "https://www.sec.gov/Archives/edgar/data/1495222/000121390026028000/ea0281577-01_424b2.htm"),
+    "RCS":("PIMCO Strategic Income Fund, In",
+           "https://www.sec.gov/Archives/edgar/data/916183/000141036826091402/xslFormN-CEN_X01/primary_doc.xml"),
+    "VVR":("Invesco Senior Income Trust  (D",
+           "https://www.sec.gov/Archives/edgar/data/1059386/000105938626000021/xslFormN-CEN_X01/primary_doc.xml"),
+}
 CONFIRMED_FUND_IDENTITIES={
+    **_DEC13_CEF_IDENTITIES,
     # Confirmed exchange tickers in the SEC-filed Aberdeen release, bound
     # to the exact names observed in Vestra (provider names may be truncated).
     "ASGI":("abrdn Global Infrastructure Inc",ABERDEEN_LISTING_SOURCE),
@@ -61,6 +112,13 @@ def verified_fund_identity(symbol,row,as_of):
         return False
     reviewed=(ABERDEEN_LISTING_VERIFIED if evidence[1]==ABERDEEN_LISTING_SOURCE or symbol in WATCH_FUND_REVIEWED
               else FUND_IDENTITY_VERIFIED)
+    if symbol in _DEC13_CEF_IDENTITIES:
+        if row.get("region")!="United States" or row.get("currency")!="USD":
+            return False
+        summaries=_DEC13_NUMERIC_NAME_SUMMARIES.get(symbol)
+        if summaries is not None and row.get("business_summary") not in summaries:
+            return False
+        reviewed=DEC13_CEF_REVIEWED
     return (reviewed<=as_of<FUND_IDENTITY_REVIEW_BY
             and name.strip().casefold()==evidence[0].casefold())
 

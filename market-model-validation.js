@@ -188,15 +188,23 @@
 
   function mountTrigger() {
     ensureStyles();
-    const hero = document.querySelector('#viewMarket .market-hero-simple');
-    if (!hero || hero.querySelector('[data-model-validation-open]')) return;
+    const view = document.getElementById('viewMarket');
+    if (!view || view.querySelector('[data-model-validation-open]')) return;
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'model-validation-trigger';
     button.dataset.modelValidationOpen = '1';
     button.innerHTML = '<span class="model-validation-trigger__dot"></span><span>Validação do modelo</span>';
     button.addEventListener('click', openPanel);
-    hero.appendChild(button);
+    const slot = document.getElementById('marketValidationEntry');
+    if (slot) {
+      slot.appendChild(button);
+      slot.parentElement.hidden = false;
+    } else {
+      const primary = document.getElementById('marketPrimary');
+      if (primary) primary.before(button);
+      else view.appendChild(button);
+    }
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountTrigger, { once: true });

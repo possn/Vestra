@@ -12,8 +12,8 @@ class MarketStockThemesEmptyUniverseTests(unittest.TestCase):
         self.assertIn("root.querySelector('.market-stock-discovery')?.remove();", SOURCE)
 
     def test_stock_theme_module_and_loader_versions_match(self):
-        self.assertIn("version: '1.5'", SOURCE)
-        self.assertIn("market-stock-themes-tools.js?v=1.5", LOADER)
+        self.assertIn("version: '1.6'", SOURCE)
+        self.assertIn("market-stock-themes-tools.js?v=1.6", LOADER)
 
     def test_fix_only_targets_stock_theme_owned_surface(self):
         empty_block = SOURCE.split("if (!rows.length) {", 1)[1].split("}", 1)[0]

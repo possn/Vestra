@@ -196,7 +196,15 @@
       host.id = 'vestraDataHealth';
       host.className = 'vestra-data-health';
       host.dataset.vestraDataHealth = 'true';
-      view.prepend(host);
+      const slot = document.getElementById('marketHealthEntry');
+      if (slot) {
+        slot.appendChild(host);
+        slot.parentElement.hidden = false;
+      } else {
+        const primary = document.getElementById('marketPrimary');
+        if (primary) primary.before(host);
+        else view.appendChild(host);
+      }
     }
     host.dataset.state = data.overallState.key;
     const headlineAge = data.quoteDate ? `Cotações ${data.quoteAge}` : `Build ${data.age}`;

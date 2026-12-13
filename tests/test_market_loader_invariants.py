@@ -88,9 +88,16 @@ class MarketLoaderInvariantTests(unittest.TestCase):
         start = loader.index("const portfolio=e.target.closest?.('[data-market-tool=\"portfolio\"]')")
         end = loader.index("\n    }", start) + len("\n    }")
         block = loader[start:end]
-        self.assertIn("portfolio.click()", block)
-        self.assertIn("hydratePortfolio().catch(()=>{})", block)
-        self.assertLess(block.index("portfolio.click()"), block.index("hydratePortfolio().catch(()=>{})"))
+        action = "api.openPortfolio();"
+        hydration = "hydratePortfolio().catch(()=>{})"
+        early_intent_guard = "if(typeof api?.openPortfolio!=='function') return;"
+        self.assertIn(action, block)
+        self.assertIn(hydration, block)
+        self.assertLess(block.index(early_intent_guard), block.index("e.preventDefault()"))
+        self.assertLess(block.index("e.stopImmediatePropagation()"), block.index(action))
+        self.assertLess(block.index(action), block.index(hydration))
+        self.assertNotIn("portfolio.click()", block)
+        self.assertNotIn("await ", block)
         self.assertNotIn("hydratePortfolio().finally", block)
 
     def test_portfolio_background_hydration_is_bounded(self):

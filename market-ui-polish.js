@@ -51,7 +51,7 @@
         timeoutId = setTimeout(fail, STOCK_THEMES_LOAD_TIMEOUT_MS);
       }
       if (!existing) {
-        script.src = 'market-stock-themes-tools.js?v=1.5';
+        script.src = 'market-stock-themes-tools.js?v=1.6';
         script.defer = true;
         script.dataset.vestraStockThemesTools = '1';
         document.head.appendChild(script);

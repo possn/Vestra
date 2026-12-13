@@ -104,7 +104,21 @@ def select(archive, per_group=32):
             "eligible_unique_first_observations":dict(Counter(c["group"] for c in first.values())),
             "per_group_budget":per_group,"common_pivot_sessions":40}
 
-def compare(selected, event_prices, benchmark=None):
+def _paired_relative_return(future, benchmark, asset_return):
+    """Match the whole observed close window, not only its endpoints."""
+    days = [bar["date"] for bar in future]
+    first, last = days[0], days[-1]
+    spy = [bar for bar in benchmark if first <= bar["date"] <= last]
+    if [bar["date"] for bar in spy] != days:
+        return None
+    closes = [bar["close"] for bar in spy]
+    if not all(type(close) in (int,float) and math.isfinite(close) and close > 0
+               for close in closes):
+        return None
+    return (1 + asset_return) / (closes[-1] / closes[0]) - 1
+
+
+def compare(selected, event_prices, benchmark=None, *, archive=None):
     # Reuse the exact existing maturity and independently reconciled pivot evaluator.
     from prebreakout_ma_geometry_forward import GROUPS as MA_GROUPS
     mapped = dict(selected, groups=dict(zip(MA_GROUPS, (selected["groups"][g] for g in GROUPS))))
@@ -114,7 +128,10 @@ def compare(selected, event_prices, benchmark=None):
     result["common_local_pivot_not_84_session_breakout"] = True
     from prebreakout_forward_events import breakout_event
     from statistics import median
-    benchmark = {r["date"]: r["close"] for r in (benchmark or [])}
+    from prebreakout_joint_outcome_forward import _frozen_identities
+    cases = [case for group in GROUPS for case in selected["groups"][group]]
+    verified = _frozen_identities(archive, cases) if archive is not None and benchmark else {}
+    result["relative_outcome_basis"] = "verified_same_capture_us_usd_identity_and_identical_observed_close_sessions"
     for group in GROUPS:
         for horizon in (5, 10, 20, 60):
             returns, relative, drawdowns, times = [], [], [], []
@@ -145,8 +162,13 @@ def compare(selected, event_prices, benchmark=None):
                         peak = max(peak, bar["close"])
                         dd = min(dd, bar["close"]/peak-1)
                     drawdowns.append(dd)
-                    if start["date"] in benchmark and end["date"] in benchmark:
-                        relative.append((1+ret)/(benchmark[end["date"]]/benchmark[start["date"]])-1)
+                    if verified.get((case["observed_at"], case["ticker"])) is True:
+                        try:
+                            matched = _paired_relative_return(future, benchmark, ret)
+                        except (KeyError, ValueError, TypeError, OverflowError, ZeroDivisionError):
+                            matched = None
+                        if matched is not None and math.isfinite(matched):
+                            relative.append(matched)
                     if outcome["status"] == "confirmed":
                         times.append(outcome["observed_sessions"])
                         d = outcome.get("durability",{}).get("5",{})

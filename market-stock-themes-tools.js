@@ -1,4 +1,4 @@
-/* Vestra Market stock theme discovery + tool hierarchy v1.5 */
+/* Vestra Market stock theme discovery + tool hierarchy v1.6 */
 (() => {
   'use strict';
 
@@ -188,7 +188,9 @@
       grid.appendChild(button);
     });
     old.remove();
-    if (portfolioAccess) marketApp.insertBefore(section, portfolioAccess);
+    // The primary Portfolio button is already interactive before this lazy
+    // section arrives. Inserting above it moves an in-progress touch target.
+    if (portfolioAccess) portfolioAccess.insertAdjacentElement('afterend', section);
     else marketApp.insertBefore(section, document.getElementById('marketPrimary'));
   }
 
@@ -274,6 +276,6 @@
   window.VestraMarketStockThemesTools = Object.freeze({
     render: queueRender,
     getSelectedTheme: () => selectedTheme,
-    version: '1.5',
+    version: '1.6',
   });
 })();
