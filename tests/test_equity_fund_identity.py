@@ -50,6 +50,49 @@ class EquityFundIdentityTests(unittest.TestCase):
             self.assertFalse(verified_fund_identity(ticker,changed,self.as_of))
             self.assertEqual(cohort([changed],as_of=self.as_of),[ticker])
 
+    def test_dec13_cef_batch_is_exact_prospective_and_usd_listed(self):
+        names={"AOD":"Aberdeen Total Dynamic Dividend","BGB":"Blackstone / GSO Strategic Cred",
+               "BGR":"BlackRock Energy and Resources ","BGY":"Blackrock Enhanced Internationa",
+               "BLW":"Blackrock Limited Duration Inco","BMEZ":"BlackRock Health Sciences Trust",
+               "ETB":"Eaton Vance Tax-Managed Buy-Wri","ETJ":"Eaton Vance Risk-Managed Divers",
+               "ETO":"Eaton Vance Tax-Advantage Globa","ETW":"Eaton Vance Corporation Eaton V",
+               "FSCO":"FS Credit Opportunities Corp.","GGT":"Gabelli Multi-Media Trust, Inc.",
+               "NIE":"AllianzGI Equity & Convertible ","OXLC":"Oxford Lane Capital Corp.",
+               "RCS":"PIMCO Strategic Income Fund, In","VVR":"Invesco Senior Income Trust  (D"}
+        now=date(2026,12,13)
+        rows=[{"ticker":ticker,"name":name,"quote_type":"EQUITY","market_cap":500e6,
+               "region":"United States","currency":"USD"} for ticker,name in names.items()]
+        ambiguous={**rows[0],"ticker":"FTF","name":"52385"}
+        self.assertEqual(cohort([*rows,ambiguous],as_of=now),["FTF"])
+        self.assertEqual(set(exclude_verified_funds(rows,now)[1]),set(names))
+        self.assertEqual(set(cohort(rows,as_of=self.as_of)),set(names))
+        self.assertEqual(set(cohort(rows,as_of=date(2027,3,10))),set(names))
+        for row in rows:
+            for change in ({"name":"Another issuer"},{"region":"Canada"},{"currency":"CAD"}):
+                other={**row,**change}
+                self.assertFalse(verified_fund_identity(row["ticker"],other,now))
+                self.assertEqual(exclude_verified_funds([row,other],now)[1],{})
+
+    def test_numeric_display_names_need_exact_issuer_description(self):
+        rows=[
+            ("DHY","146692","UBS Asset Management High Yield Credit Fund is a closed ended fixed income mutual fund launched and…",
+             "UBS Asset Management High Yield Credit Fund is a closed ended fixed income mutual fund launched and managed by Credit Suisse Asset Management, LLC."),
+            ("FTF","52385","Franklin Limited Duration Income Trust is a closed-ended fixed income mutual fund launched by…",
+             "Franklin Limited Duration Income Trust is a closed-ended fixed income mutual fund launched by Franklin Resources, Inc."),
+        ]
+        for ticker,name,compact,full in rows:
+            row={"ticker":ticker,"name":name,"quote_type":"EQUITY","market_cap":200e6,
+                 "region":"United States","currency":"USD"}
+            now=date(2026,12,13)
+            for summary in (compact,full):
+                candidate={**row,"business_summary":summary}
+                self.assertEqual(cohort([candidate],as_of=now),[])
+                self.assertIn(ticker,exclude_verified_funds([candidate],now)[1])
+                self.assertEqual(exclude_verified_funds([candidate,row],now)[1],{})
+                self.assertEqual(cohort([candidate],as_of=self.as_of),[ticker])
+            for summary in (None,"Another issuer is a closed-ended fixed income mutual fund"):
+                self.assertEqual(cohort([{**row,"business_summary":summary}],as_of=now),[ticker])
+
     def test_name_conflict_and_registry_expiry_cannot_exclude_operating_company(self):
         different={"ticker":"IFN","name":"Other Issuer","quote_type":"EQUITY","market_cap":500e6}
         filtered,removed=exclude_verified_funds([self.rows[0],different],self.as_of)

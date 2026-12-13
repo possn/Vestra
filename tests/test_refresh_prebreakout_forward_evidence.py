@@ -348,6 +348,52 @@ class ForwardPriceRefreshTests(unittest.TestCase):
             self.assertIsNone(conflict_record["joint_label"])
             self.assertEqual(conflict_record["reason"],"price_basis_unverified")
 
+    def test_emerging_relative_outcome_requires_frozen_identity_and_all_observed_sessions(self):
+        from prebreakout_emerging_forward import GROUPS, compare
+        anchor=date(2026,12,1)
+        days=[day.isoformat() for i in range(-40,25)
+              if (day:=anchor+timedelta(days=i)).weekday()<5]
+        bars=[{"date":day,"close":100.0,"high":101.0,"low":99.0,"volume":100.0}
+              for day in days]
+        spy=[{"date":day,"close":100.0} for day in days]
+        case={"ticker":"TEST","observed_at":anchor.isoformat()+"T23:11:33+00:00",
+              "signal_session":anchor.isoformat(),"signalClose":100.0,"resistance":105.0,
+              "resistance84":None,"unbroken_at_capture":True}
+        selected={"capture_readiness":"captured_prospective_groups",
+                  "groups":{g:[case] if g=="neither" else [] for g in GROUPS}}
+        digest="a"*64
+        identity={"policy":"geometry_watch_us_usd_broad_market_v1","ticker":"TEST",
+                  "benchmark":"SPY","quote_currency":"USD","canonical_region":"United States",
+                  "quote_type":"EQUITY","provider_chart_listing_exchange":"NMS",
+                  "price_basis":"yahoo_auto_adjusted_daily_close","source_index_sha256":digest}
+        row={"ticker":"TEST","last_session":case["signal_session"],
+             "prebreakout_validation_benchmark_identity_status":"verified_same_slot",
+             "prebreakout_validation_benchmark_identity":identity}
+        snap={"schema":"vestra_prebreakout_v1","generated_at":case["observed_at"],"scan_slot_utc":3,
+              "universe_provenance_audit":{"source_index_sha256":digest},
+              "research_observations":{"point_in_time_capture_not_historical_reconstruction":True,
+                                       "rows":[row]}}
+        def outcome(prices, archive):
+            h5=compare(selected,{"TEST":bars},prices,archive=archive)["groups"]["neither"]["by_horizon"]["5"]
+            self.assertEqual(h5["matured_evaluable"],1)
+            self.assertEqual(h5["outcomes"]["return_count"],1)
+            return h5["outcomes"]
+        with tempfile.TemporaryDirectory() as tmp:
+            archive=Path(tmp)
+            path=archive/"2026"/"slots"/f"{anchor.isoformat()}-slot3.json"
+            path.parent.mkdir(parents=True)
+            self.assertEqual(outcome(spy,archive)["relative_return_count"],0)
+            path.write_text(json.dumps(snap))
+            self.assertEqual(outcome(spy,archive)["relative_return_count"],1)
+            self.assertEqual(outcome(spy,archive)["median_relative_to_spy"],0.0)
+            missing=[bar for bar in spy if bar["date"]!="2026-12-03"]
+            self.assertEqual(outcome(missing,archive)["relative_return_count"],0)
+            extra=sorted([*spy,{"date":"2026-12-05","close":100.0}],key=lambda bar:bar["date"])
+            self.assertEqual(outcome(extra,archive)["relative_return_count"],0)
+            identity["quote_currency"]="EUR"
+            path.write_text(json.dumps(snap))
+            self.assertEqual(outcome(spy,archive)["relative_return_count"],0)
+
     def test_invalid_prices_rejected(self):
         frame=self.frame()
         frame.rows[1][1]["Close"]=float("nan")
