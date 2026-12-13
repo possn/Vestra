@@ -41,10 +41,22 @@ _REVIEWED_CURRENT_SUCCESSOR_ROWS={
 }
 
 
+# Nasdaq can return predecessor SPAC candles under the post-merger ticker.
+# Pasqal's filed 6-K and issuer release identify its distinct ordinary listing.
+# https://www.sec.gov/Archives/edgar/data/2119292/000121390026094393/ea0303667-6k_pasqal.htm
+# https://www.pasqal.com/newsroom/pasqal-announces-the-board-of-directors-of-the-combined-company-following-its-nasdaq-listing/
+_REVIEWED_LISTING_START_IDENTITIES={
+    ("PSQL","Pasqal Holding SA","United States","USD","EQUITY"): "2026-08-28",
+}
+
+
 def current_listing_start(ticker, row):
     from scripts.ticker_successors import successor_for
 
     actual=tuple(row.get(field) for field in ("name","region","currency","quote_type"))
+    for identity,listing_start in _REVIEWED_LISTING_START_IDENTITIES.items():
+        if (ticker,*actual)==identity:
+            return listing_start
     for (predecessor,active),identity in _REVIEWED_CURRENT_SUCCESSOR_ROWS.items():
         if ticker==active and actual==identity:
             successor=successor_for(predecessor)

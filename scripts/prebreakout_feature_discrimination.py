@@ -6,6 +6,7 @@ interprets observations as independent trials. No production ranking changes.
 """
 from __future__ import annotations
 import math
+from datetime import date, datetime, timezone
 from statistics import median
 
 FEATURES=("atr14_pct","recent5_vs_prior15_volume_ratio",
@@ -62,3 +63,63 @@ def compare_features(records:list[dict], min_per_group:int=30)->dict:
                 "selection_effect_validated":False}
         result["by_horizon"][str(h)]=cell
     return result
+
+
+def feature_study_readiness(records: list[dict]) -> dict:
+    """Count actual events and freeze the first capture before reading its label.
+
+    Capture dependence and adjusted-history availability remain unverified.
+    Repeated horizons/stages may describe one breakout, not new positive evidence.
+    """
+    first = {}
+    entries = []
+    for row in records:
+        if not isinstance(row, dict) or type(row.get("horizon_sessions")) is not int:
+            continue
+        ticker, stage, stamp = (row.get(k) for k in ("ticker", "stage", "published_at"))
+        if not all(isinstance(v, str) and v for v in (ticker, stage, stamp)):
+            continue
+        try:
+            published = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+            if published.tzinfo is None:
+                continue
+            capture = (published.astimezone(timezone.utc), stage)
+        except (ValueError, OverflowError):
+            continue
+        if ticker not in first or capture < first[ticker]:
+            first[ticker] = capture
+        entries.append((ticker, capture, row))
+    fixed = [{**row, "episode_id": ticker + "@" + capture[0].isoformat()}
+             for ticker, capture, row in entries if first[ticker] == capture]
+    seen_events = set()
+    known_confirmed_rows = 0
+    missing_event_identity = 0
+    for ticker, _, row in entries:
+        if row.get("outcome") != "confirmed" or row.get("outcome_matured") is not True:
+            continue
+        try:
+            event_day = date.fromisoformat(row.get("confirmed_breakout_session", ""))
+        except (ValueError, TypeError):
+            missing_event_identity += 1
+            continue
+        known_confirmed_rows += 1
+        seen_events.add((ticker, event_day))
+    outcome_counts = {str(h): {"mature_confirmed": 0, "mature_not_confirmed": 0,
+                               "pending_or_unverified": 0} for h in (5, 10, 20)}
+    for row in fixed:
+        cell = outcome_counts.get(str(row["horizon_sessions"]))
+        if cell is None:
+            continue
+        outcome = row.get("outcome")
+        key = "mature_" + outcome if outcome in LABELS and row.get("outcome_matured") is True else "pending_or_unverified"
+        cell[key] += 1
+    return {"selection_policy": "earliest_archived_capture_per_exact_ticker_before_reading_any_outcome_or_feature",
+            "independence_verified": False,
+            "confirmed_rows_with_event_identity": known_confirmed_rows,
+            "confirmed_rows_missing_event_identity": missing_event_identity,
+            "distinct_confirmed_ticker_sessions": len(seen_events),
+            "confirmed_ticker_sessions": [{"ticker": ticker, "session": day.isoformat()}
+                                          for ticker, day in sorted(seen_events)],
+            "repeated_confirmed_rows": known_confirmed_rows - len(seen_events),
+            "first_capture_outcomes_by_horizon": outcome_counts,
+            "first_capture_point_in_time_comparison": compare_features(fixed)}

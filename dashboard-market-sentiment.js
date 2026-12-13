@@ -589,7 +589,9 @@
     const low20=Math.min(...values.slice(-20));
     let state='mixed',label='Estrutura sem direção clara';
     if(last>ma20&&last>ma50&&ma20>priorMa20&&r20>0){
-      state='technical_recovery';label='Recuperação técnica observada';
+      // The structure alone proves an uptrend, not that it followed stress.
+      // Keep the internal state for the separate, guarded recovery phase.
+      state='technical_recovery';label='Tendência ascendente observada';
     }else if(last>ma20&&r5>0&&last<=ma50){
       state='early_recovery';label='Recuperação inicial, ainda abaixo da média de 50 sessões';
     }else if(last<=ma20&&r20<0&&last>values.at(-6)&&last<=low20*1.05){

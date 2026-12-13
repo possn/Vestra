@@ -14,6 +14,7 @@ from prebreakout_forward_evaluation import evaluate_archived
 from prebreakout_stage_evidence import report
 from prebreakout_forward_events import breakout_event, has_unexplained_calendar_gap
 from prebreakout_research_features import research_features
+from prebreakout_feature_discrimination import feature_study_readiness
 from prebreakout_joint_outcome_forward import _frozen_identities, report as joint_outcome_report
 from prebreakout_ma_geometry_forward import select as select_ma_geometry
 
@@ -625,8 +626,11 @@ def retrospective_feature_outcome_audit(cases:list[dict], events:list[dict], pri
                 joint[str(window)]=label
             result["records"].append({"ticker":case["ticker"],"stage":case["stage"],
                 "published_at":case["published_at"],"horizon_sessions":horizon,
-                "outcome":status,"joint_durability_outcomes":joint,"features":features["features"],
+                "outcome":status,"outcome_matured":matured,
+                "confirmed_breakout_session":event.get("event_date") if status=="confirmed" else None,
+                "joint_durability_outcomes":joint,"features":features["features"],
                 "feature_missing":features["missing"],"features_point_in_time_verified":False})
+    result["feature_study_readiness"]=feature_study_readiness(result["records"])
     return result
 
 def benchmark_followthrough(bars:list[dict]|None, event_date:str|None, window:int,
