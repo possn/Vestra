@@ -355,6 +355,40 @@ class IndependentMAForwardTests(unittest.TestCase):
             self.assertEqual(sum(c["cross_method_concordance_at_capture"]
                                  ["canonical_gate_counts"].values()), c["selected_tickers"])
 
+    def test_opening_session_contradiction_requires_exact_frozen_base_and_warmup(self):
+        from datetime import date,timedelta
+        start=date(2026,1,1)
+        bars=[{"date":(start+timedelta(days=i)).isoformat(),
+               "close":100.0,"high":101.0,"low":99.0,"volume":100_000.0}
+               for i in range(81)]
+        bars[41].update(close=110.0,high=110.05,volume=200_000.0)
+        compact=[[row[k] for k in ("date","close","high","low","volume")] for row in bars[41:]]
+        proof={"basis":"yahoo_auto_adjusted_daily_ohlcv_at_capture",
+               "base_start_session":bars[41]["date"],"observed_last_high":101.0,
+               "closed_bar_snapshot_sha256":hashlib.sha256(
+                   json.dumps(compact,separators=(",",":")).encode()).hexdigest()}
+        case={"ticker":"OPEN","observed_at":bars[-1]["date"]+"T13:00:00+00:00",
+              "signal_session":bars[-1]["date"],"signalClose":100.0,"resistance":110.05,
+              "unbroken_at_capture":True,"frozen_base_window":proof,
+              "activity_quality_at_capture":"verified_nonflat_price_and_volume_at_capture"}
+        other={**case,"ticker":"PENDING","frozen_base_window":{**proof,"closed_bar_snapshot_sha256":"a"*64}}
+        selected={"at_risk_baseline_only":True,
+                  "groups":{g:[case,other] if g=="geometry_pass_ma_pass" else [] for g in GROUPS}}
+        report=compare(selected,{"OPEN":bars,"PENDING":bars})
+        bucket=report["groups"]["geometry_pass_ma_pass"]
+        self.assertEqual(bucket["selected_tickers"],2)
+        self.assertEqual(bucket["observationally_eligible_tickers_after_opening_session_check"],1)
+        self.assertEqual([(r["ticker"],r["prior_breakout_session"])
+                         for r in bucket["historical_opening_session_exclusions"]],
+                         [("OPEN",bars[41]["date"])])
+        for h in bucket["by_horizon"].values():
+            self.assertEqual((h["matured_evaluable"],h["unknown_pending_or_unverified"],
+                              h["excluded_prior_breakout"]),(0,1,1))
+        self.assertTrue(case["unbroken_at_capture"])
+        short=compare(selected,{"OPEN":bars[1:],"PENDING":bars})
+        self.assertEqual(short["groups"]["geometry_pass_ma_pass"]["by_horizon"]["5"]
+                         ["excluded_prior_breakout"],0)
+
     def test_no_capture_arms_are_explicitly_empty(self):
         with tempfile.TemporaryDirectory() as td:
             selected = select(Path(td))
