@@ -17,7 +17,10 @@ class PrebreakoutCoverageContract(unittest.TestCase):
 
     def test_observation_denominator_is_checked(self):
         self.assertIn("audit?.eligible_universe === universe", self.source)
-        self.assertIn("observed <= universe", self.source)
+        self.assertIn("const scopedCount=coverageAudit?.current_eligible_verified_distinct", self.source)
+        self.assertIn("allCount!==scopedCount+outsideCount", self.source)
+        self.assertIn("Number.isInteger(scopedCount) && scopedCount >= 0 && scopedCount <= universe", self.source)
+        self.assertIn("'Cobertura OHLCV 24h: '+scopedCount+'/'+universe", self.source)
         self.assertIn("audit?.window_hours === 24", self.source)
 
     def test_unknown_coverage_fails_closed(self):
