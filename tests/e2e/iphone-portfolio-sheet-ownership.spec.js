@@ -802,3 +802,85 @@ test('iPhone portfolio opens from a native button activation without redispatch'
   await expect(sheet).toBeVisible();
   await expect(sheet.locator('.market-portfolio-section .market-list [data-market-ticker="AAPL"]')).toHaveCount(1);
 });
+
+async function checkPortfolioDossierKeyboardClose(page, desktop) {
+  await page.goto('/index.html');
+  await page.waitForFunction(() => window.__vestraAppHydrated === true);
+  await page.evaluate(() => {
+    state.settings.autoRefreshQuotes = false;
+    state.assets = [{id:'portfolio-keyboard',ticker:'AAPL',name:'Apple',class:'Ações/ETFs',value:333}];
+  });
+  await page.locator(desktop ? '#sidebar [data-view="market"]' : '#navMarket').click();
+  await page.waitForFunction(() => window.VestraMarket?.ensureLoaded);
+  await page.evaluate(() => window.VestraMarket.ensureLoaded());
+  await page.locator('[data-market-tool="portfolio"]').first().click();
+
+  const sheet = page.locator('#marketSheet');
+  await sheet.locator('button[data-vpu-positions]').click();
+  await sheet.locator('.market-portfolio-section .market-list [data-market-ticker="AAPL"] .market-row__ticker').click();
+  await expect(sheet).toHaveAttribute('data-ticker', 'AAPL');
+  await expect(sheet).toHaveAttribute('data-return-view', 'portfolio');
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeVisible();
+  await expect(sheet).toHaveAttribute('data-tool', 'portfolio');
+  await expect(sheet).toHaveAttribute('data-ticker', '');
+  await expect(sheet.locator('.market-detail-head h2')).toHaveText('As minhas posições');
+  if (desktop) await expect(page.locator('body')).not.toHaveClass(/desktop-sidebar-collapsed/);
+
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(page.locator('#viewMarket')).toBeVisible();
+
+  if (desktop) {
+    await expect(page.locator('body')).not.toHaveClass(/desktop-sidebar-collapsed/);
+    // A normal Market search must not acquire the portfolio return context.
+    const search = page.locator('#marketSearch');
+    await search.fill('AAPL');
+    await search.press('Enter');
+    await expect(sheet).toBeVisible();
+    await expect(sheet).toHaveAttribute('data-ticker', 'AAPL');
+    await expect(sheet).not.toHaveAttribute('data-return-view', 'portfolio');
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    await expect(page.locator('#viewMarket')).toBeVisible();
+
+    // Likewise for a dossier opened directly from the native Carteira list.
+    await page.locator('#sidebar [data-view="assets"]').click();
+    const assets = page.locator('#viewAssets');
+    await assets.getByRole('button',{name:'Abrir dossier de mercado'}).first().click();
+    await expect(sheet).toBeVisible();
+    await expect(sheet).toHaveAttribute('data-ticker', 'AAPL');
+    await expect(sheet).not.toHaveAttribute('data-return-view', 'portfolio');
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    await expect(assets).toBeVisible();
+    await expect(page.locator('body')).not.toHaveClass(/desktop-sidebar-collapsed/);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('body')).toHaveClass(/desktop-sidebar-collapsed/);
+
+    // The model overlay owns Escape if it appears above an open dossier.
+    await assets.getByRole('button',{name:'Abrir dossier de mercado'}).first().click();
+    await expect(sheet).toBeVisible();
+    await page.waitForFunction(() => window.VestraModelValidation?.open);
+    await page.evaluate(() => window.VestraModelValidation.open());
+    const model = page.getByRole('dialog',{name:'Validação do modelo'});
+    await expect(model).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(model).toBeHidden();
+    await expect(sheet).toBeVisible();
+    await expect(sheet).toHaveAttribute('data-ticker', 'AAPL');
+  }
+}
+
+test('iPhone WebKit Escape from a portfolio dossier returns to positions', async ({page}) => {
+  await checkPortfolioDossierKeyboardClose(page, false);
+});
+
+test('desktop WebKit Escape from a portfolio dossier returns to positions', async ({browser,baseURL}) => {
+  const context = await browser.newContext({baseURL,viewport:{width:1363,height:936},serviceWorkers:'block'});
+  try {
+    await checkPortfolioDossierKeyboardClose(await context.newPage(), true);
+  } finally {
+    await context.close();
+  }
+});
