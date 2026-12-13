@@ -2,6 +2,44 @@
 (() => {
   'use strict';
 
+  const CANONICAL_MIRROR = 'https://raw.githubusercontent.com/possn/Vestra/main/data/politicians.json';
+  const SNAPSHOT_REQUEST_TIMEOUT_MS = 4000;
+
+  async function readCanonicalSnapshot(accept, {
+    fetchImpl = (...args) => fetch(...args),
+    now = () => Date.now(),
+    requestTimeoutMs = SNAPSHOT_REQUEST_TIMEOUT_MS,
+  } = {}) {
+    async function read(url) {
+      const controller = typeof AbortController === 'function' ? new AbortController() : null;
+      const request = { cache: 'no-store', ...(controller ? { signal: controller.signal } : {}) };
+      let timer;
+      const deadline = new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          controller?.abort();
+          reject(new Error('Congress snapshot timeout'));
+        }, requestTimeoutMs);
+      });
+      try {
+        return await Promise.race([(async () => {
+          const response = await fetchImpl(url, request);
+          if (!response.ok) throw new Error(`Congress snapshot HTTP ${response.status}`);
+          return accept(await response.json());
+        })(), deadline]);
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    // Pages can return an empty HTTP 200 while the same repo artifact
+    // is intact. Each consuming view applies its own gate to both routes.
+    try {
+      return await read(`./data/politicians.json?ts=${now()}`);
+    } catch (_) {
+      return read(CANONICAL_MIRROR);
+    }
+  }
+
   function create(options = {}) {
     const state = options.state || {};
     const getStocksByTicker = typeof options.getStocksByTicker === 'function' ? options.getStocksByTicker : () => new Map();
@@ -13,6 +51,7 @@
     const cacheKey = options.cacheKey || 'vestra-congress-canonical-v4';
     const cacheMaxAge = Number(options.cacheMaxAge) > 0 ? Number(options.cacheMaxAge) : 6 * 60 * 60 * 1000;
     const maxSnapshotAge = Number(options.maxSnapshotAge) > 0 ? Number(options.maxSnapshotAge) : 60 * 86400000;
+    const requestTimeoutMs = Number(options.requestTimeoutMs) > 0 ? Number(options.requestTimeoutMs) : SNAPSHOT_REQUEST_TIMEOUT_MS;
 
     function normalize(x) {
       return {
@@ -31,7 +70,8 @@
     }
 
     function snapshotFresh(data) {
-      if (!data || data.data_current === false || Number(data.schema_version || 0) < 2 || !Array.isArray(data.trades)) return false;
+      const schema = Number(data?.schema_version);
+      if (!data || data.data_current === false || !Number.isInteger(schema) || schema < 2 || !Array.isArray(data.trades)) return false;
       const newest = text(data.newest_disclosure || data.source_last_updated).slice(0, 10);
       const ms = newest ? new Date(`${newest}T00:00:00Z`).valueOf() : NaN;
       if (!Number.isFinite(ms)) return false;
@@ -65,6 +105,12 @@
         result.push(trade);
       }
       return result;
+    }
+
+    function verifiedTrades(rows) {
+      const trades = deduplicateTrades(rows);
+      if (rows.length && !trades.length) throw new Error('Congress snapshot sem divulgações válidas');
+      return trades;
     }
 
     function attachToStocks(trades) {
@@ -115,7 +161,7 @@
             const cachedAge = now() - Number(cached?.ts);
             if (cached && Array.isArray(cached.trades) && Number.isFinite(cachedAge)
                 && cachedAge >= 0 && cachedAge < cacheMaxAge && snapshotFresh({ ...cached.snapshot, trades: cached.trades })) {
-              state.trades = deduplicateTrades(cached.trades);
+              state.trades = verifiedTrades(cached.trades);
               state.loaded = true;
               state.error = '';
               attachToStocks(state.trades);
@@ -123,11 +169,10 @@
             }
           } catch (_) {}
 
-          const response = await fetchImpl(`./data/politicians.json?ts=${now()}`, { cache: 'no-store' });
-          if (!response.ok) throw new Error(`Congress snapshot HTTP ${response.status}`);
-          const data = await response.json();
-          if (!snapshotFresh(data)) throw new Error('Congress snapshot desactualizado');
-          const trades = deduplicateTrades(data.trades);
+          const { data, trades } = await readCanonicalSnapshot(data => {
+            if (!snapshotFresh(data)) throw new Error('Congress snapshot desactualizado');
+            return { data, trades: verifiedTrades(data.trades) };
+          }, { fetchImpl, now, requestTimeoutMs });
           state.trades = trades;
           state.loaded = true;
           state.error = '';
@@ -158,5 +203,5 @@
     return Object.freeze({ normalize, snapshotFresh, attachToStocks, load });
   }
 
-  window.VestraMarketCongressLive = Object.freeze({ create, version: '1.2' });
+  window.VestraMarketCongressLive = Object.freeze({ create, readCanonicalSnapshot, version: '1.3' });
 })();

@@ -83,7 +83,7 @@ def _empty_cache_key(cik: str, accession: str) -> str:
     return f"{cik_key}:{str(accession or '').strip()}"
 
 
-def _load_empty_cache(path: Path = EMPTY_CACHE_PATH) -> dict[str, dict]:
+def _load_empty_cache(path: Path = EMPTY_CACHE_PATH, *, include_legacy=False) -> dict[str, dict]:
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
         if payload.get("schema_version") != EMPTY_CACHE_SCHEMA_VERSION or not isinstance(payload.get("filings"), dict):
@@ -99,7 +99,14 @@ def _load_empty_cache(path: Path = EMPTY_CACHE_PATH) -> dict[str, dict]:
             continue
         accession = str(row.get("accession") or "").strip()
         cik = str(row.get("cik") or "").strip()
-        if accession and cik and row.get("validated_empty") is True:
+        # Never trust persisted empty evidence from a different issuer or
+        # accession; empty-cache provenance must be as strict as buy-cache.
+        if not (accession and cik and row.get("validated_empty") is True
+                and str(key) == _empty_cache_key(cik, accession)):
+            continue
+        issuer_cik = row.get("issuer_cik")
+        if (_empty_cache_key(issuer_cik, accession) == str(key)
+                or (include_legacy and "issuer_cik" not in row)):
             rows[str(key)] = row
     return rows
 
@@ -107,7 +114,10 @@ def _load_empty_cache(path: Path = EMPTY_CACHE_PATH) -> dict[str, dict]:
 def _save_empty_cache(rows: dict[str, dict], path: Path = EMPTY_CACHE_PATH) -> int:
     cutoff = dt.date.today() - dt.timedelta(days=EMPTY_CACHE_RETENTION_DAYS)
     kept = {}
-    for key, row in rows.items():
+    # Preserve previously observed cache records on disk. A legacy record
+    # without explicit issuer provenance is never served; an SEC recheck
+    # replaces it in place with a verified record under the same key.
+    for key, row in {**_load_empty_cache(path, include_legacy=True), **rows}.items():
         try:
             filing_date = dt.date.fromisoformat(str(row.get("filing_date") or ""))
         except Exception:
@@ -229,6 +239,7 @@ def install(module=None, *, row_loader=None, environ=None, empty_cache_path=None
             if _is_valid_ownership_xml(xml):
                 row = {
                     "cik": str(cik),
+                    "issuer_cik": str(int(str(cik))).zfill(10),
                     "accession": str(filing.get("accession") or "").strip(),
                     "filing_date": str(filing.get("filing_date") or "").strip(),
                     "validated_empty": True,
@@ -239,7 +250,7 @@ def install(module=None, *, row_loader=None, environ=None, empty_cache_path=None
                         state["empty_cache"][key] = row
                         state["empty_cache_dirty"] = True
                         state["empty_cache_stores"] += 1
-                return [], 0, f"valid ownership XML contained 0 non-derivative transactions ({url})"
+                return [], 0, "validated_empty_ownership_xml"
             return [], 0, f"invalid ownership XML in {url}"
         except Exception as exc:
             return [], 0, f"{type(exc).__name__}: {exc} (url={url})"
