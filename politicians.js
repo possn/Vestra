@@ -43,7 +43,8 @@
     const name=t(x?.name);const chamber=t(x?.chamber)||source;return {key:t(x?.key)||memberKey(name,chamber),name,chamber,role:t(x?.role),count:Number(x?.count||0)||0,buys:Number(x?.buys||0)||0,sells:Number(x?.sells||0)||0,last:t(x?.last),source_label:t(x?.source_label),source_url:t(x?.source_url)};
   }
   function politiciansSnapshotFresh(d){
-    if(!d||Number(d.schema_version||0)<2||!Array.isArray(d.trades)||!Array.isArray(d.members))return false;
+    const schema=Number(d?.schema_version);
+    if(!d||d.data_current===false||!Number.isInteger(schema)||schema<2||!Array.isArray(d.trades)||!Array.isArray(d.members))return false;
     const newest=t(d.newest_disclosure||d.source_last_updated).slice(0,10);const ms=newest?new Date(`${newest}T00:00:00Z`).valueOf():NaN;
     const age=Date.now()-ms;
     return Number.isFinite(ms)&&age>=0&&age<=60*86400000;
@@ -78,10 +79,18 @@
   async function loadBase(){
     if(loading)return loading;
     loading=(async()=>{
-      const r=await fetch(`./data/politicians.json?ts=${Date.now()}`,{cache:'no-store'});
-      if(!r.ok)throw new Error(`Feed político HTTP ${r.status}`);
-      const d=await r.json();
-      if(!politiciansSnapshotFresh(d))throw new Error('Feed político inválido ou desactualizado');
+      const accept=d=>{
+        if(!politiciansSnapshotFresh(d))throw new Error('Feed político inválido ou desactualizado');
+        return d;
+      };
+      const readCanonical=globalThis.window?.VestraMarketCongressLive?.readCanonicalSnapshot;
+      let d;
+      if(readCanonical) d=await readCanonical(accept);
+      else {
+        const r=await fetch(`./data/politicians.json?ts=${Date.now()}`,{cache:'no-store'});
+        if(!r.ok)throw new Error(`Feed político HTTP ${r.status}`);
+        d=accept(await r.json());
+      }
       // Assemble both feeds off-screen: an in-flight Executive download must
       // never expose half-updated search/selection state on iPhone.
       const nextTrades=d.trades.map(x=>normalizeTrade(x,'Congress')).filter(x=>x.ticker&&x.representative);

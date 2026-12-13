@@ -271,6 +271,8 @@ def _xml_issuer_cik(content: bytes):
         for elem in root.iter():
             if "}" in elem.tag:
                 elem.tag = elem.tag.split("}", 1)[1]
+        if root.tag != "ownershipDocument":
+            return None
         return _text(root, "./issuer/issuerCik")
     except (ET.ParseError, ValueError, TypeError):
         return None
@@ -375,8 +377,10 @@ def _fetch_structured_filing(cik: str, filing: dict, ticker: str) -> tuple[list[
             if raw_count > 0 or parsed:
                 _store_cached_filing(cik, filing, parsed, raw_count)
                 return parsed, raw_count, document
-            snippet = resp.content[:200].decode("utf-8", errors="replace").replace("\n", " ")
-            last_error = f"fetched {url} (HTTP {resp.status_code}, {len(resp.content)} bytes) but found 0 transactions — content starts: {snippet!r}"
+            # A complete, matching ownershipDocument can contain only
+            # derivative awards/holdings. This is verified empty for the
+            # non-derivative transaction scope, not an unavailable filing.
+            return [], 0, "validated_empty_ownership_xml"
         except requests.HTTPError as e:
             status = e.response.status_code if e.response is not None else "?"
             last_error = f"HTTP {status} fetching {url}"
@@ -398,13 +402,19 @@ def insider_activity(ticker: str, days: int = 365, max_detail_filings: int = 12)
 
     transactions = []
     raw_tx_seen = fetch_errors = 0
-    xml_documents = 0
+    xml_documents = validated_empty_documents = 0
     for filing in filings[:max_detail_filings]:
         parsed, raw_count, detail = _fetch_structured_filing(cik, filing, ticker)
         if raw_count > 0:
             raw_tx_seen += raw_count
             xml_documents += 1
             transactions.extend(parsed)
+        elif raw_count == 0 and not parsed and detail in {"validated_empty_cache", "validated_empty_ownership_xml"}:
+            # An issuer-verified ownership document with zero non-derivative
+            # transactions is complete negative evidence, not an SEC outage.
+            # This only applies to explicit, provenance-checked archive states.
+            xml_documents += 1
+            validated_empty_documents += 1
         else:
             fetch_errors += 1
             if detail:
@@ -474,6 +484,8 @@ def insider_activity(ticker: str, days: int = 365, max_detail_filings: int = 12)
         "net_value_365d": (buy365 - sell365) if status == "ok" else None,
         "transactions_365d": tx365[:40],
         "detail_filings_parsed": xml_documents,
+        "detail_filings_validated_empty": validated_empty_documents,
+        "detail_filings_unavailable": fetch_errors,
         "raw_nonderivative_transactions": raw_tx_seen,
         "fetch_errors": fetch_errors,
     }

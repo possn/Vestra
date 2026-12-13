@@ -131,6 +131,11 @@ class InsiderCacheLowerBoundTests(unittest.TestCase):
 class InsiderPartialUiGuardTests(unittest.TestCase):
     def test_dossier_never_nets_a_verified_lower_bound(self):
         market = (ROOT / "market.js").read_text(encoding="utf-8")
-        self.assertIn("const lowerBound=txt(s.insider_status)==='partial';", market)
-        self.assertIn("? null\n      : hasCompleteValue", market)
+        source = market.split("function insiderEvidence(s){", 1)[1].split("function congressCoverageCopy", 1)[0]
+        dossier = market.split("function dossierSmartMoney(s){", 1)[1].split("const flowTone=", 1)[0]
+        self.assertIn("const status=txt(s?.insider_status);", source)
+        self.assertIn("(status==='partial'&&value===0)", source)
+        self.assertIn("const {status,buyValue,sellValue,buyCount,sellCount}=insiderEvidence(s);", dossier)
+        self.assertIn("const lowerBound=status==='partial';", dossier)
+        self.assertIn("const net=lowerBound\n      ? null\n      : hasCompleteValue", dossier)
         self.assertIn("Mínimo verificado: ", market)

@@ -8,7 +8,7 @@ SW = (ROOT / "sw.js").read_text(encoding="utf-8")
 
 HELPERS = (
     ("VestraMarketLiveOverlay", "market-live-overlay.js?v=1.2"),
-    ("VestraMarketCongressLive", "market-congress-live.js?v=1.0"),
+    ("VestraMarketCongressLive", "market-congress-live.js?v=1.3"),
     ("VestraMarketPortfolioContext", "market-portfolio-context.js?v=1.0"),
     ("VestraMarketWatchSnapshots", "market-watch-snapshots.js?v=1.0"),
     ("VestraMarketDossierSignals", "market-dossier-signals.js?v=1.1"),

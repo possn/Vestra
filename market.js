@@ -515,15 +515,47 @@ function ageText(){ return marketRowUI?.ageText() || ''; }
     return `<section class="market-section"><div class="market-section__head"><div><h3>A acompanhar</h3><p>Empresas e ETFs guardados neste dispositivo. A carteira mantém-se separada.</p></div><span class="market-data-age">${rows.length} ${rows.length===1?'ativo':'ativos'}</span></div><div class="market-list">${rows.length?rows.map(s=>renderRow(s,[txt(s.thesis_direction_label),n(s.analyst_price_target_upside_pct)!=null?`Target ${pct(s.analyst_price_target_upside_pct)}`:''].filter(Boolean).join(' · '))).join(''):'<div class="market-empty"><strong>A tua lista está vazia.</strong><br>Usa ☆ numa ideia ou num dossier para a guardar aqui.</div>'}</div></section>`;
   }
 
+  function insiderEvidence(s){
+    const status=txt(s?.insider_status);
+    const read=(key)=>{
+      const raw=s?.[key], value=typeof raw==='boolean'?null:n(raw);
+      if(!['ok','partial'].includes(status)||value==null||value<0||(status==='partial'&&value===0))return null;
+      return value;
+    };
+    return {
+      status,
+      buyCount:read('insider_buy_count_30d'),sellCount:read('insider_sell_count_30d'),
+      buyValue:read('insider_buy_value_30d'),sellValue:read('insider_sell_value_30d'),
+    };
+  }
+
+  function congressCoverageCopy(){
+    if(M.congressError||!congressLiveFeed)return 'Divulgações do Congresso indisponíveis nesta consulta.';
+    if(M.congressLoaded)return 'Sem divulgações deste ativo no feed consultado.';
+    return 'A verificar divulgações recentes…';
+  }
+
+  function smartRowEvidence(s){
+    const {status,buyCount}=insiderEvidence(s);
+    const insider=buyCount==null?'Compras insider por confirmar':`${status==='partial'?'≥':''}${Math.round(buyCount)} compras insider`;
+    const disclosures=Array.isArray(s.congress_trades)?s.congress_trades.length:0;
+    const congress=disclosures>0?`${disclosures} ${disclosures===1?'divulgação':'divulgações'} do Congresso`
+      : M.congressError||!congressLiveFeed?'Congresso indisponível'
+      : M.congressLoaded?'Sem divulgações no feed':'Congresso a verificar';
+    return `${insider} · ${congress}`;
+  }
+
   function renderSmart(){
     let rows=M.stocks.filter(s=>!isFund(s)&&((n(s.insider_buy_count_30d)||0)>0 || (Array.isArray(s.congress_trades)&&s.congress_trades.length)))
       .sort((a,b)=>smartRank(b)-smartRank(a)).slice(0,20);
     const liveCount=M.congressLive.length;
-    const status=liveCount?`Congresso · ${liveCount}`:(M.congressError?'Congresso indisponível':ageText());
-    const empty=M.congressError
-      ? `<div class="market-empty"><strong>Não foi possível carregar Congresso.</strong><br><span>${esc(M.congressError)}</span><br><small>Insiders continuam disponíveis. Os trades do Congresso serão tentados novamente.</small></div>`
-      : '<div class="market-empty">A carregar atividade recente…</div>';
-    return `<section class="market-section"><div class="market-section__head"><div><h3>Smart money</h3><p>Compras de insiders e atividade declarada no Congresso dos EUA</p><p class="market-source-credit">Congresso: snapshot Vestra · divulgações STOCK Act oficiais</p></div><span class="market-data-age">${status}</span></div><div class="market-list">${rows.map(s=>renderRow(s,`${n(s.insider_buy_count_30d)||0} compras insider · ${Array.isArray(s.congress_trades)?s.congress_trades.length:0} trades Congresso`)).join('')||empty}</div></section>`;
+    const status=M.congressLoaded?`Congresso · ${liveCount}`:(M.congressError||!congressLiveFeed?'Congresso indisponível':ageText());
+    const empty=M.congressError||!congressLiveFeed
+      ? '<div class="market-empty"><strong>Não foi possível consultar o Congresso.</strong><br><span>As compras de insiders são apresentadas quando há dados.</span></div>'
+      : M.congressLoaded
+        ? '<div class="market-empty">Sem compras de insiders ou divulgações do Congresso identificadas nos dados consultados.</div>'
+        : '<div class="market-empty">A carregar atividade recente…</div>';
+    return `<section class="market-section"><div class="market-section__head"><div><h3>Smart money</h3><p>Compras de insiders e atividade declarada no Congresso dos EUA</p><p class="market-source-credit">Congresso: snapshot Vestra · divulgações STOCK Act oficiais</p></div><span class="market-data-age">${status}</span></div><div class="market-list">${rows.map(s=>renderRow(s,smartRowEvidence(s))).join('')||empty}</div></section>`;
   }
 
 
@@ -1353,16 +1385,15 @@ function ageText(){ return marketRowUI?.ageText() || ''; }
     }
     const markers=events.map(e=>`<circle class="market-smart-marker market-smart-marker--${e.kind} market-smart-marker--${e.type}" cx="${e.x.toFixed(2)}" cy="${e.y.toFixed(2)}" r="2.6"><title>${esc(e.label)} · ${esc(shortDate(e.date))}</title></circle>`).join('');
     const rows=events.slice(0,10).map(e=>`<div class="market-smart-event"><i class="market-smart-dot market-smart-dot--${e.kind} market-smart-dot--${e.type}"></i><span><strong>${esc(e.kind==='insider'?'Insider':'Congresso')}</strong> · ${esc(e.label)}</span><em>${esc(shortDate(e.date))}</em></div>`).join('');
-    return `<div class="market-smart-timeline"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="Preço e operações declaradas"><polyline points="${line}" fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke" class="market-smart-price-line"/>${markers}</svg><div class="market-smart-legend"><span><i class="market-smart-dot market-smart-dot--insider"></i>Insider</span><span><i class="market-smart-dot market-smart-dot--congress"></i>Congresso</span></div>${rows?`<div class="market-smart-events">${rows}</div>`:'<p class="market-case-note">Sem operações datadas no intervalo visível.</p>'}<p class="market-case-note">Os marcadores mostram a data declarada sobre o preço semanal mais próximo. Não calculamos retorno pós-operação nem taxa de acerto sem evidência suficiente.</p></div>`;
+    return `<div class="market-smart-timeline"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="Preço e operações declaradas"><polyline points="${line}" fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke" class="market-smart-price-line"/>${markers}</svg><div class="market-smart-legend"><span><i class="market-smart-dot market-smart-dot--insider"></i>Insider</span><span><i class="market-smart-dot market-smart-dot--congress"></i>Congresso</span></div>${rows?`<div class="market-smart-events">${rows}</div>`:'<p class="market-case-note">Sem marcadores no intervalo visível, nos dados disponíveis.</p>'}<p class="market-case-note">Os marcadores mostram a data declarada sobre o preço semanal mais próximo. Não calculamos retorno pós-operação nem taxa de acerto sem evidência suficiente.</p></div>`;
   }
 
   function dossierSmartMoney(s){
-    const buyValue=n(s.insider_buy_value_30d), sellValue=n(s.insider_sell_value_30d);
-    const buyCount=n(s.insider_buy_count_30d), sellCount=n(s.insider_sell_count_30d);
+    const {status,buyValue,sellValue,buyCount,sellCount}=insiderEvidence(s);
     const hasCompleteValue=buyValue!=null&&sellValue!=null;
     const hasCompleteCount=buyCount!=null&&sellCount!=null;
     const hasAnyCoverage=buyValue!=null||sellValue!=null||buyCount!=null||sellCount!=null;
-    const lowerBound=txt(s.insider_status)==='partial';
+    const lowerBound=status==='partial';
     const net=lowerBound
       ? null
       : hasCompleteValue
@@ -1370,7 +1401,7 @@ function ageText(){ return marketRowUI?.ageText() || ''; }
       : hasCompleteCount
         ? buyCount-sellCount
         : null;
-    const partial=net==null&&hasAnyCoverage;
+    const partial=lowerBound||(net==null&&hasAnyCoverage);
     const flowTone=net==null?'':net>0?'is-positive':net<0?'is-negative':'';
     const flowLabel=partial?'Cobertura parcial':net==null?'Cobertura insuficiente':net>0?'Fluxo comprador':net<0?'Fluxo vendedor':'Sem fluxo líquido';
     const interpretation=partial
@@ -1439,16 +1470,18 @@ function ageText(){ return marketRowUI?.ageText() || ''; }
     if(tab==='smart') {
       const ins=Array.isArray(s.insider_transactions)?s.insider_transactions.slice(0,8):[];
       const con=Array.isArray(s.congress_trades)?s.congress_trades.slice(0,8):[];
-      const buyCount=n(s.insider_buy_count_30d), sellCount=n(s.insider_sell_count_30d);
-      const buyValue=n(s.insider_buy_value_30d), sellValue=n(s.insider_sell_value_30d);
+      const {status,buyCount,sellCount,buyValue,sellValue}=insiderEvidence(s);
       const hasInsiderSummary=buyCount!=null||sellCount!=null||buyValue!=null||sellValue!=null;
+      const side=(count,value,kind)=>count==null&&value==null?`${kind} por confirmar`
+        : `${count==null?'—':Math.round(count)} ${kind} (${value==null?'—':money(value,'USD')})`;
       const insiderSummary=hasInsiderSummary
-        ? `${txt(s.insider_status)==='partial'?'Mínimo verificado: ':''}${buyCount==null?'—':Math.round(buyCount)} compras (${buyValue==null?'—':money(buyValue,'USD')}) · ${sellCount==null?'—':Math.round(sellCount)} vendas (${sellValue==null?'—':money(sellValue,'USD')})`
+        ? `${status==='partial'?'Mínimo verificado: ':''}${side(buyCount,buyValue,'compras')} · ${side(sellCount,sellValue,'vendas')}`
+        : status==='partial'?'Cobertura insider parcial, sem compras ou vendas confirmadas nos dados disponíveis.'
         : 'Cobertura insider insuficiente nos últimos 30 dias.';
-      body.innerHTML=`<div class="market-detail-card market-smart-map-card"><div class="market-perspective-head"><div><small>SMART MONEY MAP</small><h4>Preço e operações declaradas</h4></div><span class="market-data-age">12 meses</span></div>${smartMoneyTimeline(s)}</div><div class="market-detail-card"><h4>Insiders · 30 dias</h4><p>${esc(insiderSummary)}</p>${ins.length?`<ul>${ins.map(x=>`<li>${esc(x.name||x.insider||'Insider')} · ${esc(x.transaction_type||x.type||'')} · ${money(x.value||x.transaction_value,'USD')}</li>`).join('')}</ul>`:''}</div><div class="market-detail-card"><h4>Congresso</h4>${con.length?`<ul>${con.map(x=>`<li>${esc(x.representative||x.member||x.name||'')} · ${esc(x.type||x.transaction||'')} · ${esc(x.amount||x.amount_range||'—')}</li>`).join('')}</ul>`:'<p id="marketCongressEmpty">A verificar divulgações recentes…</p>'}</div>`;
+      body.innerHTML=`<div class="market-detail-card market-smart-map-card"><div class="market-perspective-head"><div><small>SMART MONEY MAP</small><h4>Preço e operações declaradas</h4></div><span class="market-data-age">12 meses</span></div>${smartMoneyTimeline(s)}</div><div class="market-detail-card"><h4>Insiders · 30 dias</h4><p>${esc(insiderSummary)}</p>${ins.length?`<ul>${ins.map(x=>`<li>${esc(x.name||x.insider||'Insider')} · ${esc(x.transaction_type||x.type||'')} · ${money(x.value||x.transaction_value,'USD')}</li>`).join('')}</ul>`:''}</div><div class="market-detail-card"><h4>Congresso</h4>${con.length?`<ul>${con.map(x=>`<li>${esc(x.representative||x.member||x.name||'')} · ${esc(x.type||x.transaction||'')} · ${esc(x.amount||x.amount_range||'—')}</li>`).join('')}</ul>`:'<p id="marketCongressEmpty">${esc(congressCoverageCopy())}</p>'}</div>`;
       if(!con.length) loadCongressLive(s.ticker).then(trades=>{
         if(!$m('marketSheet')?.hidden && txt($m('marketSheet')?.dataset.ticker).toUpperCase()===txt(s.ticker).toUpperCase() && $m('marketCongressEmpty')){
-          if(trades.length) renderDetailTab(s,'smart'); else $m('marketCongressEmpty').textContent='Sem operações recentes registadas.';
+          if(trades.length) renderDetailTab(s,'smart'); else $m('marketCongressEmpty').textContent=congressCoverageCopy();
         }
       });
     }

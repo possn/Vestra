@@ -30,7 +30,7 @@ class StaticMarketRuntimeTests(unittest.TestCase):
             self.assertEqual(index.count(f'src="{name}'), 1, name)
         for lazy in (
             'market-live-overlay.js?v=1.2',
-            'market-congress-live.js?v=1.0',
+            'market-congress-live.js?v=1.3',
             'market-portfolio-context.js?v=1.0',
             'market-watch-snapshots.js?v=1.0',
             'market-dossier-signals.js?v=1.1',

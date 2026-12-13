@@ -8,7 +8,7 @@ class MarketLightSurfaceContrast(unittest.TestCase):
         self.assertIn(".market-analysis-tools__head strong",css)
         self.assertIn(".market-section:has(.vestra-opportunity-lenses) .market-section__head h3",css)
         self.assertIn(".market-analysis-tools .market-tool-btn",css)
-        pre="body:has(#viewMarket:not([hidden])) #viewMarket "
+        pre="body[data-view=\"market\"] #viewMarket#viewMarket "
         ivory=tokens()["--vestra-surface-ivory"]
         # Analysis tools stay on the light surface; the opportunities section is
         # now deep petrol (#0b2926) with light ink. Each pairing is computed.
@@ -16,7 +16,7 @@ class MarketLightSurfaceContrast(unittest.TestCase):
         lens=pre+".market-section:has(.vestra-opportunity-lenses) "
         assert_contrast(self,css,lens+".market-section__head h3","#0b2926")
         assert_contrast(self,css,lens+".market-section__head p","#0b2926")
-        assert_contrast(self,css,"body:has(#viewMarket:not([hidden])) #viewMarket .market-analysis-tools .market-tool-btn","#153c35")
+        assert_contrast(self,css,"body[data-view=\"market\"] #viewMarket#viewMarket .market-analysis-tools .market-tool-btn","#153c35")
     def test_cache_generation(self):
         html=(ROOT/"index.html").read_text()
         self.assertIn("vestra-market-surfaces-v2.css?v=",html)

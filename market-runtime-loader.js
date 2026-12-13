@@ -104,7 +104,7 @@
     if (!helpersPromise) {
       helpersPromise = Promise.all([
         loadHelper('VestraMarketLiveOverlay', 'market-live-overlay.js?v=1.2'),
-        loadHelper('VestraMarketCongressLive', 'market-congress-live.js?v=1.0'),
+        loadHelper('VestraMarketCongressLive', 'market-congress-live.js?v=1.3'),
         loadHelper('VestraMarketPortfolioContext', 'market-portfolio-context.js?v=1.0'),
         loadHelper('VestraMarketWatchSnapshots', 'market-watch-snapshots.js?v=1.0'),
         loadHelper('VestraMarketDossierSignals', 'market-dossier-signals.js?v=1.1'),
