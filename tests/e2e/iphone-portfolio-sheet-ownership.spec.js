@@ -933,3 +933,57 @@ test('desktop Portfolio alternatives distinguish conviction from a lower Score',
     await context.close();
   }
 });
+
+async function checkPortfolioStressCoverage(page, desktop, partial) {
+  const fixtures = {ticker:'AAPL', name:'Apple', quote_type:'EQUITY', sector:'Technology', currency:'USD'};
+  const fields = Object.keys(fixtures);
+  await page.route('**/data/stocks-startup.json', route => route.fulfill({
+    json:{layout:'field_rows_v1', fields, rows:[Object.values(fixtures)]},
+  }));
+  await page.route('**/data/dossiers/*.json', route => route.fulfill({json:{}}));
+  await page.goto('/index.html');
+  await page.waitForFunction(() => window.__vestraAppHydrated === true);
+  await page.evaluate(missingResearch => {
+    state.settings.autoRefreshQuotes = false;
+    state.assets = [{id:'stress-aapl',ticker:'AAPL',name:'Apple',class:'Ações/ETFs',value:731}];
+    if (missingResearch) state.assets.push({id:'stress-unmatched',ticker:'ZZSTRESS',name:'Posição sem research',class:'Ações/ETFs',value:731});
+  }, partial);
+  await page.locator(desktop ? '#sidebar [data-view="market"]' : '#navMarket').click();
+  await page.waitForFunction(() => window.VestraMarket?.ensureLoaded);
+  await page.evaluate(() => window.VestraMarket.ensureLoaded());
+  await page.locator('[data-market-tool="portfolio"]').first().click();
+
+  const sheet = page.locator('#marketSheet[data-tool="portfolio"]');
+  await sheet.locator('button[data-vpu-open-analysis]').click();
+  await sheet.locator('button[data-vpu-tab="monitor"]').click();
+  await sheet.locator('button[data-vpu-support]').click();
+  const stress = sheet.locator('.market-stress-test');
+  await stress.locator('button[data-collapse-toggle]').click();
+  await stress.locator('button[data-stress-scenario="usd"]').click();
+  const usd = stress.locator('[data-stress-panel="usd"]');
+  await expect(stress.locator('.market-data-age')).toHaveText(partial ? '50% coberto' : '100% coberto');
+  await expect(usd.locator('.market-stress-kpis')).toContainText('-10.0%');
+  await expect(usd.locator('.market-stress-kpis')).toContainText('Exposição forte100%');
+  await expect(usd.locator('.market-stress-list')).toContainText('peso 100.0%');
+  if (partial) {
+    await expect(usd.getByText('Resultado parcial: só 50% da carteira analisada.')).toBeVisible();
+    await expect(usd).toContainText('Impacto, resiliência, exposição e pesos referem-se só a essa parte.');
+  } else {
+    await expect(usd.getByText('Resultado parcial:',{exact:false})).toHaveCount(0);
+  }
+}
+
+test('iPhone Portfolio stress result explains its partial denominator', async ({page}) => {
+  await checkPortfolioStressCoverage(page, false, true);
+});
+
+test('desktop Portfolio stress distinguishes partial and full coverage', async ({browser,baseURL}) => {
+  for (const partial of [true,false]) {
+    const context = await browser.newContext({baseURL,viewport:{width:1363,height:936},serviceWorkers:'block'});
+    try {
+      await checkPortfolioStressCoverage(await context.newPage(), true, partial);
+    } finally {
+      await context.close();
+    }
+  }
+});

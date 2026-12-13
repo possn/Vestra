@@ -292,6 +292,33 @@ class ImmutableCohortTests(unittest.TestCase):
                 self.assertEqual(rejected["durability"][window]["held_pivot"],0)
                 self.assertEqual(rejected["durability"][window]["lost_pivot"],0)
 
+    def test_build_uses_complete_stock_ohlcv_before_archived_anchor_for_retrospective_features(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive=Path(tmp);self.fixture(archive)
+            for path in archive.glob("*/slots/*.json"):
+                capture=json.loads(path.read_text())
+                capture["signals"][0]["date"]="2026-10-12"
+                path.write_text(json.dumps(capture))
+            start=date(2026,9,15)
+            bars=[{"date":(start+timedelta(days=i)).isoformat(),
+                   "close":100.0+i,"high":101.0+i,"low":99.0+i,"volume":1000.0}
+                  for i in range(40)]
+            closes=[{"date":r["date"],"close":r["close"]} for r in bars]
+            baseline=build(archive,{"AAA":closes},closes)
+            self.assertFalse(any(r["features"] for r in baseline["retrospective_feature_outcome_audit"]["records"]))
+            routed=build(archive,{"AAA":closes},closes,event_prices={"AAA":bars})
+            records=routed["retrospective_feature_outcome_audit"]["records"]
+            self.assertEqual(len(records),6)
+            for r in records:
+                self.assertEqual(set(r["features"]),{"atr14_pct","recent5_vs_prior15_volume_ratio",
+                                                        "stock_return_20_sessions"})
+                self.assertAlmostEqual(r["features"]["stock_return_20_sessions"],127.0/107.0-1)
+                self.assertFalse(r["features_point_in_time_verified"])
+            revised=[{**r,"volume":999999.0,"high":9999.0} if r["date"]>"2026-10-12" else r for r in bars]
+            rerun=build(archive,{"AAA":closes},closes,event_prices={"AAA":revised})
+            self.assertEqual([r["features"] for r in records],
+                [r["features"] for r in rerun["retrospective_feature_outcome_audit"]["records"]])
+
     def test_retrospective_feature_outcomes_withhold_immature_labels(self):
         from build_prebreakout_forward_cohorts import retrospective_feature_outcome_audit
         case={"ticker":"AAA","stage":"pré-breakout","published_at":"2026-01-25T12:00:00Z"}

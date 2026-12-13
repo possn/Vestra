@@ -595,7 +595,15 @@ def retrospective_feature_outcome_audit(cases:list[dict], events:list[dict], pri
             "historical_only":True,"trained_model":False,"predictive_validity_established":False,
             "adjusted_history_point_in_time_verified":False,"records":[]}
     for case in cases:
-        features=research_features(prices.get(case["ticker"]),benchmark_bars,case["published_at"])
+        asset=prices.get(case["ticker"])
+        anchor=case.get("signal_date")
+        if isinstance(anchor,str) and isinstance(asset,list):
+            # Also respect the archived market session when publication
+            # follows the observation. The helper independently excludes
+            # the entire publication day and later.
+            asset=[bar for bar in asset if isinstance(bar,dict)
+                   and isinstance(bar.get("date"),str) and bar["date"]<=anchor]
+        features=research_features(asset,benchmark_bars,case["published_at"])
         for horizon in (5,10,20):
             event=lookup.get((case["ticker"],case["stage"],case["published_at"],horizon),{})
             matured=event.get("horizon_matured") is True
@@ -952,7 +960,12 @@ def build(archive:Path,prices:dict,benchmark_bars:list[dict],event_prices:dict|N
         "walkforward_holdout_returns":walkforward_holdout_returns(cases,outcomes,purged_walkforward_folds(cases)),
         "shadow_forward_comparison":shadow_forward_comparison(archive,event_prices),
         "daily_focus_forward_evidence":daily_focus_forward_evidence(archive,event_prices,benchmark_bars),
-        "retrospective_feature_outcome_audit":retrospective_feature_outcome_audit(cases,events,prices,benchmark_bars),
+        # research_features requires real high/low/volume. The generic
+        # close-only return input silently generated no stock features.
+        # Do not introduce SPY research values without a frozen benchmark
+        # basis merely because adjusted SPY OHLCV also exists in the batch.
+        "retrospective_feature_outcome_audit":retrospective_feature_outcome_audit(
+            cases,events,event_prices or {},[]),
         "stage_evidence":report(outcomes),"outcomes":outcomes}
 
 if __name__=="__main__":
