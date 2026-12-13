@@ -79,6 +79,21 @@ assert.equal(reading.priceStructure.descriptiveOnly,true);
 const recovering={...inputs,spyDaily:inputs.spyDaily.map((bar,i)=>({...bar,close:100+i*.4}))};
 const recoveryReading=api.turningPointReading(recovering,null,null,asOf);
 assert.equal(recoveryReading.priceStructure.state,'technical_recovery');
+const risingWithoutStress=api.turningPointReading({...recovering,
+  capitulation:{available:true,level:'not_detected',exhaustion:{available:true,recentStress:false}},
+  factors:recovering.factors.map(f=>({...f,top:false,bottom:false})),
+},null,null,asOf);
+assert.equal(risingWithoutStress.phase.state,'NORMAL');
+assert.equal(risingWithoutStress.direction,null);
+assert.equal(risingWithoutStress.priceStructure.label,'Tendência ascendente observada',
+  'an uptrend is not itself a post-stress recovery');
+const afterStress=api.turningPointReading({...recovering,
+  capitulation:{available:true,level:'not_detected',
+                exhaustion:{available:true,recentStress:true,cooling:true,stabilizing:true}},
+  factors:recovering.factors.map((f,i)=>({...f,top:false,bottom:i!==1})),
+},null,null,asOf);
+assert.equal(afterStress.phase.state,'CONFIRMATION');
+assert.equal(afterStress.phase.label,'Recuperação estrutural após stress');
 assert.equal(recoveryReading.available,4,'price context does not add an independent vote');
 assert.equal(recoveryReading.bottom,api.turningPointReading(inputs,null,null,asOf).bottom,
   'price context does not change voting');

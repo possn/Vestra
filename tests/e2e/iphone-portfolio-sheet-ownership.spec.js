@@ -719,6 +719,21 @@ async function checkQualifiedPortfolioDestinations(page, desktop) {
   const allocation = sheet.locator('[data-fresh-results] [data-market-ticker="SU.PA"]');
   await expect(allocation).toContainText(/Elegível p\/ capital novo · nova posição/);
   await expect(allocation).toContainText('Peso 4.8%');
+  const freshResult = sheet.locator('[data-fresh-results]');
+  await expect(freshResult).not.toContainText('ficam por alocar');
+  await freshCard.locator('[data-fresh-amount]').fill('75.50');
+  await sheet.locator('[data-fresh-run]').click();
+  await expect(allocation).toContainText(/50\s*€/);
+  await expect(freshResult.locator('.market-fresh-summary')).toContainText(/25,50\s*€ ficam por alocar/);
+  await freshCard.locator('[data-fresh-amount]').fill('75.501');
+  await sheet.locator('[data-fresh-run]').click();
+  await expect(freshResult).toContainText('Indica um montante com, no máximo, duas casas decimais.');
+
+  await page.evaluate(() => { state.settings.hideDashboardValues = true; });
+  await freshCard.locator('[data-fresh-amount]').fill('75.50');
+  await sheet.locator('[data-fresh-run]').click();
+  await expect(freshResult.locator('.market-fresh-summary')).toContainText('•••• € ficam por alocar');
+  await expect(freshResult).not.toContainText(/25,50\s*€/);
 }
 
 test('iPhone portfolio simulators retain exact destination listings', async ({page}) => {

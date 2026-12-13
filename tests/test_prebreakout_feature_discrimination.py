@@ -2,7 +2,7 @@ import sys
 import unittest
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
-from prebreakout_feature_discrimination import compare_features
+from prebreakout_feature_discrimination import compare_features, feature_study_readiness
 
 class DescriptiveComparisonTests(unittest.TestCase):
     def test_pending_records_do_not_become_failures(self):
@@ -55,6 +55,32 @@ class DescriptiveComparisonTests(unittest.TestCase):
         self.assertEqual(h["matured_labeled"],0)
         self.assertIsNone(h["features"]["atr14_pct"]["median_difference"])
         self.assertFalse(h["features"]["atr14_pct"]["minimum_descriptive_evidence_met"])
+
+    def test_confirmations_count_unique_ticker_sessions_and_do_not_replace_first_capture(self):
+        def row(ticker, day, horizon, outcome, event=None, mature=True):
+            return {"ticker": ticker, "stage": "compressão", "published_at": f"2026-10-{day}T08:00:00+00:00",
+                    "horizon_sessions": horizon, "outcome": outcome, "outcome_matured": mature,
+                    "confirmed_breakout_session": event, "features_point_in_time_verified": False,
+                    "features": {"atr14_pct": 2.0}}
+        rows = [row("ABC", "20", 5, "confirmed", "2026-10-25"),
+                row("ABC", "18", 5, "pending_or_unverified", mature=False),
+                row("ABC", "18", 10, "confirmed", "2026-10-25"),
+                row("ABC", "20", 10, "confirmed", "2026-10-25"),
+                row("XYZ", "20", 5, "not_confirmed"),
+                row("Q", "20", 5, "confirmed", "2026-10-25"),
+                row("R", "20", 5, "confirmed", "2026-10-25", mature=False),
+                row("S", "20", 5, "confirmed")]
+        got = feature_study_readiness(rows)
+        self.assertEqual(got, feature_study_readiness(list(reversed(rows))))
+        self.assertEqual((got["confirmed_rows_with_event_identity"], got["distinct_confirmed_ticker_sessions"],
+                          got["repeated_confirmed_rows"], got["confirmed_rows_missing_event_identity"]), (4, 2, 2, 1))
+        self.assertEqual(got["first_capture_outcomes_by_horizon"]["5"],
+                         {"mature_confirmed": 2, "mature_not_confirmed": 1, "pending_or_unverified": 2})
+        h10 = got["first_capture_point_in_time_comparison"]["by_horizon"]["10"]
+        self.assertEqual(h10["excluded_reasons"]["unverified_point_in_time"], 1)
+        self.assertIsNone(h10["features"]["atr14_pct"]["median_difference"])
+        self.assertFalse(got["independence_verified"])
+
 
 if __name__=="__main__":
     unittest.main()

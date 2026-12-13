@@ -524,6 +524,33 @@ class ResearchCollectorTests(unittest.TestCase):
         self.assertNotIn(("download","BITF"),provider.calls)
         self.assertIn(("download","KEEL"),provider.calls)
 
+    def test_psql_starts_at_combined_operating_company_listing(self):
+        row={"ticker":"PSQL","name":"Pasqal Holding SA","quote_type":"EQUITY",
+             "region":"United States","currency":"USD","market_cap":687_831_552}
+        provider=Provider()
+        as_of=datetime(2026,12,13,20,46,tzinfo=timezone.utc)
+
+        class JoinedHistory:
+            empty=False
+            def iterrows(self):
+                from datetime import timedelta
+                for offset in range(250):
+                    stamp=datetime(2026,4,1,tzinfo=timezone.utc)+timedelta(days=offset)
+                    yield stamp,{"Open":10,"High":11,"Low":9,"Close":10,
+                                 "Volume":0 if offset==4 else 600_000}
+
+        provider.download=lambda *args,**kw: JoinedHistory()
+        report=mod.collect([row],provider,budget=1,checked_at=as_of)
+        found=report["observations"][0]
+        self.assertEqual(found["status"],"insufficient_ohlcv")
+        self.assertEqual(found["verified_listing_start_session"],"2026-08-28")
+        self.assertEqual(found["bars"],101)
+        self.assertEqual(found["zero_volume_sessions"],0)
+        self.assertEqual(report["signals"],[])
+        self.assertEqual(report["geometry_watch_observations"],[])
+        self.assertIsNone(mod.current_listing_start("PSQL",{**row,"name":"Unrelated Issuer"}))
+        self.assertIsNone(mod.current_listing_start("PSQLW",row))
+
     def test_retired_omh_does_not_consume_a_live_smallcap_slot(self):
         retired={"ticker":"OMH","name":"Ohmyhome Limited","quote_type":"EQUITY",
                  "region":"United States","currency":"USD","market_cap":144_494_480}
