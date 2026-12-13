@@ -33,7 +33,7 @@ async function main() {
                 best_opportunities: { score: 77, label: 'Strong' },
                 qarp: { score: 73, label: 'Quality at a Reasonable Price' },
                 positive_revisions: { score: 68, label: 'Revisões positivas' },
-                turnarounds: { score: 71, label: 'Turnarounds' },
+                turnarounds: { score: 71, label: 'Turnaround operacional', evidence_stage: 'operational' },
                 fallen_angels: { score: 65, label: 'Fallen Angels' },
                 lows_intact: { score: 79, label: 'Mínimos 52s · fundamentos intactos' },
               },
@@ -78,6 +78,39 @@ async function main() {
   assert.strictEqual(partial.scanner_results.deep_value.score, 69.5);
   assert.strictEqual(partial.scanner_results.low_52w, undefined,
     '52-week-low lens must stay empty when only the broader fallen-angels signal exists');
+
+  const dvn = { ticker: 'DVN' };
+  const mpngy = { ticker: 'MPNGY' };
+  stocks.set(dvn.ticker, dvn);
+  stocks.set(mpngy.ticker, mpngy);
+  const old = {
+    turnarounds: { score: 82.2, label: 'Turnarounds',
+      reasons: ['Δ score 30d +19.0', 'Receita a melhorar', 'Margem -1.2 pp'] },
+    growth_at_reasonable_price: { score: 82.2, label: 'Turnarounds' },
+  };
+  const reader = window.VestraMarketScannerData.getResult;
+  assert.strictEqual(reader(old, 'turnarounds'), null);
+  assert.strictEqual(reader(old, 'growth_at_reasonable_price'), null);
+  assert.deepStrictEqual(reader(old, 'turnaround_watch').reasons, [
+    'Δ score 30d +19.0', 'Margem -1.2 pp', 'Confirmação operacional por verificar',
+  ]);
+  controller.mergeTickers({
+    DVN: old,
+    MPNGY: { turnaround_watch: { score: 59.5, evidence_stage: 'score_watch',
+       label: 'Tese a melhorar · confirmação pendente', reasons: ['Receita e margem por verificar'] } },
+  });
+  assert.strictEqual(dvn.scanner_results.turnarounds, undefined);
+  assert.strictEqual(dvn.scanner_results.growth_at_reasonable_price, undefined);
+  assert.strictEqual(reader(dvn.scanner_results, 'turnaround_watch').score, 82.2);
+  assert.strictEqual(reader(mpngy.scanner_results, 'turnaround_watch').score, 59.5);
+  assert.strictEqual(reader(mpngy.scanner_results, 'turnarounds'), null);
+
+  const independentGrowth = { score: 82.2, label: 'Growth com evidência própria' };
+  const oldWithIndependentGrowth = { ...old, growth_at_reasonable_price: independentGrowth };
+  assert.strictEqual(reader(oldWithIndependentGrowth, 'growth_at_reasonable_price'), independentGrowth);
+  controller.mergeTickers({ DVN: oldWithIndependentGrowth });
+  assert.strictEqual(dvn.scanner_results.growth_at_reasonable_price, independentGrowth);
+  assert.strictEqual(reader(dvn.scanner_results, 'turnarounds'), null);
 
   const nearLow = { ticker: 'AD', score: 68 };
   stocks.set('AD', nearLow);

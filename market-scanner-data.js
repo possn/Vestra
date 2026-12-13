@@ -12,6 +12,43 @@
     low_52w: ['lows_intact'],
   });
 
+  function repeatsLegacyTurnaround(alias, turn) {
+    if (!alias || !turn) return false;
+    if (alias === turn) return true;
+    if (alias.label !== turn.label || alias.label !== 'Turnarounds'
+        || !Number.isFinite(turn.score) || alias.score !== turn.score) return false;
+    return !Array.isArray(alias.reasons) || !Array.isArray(turn.reasons)
+      || (alias.reasons.length === turn.reasons.length
+        && alias.reasons.every((reason, i) => reason === turn.reasons[i]));
+  }
+
+  function getResult(results, key) {
+    if (!results || typeof results !== 'object') return null;
+    const turn = results.turnarounds;
+    if (key === 'turnarounds') return turn?.evidence_stage === 'operational' ? turn : null;
+    if (key === 'growth_at_reasonable_price' && turn?.evidence_stage !== 'operational'
+        && repeatsLegacyTurnaround(results[key], turn)) {
+      return results.positive_revisions || null;
+    }
+    if (key !== 'turnaround_watch') return results[key] || null;
+    if (results.turnaround_watch) return results.turnaround_watch;
+    if (!turn || typeof turn !== 'object' || turn.evidence_stage === 'operational') return null;
+
+    // Before the next market build the old feed did not distinguish score
+    // improvement from operating evidence. Keep it investigable, but do not
+    // show its former qualitative, unmeasured "receita a melhorar" promises.
+    const datedOrMeasured = /^Δ score 30d [+-]?[0-9]+(?:\.[0-9]+)?$|^(?:Aceleração receita|Margem) [+-][0-9]+(?:\.[0-9]+)? pp$/;
+    const reasons = Array.isArray(turn.reasons)
+      ? turn.reasons.filter(reason => typeof reason === 'string' && datedOrMeasured.test(reason))
+      : [];
+    return {
+      label: 'Tese a melhorar · confirmação pendente',
+      score: turn.score,
+      reasons: [...reasons, 'Confirmação operacional por verificar'],
+      evidence_stage: 'legacy_unverified',
+    };
+  }
+
   function create({
     resolveStock = () => null,
     fetchImpl = (...args) => fetch(...args),
@@ -37,9 +74,17 @@
 
     function withCompatibilityAliases(results) {
       const merged = { ...results };
+      if (results.turnarounds && !getResult(results, 'turnarounds')) {
+        const watch = getResult(results, 'turnaround_watch');
+        delete merged.turnarounds;
+        if (repeatsLegacyTurnaround(merged.growth_at_reasonable_price, results.turnarounds)) {
+          delete merged.growth_at_reasonable_price;
+        }
+        if (watch) merged.turnaround_watch = watch;
+      }
       for (const [alias, keys] of Object.entries(LEGACY_STRATEGY_ALIASES)) {
         if (merged[alias]) continue;
-        const candidate = bestResult(results, keys);
+        const candidate = bestResult(merged, keys);
         if (candidate) merged[alias] = candidate;
       }
       return merged;
@@ -141,5 +186,5 @@
     queueMicrotask(() => hydrateScanner(tool));
   });
 
-  window.VestraMarketScannerData = Object.freeze({ create, runtimeController, version: '1.3' });
+  window.VestraMarketScannerData = Object.freeze({ create, getResult, runtimeController, version: '1.3' });
 })();

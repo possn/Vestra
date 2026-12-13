@@ -124,10 +124,13 @@
 
   const STRATEGIES = [
     ['best_opportunities','Oportunidades'],['quality_at_fair_price','Qualidade + preço'],['growth_at_reasonable_price','Growth'],
-    ['deep_value','Value'],['low_52w','Mínimos 52s'],['insider_accumulation','Insiders'],['turnarounds','Turnarounds'],['dividend_growers','Dividendos']
+    ['deep_value','Value'],['low_52w','Mínimos 52s'],['insider_accumulation','Insiders'],['turnarounds','Turnarounds'],['turnaround_watch','Tese a melhorar'],['dividend_growers','Dividendos']
   ];
 
   function scannerResult(stock, key) {
+    const reader = window.VestraMarketScannerData?.getResult;
+    if (reader) return reader(stock?.scanner_results, key);
+    if (key === 'turnarounds' || key === 'turnaround_watch') return null;
     return stock?.scanner_results && typeof stock.scanner_results === 'object' ? stock.scanner_results[key] : null;
   }
 
@@ -137,7 +140,9 @@
     if (!result) return;
     result.innerHTML = rows.length ? rows.slice(0,50).map(stock => {
       const r = scannerResult(stock, scannerStrategy);
-      const meta = [text(r?.label), text(stock?.sector), text(stock?.industry)].filter(Boolean).join(' · ');
+      const evidence = scannerStrategy === 'turnaround_watch' && Array.isArray(r?.reasons)
+        ? r.reasons.slice(0, 2).map(text) : [text(stock?.sector), text(stock?.industry)];
+      const meta = [text(r?.label), ...evidence].filter(Boolean).join(' · ');
       return stockRow(stock, meta, num(r?.score));
     }).join('') : `<div class="market-empty"><strong>Sem resultados nesta estratégia.</strong><span>O universo foi carregado, mas esta estratégia não tem candidatos válidos agora.</span></div>`;
   }

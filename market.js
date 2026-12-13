@@ -534,10 +534,16 @@ function ageText(){ return marketRowUI?.ageText() || ''; }
     ['lows_intact','Mínimos intactos','52s sem red flags'],
     ['positive_revisions','Revisões +','Expectativas a melhorar'],
     ['insider_accumulation','Insiders','Compras open-market'],
-    ['turnarounds','Turnarounds','Execução a recuperar'],
+    ['turnarounds','Turnarounds','Melhoria observada nas receitas e margens'],
+    ['turnaround_watch','Tese a melhorar','Confirmação operacional ainda por verificar'],
     ['dividend_growers','Dividend growers','Rendimento sustentável']
   ];
-  function scannerResult(s,key){ return s?.scanner_results && typeof s.scanner_results==='object' ? s.scanner_results[key] : null; }
+  function scannerResult(s,key){
+    const reader=window.VestraMarketScannerData?.getResult;
+    if(reader)return reader(s?.scanner_results,key);
+    if(key==='turnarounds'||key==='turnaround_watch')return null;
+    return s?.scanner_results && typeof s.scanner_results==='object' ? s.scanner_results[key] : null;
+  }
   function renderScanner(strategy='best_opportunities'){
     const meta=SCANNER_STRATEGIES.find(x=>x[0]===strategy)||SCANNER_STRATEGIES[0];
     let rows=M.stocks.filter(s=>!isFund(s)&&scannerResult(s,meta[0]))
