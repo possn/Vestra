@@ -195,9 +195,28 @@ def assess(row: dict) -> dict:
             and buy_val >= 0 and sell_val >= 0
             and buy_val > sell_val and (buy_count >= 2 or buy_val >= 100000)):
         add("insider_accumulation", "Insider Accumulation", [_clamp(45 + buy_count * 8 + min(30, buy_val / 100000)), conf, score], [f"{int(buy_count)} compras open-market", f"Compras líquidas ~{buy_val-sell_val:,.0f} USD", f"Score {score:.0f}/100"])
-    turnaround_signal = (delta30 is not None and delta30 >= 3) or ((rev_accel or 0) >= 5 and (margin_delta or 0) >= 1)
-    if turnaround_signal and safe_gate and conf >= 55 and score >= 45 and thesis != "down":
-        add("turnarounds", "Turnarounds", [_clamp(55 + (delta30 or 0) * 3 + (rev_accel or 0) * 0.5 + (margin_delta or 0) * 3), conf, score], [f"Δ score 30d +{delta30:.1f}" if delta30 is not None else "Execução a acelerar", f"Aceleração receita {rev_accel:+.1f} pp" if rev_accel is not None else "Receita a melhorar", f"Margem {margin_delta:+.1f} pp" if margin_delta is not None else "Margens estabilizadas"])
+    # An improving composite score is a watch trigger, not operating
+    # confirmation. Use the same existing thresholds, but publish them in
+    # separate strategy lanes so a score delta cannot stand in for revenue.
+    operating_recovery = rev_accel is not None and rev_accel >= 5 and margin_delta is not None and margin_delta >= 1
+    score_improving = delta30 is not None and delta30 >= 3
+    if (operating_recovery or score_improving) and safe_gate and conf >= 55 and score >= 45 and thesis != "down":
+        parts = [_clamp(55 + (delta30 or 0) * 3 + (rev_accel or 0) * 0.5 + (margin_delta or 0) * 3), conf, score]
+        delta_reason = [f"Δ score 30d {delta30:+.1f}"] if delta30 is not None else []
+        if operating_recovery:
+            add("turnarounds", "Turnaround operacional", parts, [
+                f"Aceleração receita {rev_accel:+.1f} pp", f"Margem {margin_delta:+.1f} pp", *delta_reason,
+            ])
+            results["turnarounds"]["evidence_stage"] = "operational"
+        else:
+            observed = ([f"Margem {margin_delta:+.1f} pp"] if margin_delta is not None else [])
+            observed += ([f"Aceleração receita {rev_accel:+.1f} pp"] if rev_accel is not None else [])
+            unknown = ("Receita e margem por verificar" if rev_accel is None and margin_delta is None
+                       else "Receita por verificar" if rev_accel is None else "Margem por verificar"
+                       if margin_delta is None else "Sem confirmação operacional")
+            add("turnaround_watch", "Tese a melhorar · confirmação pendente", parts,
+                [*delta_reason, *observed, unknown])
+            results["turnaround_watch"]["evidence_stage"] = "score_watch"
     # Dividend yield is expected as a fraction (e.g. 0.05 = 5%).
     # Extreme or percent-unit inputs cannot establish a credible grower;
     # fail closed instead of dividing by 100 and inventing a conversion.
