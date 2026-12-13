@@ -16,7 +16,7 @@ from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:sys.path.insert(0,str(ROOT))
-from scripts.equity_fund_identity import verified_fund_identity
+from scripts.equity_fund_identity import verified_fund_identity, verified_warrant_identity
 from scripts.refresh_prebreakout_scanner import EARLY_SETUP_POLICY_VERSION, STRICT_BASE_LINEAGE_REVISION
 DEFAULT_OUTPUT=ROOT/"data"/"breakout-lab-smallcap-ohlcv-research.json"
 MAX_PER_RUN=96
@@ -57,6 +57,7 @@ def cohort(rows, *, as_of=None):
         retired_since=(_RETIRED_LISTING_IDENTITIES.get(identity)
                        if all(isinstance(value,str) for value in identity) else None)
         if (kind!="EQUITY" or verified_fund_identity(symbol,row,as_of)
+            or verified_warrant_identity(symbol,row,as_of)
             or (retired_since is not None and as_of>=retired_since)
             or type(cap) not in (int,float) or not math.isfinite(cap)
             or not 100_000_000<=cap<=2_000_000_000):continue

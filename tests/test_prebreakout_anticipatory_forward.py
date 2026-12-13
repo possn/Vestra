@@ -83,6 +83,43 @@ class AnticipatoryForwardTests(unittest.TestCase):
         self.assertEqual(evaluate(case,bars)["anchor_status"],"unverified")
 
 
+    def test_prior_confirmed_breakout_moves_legacy_followup_out_of_pre_pivot_results(self):
+        bars=[{"date":str(date(2026,1,1)+timedelta(days=i)),
+               "close":100.0,"high":101.0,"low":99.0,"volume":100_000}
+              for i in range(135)]
+        start=44
+        anchor=123
+        bars[start].update(close=110.0,high=110.05,volume=200_000)
+        bars[125].update(close=112.0,high=112.05,volume=200_000)
+        case={"ticker":"TEST","initial":{"close":100.0,"pivot":110.05,
+              "last_session":bars[anchor]["date"],"base_sessions":80},
+              "published_at":bars[anchor]["date"]+"T22:00:00+00:00"}
+        summary=report([case],1,{"TEST":bars},include_sessions=True)
+        result=summary["records"][0]
+        self.assertEqual(result["initial"],case["initial"])
+        self.assertEqual(result["anchor_status"],"reconciled")
+        self.assertEqual(result["pre_pivot_reconstruction"]["observed_prior_breakout_dates"],
+                         [bars[start]["date"]])
+        self.assertEqual(result["outcomes"],{})
+        followup=result["follow_up_after_prior_breakout"]["5"]
+        self.assertEqual(followup["event"]["status"],"confirmed")
+        self.assertTrue(followup["event"]["horizon_matured"])
+        self.assertEqual(followup["return_pct"],0.0)
+        self.assertAlmostEqual(followup["mae_pct"],-1.0)
+        self.assertEqual(followup["observed_session_dates"],[bar["date"] for bar in bars[124:130]])
+        for cell in summary["horizons"].values():
+            self.assertEqual((cell["confirmed"],cell["unknown_or_pending"],cell["excluded_prior_breakout"]),(0,0,1))
+            self.assertEqual(cell["matured"]+cell["unknown_or_pending"]+cell["excluded_prior_breakout"],1)
+            self.assertEqual(cell["return_count"],0)
+        self.assertEqual(summary["selected_count"],1)
+        # An incomplete prefix is not evidence that the frozen base broke.
+        short=evaluate(case,bars[start:])
+        self.assertNotIn("pre_pivot_reconstruction",short)
+        self.assertEqual(short["outcomes"]["5"]["event"]["status"],"confirmed")
+        # A pivot conflict cannot become an inferred historical contradiction.
+        invalid={**case,"initial":{**case["initial"],"pivot":111.0}}
+        self.assertEqual(evaluate(invalid,bars)["anchor_status"],"unverified")
+
     def test_geometry_controls_are_frozen_at_first_complete_capture(self):
         import json
         import tempfile
@@ -108,3 +145,7 @@ class AnticipatoryForwardTests(unittest.TestCase):
             self.assertEqual(len(groups["alternative_only"]),0)
             report=report_geometry_comparison(groups,totals,{})
             self.assertEqual(report["groups"]["neither"]["horizons"]["5"]["unknown_or_pending"],1)
+
+
+if __name__ == "__main__":
+    unittest.main()

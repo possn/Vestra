@@ -18,7 +18,9 @@ _BLACKROCK_CEF_REPORT=(
     "https://www.sec.gov/Archives/edgar/data/1320375/000119312526093621/d45858dncsr.htm")
 _EATON_CEF_REPORT=(
     "https://www.eatonvance.com/resources/closed-end-fund-distribution-notices-19a.html")
-_DEC13_NUMERIC_NAME_SUMMARIES={
+_DEC13_EXACT_SUMMARIES={
+    "DMB": ("BNY Mellon Municipal Bond Infrastructure Fund, Inc.",),
+    "DPG": ("Duff & Phelps Utility and Infrastructure Fund Inc.",),
     "DHY": (
         "UBS Asset Management High Yield Credit Fund is a closed ended fixed income mutual fund launched and…",
         "UBS Asset Management High Yield Credit Fund is a closed ended fixed income mutual fund launched and managed by Credit Suisse Asset Management, LLC.",
@@ -40,6 +42,10 @@ _DEC13_CEF_IDENTITIES={
     "BMEZ":("BlackRock Health Sciences Trust",_BLACKROCK_CEF_REPORT),
     "DHY":("146692",
            "https://www.sec.gov/Archives/edgar/data/1061353/000119312526167236/d215267d424b5.htm"),
+    "DMB":("Dreyfus Municipal Bond Infrastr",
+           "https://www.sec.gov/Archives/edgar/data/1565381/000094040026015912/primary_doc.xml"),
+    "DPG":("Duff & Phelps Global Utility In",
+           "https://www.sec.gov/Archives/edgar/data/1515671/000119312526292144/d132472dncsrs.htm"),
     "ETB":("Eaton Vance Tax-Managed Buy-Wri",_EATON_CEF_REPORT),
     "ETJ":("Eaton Vance Risk-Managed Divers",_EATON_CEF_REPORT),
     "ETO":("Eaton Vance Tax-Advantage Globa",_EATON_CEF_REPORT),
@@ -115,12 +121,30 @@ def verified_fund_identity(symbol,row,as_of):
     if symbol in _DEC13_CEF_IDENTITIES:
         if row.get("region")!="United States" or row.get("currency")!="USD":
             return False
-        summaries=_DEC13_NUMERIC_NAME_SUMMARIES.get(symbol)
+        summaries=_DEC13_EXACT_SUMMARIES.get(symbol)
         if summaries is not None and row.get("business_summary") not in summaries:
             return False
         reviewed=DEC13_CEF_REVIEWED
     return (reviewed<=as_of<FUND_IDENTITY_REVIEW_BY
             and name.strip().casefold()==evidence[0].casefold())
+
+
+# Listed issuer securities that are not common shares; kept separate from funds.
+# The same SEC cover identifies DJT as common stock and DJTWW as warrants.
+_VERIFIED_WARRANTS={
+    "DJTWW":("Trump Media & Technology Group",
+             "https://www.sec.gov/Archives/edgar/data/1849635/000143774926038509/R1.htm"),
+}
+
+
+def verified_warrant_identity(symbol,row,as_of):
+    evidence=_VERIFIED_WARRANTS.get(symbol)
+    if evidence is None or not isinstance(row,dict):
+        return False
+    name=row.get("name")
+    return (DEC13_CEF_REVIEWED<=as_of<FUND_IDENTITY_REVIEW_BY
+            and row.get("region")=="United States" and row.get("currency")=="USD"
+            and isinstance(name,str) and name.strip().casefold()==evidence[0].casefold())
 
 
 def exclude_verified_funds(rows, as_of):

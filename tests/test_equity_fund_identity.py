@@ -93,6 +93,28 @@ class EquityFundIdentityTests(unittest.TestCase):
             for summary in (None,"Another issuer is a closed-ended fixed income mutual fund"):
                 self.assertEqual(cohort([{**row,"business_summary":summary}],as_of=now),[ticker])
 
+    def test_issuer_class_keeps_common_shares_and_reits(self):
+        base={"quote_type":"EQUITY","market_cap":500e6,"region":"United States","currency":"USD"}
+        warrant={**base,"ticker":"DJTWW","name":"Trump Media & Technology Group "}
+        common={**warrant,"ticker":"DJT"}
+        reit={**base,"ticker":"ORC","name":"Orchid Island Capital, Inc."}
+        dmb={**base,"ticker":"DMB","name":"Dreyfus Municipal Bond Infrastr",
+             "business_summary":"BNY Mellon Municipal Bond Infrastructure Fund, Inc."}
+        dpg={**base,"ticker":"DPG","name":"Duff & Phelps Global Utility In",
+             "business_summary":"Duff & Phelps Utility and Infrastructure Fund Inc."}
+        now=date(2026,12,13)
+        self.assertEqual(cohort([dmb,dpg,warrant,common,reit],as_of=now),["DJT","ORC"])
+        self.assertEqual(set(exclude_verified_funds([dmb,dpg,warrant,common,reit],now)[1]),
+                         {"DMB","DPG"})
+        self.assertFalse(verified_fund_identity("DJTWW",warrant,now))
+        self.assertEqual(cohort([{**warrant,"name":"Unrelated Issuer"}],as_of=now),["DJTWW"])
+        self.assertEqual(cohort([warrant],as_of=self.as_of),["DJTWW"])
+        self.assertEqual(cohort([warrant],as_of=date(2027,3,10)),["DJTWW"])
+        for row in (dmb,dpg):
+            unknown={**row,"business_summary":"Another issuer"}
+            self.assertEqual(cohort([unknown],as_of=now),[row["ticker"]])
+            self.assertEqual(exclude_verified_funds([row,unknown],now)[1],{})
+
     def test_name_conflict_and_registry_expiry_cannot_exclude_operating_company(self):
         different={"ticker":"IFN","name":"Other Issuer","quote_type":"EQUITY","market_cap":500e6}
         filtered,removed=exclude_verified_funds([self.rows[0],different],self.as_of)
