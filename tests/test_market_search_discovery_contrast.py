@@ -14,7 +14,7 @@ class MarketSearchAndDiscoveryContrast(unittest.TestCase):
 
  def test_search_has_single_canonical_contrast_rule(self):
   css=(ROOT/"vestra-market-surfaces-v2.css").read_text()
-  prefix="body:has(#viewMarket:not([hidden])) #viewMarket "
+  prefix="body[data-view=\"market\"] #viewMarket#viewMarket "
   for selector in [".market-search input{", ".market-search input::placeholder{", ".market-search__icon{"]:
    self.assertEqual(css.count(prefix+selector),1,selector)
   self.assertIn("background:#f0eee7;color:#173037",css)
