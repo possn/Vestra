@@ -39,6 +39,18 @@ test('iPhone/WebKit: turning evidence opens by touch and survives market-card re
   const toggle=card.locator('[data-dms-turning-toggle]');
   const evidence=card.locator('#dmsTurningEvidence');
   await expect(toggle).toBeVisible({timeout:15000});
+  const dates=await page.evaluate(()=>{
+    const format=date=>date.toISOString().slice(0,10).split('-').reverse().join('/');
+    const snapshot=JSON.parse(localStorage.getItem('vestra-market-sentiment-v6')).data;
+    return {quotes:format(new Date(snapshot.priceFreshness.date+'T12:00:00Z')),
+            reversal:format(new Date(snapshot.turningInputs.date+'T12:00:00Z'))};
+  });
+  expect(dates.quotes).not.toBe(dates.reversal);
+  await expect(card.getByLabel('Frescura das cotações')).toContainText('Cotações até '+dates.quotes);
+  const reference=card.locator('[data-dms-turning-asof]');
+  await expect(reference).toHaveText('Sessão de referência: '+dates.reversal);
+  await expect(reference).toBeVisible();
+  await expect(evidence).toBeHidden();
   await expect(card.locator('[data-dms-turning-confluence]')).toHaveCount(0);
   await expect(toggle).toHaveAttribute('aria-expanded','false');
   await toggle.tap();

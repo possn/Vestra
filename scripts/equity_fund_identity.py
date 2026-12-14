@@ -70,7 +70,40 @@ _DEC13_CEF_IDENTITIES={
     "VVR":("Invesco Senior Income Trust  (D",
            "https://www.sec.gov/Archives/edgar/data/1059386/000105938626000021/xslFormN-CEN_X01/primary_doc.xml"),
 }
+# Reviewed against the Dec 14 canonical vintage; SPPP is a listed physical
+# metals trust, not an operating company or a 1940 Act CEF.
+DEC14_FUND_REVIEWED=date(2026,12,15)
+_DEC14_FUND_IDENTITIES={
+    'BANX':('StoneCastle Financial Corp',
+        'https://www.sec.gov/Archives/edgar/data/1578987/000093041326003059/c117829_497ad.htm'),
+    'BGT':('BlackRock Floating Rate Income',
+        'https://www.blackrock.com/us/individual/education/closed-end-funds/2025-section-19-notices'),
+    'BIT':('BlackRock Multi-Sector Income T',
+        'https://www.blackrock.com/us/individual/education/closed-end-funds/2025-section-19-notices'),
+    'BKT':('BlackRock Income Trust Inc. (Th',
+        'https://www.blackrock.com/us/individual/education/closed-end-funds/2025-section-19-notices'),
+    'BRW':('187480',
+        'https://www.sec.gov/Archives/edgar/data/826020/000139834426011928/fp0099013-1_ncsrsixbrl.htm'),
+    'BSTZ':('BlackRock Science and Technolog',
+        'https://www.blackrock.com/us/individual/education/closed-end-funds/2025-section-19-notices'),
+    'SPPP':('"Sprott Physical Platinum and P',
+        'https://www.sec.gov/Archives/edgar/data/1539190/000199937126025120/ex99-1.htm'),
+    'SRV':('Cushing MLP & Infrastructure To',
+        'https://www.sec.gov/edgar/browse/?CIK=1400897'),
+    'TDF':('Templeton Dragon Fund, Inc.',
+        'https://www.sec.gov/Archives/edgar/data/919893/000119312526487244/d134853d8k.htm'),
+    'THW':('Tekla World Healthcare Fund Sha',
+        'https://www.sec.gov/Archives/edgar/data/1635977/000110465926062658/tm2532628d2_n2a.htm'),
+}
+_DEC14_EXACT_SUMMARIES={
+    'BANX': ('ArrowMark Financial Corp.',),
+    'BRW': ('Saba Capital Income & Opportunities Fund is a closed-ended balanced mutual fund launched by Voya…', 'Saba Capital Income & Opportunities Fund is a closed-ended balanced mutual fund launched by Voya Investment Management LLC.'),
+    'SRV': ('NXG Cushing Midstream Energy Fund is a closed-ended balanced mutual fund launched by Swank Capital, LLC.',),
+    'THW': ('Abrdn World Healthcare Fund is a closed-ended balanced mutual fund launched and managed by abrdn Inc.',),
+}
+
 CONFIRMED_FUND_IDENTITIES={
+    **_DEC14_FUND_IDENTITIES,
     **_DEC13_CEF_IDENTITIES,
     # Confirmed exchange tickers in the SEC-filed Aberdeen release, bound
     # to the exact names observed in Vestra (provider names may be truncated).
@@ -172,6 +205,13 @@ def _fund_identity_source(symbol,row,as_of):
         return None
     reviewed=(ABERDEEN_LISTING_VERIFIED if evidence[1]==ABERDEEN_LISTING_SOURCE or symbol in WATCH_FUND_REVIEWED
               else FUND_IDENTITY_VERIFIED)
+    if symbol in _DEC14_FUND_IDENTITIES:
+        if (row.get("region"),row.get("currency"),row.get("quote_type"))!=("United States","USD","EQUITY"):
+            return None
+        summaries=_DEC14_EXACT_SUMMARIES.get(symbol)
+        if summaries is not None and row.get("business_summary") not in summaries:
+            return None
+        reviewed=DEC14_FUND_REVIEWED
     if symbol in _DEC13_CEF_IDENTITIES:
         if row.get("region")!="United States" or row.get("currency")!="USD":
             return None

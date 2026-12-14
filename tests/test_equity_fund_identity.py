@@ -115,6 +115,30 @@ class EquityFundIdentityTests(unittest.TestCase):
             self.assertEqual(cohort([unknown],as_of=now),[row["ticker"]])
             self.assertEqual(exclude_verified_funds([row,unknown],now)[1],{})
 
+    def test_dec14_exact_funds_preserve_companies_and_ambiguous_names(self):
+        rows=[
+            {'ticker': 'BGT', 'name': 'BlackRock Floating Rate Income ', 'region': 'United States', 'currency': 'USD', 'quote_type': 'EQUITY', 'market_cap': 284527840.0, 'business_summary': 'BlackRock Floating Rate Income Trust is a close ended fixed income mutual fund launched by BlackRoack…'},
+            {'ticker': 'BKT', 'name': 'BlackRock Income Trust Inc. (Th', 'region': 'United States', 'currency': 'USD', 'quote_type': 'EQUITY', 'market_cap': 308018944.0, 'business_summary': 'BlackRock Income Trust, Inc.'},
+            {'ticker': 'BRW', 'name': '187480', 'region': 'United States', 'currency': 'USD', 'quote_type': 'EQUITY', 'market_cap': 276734400.0, 'business_summary': 'Saba Capital Income & Opportunities Fund is a closed-ended balanced mutual fund launched by Voya…'},
+            {'ticker': 'BSTZ', 'name': 'BlackRock Science and Technolog', 'region': 'United States', 'currency': 'USD', 'quote_type': 'EQUITY', 'market_cap': 1629236480.0, 'business_summary': 'BlackRock Science and Technology Term Trust is a closed-ended equity mutual fund launched by…'},
+            {'ticker': 'SPPP', 'name': '"Sprott Physical Platinum and P', 'region': 'United States', 'currency': 'USD', 'quote_type': 'EQUITY', 'market_cap': 417864640.0, 'business_summary': None},
+            {'ticker': 'SRV', 'name': 'Cushing MLP & Infrastructure To', 'region': 'United States', 'currency': 'USD', 'quote_type': 'EQUITY', 'market_cap': 198876560.0, 'business_summary': 'NXG Cushing Midstream Energy Fund is a closed-ended balanced mutual fund launched by Swank Capital, LLC.'},
+            {'ticker': 'TDF', 'name': 'Templeton Dragon Fund, Inc.', 'region': 'United States', 'currency': 'USD', 'quote_type': 'EQUITY', 'market_cap': 220415184.0, 'business_summary': None},
+            {'ticker': 'THW', 'name': 'Tekla World Healthcare Fund Sha', 'region': 'United States', 'currency': 'USD', 'quote_type': 'EQUITY', 'market_cap': 497061344.0, 'business_summary': 'Abrdn World Healthcare Fund is a closed-ended balanced mutual fund launched and managed by abrdn Inc.'},
+            {'ticker': 'BANX', 'name': 'StoneCastle Financial Corp', 'region': 'United States', 'currency': 'USD', 'quote_type': 'EQUITY', 'market_cap': 176823936.0, 'business_summary': 'ArrowMark Financial Corp.'},
+            {'ticker': 'BIT', 'name': 'BlackRock Multi-Sector Income T', 'region': 'United States', 'currency': 'USD', 'quote_type': 'EQUITY', 'market_cap': 617418496.0, 'business_summary': 'BlackRock Multi-Sector Income Trust is a close ended fixed income mutual fund launched by BlackRock, Inc.'},
+        ]
+        now=date(2026,12,15)
+        controls=[{**rows[0],"ticker":t,"name":t+" Company"} for t in ("LAW","CTNM")]
+        self.assertEqual(cohort([*rows,*controls],as_of=now),["CTNM","LAW"])
+        self.assertEqual(len(exclude_verified_funds(rows,now)[1]),10)
+        self.assertEqual(len(cohort(rows,as_of=date(2026,12,14))),10)
+        for ticker in ("BANX","BRW","SRV","THW"):
+            row=next(row for row in rows if row["ticker"]==ticker)
+            mismatched={**row,"business_summary":"Unknown issuer"}
+            self.assertFalse(verified_fund_identity(ticker,mismatched,now))
+            self.assertEqual(exclude_verified_funds([row,mismatched],now)[1],{})
+
     def test_name_conflict_and_registry_expiry_cannot_exclude_operating_company(self):
         different={"ticker":"IFN","name":"Other Issuer","quote_type":"EQUITY","market_cap":500e6}
         filtered,removed=exclude_verified_funds([self.rows[0],different],self.as_of)

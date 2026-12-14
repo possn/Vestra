@@ -300,7 +300,8 @@ def assess(case, bars, benchmark, identity_verified=False, *, require_frozen_bas
         return {**out, "reason": "invalid_or_unreconciled_forward_observations"}
 
 
-def report(archive, selection, event_prices, benchmark):
+def plan_pairs(archive, selection):
+    """Freeze the same controls for collection and evaluation, before observing outcomes."""
     groups = selection["groups"]
     eligible_candidates, _ = match_pairs(selection)
     if eligible_candidates:
@@ -310,6 +311,12 @@ def report(archive, selection, event_prices, benchmark):
     else:
         verified = {}
     candidates, pairs = match_pairs(selection, verified)
+    return verified, candidates, pairs
+
+
+def report(archive, selection, event_prices, benchmark):
+    groups = selection["groups"]
+    verified, candidates, pairs = plan_pairs(archive, selection)
     # Preserve technical evidence even if a candidate has no suitable control.
     chosen = candidates + [control for _, control in pairs]
     def grade(case):

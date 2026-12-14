@@ -641,6 +641,7 @@
     ].filter(Boolean).map(x=>`<li>${esc(x)}</li>`).join('');
     return `<section class="dms-turning" aria-label="Contexto de stress e sinais de possível inversão">
       <span>INVERSÕES · EXPERIMENTAL</span><strong>${esc(stress)}</strong>
+      <p data-dms-turning-asof>Sessão de referência: ${esc(r.asOf.split('-').reverse().join('/'))}</p>
       ${confluence?`<p data-dms-turning-confluence>Confluência experimental para ${confluence}.</p>`:''}
       <div class="dms-turning-summary">${visibleSupport}</div>
       <p class="dms-turning-caveat">${esc(cap?.exhaustion?.label||"Exaustão não avaliada")}. ${esc(r.priceStructure.label)}. Fundo ainda não confirmado; classificação observacional, sem confirmação do mínimo ou máximo final.</p>
