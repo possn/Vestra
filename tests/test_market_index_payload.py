@@ -69,13 +69,15 @@ class MarketIndexPayloadTests(unittest.TestCase):
             "sector_native_label": "Banks",
             "qarp_label": "Quality at a reasonable price",
             "moat_label": "Wide",
+            "sector_relative_drawdown_label": "Alongside peers",
+            "drawdown_diagnosis_status": "mixed",
+            "drawdown_diagnosis": [{"key":"credit","label":"Credit risk"}],
         }
         active = {
             "ticker": "TEST", "name": "Test Ltd", "quote_type": "EQUITY",
             "currency": "USD", "market_cap": 1_904_000_000,
             "capital_allocation_intelligence_score": 0, "moat_score": 61,
             "sector_native_score": 73, "qarp_score": 66, "value_trap_risk_score": 33,
-            "sector_relative_drawdown_label": "Alongside peers",
             "low52_price_basis": "observed_daily_closes_minimum_200_sessions",
             "opportunity_featured": False, "risk_gate": "unknown",
         }

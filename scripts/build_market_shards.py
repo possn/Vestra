@@ -113,10 +113,11 @@ INDEX_KEYS = {
     "low52_deterioration_penalty", "low52_above_low_pct", "low52_drawdown_from_high_pct",
     "low52_range_position_pct", "low52_price_low", "low52_price_high",
     "low52_price_basis", "low52_observed_close_sessions", "low52_observed_last_session",
-    "drawdown_diagnosis_status", "drawdown_primary_driver", "drawdown_primary_label",
+    # Diagnosis status and peer-drawdown prose are read only after the lazy
+    # dossier supplies drawdown_diagnosis. Keep list-level driver labels.
+    "drawdown_primary_driver", "drawdown_primary_label",
     "drawdown_driver_trend", "sector_relative_peer_count", "return_1y_pct",
     "sector_median_return_1y_pct", "sector_relative_return_1y_pct",
-    "sector_relative_drawdown_label",
     "recovery_status", "recovery_label", "recovery_score", "recovery_price_score",
     "recovery_fundamental_score", "recovery_return_20d_pct", "recovery_return_60d_pct",
     "recovery_return_4w_pct", "recovery_return_12w_pct", "recovery_price_basis",
