@@ -1,14 +1,13 @@
 {
   "schema": "vestra_smallcap_research_summary_v1",
-  "generated_at": "2026-12-14T10:02:30.902485+00:00",
+  "generated_at": "2026-12-14T18:59:29.833642+00:00",
   "universe": 1443,
-  "fresh_attempts": 96,
+  "fresh_attempts": 64,
   "fresh_attempt_status_counts": {
     "evaluable_ohlcv": 34,
-    "insufficient_ohlcv": 2,
+    "insufficient_ohlcv": 1,
     "invalid_ohlcv": 6,
-    "provider_error": 1,
-    "zero_volume_interrupted_history": 53
+    "zero_volume_interrupted_history": 23
   },
   "quote_unit_allocation_audit": {
     "nominal_cap_roster": 1443,
@@ -21,22 +20,23 @@
       "GBp": 2,
       "PLN": 1
     },
-    "fresh_attempts": 96,
+    "fresh_attempts": 64,
     "provider_usd_quote_gate_unchanged": true
   },
-  "rolling_evaluable": 609,
-  "rolling_coverage_pct": 42.2,
+  "rolling_evaluable": 616,
+  "rolling_coverage_pct": 42.69,
   "verified_prebreakout_setups": 0,
   "technical_first_rejection_counts": {
-    "base_width": 26,
-    "below_1m_usd_turnover": 124,
-    "moving_average_structure": 456,
-    "sequential_vcp_contractions": 3
+    "base_width": 28,
+    "below_1m_usd_turnover": 120,
+    "local_liquidity_or_base_position": 1,
+    "moving_average_structure": 465,
+    "sequential_vcp_contractions": 2
   },
   "accumulation_audit": {
     "policy": "accumulation_v2",
     "matched_tickers": [],
-    "fresh_rows_evaluated": 96,
+    "fresh_rows_evaluated": 64,
     "distance_band_experiment": {
       "counts": {
         "near_0_8": 0,
@@ -48,7 +48,7 @@
         "early_8_15": [],
         "emerging_15_25": []
       },
-      "fresh_rows": 96,
+      "fresh_rows": 64,
       "distance_only_hypothesis": true,
       "prospective": {
         "policy": "accumulation_distance_bands_v1",
@@ -180,13 +180,21 @@
           "1.0": {
             "near_0_8": 0,
             "early_8_15": 0,
-            "emerging_15_25": 0
+            "emerging_15_25": 1
           }
         },
-        "same_fresh_rows": 96,
+        "same_fresh_rows": 64,
         "strict_less_than": true,
         "research_only_not_signal": true,
-        "incremental_examples": [],
+        "incremental_examples": [
+          {
+            "ticker": "BRSP",
+            "last_session": "2026-12-11",
+            "band": "emerging_15_25",
+            "atr_ratio": 0.934,
+            "distance_pct": 18.541
+          }
+        ],
         "incremental_prospective": {
           "policy": "accumulation_atr_incremental_v1",
           "by_band": {
@@ -265,7 +273,7 @@
               }
             },
             "emerging_15_25": {
-              "episodes": 6,
+              "episodes": 7,
               "horizons": {
                 "5": {
                   "observed": 0,
@@ -302,7 +310,9 @@
               }
             }
           },
-          "anchor_dispositions": {},
+          "anchor_dispositions": {
+            "new_episode": 1
+          },
           "research_only_not_signal": true,
           "no_predictive_validation": true,
           "no_control_group_or_executable_entry_or_calendar_verification": true
@@ -433,18 +443,23 @@
         "not_matched_or_causal": true
       },
       "extended_distance_first_rejections": {
-        "prior_breakout_before_base": 10,
-        "atr_compression": 7,
+        "prior_breakout_before_base": 13,
+        "atr_compression": 8,
+        "prebase_impulse": 1,
+        "pivot_distance": 1,
         "obv_accumulation": 1
       },
       "research_only_not_signal": true,
       "no_forward_validation": true
     },
     "first_rejection_counts": {
-      "below_pivot_but_too_distant": 18,
-      "liquidity_below_floor": 10,
-      "ohlcv_not_evaluable": 62,
-      "prior_breakout_in_base": 6
+      "atr_compression": 3,
+      "below_pivot_but_too_distant": 24,
+      "intraday_pivot_touched": 1,
+      "liquidity_below_floor": 2,
+      "ohlcv_not_evaluable": 30,
+      "prior_breakout_before_base": 2,
+      "prior_breakout_in_base": 2
     },
     "anchor_disposition_counts": {},
     "funnel_scope": "fresh_observations_only_first_exclusion_not_independent_gate_rates",
@@ -517,9 +532,10 @@
       "observed": 0,
       "median_excess_return_pct_points": null,
       "positive_excess_count": null,
-      "reference_close_observed": 8,
+      "reference_close_observed": 10,
       "median_reference_close_return_pct": -0.9612,
       "capture_timing_counts": {
+        "before_first_observed_us_cash_open": 2,
         "legacy_timing_not_verified": 8
       },
       "reference_close_not_executable": true
@@ -624,5 +640,5 @@
   },
   "no_predictive_validation": true,
   "no_control_group_or_executable_entry": true,
-  "source_sha256": "9559da147f7fc4af45d6b88c25ba3191183969ac17a1cd573af66a580bde7ecc"
+  "source_sha256": "fe61ac26924988ecba11a4a741b80efd1829997d6312c98c4483b708fe47056a"
 }
