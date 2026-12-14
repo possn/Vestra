@@ -1,4 +1,4 @@
-/* Vestra Portfolio Diagnostics v1.4 — diagnosis state, coverage semantics and measurable overlap. */
+/* Vestra Portfolio Diagnostics v1.5 — diagnosis state, coverage semantics and measurable overlap. */
 (() => {
   'use strict';
   const t=v=>String(v??'').trim();
@@ -84,7 +84,15 @@
     }
     for(const e of etfs){
       const ep=e.value/total*100;
-      for(const h of e.stock.top_holdings){const sym=holdingSymbol(h),w=holdingWeight(h),direct=held.get(sym);if(!sym||w==null||!direct||sym===listingTicker(e.stock.ticker))continue;const impact=ep*w/100;items.push({impact,type:'AÇÃO + ETF',title:`${sym} também dentro de ${e.stock.ticker}`,detail:`${w.toFixed(1)}% do ETF · exposição indireta ~${impact.toFixed(2)}% da parte analisável`});}
+      for(const h of e.stock.top_holdings){
+        const sym=holdingSymbol(h),w=holdingWeight(h),direct=held.get(sym);
+        if(!sym||w==null||!direct||sym===listingTicker(e.stock.ticker))continue;
+        const indirect=ep*w/100;
+        const directWeight=direct.value/total*100;
+        const impact=Math.min(directWeight,indirect);
+        if(impact<=0)continue;
+        items.push({impact,type:'AÇÃO + ETF',title:`${sym} também dentro de ${e.stock.ticker}`,detail:`${w.toFixed(1)}% do ETF · exposição indireta ~${indirect.toFixed(2)}% da parte analisável`});
+      }
     }
     const uniq=new Map();for(const x of items){const k=`${x.type}|${x.title}`;if(!uniq.has(k)||uniq.get(k).impact<x.impact)uniq.set(k,x);}
     return {rows,total,allEtfs,etfs,items:[...uniq.values()].sort((a,b)=>b.impact-a.impact).slice(0,10)};
@@ -107,6 +115,6 @@
   function apply(){const c=root();if(!c)return;syncCoverage(c);syncDiagnosis(c);syncOverlap(c);}
   document.addEventListener('click',e=>{const btn=e.target.closest?.('[data-vpu-detail]');if(!btn)return;const c=root();if(!c)return;const dc=decisionCenter(c);if(!dc)return;const open=!dc.hidden;c.dataset.vpdDiagnosis=open?'1':'0';requestAnimationFrame(()=>{syncDiagnosis(c);if(open)dc.scrollIntoView?.({behavior:'smooth',block:'start'});});},true);
   function start(){style();}
-  window.VestraPortfolioDiagnostics=Object.freeze({refresh:apply,overlapModel,version:'1.4'});
+  window.VestraPortfolioDiagnostics=Object.freeze({refresh:apply,overlapModel,version:'1.5'});
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();

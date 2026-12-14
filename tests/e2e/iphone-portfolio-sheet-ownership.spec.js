@@ -449,8 +449,9 @@ async function checkDollarWeightedEtfOverlap(page, desktop) {
   await page.evaluate(() => {
     state.settings.autoRefreshQuotes = false;
     state.assets = [
-      {id:'overlap-vti',ticker:'VTI',name:'Vanguard Total Stock Market ETF',class:'Ações/ETFs',value:800},
+      {id:'overlap-vti',ticker:'VTI',name:'Vanguard Total Stock Market ETF',class:'Ações/ETFs',value:799},
       {id:'overlap-vgt',ticker:'VGT',name:'Vanguard Information Technology ETF',class:'Ações/ETFs',value:200},
+      {id:'overlap-aapl',ticker:'AAPL',name:'Apple',class:'Ações/ETFs',value:1},
     ];
   });
   await page.locator(desktop ? '#sidebar [data-view="market"]' : '#navMarket').click();
@@ -476,8 +477,14 @@ async function checkDollarWeightedEtfOverlap(page, desktop) {
 
   await expect(pair).toBeVisible();
   await expect(pair).toContainText('14.0% de top holdings comuns');
-  // AAPL duplicates min(5.6%, 3.0%) and NVDA min(5.6%, 3.6%).
+  // AAPL duplicates min(5.593%, 3.0%) and NVDA min(5.593%, 3.6%).
   await expect(pair.locator('b')).toHaveText('6.60%');
+  // Only 0.10% is held directly; the extra 5.59% inside VTI
+  // is indirect exposure, not overlap with that tiny direct position.
+  const direct = overlap.locator('.vpd-overlap-row').filter({hasText:'AAPL também dentro de VTI'});
+  await expect(direct).toBeVisible();
+  await expect(direct.locator('b')).toHaveText('0.10%');
+  await expect(direct).toContainText('exposição indireta ~5.59%');
 }
 
 test('iPhone Market portfolio overlap weights each common holding by euros invested', async ({page}) => {

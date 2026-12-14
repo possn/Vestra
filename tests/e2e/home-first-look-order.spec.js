@@ -128,3 +128,29 @@ for (const observed of [
   await expect(radar.locator('.vi-pb-action')).toHaveCount(0);
  });
 }
+
+for (const [label, reportPolicy, rowPolicy, candidateVisible] of [
+ ['blocks a previous report policy', 'legacy', 'initial_base_lineage_v2', false],
+ ['blocks a previous candidate policy in a current report', 'initial_base_lineage_v2', 'legacy', false],
+ ['keeps a candidate verified under the current policy', 'initial_base_lineage_v2', 'initial_base_lineage_v2', true],
+]) {
+ test(`Home radar ${label}`, async ({page})=>{
+  const generated = '2026-12-14T22:37:39.077Z';
+  await page.clock.setFixedTime(new Date('2026-12-14T22:42:00Z'));
+  await page.route('**/data/prebreakout-signals.json', route=>route.fulfill({json:{
+   schema:'vestra_prebreakout_v1',early_setup_policy_version:reportPolicy,
+   generated_at:generated,attempted:500,with_ohlcv:500,
+   signals:[{ticker:'MAR',early_setup_policy_version:rowPolicy,source:'yahoo:daily_ohlcv',
+     date:'2026-12-11',stage:'compressão',score:52,breakoutExtensionPct:-4.06,
+     distancePct:4.23,vcpConfirmed:true,volumeDry:false}],
+   daily_focus:{status:'no_qualified_setup',ticker:null,probability_calibrated:false},
+  }}));
+  await page.goto('/index.html');
+  const radar=page.locator('#vestraIntelligenceHome [data-vi-prebreakout-spotlight]');
+  await expect(radar.locator('.vi-pb-heading')).toHaveText(reportPolicy==='legacy'
+    ? 'Radar a atualizar' : 'Sem candidato canónico validado');
+  await expect(radar.getByRole('button',{name:'Investigar MAR no Mercado'}))
+    .toHaveCount(candidateVisible ? 1 : 0);
+  await expect(radar.locator('.vi-pb-action')).toHaveCount(0);
+ });
+}

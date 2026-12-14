@@ -591,6 +591,13 @@
         Number.isInteger(feed.with_ohlcv) && feed.with_ohlcv > 0 &&
         Array.isArray(feed.signals);
       if (!fresh) throw new Error('Feed antigo ou incompleto');
+      // Mercado already rejects pre-lineage snapshots. Início cannot revive
+      // their candidates just because a publication is still recent.
+      const currentPolicy = 'initial_base_lineage_v2';
+      if (feed.early_setup_policy_version !== currentPolicy) {
+        render('Radar a atualizar', 'O último relatório foi calculado com critérios anteriores. Os candidatos aguardam nova verificação.', '', false);
+        return;
+      }
       // Same fail-closed coverage contract as the Market lens: an old
       // cross-universe numerator (>100%) is not trustworthy research evidence.
       const coverageAudit=feed.coverage_audit_24h;
@@ -615,7 +622,7 @@
       }
       const rows = feed.signals.filter(row => {
         const bar = Date.parse(String(row?.date || '')+'T23:59:59Z');
-        return row?.source === 'yahoo:daily_ohlcv' &&
+        return row?.early_setup_policy_version === currentPolicy && row.source === 'yahoo:daily_ohlcv' &&
           ['pré-breakout','compressão'].includes(row.stage) &&
           typeof row.ticker === 'string' && /^[A-Z0-9.\\-]{1,16}$/.test(row.ticker) &&
           Number.isFinite(bar) && bar <= Date.now()+86400000 && Date.now()-bar <= 7*86400000 &&
