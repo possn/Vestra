@@ -163,6 +163,25 @@ class ForwardPriceRefreshTests(unittest.TestCase):
             self.assertIsNone(result["outcomes"][0]["results"][5])
             self.assertEqual(result["price_metadata"]["completed_before_utc_date"],"2026-10-17")
 
+    def test_collection_adds_the_selected_joint_arm_and_bounds_scoped_retry(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = Path(tmp)
+            self.archive(archive)
+            signal = {"ticker":"AAA","signal_session":"2026-10-15"}
+            selected = {"ticker":"MATCHED","signal_session":"2026-10-15"}
+            requests = []
+            def download(ticker, **kwargs):
+                requests.append(ticker)
+                return self.frame()
+            with patch("refresh_prebreakout_forward_evidence.plan_pairs",
+                       return_value=({}, [signal], [(signal, selected)])):
+                result = gather(archive, download, datetime(2026,10,17,tzinfo=timezone.utc))
+            self.assertEqual(requests.count("MATCHED"), 2)  # close-only fixture gets one scoped OHLCV retry
+            self.assertEqual(result["price_metadata"]["joint_frozen_arm_tickers_requested"],
+                             ["AAA", "MATCHED"])
+            self.assertEqual(result["price_metadata"]["joint_arm_downloads_outside_generic_at_risk"],
+                             ["AAA", "MATCHED"])
+
     def test_optional_event_history_fails_closed_when_ohlcv_missing(self):
         self.assertIsNone(completed_ohlcv(self.frame(),datetime(2026,10,17,tzinfo=timezone.utc).date()))
         with tempfile.TemporaryDirectory() as tmp:

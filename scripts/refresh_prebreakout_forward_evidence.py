@@ -14,6 +14,7 @@ from pathlib import Path
 from build_prebreakout_forward_cohorts import cohorts, build, research_anchor_cases
 from prebreakout_negative_controls_forward import archived_cases, compare as compare_negative_controls
 from prebreakout_ma_geometry_forward import select as select_ma_geometry, compare as compare_ma_geometry
+from prebreakout_joint_outcome_forward import plan_pairs
 
 from prebreakout_emerging_forward import select as select_emerging, compare as compare_emerging
 from prebreakout_heartbeat_forward import select as select_heartbeat, report as report_heartbeat
@@ -80,10 +81,19 @@ def gather(archive:Path, downloader, now=None):
     at_risk=select_ma_geometry(archive,per_group=32,at_risk_only=True)
     ma_geometry_tickers={case["ticker"] for group in ma_geometry["groups"].values() for case in group}
     at_risk_tickers={case["ticker"] for group in at_risk["groups"].values() for case in group}
+    joint = select_ma_geometry(archive, per_group=32, at_risk_only=True, joint_only=True)
+    _, joint_candidates, joint_pairs = plan_pairs(archive, joint)
+    # The generic v2 quotas can omit the exact control selected by joint_only.
+    # Request only the frozen matched arms and standalone candidates, not an
+    # alternate control picked based on availability or eventual outcomes.
+    scoped_cases = [case for group in at_risk["groups"].values() for case in group]
+    joint_cases = joint_candidates + [control for _, control in joint_pairs]
+    joint_tickers = {case["ticker"] for case in joint_cases}
+    scoped_cases += joint_cases
     emerging=select_emerging(archive)
     emerging_tickers={case['ticker'] for group in emerging['groups'].values() for case in group}
     tickers=sorted(set(c["ticker"] for c in items)
-                   |set(c["ticker"] for c in research)|control_tickers|ma_geometry_tickers|at_risk_tickers|emerging_tickers|{"SPY"})
+                   |set(c["ticker"] for c in research)|control_tickers|ma_geometry_tickers|at_risk_tickers|joint_tickers|emerging_tickers|{"SPY"})
     prices={}; event_prices={}; failures={}
     recovered_after_retry=[]
     for ticker in tickers:
@@ -114,9 +124,8 @@ def gather(archive:Path, downloader, now=None):
     scoped_attempted=[]
     scoped_recovered=[]
     scoped_unknown={}
-    for ticker in sorted(at_risk_tickers-set(event_prices)):
-        cases=[case for group in at_risk["groups"].values()
-               for case in group if case["ticker"]==ticker]
+    for ticker in sorted((at_risk_tickers|joint_tickers)-set(event_prices)):
+        cases=[case for case in scoped_cases if case["ticker"]==ticker]
         if not cases:
             continue
         try:
@@ -238,6 +247,8 @@ def gather(archive:Path, downloader, now=None):
         "ma_geometry_tickers_requested":len(ma_geometry_tickers),
         "ma_geometry_at_risk_tickers_requested":len(at_risk_tickers),
         "ma_geometry_at_risk_budget_max":128,
+        "joint_frozen_arm_tickers_requested":sorted(joint_tickers),
+        "joint_arm_downloads_outside_generic_at_risk":sorted(joint_tickers-at_risk_tickers),
         "v2_scoped_same_provider_probe_attempted":scoped_attempted,
         "v2_scoped_complete_ohlcv_recovered":scoped_recovered,
         "v2_scoped_not_recovered":scoped_unknown,
