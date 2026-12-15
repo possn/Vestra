@@ -1063,11 +1063,10 @@ def interior_all_null_gap_diagnostic(bars):
 
 
 def verified_standalone_recovery(batch_bars, standalone_bars, today, audit=None):
-    """Accept a separately fetched complete series only after cross-source consistency.
+    """Fill unobserved sessions without replacing any observed candle.
 
-    Fully empty batch join rows are not evidence of trades; partial rows and
-    contradictory overlapping observed OHLCV remain hard rejection conditions.
-    No interpolation, forward fill or synthetic trading date is permitted.
+    Same-basis price tolerance is corroboration, not permission to repair an
+    invalid range or to reprice a valid observation. Volume must agree exactly.
     """
     def reject(reason):
         if audit is not None:
@@ -1093,6 +1092,7 @@ def verified_standalone_recovery(batch_bars, standalone_bars, today, audit=None)
             return reject("terminal_missing_price_conflicts_with_independent_session")
         terminal_unpriced.add(day)
     observed = {}
+    previous_observed = None
     for bar in batch_bars:
         if not isinstance(bar, dict):
             return reject("batch_non_mapping_bar")
@@ -1110,6 +1110,13 @@ def verified_standalone_recovery(batch_bars, standalone_bars, today, audit=None)
         key = str(bar.get("date") or "")[:10]
         if not key or key in observed:
             return reject("batch_missing_or_duplicate_date")
+        if previous_observed is not None and key <= previous_observed:
+            return reject("batch_out_of_order_observed_dates")
+        previous_observed = key
+        close, high, low, volume = fields
+        if not (all(type(v) in (int,float) and math.isfinite(v) for v in fields)
+                and 0 < low <= close <= high and volume >= 0):
+            return reject("batch_invalid_observed_ohlcv")
         observed[key] = bar
     independent = {bar["date"][:10]: bar for bar in standalone_bars}
     common = set(observed) & set(independent)
@@ -1120,12 +1127,16 @@ def verified_standalone_recovery(batch_bars, standalone_bars, today, audit=None)
             a, b = float(observed[key][field]), float(independent[key][field])
             if not math.isfinite(a) or not math.isfinite(b):
                 return reject("nonfinite_overlap")
-            if abs(a-b)>max(1e-6, 1e-4*max(abs(a),abs(b))):
+            if (a != b if field == "volume"
+                    else abs(a-b)>max(1e-6, 1e-4*max(abs(a),abs(b)))):
                 return reject("conflicting_observed_ohlcv")
+    result = [observed.get(bar["date"][:10], bar) for bar in standalone_bars]
+    if not evaluable_recheck(result, today):
+        return reject("reconciled_history_not_evaluable")
     if audit is not None:
         audit["verified"] = True
         audit["verified_terminal_unpriced_rows"] = len(terminal_unpriced)
-    return standalone_bars
+    return result
 
 
 def ohlc_roundoff_candidates(bars):

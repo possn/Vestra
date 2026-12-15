@@ -301,6 +301,46 @@ class StandaloneGapRecoveryTests(unittest.TestCase):
         batch.insert(100,{"date":"2026-07-12","close":None,"high":None,"low":None,"volume":None})
         self.assertEqual(mod.verified_standalone_recovery(batch,self.bars,self.today),self.bars)
 
+    def test_gap_recovery_keeps_corroborated_batch_candle_exactly(self):
+        batch = [dict(x) for x in self.bars]
+        batch[20]["close"] = 100.005
+        batch[45] = dict.fromkeys(batch[45])
+        batch[45]["date"] = self.bars[45]["date"]
+        result = mod.verified_standalone_recovery(batch, self.bars, self.today)
+        self.assertEqual(result[45], self.bars[45])
+        self.assertEqual(result[20], batch[20])
+        self.assertEqual(result[20]["close"], 100.005)
+
+    def test_gap_recovery_cannot_hide_crossed_range_in_another_candle(self):
+        batch = [dict(x) for x in self.bars]
+        batch[20].update(high=99.999, close=100.0)
+        standalone = [dict(x) for x in self.bars]
+        standalone[20].update(high=100.0)
+        batch[45] = dict.fromkeys(batch[45])
+        batch[45]["date"] = self.bars[45]["date"]
+        audit = {}
+        self.assertIsNone(mod.verified_standalone_recovery(
+            batch, standalone, self.today, audit=audit))
+        self.assertEqual(audit["rejection_reason"], "batch_invalid_observed_ohlcv")
+
+    def test_overlap_with_different_reported_volume_is_a_conflict(self):
+        batch = [dict(x) for x in self.bars]
+        standalone = [dict(x) for x in self.bars]
+        batch[20]["volume"] = 100_001
+        standalone[20]["volume"] = 100_000
+        audit = {}
+        self.assertIsNone(mod.verified_standalone_recovery(
+            batch, standalone, self.today, audit=audit))
+        self.assertEqual(audit["rejection_reason"], "conflicting_observed_ohlcv")
+
+    def test_independent_history_cannot_reorder_observed_batch_dates(self):
+        batch = list(self.bars)
+        batch[10], batch[11] = batch[11], batch[10]
+        audit = {}
+        self.assertIsNone(mod.verified_standalone_recovery(
+            batch, self.bars, self.today, audit=audit))
+        self.assertEqual(audit["rejection_reason"], "batch_out_of_order_observed_dates")
+
     def test_single_ticker_download_multilevel_columns_are_extracted(self):
         class Columns:
             nlevels=2
