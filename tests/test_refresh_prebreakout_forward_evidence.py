@@ -310,6 +310,8 @@ class ForwardPriceRefreshTests(unittest.TestCase):
                         "anchor":("Close",100.1,"2026-11-23"),
                         "pivot":("High",103.0,"2026-11-20"),
                         "digest":("Volume",101.0,"2026-11-20"),
+                        "irrelevant":("Volume",0.0,"2026-12-23"),
+                        "relevant":("Volume",0.0,"2026-12-01"),
                     }[conflict]
                     rows=[(day,dict(values,**{field:value}) if day.date().isoformat()==target
                             else values) for day,values in rows]
@@ -335,6 +337,20 @@ class ForwardPriceRefreshTests(unittest.TestCase):
             self.assertEqual(joint["eligible_candidates_in_bounded_existing_cohort"],1)
             self.assertEqual(joint["candidate_records"][0]["joint_label"],"no_confirmed_breakout")
             self.assertFalse(joint["predictive_validity_established"])
+
+            # A later bad bar does not erase the existing 20-session label,
+            # while the same defect inside that horizon still forces abstention.
+            for where, recovered in (("irrelevant",True),("relevant",False)):
+                conflict=where
+                calls.clear()
+                replay=gather(archive,downloader,datetime(2026,12,24,tzinfo=timezone.utc))
+                self.assertEqual(replay["price_metadata"]["joint_bounded_input_recovered_only"],
+                                 ["AAA"] if recovered else [])
+                self.assertEqual(replay["price_metadata"]["v2_scoped_complete_ohlcv_recovered"],[])
+                self.assertEqual([x for x in calls if x[0]=="AAA"],
+                                 [("AAA","2026-07-17"),("AAA","2026-09-24")])
+                record=replay["pre_pivot_joint_outcome_forward"]["candidate_records"][0]
+                self.assertEqual(record["joint_label"],"no_confirmed_breakout" if recovered else None)
 
             # Restoring a complete frame does not waive independent, exact
             # same-session anchor reconciliation in either research report.

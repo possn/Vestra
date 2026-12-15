@@ -14,7 +14,7 @@ from pathlib import Path
 from build_prebreakout_forward_cohorts import cohorts, build, research_anchor_cases
 from prebreakout_negative_controls_forward import archived_cases, compare as compare_negative_controls
 from prebreakout_ma_geometry_forward import select as select_ma_geometry, compare as compare_ma_geometry
-from prebreakout_joint_outcome_forward import plan_pairs
+from prebreakout_joint_outcome_forward import TOTAL, plan_pairs
 
 from prebreakout_emerging_forward import select as select_emerging, compare as compare_emerging
 from prebreakout_heartbeat_forward import select as select_heartbeat, report as report_heartbeat
@@ -38,7 +38,7 @@ def completed_bars(frame, today):
     if not result:raise ValueError("no completed daily prices")
     return sorted(result,key=lambda x:x["date"])
 
-def completed_ohlcv(frame,today):
+def completed_ohlcv(frame,today,*,start=None,end=None):
     """Return complete adjusted OHLCV or None; never synthesize missing fields."""
     if frame is None or getattr(frame,"empty",True):
         return None
@@ -47,7 +47,8 @@ def completed_ohlcv(frame,today):
     result=[];days=set()
     for stamp,row in frame.iterrows():
         day=stamp.date()
-        if day>=today:continue
+        if day>=today or (start is not None and day<start) or (end is not None and day>end):
+            continue
         try:
             close,high,low,volume=(float(row[k]) for k in ("Close","High","Low","Volume"))
         except (KeyError,TypeError,ValueError,OverflowError):
@@ -121,6 +122,11 @@ def gather(archive:Path, downloader, now=None):
     # independent same-session pivot reconciliation in breakout_event().
     # Never feed this shorter price series into legacy returns/cohorts.
     v2_event_prices=dict(event_prices)
+    joint_window_recovered={}
+    joint_by_ticker={}
+    for case in joint_cases:
+        joint_by_ticker.setdefault(case["ticker"], []).append(case)
+    spy_sessions=[date.fromisoformat(row["date"]) for row in prices["SPY"]]
     scoped_attempted=[]
     scoped_recovered=[]
     scoped_unknown={}
@@ -137,6 +143,24 @@ def gather(archive:Path, downloader, now=None):
             ohlcv=completed_ohlcv(frame,today)
             if ohlcv is None:
                 scoped_unknown[ticker]="incomplete_adjusted_ohlcv"
+                windows=joint_by_ticker.get(ticker, [])
+                # Never replace a shared ticker input with a slice tied to
+                # only one of several independent capture windows.
+                if len(windows)==1:
+                    case=windows[0]
+                    # An invalid bar outside the frozen study window cannot
+                    # erase its outcome. No candle inside the study bounds
+                    # is altered, and this slice is not used by other cohorts.
+                    proof=case.get("frozen_base_window") or {}
+                    start_day=proof.get("base_start_session")
+                    cutoff=datetime.fromisoformat(case["observed_at"]).astimezone(timezone.utc).date()
+                    future=[day for day in spy_sessions if day>cutoff][:TOTAL]
+                    if isinstance(start_day,str):
+                        joint_slice=completed_ohlcv(
+                            frame,today,start=date.fromisoformat(start_day),
+                            end=future[-1] if future else cutoff)
+                        if joint_slice is not None:
+                            joint_window_recovered[ticker]=joint_slice
             else:
                 # This is a distinct research-only price input: breakout_event
                 # independently checks the archived close/pivot and requires
@@ -214,7 +238,7 @@ def gather(archive:Path, downloader, now=None):
     # Joint research uses the same bounded at-risk capture set as v2.
     # Do not let its scoped recovery alter the classic breakout results.
     results=build(archive,prices,prices["SPY"],event_prices=event_prices,
-                  joint_event_prices=v2_event_prices)
+                  joint_event_prices={**v2_event_prices,**joint_window_recovered})
     results["geometry_first_forward"]=report_geometry_comparison(geometry_groups,geometry_totals,geometry_prices)
     results["geometry_first_forward"]["download_failures"]=geometry_failures
     results["geometry_watch_forward"]=report_published_geometry_watch(watch,watch_total,watch_prices,benchmark=prices["SPY"])
@@ -249,6 +273,7 @@ def gather(archive:Path, downloader, now=None):
         "ma_geometry_at_risk_budget_max":128,
         "joint_frozen_arm_tickers_requested":sorted(joint_tickers),
         "joint_arm_downloads_outside_generic_at_risk":sorted(joint_tickers-at_risk_tickers),
+        "joint_bounded_input_recovered_only":sorted(joint_window_recovered),
         "v2_scoped_same_provider_probe_attempted":scoped_attempted,
         "v2_scoped_complete_ohlcv_recovered":scoped_recovered,
         "v2_scoped_not_recovered":scoped_unknown,
