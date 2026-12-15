@@ -923,19 +923,24 @@ class EarningsCoverageTests(unittest.TestCase):
         import tempfile
         with tempfile.TemporaryDirectory() as tmp:
             path=Path(tmp)/"earnings.json"
-            path.write_text(json.dumps({"schema":"vestra_earnings_events_v1","events":[
-                {"kind":"earnings","ticker":"AAA","date":"2026-10-01"}]}))
+            path.write_text(json.dumps({"schema":"vestra_earnings_latest_v1","generated_at":"2026-10-25T01:00:00+00:00","stocks":[
+                {"ticker":"AAA","analyst_next_earnings_date":"2026-10-01"}]}))
             result=mod.earnings_event_diagnostic(path,date(2026,10,25),["AAA"])
             self.assertEqual(result["status"],"no_future_event_coverage")
             self.assertEqual(result["interpretation"],"unknown_not_clear")
             self.assertIsNone(result["candidates_with_no_known_event"])
-            path.write_text(json.dumps({"schema":"vestra_earnings_events_v1","events":[
-                {"kind":"earnings","ticker":"AAA","date":"2026-10-29"},
-                {"kind":"earnings","ticker":"BBB","date":"2026-11-15"}]}))
-            result=mod.earnings_event_diagnostic(path,date(2026,10,25),["AAA","CCC"])
+            path.write_text(json.dumps({"schema":"vestra_earnings_latest_v1","generated_at":"2026-10-25T01:00:00+00:00","stocks":[
+                {"ticker":"AAA","analyst_next_earnings_date":"2026-10-29"},
+                {"ticker":"BBB","analyst_next_earnings_date":"2026-11-15"},
+                {"ticker":"TODAY","analyst_next_earnings_date":"2026-10-25"}]}))
+            result=mod.earnings_event_diagnostic(path,date(2026,10,25),["AAA","CCC","TODAY"])
             self.assertEqual(result["status"],"partial_calendar_evidence")
-            self.assertEqual(result["upcoming_dates"],{"AAA":"2026-10-29"})
+            self.assertEqual(result["upcoming_dates"],{"AAA":"2026-10-29","TODAY":"2026-10-25"})
             self.assertIsNone(result["candidates_with_no_known_event"])
+            self.assertEqual(result["future_events_in_feed"],3)
+            self.assertEqual(result["date_basis"],"provider_listed_not_issuer_confirmed")
+            self.assertEqual(mod.earnings_risk_from_latest(path,date(2026,10,25),["CCC"])["CCC"]["status"],"unknown")
+            self.assertEqual(mod.earnings_event_diagnostic(path,date(2026,10,28),["AAA"])["status"],"unavailable")
             path.unlink()
             self.assertEqual(mod.earnings_event_diagnostic(path,date(2026,10,25),["AAA"])["status"],"unavailable")
 

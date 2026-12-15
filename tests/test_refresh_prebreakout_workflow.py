@@ -9,7 +9,8 @@ class RecoveryWorkflowContractTests(unittest.TestCase):
         text=WORKFLOW.read_text()
         self.assertIn("scripts/prebreakout_recovery_setup.py",text)
         self.assertIn("python tests/test_prebreakout_recovery_setup.py",text)
-        self.assertIn("workflow_dispatch: {}",text)
+        self.assertIn("workflow_dispatch:",text)
+        self.assertIn("expected_slot:",text)
         self.assertIn("--force-current-slot",text)
         self.assertIn('GITHUB_EVENT_NAME',text)
 

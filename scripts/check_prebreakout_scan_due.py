@@ -25,6 +25,23 @@ def should_scan(now:datetime, archive:Path, *, force_current_slot:bool=False)->b
     # Existing slot is immutable, even if damaged: signal operational alert, not overwrite.
     return not file.exists()
 
+def utc_slot_key(now):
+    utc = now.astimezone(timezone.utc)
+    return f"{utc.date().isoformat()}-slot{utc.hour // 6}"
+
+
+def earnings_clock_in_current_slot(now, started, completed):
+    """Only use a successful earnings run during its original UTC scanner slot."""
+    try:
+        begin, end = (datetime.fromisoformat(value.replace("Z", "+00:00"))
+                      for value in (started, completed))
+        if any(value.tzinfo is None for value in (now, begin, end)):
+            return False
+    except (AttributeError, ValueError):
+        return False
+    return begin <= end <= now and utc_slot_key(begin) == utc_slot_key(end) == utc_slot_key(now)
+
+
 if __name__=="__main__":
     parser=argparse.ArgumentParser()
     parser.add_argument("--archive",type=Path,default=ROOT/"data/prebreakout-history")
@@ -33,8 +50,19 @@ if __name__=="__main__":
     args=parser.parse_args()
     now=datetime.now(timezone.utc)
     enabled=should_scan(now,args.archive,force_current_slot=args.force_current_slot)
+    slot_key = utc_slot_key(now)
+    expected = os.environ.get("EXPECTED_SCANNER_SLOT")
+    if expected:
+        enabled = enabled and expected == slot_key
+    earnings_clock = os.environ.get("EARNINGS_CLOCK") == "true"
+    if earnings_clock:
+        enabled = enabled and earnings_clock_in_current_slot(
+            now, os.environ.get("EARNINGS_CLOCK_STARTED"),
+            os.environ.get("EARNINGS_CLOCK_COMPLETED"))
     output=os.environ.get("GITHUB_OUTPUT")
     if output:
         with open(output,"a",encoding="utf-8") as f:
             f.write(f"scan={'true' if enabled else 'false'}\\n".replace("\\n","\n"))
+            if enabled and earnings_clock:
+                f.write(f"expected_slot={slot_key}\n")
     print(json.dumps({"utc_now":now.isoformat(),"slot":now.hour//6,"scan":enabled}))

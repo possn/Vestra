@@ -1,11 +1,11 @@
 name: Recover prebreakout from independent dashboard workflow
 
-# Independent clocks can recover a missed scanner cron. Production smoke is
-# only trusted as a clock on a successful scheduled run from this repo/main.
+# Independent clocks can recover a missed scanner cron. Production smoke
+# and earnings are trusted only on successful scheduled runs from this repo/main.
 # The canonical scanner still serializes and checks the immutable slot before work.
 on:
   workflow_run:
-    workflows: ["Update dashboard news", "Update macro events", "Production smoke"]
+    workflows: ["Update dashboard news", "Update macro events", "Production smoke", "Refresh weekly earnings"]
     types: [completed]
   workflow_dispatch: {}
   push:
@@ -29,7 +29,8 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' || github.event_name == 'push' ||
       (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'schedule' &&
-        (github.event.workflow_run.name != 'Production smoke' ||
+        ((github.event.workflow_run.name != 'Production smoke' &&
+          github.event.workflow_run.name != 'Refresh weekly earnings') ||
           (github.event.workflow_run.conclusion == 'success' &&
            github.event.workflow_run.head_branch == 'main' &&
            github.event.workflow_run.head_repository.full_name == github.repository)))
@@ -44,9 +45,19 @@ jobs:
           python-version: '3.12'
       - name: Verify scanner is due against immutable published archives
         id: scan_due
+        env:
+          EARNINGS_CLOCK: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.name == 'Refresh weekly earnings' }}
+          EARNINGS_CLOCK_STARTED: ${{ github.event.workflow_run.run_started_at }}
+          EARNINGS_CLOCK_COMPLETED: ${{ github.event.workflow_run.updated_at }}
         run: python scripts/check_prebreakout_scan_due.py
       - name: Dispatch canonical scanner when due
         if: steps.scan_due.outputs.scan == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run refresh-prebreakout-scanner.yml --ref main
+          EXPECTED_SCANNER_SLOT: ${{ steps.scan_due.outputs.expected_slot }}
+        run: |
+          if [ -n "$EXPECTED_SCANNER_SLOT" ]; then
+            gh workflow run refresh-prebreakout-scanner.yml --ref main -f expected_slot="$EXPECTED_SCANNER_SLOT"
+          else
+            gh workflow run refresh-prebreakout-scanner.yml --ref main
+          fi

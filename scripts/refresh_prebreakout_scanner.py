@@ -576,19 +576,26 @@ def scan_bars(ticker: str, bars: list[dict], today: date|None=None, *, strict_qu
             "goldenCrossImminent":bool(near_cross),
             "quantitativeDiagnostics":diagnostics,"source":"yahoo:daily_ohlcv"}
 
+def read_fresh_earnings_overlay(path:Path, as_of:date)->list|None:
+    try:
+        feed=json.loads(path.read_text(encoding="utf-8"))
+        stamp=datetime.fromisoformat(str(feed["generated_at"]).replace("Z","+00:00"))
+        if stamp.tzinfo is None or feed.get("schema")!="vestra_earnings_latest_v1" or not isinstance(feed.get("stocks"),list): return None
+        if not 0<=(as_of-stamp.date()).days<=2: return None
+    except (OSError,ValueError,TypeError,KeyError,AttributeError): return None
+    return feed["stocks"]
+
+
 def earnings_risk_from_latest(path:Path, as_of:date, tickers:list[str])->dict:
     """Conservative research pick embargo: missing future dates are unknown.
     The 17-day calendar buffer intentionally overcovers 10 US market sessions;
     it is not an exact exchange-session count.
     """
     out={t:{'status':'unknown','next_date':None} for t in tickers}
-    try:
-        feed=json.loads(path.read_text(encoding="utf-8"))
-        stamp=datetime.fromisoformat(str(feed["generated_at"]).replace("Z","+00:00"))
-        if stamp.tzinfo is None or feed.get("schema")!="vestra_earnings_latest_v1" or not isinstance(feed.get("stocks"),list): return out
-        if not 0<=(as_of-stamp.date()).days<=2: return out
-    except (OSError,ValueError,TypeError,KeyError,AttributeError): return out
-    for row in feed['stocks']:
+    rows=read_fresh_earnings_overlay(path, as_of)
+    if rows is None:
+        return out
+    for row in rows:
         if not isinstance(row,dict) or row.get('ticker') not in out: continue
         try: day=date.fromisoformat(str(row['analyst_next_earnings_date'])[:10])
         except (KeyError,ValueError,TypeError): continue
@@ -1425,20 +1432,18 @@ def scanner_coverage_audit(previous:dict, scanned:list[str], successful:list[str
 def earnings_event_diagnostic(path:Path, as_of:date, tickers:list[str])->dict:
     """Unknown future coverage is not a clean earnings risk gate."""
     result={"status":"unavailable","future_events_in_feed":0,"candidates_with_upcoming_10d":0,
-            "candidates_with_no_known_event":None,"interpretation":"unknown_not_clear"}
-    try:
-        feed=json.loads(path.read_text(encoding="utf-8"))
-        if feed.get("schema")!="vestra_earnings_events_v1" or not isinstance(feed.get("events"),list):
-            return result
-    except (OSError,ValueError,TypeError):
+            "candidates_with_no_known_event":None,"interpretation":"unknown_not_clear",
+            "source":"earnings-latest.json","date_basis":"provider_listed_not_issuer_confirmed"}
+    rows=read_fresh_earnings_overlay(path, as_of)
+    if rows is None:
         return result
     future={};future_total=0
-    for item in feed["events"]:
-        if not isinstance(item,dict) or item.get("kind")!="earnings" or not isinstance(item.get("ticker"),str):
+    for item in rows:
+        if not isinstance(item,dict) or not isinstance(item.get("ticker"),str) or not item["ticker"]:
             continue
-        try: day=date.fromisoformat(item["date"])
+        try: day=date.fromisoformat(str(item["analyst_next_earnings_date"])[:10])
         except (KeyError,ValueError,TypeError): continue
-        if day<=as_of: continue
+        if day<as_of: continue
         future_total+=1
         if (day-as_of).days<=10:
             ticker=item["ticker"];future[ticker]=min(day,future.get(ticker,day))
@@ -2335,7 +2340,7 @@ def main():
     earnings_risks=earnings_risk_from_latest(ROOT/'data/earnings-latest.json',now.date(),list(by))
     for signal in by.values(): signal['earningsRiskGate']=earnings_risks.get(signal['ticker'],{'status':'unknown'})
     published,focus=published_signals_with_focus(list(by.values()),now.date(),earnings_risks=earnings_risks)
-    earnings_audit=earnings_event_diagnostic(ROOT/"data/earnings-events.json",now.date(),[r["ticker"] for r in published])
+    earnings_audit=earnings_event_diagnostic(ROOT/"data/earnings-latest.json",now.date(),[r["ticker"] for r in published])
     slot_telemetry={"batches_attempted":batch_attempted,"batches_completed":batch_completed,
         "batches_failed":batch_failed,"batches_retried":batch_retries,"rows_attempted":len(tickers),
         "rows_with_any_ohlcv":checked,"rows_without_ohlcv":row_missing_ohlcv,

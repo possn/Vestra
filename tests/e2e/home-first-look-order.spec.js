@@ -104,6 +104,7 @@ test('iPhone: radar follows weekly events instead of opening the Home',async({pa
 for (const observed of [
  {at:'2026-12-08T03:34:22.863551+00:00',attempted:400,any:399,evaluable:284,universe:1372,all:1614,scoped:1319,outside:295,coverage:96.14},
  {at:'2026-12-10T20:52:44.798206+00:00',attempted:452,any:450,evaluable:362,universe:1708,all:1651,scoped:1619,outside:32,coverage:94.79},
+ {at:'2026-12-15T05:14:09.820264+00:00',attempted:500,any:499,evaluable:365,universe:1916,all:1785,scoped:1781,outside:4,coverage:92.95,badBars:67,badPct:13.4},
 ]) {
  test(`Home radar shows reconciled coverage from ${observed.at.slice(0,10)}`,async({page})=>{
   // Fields from the immutable canonical reports at 1f608ac2 and 5a6a1592.
@@ -115,7 +116,9 @@ for (const observed of [
    coverage_audit_24h:{window_hours:24,distinct_ohlcv_tickers:observed.all,
     current_eligible_verified_distinct:observed.scoped,outside_current_universe_distinct:observed.outside,
     eligible_universe:observed.universe,coverage_pct:observed.coverage},
-   scan_quality_audit:{observed_24h_coverage_pct:observed.coverage},
+   scan_quality_audit:{observed_24h_coverage_pct:observed.coverage,
+    hard_invalid_ohlcv_slot_rows:observed.badBars,hard_invalid_ohlcv_slot_pct:observed.badPct,
+    hard_invalid_ohlcv_denominator:'attempted_slot_tickers',ohlcv_integrity_alert:false},
    scan_slot_telemetry:{rows_attempted:observed.attempted,rows_with_any_ohlcv:observed.any,rows_evaluable:observed.evaluable},
    daily_focus:{status:'no_qualified_setup',ticker:null,probability_calibrated:false},
   }}));
@@ -124,6 +127,8 @@ for (const observed of [
   await expect(radar).toContainText(`${observed.evaluable}/${observed.attempted} avaliáveis neste ciclo`);
   await expect(radar).toContainText(`Cobertura OHLCV 24h: ${observed.scoped}/${observed.universe} (${String(observed.coverage).replace('.',',')}%)`);
   await expect(radar).not.toContainText(`${observed.all}/${observed.universe}`);
+  if(observed.badBars)await expect(radar).toContainText('67/500 históricos rejeitados por inconsistências OHLCV');
+  else await expect(radar).not.toContainText('históricos rejeitados');
   await expect(radar).toContainText('Sem candidato canónico validado');
   await expect(radar.locator('.vi-pb-action')).toHaveCount(0);
  });
