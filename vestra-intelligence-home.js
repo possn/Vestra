@@ -651,7 +651,17 @@
         ? 'Cobertura OHLCV 24h: '+scopedCount+'/'+universe+' ('+
           observed24h.toFixed(2).replace('.',',')+'%) · ranking parcial'
         : 'Cobertura global não verificada · ranking parcial';
-      const source = 'OHLCV Yahoo · '+count+' · '+
+      // Distinguish invalid price histories from true absence of setups.
+      // Keep the scanner's narrower legacy alert independent.
+      const badBars = qualityAudit?.hard_invalid_ohlcv_slot_rows;
+      const badPct = qualityAudit?.hard_invalid_ohlcv_slot_pct;
+      const barWarning = hasVerifiedEvaluableCount &&
+        qualityAudit?.hard_invalid_ohlcv_denominator === 'attempted_slot_tickers' &&
+        Number.isInteger(badBars) && badBars >= 0 && badBars <= feed.attempted-slot.rows_evaluable &&
+        Number.isFinite(badPct) && Math.abs(100*badBars/feed.attempted-badPct)<=0.00501 &&
+        badBars*10 > feed.attempted
+        ? ` · ${badBars}/${feed.attempted} históricos rejeitados por inconsistências OHLCV` : '';
+      const source = 'OHLCV Yahoo · '+count+barWarning+' · '+
         coverageText+' · '+new Date(stamp).toLocaleString('pt-PT')+
         ' · Score técnico, não probabilidade';
       // New feeds publish a canonical, quality-ranked focus from the backend.
