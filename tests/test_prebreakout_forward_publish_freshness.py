@@ -50,6 +50,13 @@ class ForwardPublishFreshnessTests(unittest.TestCase):
         self.assertIn("github.event.workflow_run.conclusion == 'success'", workflow)
         self.assertIn("ref: main", workflow)
 
+    def test_independent_refresh_runs_after_utc_rollover_without_extra_slots(self):
+        workflow = (ROOT / ".github/workflows/refresh-prebreakout-forward-evidence.yml").read_text()
+        schedule = workflow.split("  schedule:\n", 1)[1].split("  workflow_dispatch:", 1)[0]
+        self.assertEqual([line.strip() for line in schedule.splitlines()
+                          if line.strip().startswith("- cron:")],
+                         ["- cron: '25 7 * * 2-6'"])
+
     def test_joint_evaluator_changes_trigger_main_and_tests_gate_publication(self):
         workflow = (ROOT / ".github/workflows/refresh-prebreakout-forward-evidence.yml").read_text()
         push = workflow.split("\n  push:\n", 1)[1].split("\npermissions:", 1)[0]

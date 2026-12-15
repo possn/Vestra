@@ -2,7 +2,10 @@ name: Refresh prebreakout forward evidence
 
 on:
   schedule:
-    - cron: '25 23 * * 1-5'
+    # The evaluator excludes the current UTC date even after the US close.
+    # Run the independent fallback the following morning, after the early
+    # scanner recovery window; Saturday includes the Friday close.
+    - cron: '25 7 * * 2-6'
   workflow_dispatch: {}
   # Github-token commits made by the scanner do not trigger downstream push
   # workflows. workflow_run observes completion without fabricating data.
