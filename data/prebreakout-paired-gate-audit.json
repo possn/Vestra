@@ -1,38 +1,38 @@
 {
   "schema": "vestra_prebreakout_paired_gate_audit_v1",
-  "observed_at": "2026-12-16T03:18:00.273184+00:00",
+  "observed_at": "2026-12-16T08:45:08.224570+00:00",
   "scope": "same_slot_same_ticker_as_observed_not_out_of_sample",
   "eligible_universe": 1916,
   "attempted": 500,
   "counts": {
-    "base_width_pass": 2,
-    "both_geometry_below_unbroken_pivot": 1,
-    "both_geometry_pass": 1,
-    "evaluable": 15,
-    "geometry_both_rejected_ma": 1,
-    "geometry_both_unbroken_rejected_ma": 1,
-    "ma_first_rejection": 11,
-    "not_evaluable": 485,
-    "paired_evaluable": 15,
-    "sequential_contractions_pass": 1,
+    "base_width_pass": 24,
+    "both_geometry_below_unbroken_pivot": 5,
+    "both_geometry_pass": 5,
+    "evaluable": 156,
+    "geometry_both_rejected_ma": 2,
+    "geometry_both_unbroken_rejected_ma": 2,
+    "ma_first_rejection": 116,
+    "not_evaluable": 344,
+    "paired_evaluable": 156,
+    "sequential_contractions_pass": 10,
     "strict_structural_pass": 0
   },
   "overlapping_ma_failed_checks": {
-    "ma150_above_ma200": 5,
-    "ma150_rising_10": 5,
-    "ma200_rising_10": 7,
-    "ma50_above_ma150": 7,
-    "ma50_rising_10": 7,
-    "price_above_ma50": 8
+    "ma150_above_ma200": 54,
+    "ma150_rising_10": 58,
+    "ma200_rising_10": 67,
+    "ma50_above_ma150": 73,
+    "ma50_rising_10": 60,
+    "price_above_ma50": 73
   },
   "independent_ma_geometry_matrix": {
     "counts": {
-      "geometry_fail_ma_fail": 10,
-      "geometry_fail_ma_pass": 4,
-      "geometry_pass_ma_fail": 1,
-      "geometry_pass_ma_pass": 0,
+      "geometry_fail_ma_fail": 114,
+      "geometry_fail_ma_pass": 37,
+      "geometry_pass_ma_fail": 2,
+      "geometry_pass_ma_pass": 3,
       "missing_or_conflicting_ma_capture": 0,
-      "paired_rows": 15
+      "paired_rows": 156
     },
     "paired_coverage_of_evaluable": 1.0,
     "scope": "same_ticker_same_slot_completed_bars_only",
@@ -43,17 +43,17 @@
   "alternative_geometry_comparison": {
     "method": "same_ticker_same_slot_complete_case_only",
     "counts": {
-      "alternate_phase_only": 1,
+      "alternate_phase_only": 6,
       "both_fixed_and_swing_pass": 0,
-      "fixed_pass_on_phase_sample": 1,
-      "fixed_pass_on_swing_sample": 1,
-      "fixed_pass_phase_robust": 1,
-      "phase_any_pass": 2,
-      "phase_comparable": 15,
-      "phase_two_or_more_pass": 2,
-      "swing_comparable": 15,
-      "swing_only_pass": 1,
-      "swing_pass": 1
+      "fixed_pass_on_phase_sample": 5,
+      "fixed_pass_on_swing_sample": 5,
+      "fixed_pass_phase_robust": 2,
+      "phase_any_pass": 11,
+      "phase_comparable": 156,
+      "phase_two_or_more_pass": 6,
+      "swing_comparable": 156,
+      "swing_only_pass": 3,
+      "swing_pass": 3
     },
     "missing_or_unverifiable": {},
     "swing_geometry_is_independent_not_a_live_signal": true,
@@ -65,14 +65,24 @@
   "calibrated_probability": null,
   "sample_not_recommendations": [
     {
-      "ticker": "DNZOY",
+      "ticker": "RI.PA",
       "first_rejection": "moving_average_structure",
       "ma_failed_checks": [
-        "ma150_above_ma200",
+        "ma200_rising_10"
+      ],
+      "close_position20": 0.54,
+      "relative_strength_observed": false,
+      "research_only": true
+    },
+    {
+      "ticker": "URW.PA",
+      "first_rejection": "moving_average_structure",
+      "ma_failed_checks": [
+        "ma150_rising_10",
         "ma200_rising_10",
         "ma50_above_ma150"
       ],
-      "close_position20": 0.284,
+      "close_position20": 0.664,
       "relative_strength_observed": false,
       "research_only": true
     }
