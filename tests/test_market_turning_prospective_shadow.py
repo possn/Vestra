@@ -150,6 +150,21 @@ class ProspectiveTurningTests(unittest.TestCase):
             (archive/"2026-12-14.json").write_text("{}")
             self.assertIsNone(fallback_candidate(early,archive))
 
+    def test_normal_trigger_stops_before_other_downloads_when_spy_is_unusable(self):
+        from datetime import datetime
+        from types import SimpleNamespace
+        from unittest.mock import patch, Mock
+        import market_turning_prospective_shadow as engine
+        now=datetime.fromisoformat("2026-12-16T07:35:00+00:00")
+        yahoo=SimpleNamespace(download=Mock())
+        with (patch.object(engine, "datetime", now=Mock(return_value=now), wraps=datetime),
+              patch.dict(sys.modules, {"yfinance":yahoo}),
+              patch("refresh_market_turning_feature_lab.normalize_yahoo", return_value=[]),
+              patch.object(sys, "argv", ["market_turning_prospective_shadow.py"])):
+            with self.assertRaisesRegex(ValueError, "insufficient_historical_spy: 0/1164"):
+                engine.main()
+        self.assertEqual([call.args[0] for call in yahoo.download.call_args_list], ["SPY"])
+
     def test_fallback_mismatched_closed_spy_stops_before_other_downloads(self):
         from datetime import datetime
         from types import SimpleNamespace

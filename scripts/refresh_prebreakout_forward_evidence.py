@@ -94,10 +94,12 @@ def gather(archive:Path, downloader, now=None):
     emerging=select_emerging(archive)
     emerging_tickers={case['ticker'] for group in emerging['groups'].values() for case in group}
     tickers=sorted(set(c["ticker"] for c in items)
-                   |set(c["ticker"] for c in research)|control_tickers|ma_geometry_tickers|at_risk_tickers|joint_tickers|emerging_tickers|{"SPY"})
+                   |set(c["ticker"] for c in research)|control_tickers|ma_geometry_tickers|at_risk_tickers|joint_tickers|emerging_tickers)
     prices={}; event_prices={}; failures={}
     recovered_after_retry=[]
-    for ticker in tickers:
+    # Price evidence cannot be built without its reference calendar. Fail
+    # before any asset requests if both benchmark attempts are unusable.
+    for ticker in ("SPY", *(t for t in tickers if t!="SPY")):
         # One bounded retry for intermittent Yahoo empty/error frames.
         # Identical source, date range, adjustment rules; no substitute data.
         for attempt in (1,2):
@@ -112,8 +114,8 @@ def gather(archive:Path, downloader, now=None):
                 break
             except Exception as exc:
                 if attempt==2:failures[ticker]=type(exc).__name__
-    if "SPY" not in prices:
-        raise ValueError("benchmark SPY adjusted closes unavailable")
+        if ticker=="SPY" and "SPY" not in prices:
+            raise ValueError("benchmark SPY adjusted closes unavailable")
 
     # A single invalid OLD daily bar can invalidate an entire long downloaded
     # frame. For v2 ONLY, make one additional bounded, same-provider probe

@@ -233,14 +233,39 @@ class ForwardPriceRefreshTests(unittest.TestCase):
             self.assertEqual(result["price_metadata"]["recovered_after_single_retry"],[])
             self.assertEqual(result["breakout_event_evidence"]["coverage_by_horizon"]["5"]["evaluable"],0)
 
-    def test_missing_spy_fails_closed(self):
+    def test_missing_spy_retries_first_then_fails_before_any_asset_requests(self):
+        for error in (True,False):
+            with self.subTest(error=error), tempfile.TemporaryDirectory() as tmp:
+                archive=Path(tmp);self.archive(archive)
+                calls=[]
+                def downloader(ticker,**kwargs):
+                    calls.append((ticker,kwargs))
+                    if ticker=="SPY":
+                        if error:
+                            raise ConnectionError("unavailable")
+                        return None
+                    return self.frame()
+                with self.assertRaisesRegex(ValueError,"SPY"):gather(
+                    archive,downloader,datetime(2026,10,17,tzinfo=timezone.utc))
+                self.assertEqual([ticker for ticker,_ in calls],["SPY","SPY"])
+                self.assertEqual(calls[0],calls[1])
+                self.assertIs(calls[0][1]["auto_adjust"],True)
+
+    def test_transient_spy_failure_recovers_before_asset_downloads(self):
         with tempfile.TemporaryDirectory() as tmp:
             archive=Path(tmp);self.archive(archive)
+            calls=[]
             def downloader(ticker,**kwargs):
-                if ticker=="SPY":raise ConnectionError("unavailable")
+                calls.append((ticker,kwargs))
+                if len(calls)==1:
+                    return None
                 return self.frame()
-            with self.assertRaisesRegex(ValueError,"SPY"):gather(
-                archive,downloader,datetime(2026,10,17,tzinfo=timezone.utc))
+            result=gather(archive,downloader,datetime(2026,10,17,tzinfo=timezone.utc))
+            self.assertEqual([ticker for ticker,_ in calls],["SPY","SPY","AAA"])
+            self.assertEqual(calls[0],calls[1])
+            self.assertEqual(result["price_metadata"]["recovered_after_single_retry"],["SPY"])
+            self.assertEqual(result["price_metadata"]["downloaded"],2)
+            self.assertEqual(result["price_metadata"]["failed"],{})
 
     def test_v2_scoped_same_provider_recovery_also_reaches_joint_outcomes_only(self):
         with tempfile.TemporaryDirectory() as tmp:

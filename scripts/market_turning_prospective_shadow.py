@@ -27,6 +27,7 @@ EMBARGO=20
 MIN_ELIGIBLE_TRAIN=150
 SYMBOLS=("SPY","^VIX","^VIX3M","HYG","LQD")
 MODEL_VERSION="l2_stress_conditional_10s_v2_matched_spy_sessions"
+MINIMUM_SPY_SESSIONS=126+HORIZON+EMBARGO+1008
 
 def eligible(past, side):
     if len(past)<126:
@@ -41,7 +42,7 @@ def freeze(raw, generated_at):
         raise ValueError("UTC-aware generated_at required")
     histories={key:series(raw,key) for key in SYMBOLS}
     spy=histories["SPY"]
-    if len(spy)<126+HORIZON+EMBARGO+1008:
+    if len(spy)<MINIMUM_SPY_SESSIONS:
         return {"available":False,"reason":"insufficient_historical_spy"}
     asof=spy[-1]["date"]
     if asof>=generated_at.date().isoformat():
@@ -358,11 +359,16 @@ def main():
         data=yf.download(symbol,start="2004-01-01",end=now.date().isoformat(),
                          auto_adjust=True,threads=False,multi_level_index=False,progress=False)
         raw[symbol]=normalize_yahoo(data,now.date())
-        if target is not None and symbol=="SPY" and (
-            not raw[symbol] or raw[symbol][-1]["date"]!=target.isoformat()
-        ):
-            print("No matching completed SPY session for fallback; no forecast written")
-            return
+        if symbol=="SPY":
+            spy=series(raw,"SPY")
+            latest=spy[-1]["date"] if spy else None
+            if target is not None and latest!=target.isoformat():
+                print("No matching completed SPY session for fallback; no forecast written")
+                return
+            if len(spy)<MINIMUM_SPY_SESSIONS:
+                raise ValueError(f"insufficient_historical_spy: "
+                                 f"{len(spy)}/{MINIMUM_SPY_SESSIONS} completed sessions; "
+                                 f"last={latest or 'unavailable'}")
     result=freeze(raw,now)
     if not result.get("schema"):
         raise ValueError("insufficient independent inputs for frozen research record")
