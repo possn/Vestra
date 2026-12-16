@@ -80,9 +80,10 @@ class ProspectiveTurningTests(unittest.TestCase):
     def test_full_forward_session_timing_holiday_and_dst_boundaries(self):
         for anchor, next_day, open_utc in (
             ("2026-11-25","2026-11-27","14:30"),  # Thanksgiving is absent from observed SPY dates
+            ("2026-12-23","2026-12-24","14:30"),  # Early close does not change opening
             ("2026-03-06","2026-03-09","13:30"),  # New York switches to daylight saving
         ):
-            spy=[{"date":anchor},{"date":next_day}]
+            spy=[{"date":anchor,"close":100.},{"date":next_day,"close":99.}]
             early=next_day+"T11:00:00+00:00"
             boundary=next_day+"T"+open_utc+":00+00:00"
             record={"observation_date":anchor,"created_at":early,"freeze_commitment_at":early}
@@ -94,6 +95,18 @@ class ProspectiveTurningTests(unittest.TestCase):
             del record["freeze_commitment_at"]
             self.assertEqual(forecast_session_timing(record,0,spy),"legacy_preopen_start_without_freeze_proof")
             self.assertEqual(forecast_session_timing(record,1,spy),"next_observed_spy_session_unavailable")
+
+    def test_missing_first_core_session_cannot_extend_freeze_deadline(self):
+        record={"observation_date":"2026-12-14","created_at":"2026-12-16T08:00:00+00:00",
+                "freeze_commitment_at":"2026-12-16T08:00:00+00:00"}
+        spy=[{"date":"2026-12-14","close":697.43},{"date":"2026-12-16","close":690.}]
+        self.assertEqual(forecast_session_timing(record,0,spy),
+                         "next_spy_session_disagrees_with_core_calendar")
+        spy.insert(1,{"date":"2026-12-15","close":None})
+        self.assertEqual(forecast_session_timing(record,0,spy),"next_observed_spy_session_unavailable")
+        spy[1]["close"]=688.57
+        self.assertEqual(forecast_session_timing(record,0,spy),
+                         "started_at_or_after_first_forward_session_open")
 
     def test_late_legacy_outcome_is_preserved_but_cannot_enter_pair_or_be_recreated(self):
         from datetime import date,timedelta,datetime,timezone
@@ -147,6 +160,8 @@ class ProspectiveTurningTests(unittest.TestCase):
             self.assertIsNone(fallback_candidate(datetime.fromisoformat("2026-12-15T14:30:00+00:00"),archive))
             self.assertIsNone(fallback_candidate(datetime.fromisoformat("2026-03-09T13:30:00+00:00"),archive))
             self.assertEqual(fallback_candidate(datetime.fromisoformat("2026-03-09T13:29:00+00:00"),archive),date(2026,3,6))
+            self.assertIsNone(fallback_candidate(datetime.fromisoformat("2026-12-25T13:29:00+00:00"),archive))
+            self.assertEqual(fallback_candidate(datetime.fromisoformat("2026-12-28T13:29:00+00:00"),archive),date(2026,12,24))
             (archive/"2026-12-14.json").write_text("{}")
             self.assertIsNone(fallback_candidate(early,archive))
 
@@ -164,6 +179,26 @@ class ProspectiveTurningTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "insufficient_historical_spy: 0/1164"):
                 engine.main()
         self.assertEqual([call.args[0] for call in yahoo.download.call_args_list], ["SPY"])
+
+    def test_normal_trigger_rejects_stale_long_spy_before_other_downloads(self):
+        from datetime import datetime
+        from types import SimpleNamespace
+        from unittest.mock import patch, Mock
+        import market_turning_prospective_shadow as engine
+        now=datetime.fromisoformat("2026-12-16T07:35:00+00:00")
+        yahoo=SimpleNamespace(download=Mock())
+        stale=[{"date":"2026-12-14","close":697.43}]*engine.MINIMUM_SPY_SESSIONS
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.object(engine,"ARCHIVE",Path(tmp)), \
+                patch.object(engine,"datetime",now=Mock(return_value=now),wraps=datetime), \
+                patch.dict(sys.modules,{"yfinance":yahoo}), \
+                patch.object(engine,"series",return_value=stale), \
+                patch("refresh_market_turning_feature_lab.normalize_yahoo",return_value=[]), \
+                patch.object(sys,"argv",["market_turning_prospective_shadow.py"]):
+            with self.assertRaisesRegex(ValueError, "expected=2026-12-15; last=2026-12-14"):
+                engine.main()
+            yahoo.download.assert_called_once()
+            self.assertEqual(list(Path(tmp).glob("*.json")),[])
 
     def test_fallback_mismatched_closed_spy_stops_before_other_downloads(self):
         from datetime import datetime
@@ -191,8 +226,9 @@ class ProspectiveTurningTests(unittest.TestCase):
 
     def test_matured_outcome_is_immutable_under_later_price_revision(self):
         from datetime import date,timedelta,datetime,timezone
-        spy=[{"date":(date(2026,1,1)+timedelta(days=i)).isoformat(),
-              "close":100.-i*.1} for i in range(160)]
+        from nyse_arca_core_calendar import core_sessions
+        days = core_sessions(date(2026,1,1), date(2026,11,1))[:160]
+        spy=[{"date":day.isoformat(), "close":100.-i*.1} for i,day in enumerate(days)]
         day=spy[130]["date"]
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
@@ -252,9 +288,10 @@ class ProspectiveTurningTests(unittest.TestCase):
         self.assertTrue(eligible(bars[:-1],"bottom"))
 
     def test_maturation_never_scores_unmatured_or_unfrozen(self):
-        from datetime import date,timedelta
-        spy=[{"date":(date(2026,1,1)+timedelta(days=i)).isoformat(),
-              "close":100.-i*.1} for i in range(160)]
+        from datetime import date
+        from nyse_arca_core_calendar import core_sessions
+        days = core_sessions(date(2026,1,1), date(2026,11,1))[:160]
+        spy=[{"date":day.isoformat(), "close":100.-i*.1} for i,day in enumerate(days)]
         mature_day=spy[130]["date"]
         unmatured_day=spy[155]["date"]
         with tempfile.TemporaryDirectory() as tmp:
@@ -273,6 +310,11 @@ class ProspectiveTurningTests(unittest.TestCase):
             self.assertEqual(out["total_matured_records"],1)
             self.assertEqual(out["records"][0]["observation_date"],mature_day)
             self.assertFalse(out["calibrated_probability"])
+            omitted = spy[:133] + spy[134:]
+            out = matured_shadow_assessment(root,omitted)
+            self.assertEqual(out["total_matured_records"],0)
+            self.assertEqual(out["forecast_timing_by_observation_date"][mature_day],
+                             "outcome_window_disagrees_with_core_calendar")
 
 if __name__=="__main__":
     unittest.main()

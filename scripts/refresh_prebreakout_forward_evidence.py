@@ -14,6 +14,7 @@ from pathlib import Path
 from build_prebreakout_forward_cohorts import cohorts, build, research_anchor_cases
 from prebreakout_negative_controls_forward import archived_cases, compare as compare_negative_controls
 from prebreakout_ma_geometry_forward import select as select_ma_geometry, compare as compare_ma_geometry
+from nyse_arca_core_calendar import POLICY as SPY_CALENDAR_POLICY, core_sessions, validate_core_sessions
 from prebreakout_joint_outcome_forward import TOTAL, plan_pairs
 
 from prebreakout_emerging_forward import select as select_emerging, compare as compare_emerging
@@ -60,7 +61,7 @@ def completed_ohlcv(frame,today,*,start=None,end=None):
         result.append({"date":day.isoformat(),"close":close,"high":high,"low":low,"volume":volume})
     return sorted(result,key=lambda x:x["date"]) if result else None
 
-def gather(archive:Path, downloader, now=None):
+def gather(archive:Path, downloader, now=None, *, require_core_calendar=False):
     now=now or datetime.now(timezone.utc)
     if now.tzinfo is None:raise ValueError("UTC clock required")
     today=now.astimezone(timezone.utc).date()
@@ -68,7 +69,10 @@ def gather(archive:Path, downloader, now=None):
     if not items:raise ValueError("no immutable historical cohorts")
     earliest=min(datetime.fromisoformat(c["published_at"]).date() for c in items)
     # A forward breakout needs 20 *prior* completed volume sessions; preserve a full historical buffer.
-    start=(earliest-timedelta(days=90)).isoformat()
+    start_day=earliest-timedelta(days=90)
+    if require_core_calendar:
+        core_sessions(start_day,today)  # Reject uncovered schedule before price requests.
+    start=start_day.isoformat()
     end=(today+timedelta(days=1)).isoformat()
     # Query only a bounded research subset in addition to already-qualified
     # cohorts. These names remain a separate observational study, never
@@ -107,15 +111,18 @@ def gather(archive:Path, downloader, now=None):
                 frame=downloader(ticker,start=start,end=end,auto_adjust=True,
                                  progress=False,threads=False,multi_level_index=False)
                 close_rows=completed_bars(frame,today)
+                if ticker=="SPY" and require_core_calendar:
+                    validate_core_sessions(close_rows,start_day,today)
                 ohlcv=completed_ohlcv(frame,today)
                 prices[ticker]=close_rows
                 if ohlcv is not None:event_prices[ticker]=ohlcv
                 if attempt==2:recovered_after_retry.append(ticker)
                 break
             except Exception as exc:
-                if attempt==2:failures[ticker]=type(exc).__name__
-        if ticker=="SPY" and "SPY" not in prices:
-            raise ValueError("benchmark SPY adjusted closes unavailable")
+                if attempt==2:
+                    if ticker=="SPY":
+                        raise ValueError("benchmark SPY adjusted closes unavailable: "+str(exc)) from exc
+                    failures[ticker]=type(exc).__name__
 
     # A single invalid OLD daily bar can invalidate an entire long downloaded
     # frame. For v2 ONLY, make one additional bounded, same-provider probe
@@ -241,6 +248,10 @@ def gather(archive:Path, downloader, now=None):
     # Do not let its scoped recovery alter the classic breakout results.
     results=build(archive,prices,prices["SPY"],event_prices=event_prices,
                   joint_event_prices={**v2_event_prices,**joint_window_recovered})
+    if require_core_calendar:
+        joint_report=results["pre_pivot_joint_outcome_forward"]
+        joint_report["calendar_is_exact_observed_spy_sessions_not_independently_verified"]=False
+        joint_report["benchmark_core_calendar"]=SPY_CALENDAR_POLICY
     results["geometry_first_forward"]=report_geometry_comparison(geometry_groups,geometry_totals,geometry_prices)
     results["geometry_first_forward"]["download_failures"]=geometry_failures
     results["geometry_watch_forward"]=report_published_geometry_watch(watch,watch_total,watch_prices,benchmark=prices["SPY"])
@@ -265,6 +276,7 @@ def gather(archive:Path, downloader, now=None):
     results["emerging_base_forward"]=compare_emerging(emerging,event_prices,prices['SPY'],archive=archive)
     results["price_metadata"]={"provider":"yahoo_finance","auto_adjust":True,
         "completed_before_utc_date":today.isoformat(),"benchmark":"SPY",
+        "benchmark_core_calendar":SPY_CALENDAR_POLICY if require_core_calendar else None,
         "downloaded":len(prices),"complete_ohlcv":len(event_prices),"failed":failures,
         "research_anchor_tickers_requested":len(set(c["ticker"] for c in research)),
         "research_subset_limit":25,
@@ -291,7 +303,7 @@ def main():
     parser.add_argument("--output",type=Path,default=ROOT/"data/prebreakout-forward-evidence.json")
     args=parser.parse_args()
     import yfinance as yf
-    result=gather(args.archive,yf.download)
+    result=gather(args.archive,yf.download,require_core_calendar=True)
     from prebreakout_heartbeat_vintage import (
         BOOTSTRAP_FILE, BOOTSTRAP_REF, BOOTSTRAP_SHA256, PREVIOUS_FILE, PREVIOUS_REF,
         parse_source, preserve,

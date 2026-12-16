@@ -12,6 +12,8 @@ on:
     branches: [main]
     paths:
       - 'scripts/market_turning_prospective_shadow.py'
+      - 'scripts/nyse_arca_core_calendar.py'
+      - 'tests/test_nyse_arca_core_calendar.py'
       - 'scripts/restore_market_turning_prospective.py'
       - 'tests/test_restore_market_turning_prospective.py'
       - 'tests/test_market_turning_prospective_shadow.py'
@@ -42,6 +44,7 @@ jobs:
           python-version: '3.12'
       - name: Verify append-only and maturity guards
         run: |
+          python tests/test_nyse_arca_core_calendar.py
           python tests/test_market_turning_prospective_shadow.py
           python tests/test_restore_market_turning_prospective.py
       - name: Restore exact forecasts and outcomes from deferred runs

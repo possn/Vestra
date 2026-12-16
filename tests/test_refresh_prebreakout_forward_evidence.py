@@ -267,6 +267,39 @@ class ForwardPriceRefreshTests(unittest.TestCase):
             self.assertEqual(result["price_metadata"]["downloaded"],2)
             self.assertEqual(result["price_metadata"]["failed"],{})
 
+    def test_independent_spy_calendar_rejects_missing_or_null_sessions_before_assets(self):
+        from nyse_arca_core_calendar import POLICY, core_sessions
+        now=datetime(2026,12,16,12,tzinfo=timezone.utc)
+        missing=date(2026,12,15)
+        with tempfile.TemporaryDirectory() as tmp:
+            archive=Path(tmp);self.archive(archive)
+            for problem in ("terminal","interior","null","none"):
+                with self.subTest(problem=problem):
+                    calls=[]
+                    def downloader(ticker,**kwargs):
+                        calls.append(ticker)
+                        frame=self.frame()
+                        if ticker!="SPY":
+                            return frame
+                        days=core_sessions(date.fromisoformat(kwargs["start"]),now.date())
+                        frame.rows=[(datetime.combine(day,datetime.min.time()),
+                                     {"Close":None if problem=="null" and day==missing else 100.0})
+                                    for day in days
+                                    if not (problem=="terminal" and day==missing)
+                                    and not (problem=="interior" and day==date(2026,12,11))]
+                        return frame
+                    if problem=="none":
+                        report=gather(archive,downloader,now,require_core_calendar=True)
+                        self.assertEqual(report["price_metadata"]["benchmark_core_calendar"],POLICY)
+                        joint=report["pre_pivot_joint_outcome_forward"]
+                        self.assertEqual(joint["benchmark_core_calendar"],POLICY)
+                        self.assertFalse(joint["calendar_is_exact_observed_spy_sessions_not_independently_verified"])
+                        self.assertEqual(calls,["SPY","AAA"])
+                    else:
+                        with self.assertRaisesRegex(ValueError,"benchmark SPY"):
+                            gather(archive,downloader,now,require_core_calendar=True)
+                        self.assertEqual(calls,["SPY","SPY"])
+
     def test_v2_scoped_same_provider_recovery_also_reaches_joint_outcomes_only(self):
         with tempfile.TemporaryDirectory() as tmp:
             archive=Path(tmp)
