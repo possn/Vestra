@@ -133,6 +133,41 @@ class ProspectiveTurningTests(unittest.TestCase):
             self.assertEqual(result["total_matured_records"],0)
             self.assertFalse(outcome.exists())
 
+    def test_missed_cron_replays_actual_earnings_completion_and_never_backfills(self):
+        from datetime import date, datetime
+        from market_turning_prospective_shadow import fallback_candidate
+        with tempfile.TemporaryDirectory() as tmp:
+            archive=Path(tmp)
+            # Same-repository Refresh weekly earnings scheduled runs
+            # 49500582195 (pre-open) and 49641143025 (after open).
+            early=datetime.fromisoformat("2026-12-15T08:48:02+00:00")
+            late=datetime.fromisoformat("2026-12-15T20:37:39+00:00")
+            self.assertEqual(fallback_candidate(early,archive),date(2026,12,14))
+            self.assertIsNone(fallback_candidate(late,archive))
+            self.assertIsNone(fallback_candidate(datetime.fromisoformat("2026-12-15T14:30:00+00:00"),archive))
+            self.assertIsNone(fallback_candidate(datetime.fromisoformat("2026-03-09T13:30:00+00:00"),archive))
+            self.assertEqual(fallback_candidate(datetime.fromisoformat("2026-03-09T13:29:00+00:00"),archive),date(2026,3,6))
+            (archive/"2026-12-14.json").write_text("{}")
+            self.assertIsNone(fallback_candidate(early,archive))
+
+    def test_fallback_mismatched_closed_spy_stops_before_other_downloads(self):
+        from datetime import datetime
+        from types import SimpleNamespace
+        from unittest.mock import patch, Mock
+        import market_turning_prospective_shadow as engine
+        now=datetime.fromisoformat("2026-12-15T08:48:02+00:00")
+        yahoo=SimpleNamespace(download=Mock())
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.object(engine,"ARCHIVE",Path(tmp)), \
+                patch.object(engine,"datetime",now=Mock(return_value=now),wraps=datetime), \
+                patch.dict(sys.modules,{"yfinance":yahoo}), \
+                patch("refresh_market_turning_feature_lab.normalize_yahoo",return_value=[{"date":"2026-12-11","close":1.}]), \
+                patch.object(sys,"argv",["shadow","--fallback-observation","2026-12-14"]):
+            engine.main()
+            yahoo.download.assert_called_once()
+            self.assertEqual(yahoo.download.call_args.args,("SPY",))
+            self.assertEqual(list(Path(tmp).glob("*.json")),[])
+
     def test_ineligible_and_missing_data_fail_closed(self):
         from datetime import datetime, timezone
         short={"SPY":[{"date":"2026-11-20","close":100.}]}

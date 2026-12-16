@@ -10,7 +10,7 @@ import argparse
 import hashlib
 import json
 from collections import Counter
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from math import isfinite
 from pathlib import Path
 from us_cash_session_clock import us_cash_session_open
@@ -328,15 +328,41 @@ def freeze_matured_outcomes(archives,spy,outcome_archive,generated_at):
         "records":records,
     }
 
+def fallback_candidate(now, archive):
+    """Previous weekday is only a target; actual SPY rows must prove it."""
+    day=now.astimezone(timezone.utc).date()
+    if day.weekday()>=5 or now>=us_cash_session_open(day):
+        return None
+    target=day-timedelta(days=1)
+    while target.weekday()>=5:
+        target-=timedelta(days=1)
+    return None if (archive/(target.isoformat()+".json")).exists() else target
+
+
 def main():
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--fallback-preflight",action="store_true")
+    parser.add_argument("--fallback-observation",type=date.fromisoformat)
+    args=parser.parse_args()
+    now=datetime.now(timezone.utc)
+    target=args.fallback_observation
+    if args.fallback_preflight:
+        print(day.isoformat() if (day:=fallback_candidate(now,ARCHIVE)) else "")
+        return
+    if target is not None and fallback_candidate(now,ARCHIVE)!=target:
+        return
     from refresh_market_turning_feature_lab import normalize_yahoo
     import yfinance as yf
-    now=datetime.now(timezone.utc)
     raw={}
     for symbol in SYMBOLS:
         data=yf.download(symbol,start="2004-01-01",end=now.date().isoformat(),
                          auto_adjust=True,threads=False,multi_level_index=False,progress=False)
         raw[symbol]=normalize_yahoo(data,now.date())
+        if target is not None and symbol=="SPY" and (
+            not raw[symbol] or raw[symbol][-1]["date"]!=target.isoformat()
+        ):
+            print("No matching completed SPY session for fallback; no forecast written")
+            return
     result=freeze(raw,now)
     if not result.get("schema"):
         raise ValueError("insufficient independent inputs for frozen research record")
@@ -347,7 +373,12 @@ def main():
     else:
         # Capture the completed model's commitment clock, not the pre-download
         # analysis start. Do not rewrite any existing forecast.
-        result["freeze_commitment_at"]=datetime.now(timezone.utc).isoformat()
+        committed=datetime.now(timezone.utc)
+        if target is not None and (result["observation_date"]!=target.isoformat()
+                                   or fallback_candidate(committed,ARCHIVE)!=target):
+            print("Fallback no longer eligible before commit; no forecast written")
+            return
+        result["freeze_commitment_at"]=committed.isoformat()
         with output.open("x",encoding="utf-8") as file:
             file.write(json.dumps(result,indent=2,ensure_ascii=False,allow_nan=False)+"\n")
         print("Created research-only forecast:",output)

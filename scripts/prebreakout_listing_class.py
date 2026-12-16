@@ -33,6 +33,9 @@ def _in_time(stamp,observed):
 # HMC is called Common Stock in the directory yet its filed NYSE class is ADS.
 ISSUER_REVIEWED="2026-12-12"
 ISSUER_REVIEW_BY="2027-03-12"
+# These exact share classes were reviewed after the initial pilot. No
+# pre-review capture can inherit a filing certificate from this extension.
+ISSUER_ADDITIONAL_REVIEWED={"MAR":"2026-12-16","ABNB":"2026-12-16"}
 ISSUER_CLASS={
     "AAPL":("NMS","Apple Inc. - Common Stock","common_stock",
             "https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm"),
@@ -40,6 +43,10 @@ ISSUER_CLASS={
             "https://www.sec.gov/Archives/edgar/data/882095/000088209526000039/gild-20260930.htm"),
     "UDR":("NYQ","UDR, Inc. Common Stock","common_stock",
            "https://www.sec.gov/Archives/edgar/data/74208/000007420826000073/R1.htm"),
+    "MAR":("NMS","Marriott International - Class A Common Stock","common_stock",
+           "https://www.sec.gov/Archives/edgar/data/1048286/000104828626000043/mar-20260930.htm"),
+    "ABNB":("NMS","Airbnb, Inc. - Class A Common Stock","common_stock",
+            "https://www.sec.gov/Archives/edgar/data/1559720/000155972026000032/abnb-20260930.htm"),
     "HMC":("NYQ","Honda Motor Company, Ltd. Common Stock","depositary_share",
            "https://www.sec.gov/Archives/edgar/data/715153/000119312526274991/d116494d20f.htm"),
 }
@@ -58,14 +65,15 @@ def _classify(name):
 def issuer_filing_evidence(listing,ticker,observed):
     entry=ISSUER_CLASS.get(ticker)
     as_of=observed.astimezone(timezone.utc).date().isoformat()
+    reviewed=ISSUER_ADDITIONAL_REVIEWED.get(ticker,ISSUER_REVIEWED)
     if (entry is None or not isinstance(listing,dict)
-        or not ISSUER_REVIEWED<=as_of<ISSUER_REVIEW_BY):
+        or not reviewed<=as_of<ISSUER_REVIEW_BY):
         return None
     exchange,name,kind,source=entry
     if listing.get("ticker")!=ticker or listing.get("exchange")!=exchange or listing.get("security_name")!=name:
         return None
     return {"ticker":ticker,"exchange":exchange,"security_class":kind,"issuer_filing_url":source,
-            "reviewed_on":ISSUER_REVIEWED,"review_by":ISSUER_REVIEW_BY}
+            "reviewed_on":reviewed,"review_by":ISSUER_REVIEW_BY}
 
 
 def _file(source,data,observed):

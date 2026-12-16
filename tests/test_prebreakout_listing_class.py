@@ -91,6 +91,33 @@ class ProspectiveListingClassTests(unittest.TestCase):
         self.assertFalse(_spy_identity_verified({**proof,"listing_class_evidence":listing},
             "AAPL",DIGEST,observed_at=NOW,require_listing_class=True))
 
+    def test_exact_marriott_and_airbnb_share_classes_are_prospective_only(self):
+        rows=[
+            "MAR|Marriott International - Class A Common Stock|Q|N|N|40|N|N",
+            "ABNB|Airbnb, Inc. - Class A Common Stock|Q|N|N|100|N|N",
+        ]
+        for stamp, allowed in (("2026-12-15T23:00:00+00:00",False),
+                               ("2026-12-16T07:11:00+00:00",True)):
+            now=datetime.fromisoformat(stamp)
+            footer="1215202617:31"
+            directory,calls=self.directory(now, nasdaq(rows,footer),other(STOCKS,footer))
+            for ticker in ("MAR","ABNB"):
+                proof,_=prospective_spy_identity(
+                    ticker,canon(ticker),"USD",DIGEST,chart(ticker,"NMS"),directory,now)
+                self.assertEqual(_spy_identity_verified(proof,ticker,DIGEST,
+                    observed_at=now,require_listing_class=True),allowed)
+                if allowed:
+                    self.assertEqual(proof["listing_class_evidence"]["issuer_filing_evidence"]["reviewed_on"],
+                                     "2026-12-16")
+                    self.assertFalse(_spy_identity_verified(proof,ticker,DIGEST,
+                        observed_at=datetime.fromisoformat("2026-12-14T14:34:33+00:00"),
+                        require_listing_class=True))
+                else:
+                    self.assertIsNone(proof)
+                self.assertIsNone(prospective_spy_identity(
+                    ticker,canon(ticker),"USD",DIGEST,chart(ticker,"NGM"),directory,now)[0])
+            self.assertEqual(calls,["nasdaqlisted.txt","otherlisted.txt"])
+
     def test_missing_stale_future_or_conflicting_directory_rows_stay_unknown(self):
         directory,calls=self.directory(now=START)
         self.assertIsNone(directory.lookup("UDR"))

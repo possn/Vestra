@@ -661,6 +661,16 @@
         Number.isFinite(badPct) && Math.abs(100*badBars/feed.attempted-badPct)<=0.00501 &&
         badBars*10 > feed.attempted
         ? ` · ${badBars}/${feed.attempted} históricos rejeitados por inconsistências OHLCV` : '';
+      // A mostly unpriced cycle is not a negative market observation.
+      const detail = feed.invalid_ohlcv_detail_audit;
+      const trailingWithoutClose = detail?.missing_close_bar_location_counts?.trailing;
+      const missingClose = detail?.reason_counts?.invalid_or_missing_close;
+      const terminalUnpriced = barWarning &&
+        detail?.scope === 'first_invalid_bar_in_current_slot' &&
+        Number.isInteger(trailingWithoutClose) && Number.isInteger(missingClose) &&
+        Number.isInteger(detail.first_rejected_rows) &&
+        trailingWithoutClose <= missingClose && missingClose <= detail.first_rejected_rows &&
+        detail.first_rejected_rows <= badBars && trailingWithoutClose*2 > feed.attempted;
       const source = 'OHLCV Yahoo · '+count+barWarning+' · '+
         coverageText+' · '+new Date(stamp).toLocaleString('pt-PT')+
         ' · Score técnico, não probabilidade';
@@ -725,6 +735,11 @@
           '% abaixo da resistência · '+(pick.volumeDry === true ? 'volume a secar comprovado' : 'secagem de volume ainda não confirmada')+'. Investigar tese, risco e liquidez antes de qualquer decisão.',
           source+' · Sinal '+pick.date+' · VCP '+(pick.vcpConfirmed === true ? 'confirmada' : 'não confirmada')+' · Volume a secar '+(pick.volumeDry === true ? 'confirmado' : 'não confirmado')+' · Melhor sinal da amostra, não do mercado inteiro · Risco: breakout ainda não confirmado.', true, pick, true);
         void showPrebreakoutVisuals(panel, pick);
+      } else if (terminalUnpriced) {
+        render('Pré-breakout: leitura limitada pelos dados',
+          'Faltaram preços no fim de '+trailingWithoutClose+' dos '+feed.attempted+
+          ' históricos. O radar não tem base para concluir que não há oportunidades.',
+          source,true);
       } else if (hasCanonicalFocus) {
         render('Sem candidato canónico validado',
           'O radar não publicou um sinal principal verificável. Não é correto promover outra ação no Dashboard.',
