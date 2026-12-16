@@ -13,6 +13,7 @@ from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 from math import isfinite
 from pathlib import Path
+from nyse_arca_core_calendar import NY, POLICY as CORE_CALENDAR_POLICY, core_sessions, last_completed_core_end, validate_core_sessions
 from us_cash_session_clock import us_cash_session_open
 
 from market_turning_feature_lab import series, feature_row, future_reversal_labels
@@ -118,6 +119,15 @@ def forecast_session_timing(forecast, index, spy):
     if started is None or started.astimezone(timezone.utc).date().isoformat() <= forecast["observation_date"]:
         return "invalid_forecast_start_clock"
     next_day = date.fromisoformat(spy[index+1]["date"])
+    anchor = date.fromisoformat(forecast["observation_date"])
+    try:
+        scheduled = core_sessions(anchor, next_day + timedelta(days=1))
+    except ValueError:
+        return "core_calendar_unavailable"
+    if scheduled != [anchor, next_day]:
+        return "next_spy_session_disagrees_with_core_calendar"
+    if spy[index+1].get("close") is None:
+        return "next_observed_spy_session_unavailable"
     session_open = us_cash_session_open(next_day)
     if started >= session_open:
         return "started_at_or_after_first_forward_session_open"
@@ -151,6 +161,16 @@ def matured_shadow_assessment(archives,spy):
             continue
         timing[asof]=forecast_session_timing(record,index,spy)
         if timing[asof]!=PREOPEN or index+HORIZON>=len(spy):
+            continue
+        window = spy[index:index+HORIZON+1]
+        try:
+            validate_core_sessions(window, date.fromisoformat(asof),
+                                   date.fromisoformat(window[-1]["date"])+timedelta(days=1))
+        except ValueError:
+            timing[asof] = "outcome_window_disagrees_with_core_calendar"
+            continue
+        if any(bar.get("close") is None for bar in window):
+            timing[asof] = "outcome_window_spy_close_unavailable"
             continue
         sides={}
         for side in ("bottom","top"):
@@ -299,6 +319,18 @@ def freeze_matured_outcomes(archives,spy,outcome_archive,generated_at):
             raise ValueError("frozen_outcome_forecast_hash_mismatch")
         version_by_date[path.stem]=json.loads(forecast_bytes).get("model_version")
         records.append(row)
+    for row in records:
+        day = row["observation_date"]
+        if timing.get(day) != PREOPEN:
+            continue
+        try:
+            sessions = core_sessions(date.fromisoformat(day),
+                                     date.fromisoformat(row["matured_asof"])+timedelta(days=1))
+        except (KeyError, TypeError, ValueError):
+            sessions = []
+        if (len(sessions) != HORIZON+1 or sessions[0].isoformat() != day
+                or sessions[-1].isoformat() != row["matured_asof"]):
+            timing[day] = "archived_outcome_window_disagrees_with_core_calendar"
     comparable=[row for row in records if timing.get(row["observation_date"])==PREOPEN]
     archived_only=[{"observation_date":row["observation_date"],
                     "reason":timing.get(row["observation_date"],"forecast_timing_unavailable")}
@@ -314,8 +346,8 @@ def freeze_matured_outcomes(archives,spy,outcome_archive,generated_at):
         "timing_eligible_matured_records":len(comparable),
         "timing_excluded_immutable_outcomes":archived_only,
         "forecast_timing_audit":{
-            "cutoff":"freeze_commitment_strictly_before_first_observed_spy_session_0930_new_york",
-            "uses_observed_spy_dates_not_independent_exchange_calendar":True,
+            "cutoff":"freeze_commitment_strictly_before_first_scheduled_core_session_0930_new_york",
+            "session_calendar":CORE_CALENDAR_POLICY,
             "does_not_attest_publication_time":True,
             "does_not_imply_previous_close_executable":True,
             "counts_for_archived_forecasts_with_scores":dict(Counter(timing.values())),
@@ -329,15 +361,23 @@ def freeze_matured_outcomes(archives,spy,outcome_archive,generated_at):
         "records":records,
     }
 
+def latest_expected_core_session(now):
+    """Match the latest completed core session; out-of-calendar clocks fail closed."""
+    end = last_completed_core_end(now)
+    sessions = core_sessions(end - timedelta(days=7), end)
+    return sessions[-1] if sessions else None
+
+
 def fallback_candidate(now, archive):
-    """Previous weekday is only a target; actual SPY rows must prove it."""
-    day=now.astimezone(timezone.utc).date()
-    if day.weekday()>=5 or now>=us_cash_session_open(day):
+    """Trigger on a scheduled core day only, before its opening bell."""
+    day=now.astimezone(NY).date()
+    try:
+        if not core_sessions(day, day+timedelta(days=1)) or now>=us_cash_session_open(day):
+            return None
+        target=latest_expected_core_session(now)
+    except ValueError:
         return None
-    target=day-timedelta(days=1)
-    while target.weekday()>=5:
-        target-=timedelta(days=1)
-    return None if (archive/(target.isoformat()+".json")).exists() else target
+    return target if target and not (archive/(target.isoformat()+".json")).exists() else None
 
 
 def main():
@@ -369,6 +409,10 @@ def main():
                 raise ValueError(f"insufficient_historical_spy: "
                                  f"{len(spy)}/{MINIMUM_SPY_SESSIONS} completed sessions; "
                                  f"last={latest or 'unavailable'}")
+            expected=latest_expected_core_session(now)
+            if expected is None or latest!=expected.isoformat():
+                raise ValueError(f"SPY latest completed core session unavailable: expected={expected}; "
+                                 f"last={latest or 'unavailable'}; no forecast written")
     result=freeze(raw,now)
     if not result.get("schema"):
         raise ValueError("insufficient independent inputs for frozen research record")
@@ -384,6 +428,9 @@ def main():
                                    or fallback_candidate(committed,ARCHIVE)!=target):
             print("Fallback no longer eligible before commit; no forecast written")
             return
+        expected=latest_expected_core_session(committed)
+        if expected is None or result["observation_date"]!=expected.isoformat():
+            raise ValueError("SPY no longer matches latest completed core session; no forecast written")
         result["freeze_commitment_at"]=committed.isoformat()
         with output.open("x",encoding="utf-8") as file:
             file.write(json.dumps(result,indent=2,ensure_ascii=False,allow_nan=False)+"\n")

@@ -17,6 +17,9 @@ on:
     branches: [main]
     paths:
       - 'scripts/refresh_prebreakout_forward_evidence.py'
+      - 'scripts/nyse_arca_core_calendar.py'
+      - 'tests/test_nyse_arca_core_calendar.py'
+      - 'tests/test_refresh_prebreakout_forward_evidence.py'
       - 'scripts/build_prebreakout_forward_cohorts.py'
       - 'scripts/prebreakout_feature_discrimination.py'
       - 'tests/test_prebreakout_feature_discrimination.py'
@@ -76,6 +79,7 @@ jobs:
           python tests/test_prebreakout_research_anchor_timing.py
           python tests/test_prebreakout_negative_controls_forward.py
           python tests/test_prebreakout_ma_geometry_forward.py
+          python tests/test_nyse_arca_core_calendar.py
           python tests/test_refresh_prebreakout_forward_evidence.py
           python tests/test_prebreakout_forward_publish_freshness.py
           python tests/test_audit_prebreakout_scan_cadence.py
