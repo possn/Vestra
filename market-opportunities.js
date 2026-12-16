@@ -14,6 +14,7 @@
   let smallcapFeedStatus='loading';
   let smallcapCoveragePct=null;
   let smallcapCoverageEvidence='';
+  let smallcapInvalidCycle=null;
   function smallcapCoverageCopy(payload){
     const count=value=>Number.isSafeInteger(value)&&value>=0;
     const rolling=payload.evaluable_ohlcv, universe=payload.universe_100m_2b_count, hours=payload.coverage_window_hours;
@@ -30,6 +31,16 @@
       parts.push(`Último ciclo: ${evaluable}/${attempted} avaliáveis${volume}.`);
     }
     return parts.length?' '+parts.join(' '):'';
+  }
+  function smallcapInvalidCycleEvidence(payload){
+    const attempted=payload.provider_tickers_attempted;
+    const counts=payload.provider_attempt_status_counts;
+    const invalid=counts?.invalid_ohlcv;
+    if(!Number.isSafeInteger(attempted)||attempted<=0||
+       !Number.isSafeInteger(invalid)||invalid*2<=attempted||
+       Object.values(counts).some(v=>!Number.isSafeInteger(v)||v<0)||
+       Object.values(counts).reduce((a,b)=>a+b,0)!==attempted)return null;
+    return {attempted,invalid,evaluable:counts.evaluable_ohlcv??0};
   }
   let smallcapFeedGeneratedAt=null;
   function smallcapProvenanceLabel(){
@@ -52,6 +63,7 @@
       const coverage=payload.universe_coverage_pct;
       smallcapCoveragePct=Number.isFinite(coverage)&&coverage>=0&&coverage<=100?coverage:null;
       smallcapCoverageEvidence=smallcapCoverageCopy(payload);
+      smallcapInvalidCycle=smallcapInvalidCycleEvidence(payload);
       const age=(Date.now()-Date.parse(payload.generated_at))/3600000;
       if(!Number.isFinite(age)||age< -1||age>96){
         smallcapFeed=new Map();
@@ -104,6 +116,7 @@
       smallcapFeedGeneratedAt=null;
       smallcapCoveragePct=null;
       smallcapCoverageEvidence='';
+      smallcapInvalidCycle=null;
       smallcapFeed=new Map();
       smallcapGeometryWatch=[];
       smallcapSwingWatch=[];
@@ -231,6 +244,10 @@
     const sample=prebreakoutSlotEvidence;
     const coverage=prebreakoutCoverageEvidence;
     const denominator=coverage?` Cobertura OHLCV verificada em 24 h: ${coverage.verified}/${coverage.eligible} ações (${coverage.percent.toFixed(1).replace('.',',')}%).`:'';
+    if(sample?.trailingWithoutClose)
+      return 'Pré-breakout: leitura limitada pelos dados. Faltaram preços no fim de '+sample.trailingWithoutClose+
+        ' dos '+sample.attempted+' históricos. Último ciclo: '+sample.evaluable+'/'+sample.attempted+
+        ' avaliáveis.'+denominator;
     if(sample&&sample.attempted>0&&sample.evaluable===0)
       return 'Pré-breakout inconclusivo: nenhum dos '+sample.attempted+
         ' ativos analisados tinha histórico OHLCV avaliável. Sem evidência suficiente para identificar setups atuais.';
@@ -314,6 +331,16 @@
       const evaluable=n(payload?.scan_slot_telemetry?.rows_evaluable);
       if(Number.isInteger(attempted)&&attempted>0&&Number.isInteger(evaluable)&&evaluable>=0&&evaluable<=attempted)
         prebreakoutSlotEvidence={attempted,evaluable};
+      if(prebreakoutSlotEvidence){
+        const detail=payload.invalid_ohlcv_detail_audit;
+        const trailingWithoutClose=detail?.missing_close_bar_location_counts?.trailing;
+        const missingClose=detail?.reason_counts?.invalid_or_missing_close;
+        if(detail?.scope==='first_invalid_bar_in_current_slot'&&
+           [trailingWithoutClose,missingClose,detail.first_rejected_rows].every(Number.isSafeInteger)&&
+           trailingWithoutClose*2>attempted&&trailingWithoutClose<=missingClose&&
+           missingClose<=detail.first_rejected_rows&&detail.first_rejected_rows<=attempted-evaluable)
+          prebreakoutSlotEvidence.trailingWithoutClose=trailingWithoutClose;
+      }
       const rows=new Map();
       for(const item of payload.signals){
         if(item.early_setup_policy_version!==EARLY_SETUP_POLICY_VERSION)continue;
@@ -1159,6 +1186,9 @@
       const message=smallcapFeedStatus==='loading'?'A verificar dados das Small Caps…'
         :smallcapFeedStatus==='outdated'?'Small Caps indisponíveis: relatório técnico desatualizado.'
         :smallcapFeedStatus==='unavailable'?'Small Caps indisponíveis: relatório técnico não verificável.'
+        :smallcapInvalidCycle?'Small Caps: leitura limitada pelos dados. '+smallcapInvalidCycle.invalid+
+          '/'+smallcapInvalidCycle.attempted+' históricos OHLCV inválidos. '+smallcapInvalidCycle.evaluable+
+          '/'+smallcapInvalidCycle.attempted+' avaliáveis neste ciclo.'+smallcapCoverageEvidence
         :'Sem small caps em pré-breakout elegíveis na amostra observada.'+smallcapCoverageEvidence+' Não representa todo o universo.';
       const watch=smallcapFeedStatus==='ready'?smallcapGeometryWatch:[];
       const watchRows=watch.map(item=>{

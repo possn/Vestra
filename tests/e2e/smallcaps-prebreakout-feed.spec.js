@@ -180,3 +180,27 @@ test('an open Market expires Heartbeat rows and recovers the published pre-break
   await expect(page.locator('#marketPrimary .market-list')).toContainText('Sem sinais de pré-breakout elegíveis');
   expect(await requests()).toBe(2);
 });
+
+test('iPhone Market distinguishes impaired general and Small Caps scans from no signals',async({page})=>{
+  const generated_at='2026-12-16T08:45:08.224570+00:00';
+  await page.clock.setFixedTime(new Date('2026-12-16T09:26:00Z'));
+  await page.route('**/data/prebreakout-signals.json',route=>route.fulfill({json:{
+    schema:'vestra_prebreakout_v1',early_setup_policy_version:'initial_base_lineage_v2',
+    generated_at,signals:[],scan_slot_telemetry:{rows_attempted:500,rows_evaluable:156},
+    invalid_ohlcv_detail_audit:{scope:'first_invalid_bar_in_current_slot',first_rejected_rows:337,
+      reason_counts:{invalid_or_missing_close:337},missing_close_bar_location_counts:{trailing:335}},
+    coverage_audit_24h:{coverage_pct:48.23,current_eligible_verified_distinct:924,eligible_universe:1916},
+  }}));
+  const empty=await openSmallcapCycle(page,{
+    generated_at:'2026-12-16T09:15:14.654563+00:00',universe_100m_2b_count:1433,
+    evaluable_ohlcv:482,universe_coverage_pct:33.64,
+    provider_attempt_status_counts:{invalid_ohlcv:94,zero_volume_interrupted_history:2},
+  });
+  await expect(empty).toContainText('Small Caps: leitura limitada pelos dados. 94/96 históricos OHLCV inválidos. 0/96 avaliáveis neste ciclo.');
+  await expect(empty).toContainText('OHLCV avaliável nas últimas 96 h: 482/1433 ações.');
+  await page.locator('#viewMarket [data-vestra-lens="breakout"]').click();
+  await expect(empty).toContainText('Pré-breakout: leitura limitada pelos dados. Faltaram preços no fim de 335 dos 500 históricos.');
+  await expect(empty).toContainText('Último ciclo: 156/500 avaliáveis.');
+  await expect(empty).toContainText('924/1916');
+  await expect(page.locator('#marketPrimary .market-list .market-row[data-market-ticker]')).toHaveCount(0);
+});
