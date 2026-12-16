@@ -50,6 +50,16 @@ class ForwardPublishFreshnessTests(unittest.TestCase):
         self.assertIn("github.event.workflow_run.conclusion == 'success'", workflow)
         self.assertIn("ref: main", workflow)
 
+    def test_skipped_scanner_cannot_displace_pending_or_cancel_running_evidence(self):
+        workflow = (ROOT / ".github/workflows/refresh-prebreakout-forward-evidence.yml").read_text()
+        # Dec 12: 49022281613 was skipped but displaced valid run 49022134193.
+        header, jobs = workflow.split("\njobs:\n", 1)
+        self.assertNotIn("\nconcurrency:", header)
+        admission, _steps = jobs.split("    steps:\n", 1)
+        self.assertIn("  evaluate:\n", admission)
+        self.assertIn("    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'", admission)
+        self.assertIn("    concurrency:\n      group: refresh-prebreakout-forward-evidence\n      cancel-in-progress: false", admission)
+
     def test_independent_refresh_runs_after_utc_rollover_without_extra_slots(self):
         workflow = (ROOT / ".github/workflows/refresh-prebreakout-forward-evidence.yml").read_text()
         schedule = workflow.split("  schedule:\n", 1)[1].split("  workflow_dispatch:", 1)[0]

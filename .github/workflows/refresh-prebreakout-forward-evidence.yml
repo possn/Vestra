@@ -41,14 +41,15 @@ permissions:
   contents: write
   pull-requests: read
 
-concurrency:
-  group: refresh-prebreakout-forward-evidence
-  cancel-in-progress: true
-
 jobs:
   evaluate:
     # Ignore failed scanner runs; scheduled/manual/code pushes remain valid.
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    # Only eligible jobs join the queue. Keep one publisher and let a running
+    # evaluation finish; a subsequent trigger can coalesce in the pending slot.
+    concurrency:
+      group: refresh-prebreakout-forward-evidence
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
