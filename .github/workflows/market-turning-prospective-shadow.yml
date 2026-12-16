@@ -4,6 +4,10 @@ on:
   schedule:
     # Following completed US cash session, Tue-Sat UTC. No weekend interpolation.
     - cron: '15 7 * * 2-6'
+  workflow_run:
+    workflows: ["Refresh weekly earnings"]
+    branches: [main]
+    types: [completed]
   push:
     branches: [main]
     paths:
@@ -21,6 +25,12 @@ concurrency:
   cancel-in-progress: false
 jobs:
   freeze:
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'schedule' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -30,8 +40,6 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - name: Install historical data dependencies
-        run: pip install 'yfinance>=0.2.65' pandas
       - name: Verify append-only and maturity guards
         run: |
           python tests/test_market_turning_prospective_shadow.py
@@ -40,9 +48,37 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python scripts/restore_market_turning_prospective.py
+      - name: Skip redundant or late fallback before any price requests
+        id: fallback
+        if: github.event_name == 'workflow_run'
+        run: |
+          observation=$(python scripts/market_turning_prospective_shadow.py --fallback-preflight)
+          echo "observation=$observation" >> "$GITHUB_OUTPUT"
+          # Exact restoration may already have the forecast. Publish those
+          # verified artifacts without fetching the same prices a second time.
+          if [ -n "$(git status --porcelain -- data/market-turning-prospective/ data/market-turning-prospective-outcomes.json data/market-turning-prospective-outcome-ledger/)" ]; then
+            echo "restored=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install historical data dependencies
+        if: github.event_name != 'workflow_run' || steps.fallback.outputs.observation != ''
+        run: pip install 'yfinance>=0.2.65' pandas
       - name: Freeze research-only dated forecast and assess previously matured observations
-        run: python scripts/market_turning_prospective_shadow.py
+        id: forecast
+        if: github.event_name != 'workflow_run' || steps.fallback.outputs.observation != ''
+        env:
+          FALLBACK_OBSERVATION: ${{ steps.fallback.outputs.observation }}
+        run: |
+          if [ -z "$FALLBACK_OBSERVATION" ]; then
+            python scripts/market_turning_prospective_shadow.py
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            python scripts/market_turning_prospective_shadow.py --fallback-observation "$FALLBACK_OBSERVATION"
+            if [ -f "data/market-turning-prospective/$FALLBACK_OBSERVATION.json" ]; then
+              echo "ready=true" >> "$GITHUB_OUTPUT"
+            fi
+          fi
       - name: Attach frozen evidence to workflow
+        if: steps.forecast.outputs.ready == 'true' || steps.fallback.outputs.restored == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: turning-prospective-frozen-shadow-v2-${{ github.run_attempt }}
@@ -53,11 +89,12 @@ jobs:
           if-no-files-found: error
       - name: Check automated main publish window
         id: publish_window
+        if: steps.forecast.outputs.ready == 'true' || steps.fallback.outputs.restored == 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python scripts/defer_main_publish_if_code_pr.py --scanner-grace-minutes 85
       - name: Publish immutable prospective research only
-        if: steps.publish_window.outputs.defer != 'true'
+        if: (steps.forecast.outputs.ready == 'true' || steps.fallback.outputs.restored == 'true') && steps.publish_window.outputs.defer != 'true'
         run: |
           git config user.name "vestra-data-bot"
           git config user.email "actions@users.noreply.github.com"
