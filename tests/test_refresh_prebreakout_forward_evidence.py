@@ -300,6 +300,48 @@ class ForwardPriceRefreshTests(unittest.TestCase):
                             gather(archive,downloader,now,require_core_calendar=True)
                         self.assertEqual(calls,["SPY","SPY"])
 
+    def test_terminal_null_retains_only_prior_historical_events_after_two_attempts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive=Path(tmp);self.archive(archive)
+            slot=archive/"2026"/"slots"/"2026-10-15-slot2.json"
+            capture=json.loads(slot.read_text())
+            capture["signals"][0].update(signalClose=100.0,resistance=110.0,
+                                        signalPriceBasis="yahoo_auto_adjusted_asof_publication")
+            slot.write_text(json.dumps(capture))
+            now=datetime(2026,11,14,tzinfo=timezone.utc)
+            call_log=[]
+            problem="terminal"
+            class Frame:
+                empty=False
+                columns=("Close","High","Low","Volume")
+                def iterrows(self):
+                    for i in range(52):
+                        day=datetime(2026,9,23)+timedelta(days=i)
+                        close=100.0
+                        if problem=="terminal" and i==51 or problem=="interior" and i==45:
+                            close=None
+                        elif problem=="invalid" and i==51:
+                            close=0
+                        yield day,{"Close":close,"High":101.0,"Low":99.0,"Volume":100.0}
+            def downloader(ticker,**kwargs):
+                call_log.append(ticker)
+                return self.frame() if ticker=="SPY" else Frame()
+            for problem in ("terminal","interior","invalid"):
+                call_log.clear()
+                result=gather(archive,downloader,now)
+                meta=result["price_metadata"]
+                self.assertEqual(call_log[:3],["SPY","AAA","AAA"])
+                self.assertIn("AAA",meta["failed"])
+                self.assertEqual(meta["complete_ohlcv"],0)
+                if problem=="terminal":
+                    self.assertEqual(meta["historical_prefixes_retained_after_terminal_null"]["AAA"],{
+                        "missing_session":"2026-11-13","last_verified_close_session":"2026-11-12",
+                        "ohlcv_prefix_retained":True})
+                    statuses=[row["status"] for row in result["breakout_event_evidence"]["events"]]
+                    self.assertIn("not_confirmed",statuses)
+                else:
+                    self.assertEqual(meta["historical_prefixes_retained_after_terminal_null"],{})
+
     def test_v2_scoped_same_provider_recovery_also_reaches_joint_outcomes_only(self):
         with tempfile.TemporaryDirectory() as tmp:
             archive=Path(tmp)

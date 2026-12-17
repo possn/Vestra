@@ -116,6 +116,59 @@ class RestoreTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "provenance"):
             list(run_archives(repo, 102, read))
 
+    def test_fallback_noop_does_not_block_preceding_archive_and_upload_must_exist(self):
+        rows = fixture()
+        blob, digest = pack(rows)
+        repo = "possn/Vestra"
+        root = f"repos/{repo}/actions"
+        noop_id, older_id = 49799121144, 100
+        run = {
+            "id": noop_id, "run_attempt": 1, "path": f".github/workflows/{WORKFLOW}",
+            "head_branch": "main", "conclusion": "success",
+            "head_sha": "efb8ed761f8036e62ff1c47d677236117d473ca6",
+            "event": "workflow_run", "repository": {"id": 12},
+            "head_repository": {"id": 12, "full_name": repo},
+        }
+        older = dict(run, id=older_id, event="schedule")
+        steps = {
+            "Restore exact forecasts and outcomes from deferred runs": "success",
+            "Skip redundant or late fallback before any price requests": "success",
+            "Freeze research-only dated forecast and assess previously matured observations": "success",
+            "Attach frozen evidence to workflow": "skipped",
+            "Check automated main publish window": "skipped",
+            "Publish immutable prospective research only": "skipped",
+        }
+        job = {"name":"freeze","run_id":noop_id,"run_attempt":1,"head_sha":run["head_sha"],"conclusion":"success"}
+        artifact = {
+            "expired": False, "id": 201, "digest": digest, "size_in_bytes": len(blob),
+            "created_at": "2026-12-09T15:00:00+00:00", "name": CUMULATIVE + "1",
+            "workflow_run": {"id":older_id,"head_branch":"main","head_sha":run["head_sha"],
+                             "head_repository_id":12,"repository_id":12},
+        }
+        noop_artifacts = []
+        def read(endpoint):
+            if endpoint.startswith(f"{root}/workflows/"):
+                return encode({"total_count":600,"workflow_runs":[run,older]})
+            if endpoint.startswith(f"{root}/runs/{noop_id}/artifacts?"):
+                return encode({"artifacts":noop_artifacts})
+            if endpoint.startswith(f"{root}/runs/{older_id}/artifacts?"):
+                return encode({"artifacts":[artifact]})
+            if endpoint == f"{root}/runs/{noop_id}/attempts/1/jobs?per_page=2":
+                return encode({"total_count":1,"jobs":[dict(job,steps=[
+                    {"name":name,"conclusion":status} for name,status in steps.items()])]})
+            if endpoint == f"{root}/artifacts/201/zip":
+                return blob
+            self.fail(f"unexpected API call: {endpoint}")
+        self.assertEqual(list(run_archives(repo, 102, read)), [rows])
+        steps["Attach frozen evidence to workflow"] = "success"
+        with self.assertRaisesRegex(ValueError, "missing or ambiguous"):
+            list(run_archives(repo, 102, read))
+        noop_artifacts.append(dict(artifact, workflow_run=dict(artifact["workflow_run"],id=noop_id)))
+        self.assertEqual(list(run_archives(repo, 102, read)), [rows])
+        job["head_sha"] = "different"
+        with self.assertRaisesRegex(ValueError, "fallback job provenance"):
+            list(run_archives(repo, 102, read))
+
     def test_same_run_retry_keeps_successful_prior_attempt(self):
         rows = fixture()
         blob, digest = pack(rows)

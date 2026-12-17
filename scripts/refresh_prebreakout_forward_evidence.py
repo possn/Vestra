@@ -11,6 +11,7 @@ import json
 import math
 from datetime import datetime, date, timedelta, timezone
 from pathlib import Path
+from numbers import Real
 from build_prebreakout_forward_cohorts import cohorts, build, research_anchor_cases
 from prebreakout_negative_controls_forward import archived_cases, compare as compare_negative_controls
 from prebreakout_ma_geometry_forward import select as select_ma_geometry, compare as compare_ma_geometry
@@ -38,6 +39,28 @@ def completed_bars(frame, today):
         result.append({"date":day.isoformat(),"close":value})
     if not result:raise ValueError("no completed daily prices")
     return sorted(result,key=lambda x:x["date"])
+
+def retained_prefix_after_terminal_null(frame,today):
+    """Reuse only dated prior observations, never replace a missing close."""
+    if frame is None or getattr(frame,"empty",True) or "Close" not in frame.columns:
+        return None
+    try:
+        completed=[(stamp.date(),row["Close"]) for stamp,row in frame.iterrows()
+                   if stamp.date()<today]
+    except (AttributeError,TypeError,ValueError,KeyError,OverflowError):
+        return None
+    if len(completed)<2 or any(a[0]>=b[0] for a,b in zip(completed,completed[1:])):
+        return None
+    end, value=completed[-1]
+    if value is not None and not (isinstance(value,Real) and math.isnan(value)):
+        return None
+    try:
+        # Interior nulls/invalid values still fail the original strict reader.
+        rows=completed_bars(frame,end)
+    except (TypeError,ValueError,KeyError,OverflowError):
+        return None
+    return rows,completed_ohlcv(frame,end),end.isoformat()
+
 
 def completed_ohlcv(frame,today,*,start=None,end=None):
     """Return complete adjusted OHLCV or None; never synthesize missing fields."""
@@ -101,12 +124,14 @@ def gather(archive:Path, downloader, now=None, *, require_core_calendar=False):
                    |set(c["ticker"] for c in research)|control_tickers|ma_geometry_tickers|at_risk_tickers|joint_tickers|emerging_tickers)
     prices={}; event_prices={}; failures={}
     recovered_after_retry=[]
+    retained_prices={}; retained_events={}; retained_terminal_null={}
     # Price evidence cannot be built without its reference calendar. Fail
     # before any asset requests if both benchmark attempts are unusable.
     for ticker in ("SPY", *(t for t in tickers if t!="SPY")):
         # One bounded retry for intermittent Yahoo empty/error frames.
         # Identical source, date range, adjustment rules; no substitute data.
         for attempt in (1,2):
+            frame=None
             try:
                 frame=downloader(ticker,start=start,end=end,auto_adjust=True,
                                  progress=False,threads=False,multi_level_index=False)
@@ -123,6 +148,17 @@ def gather(archive:Path, downloader, now=None, *, require_core_calendar=False):
                     if ticker=="SPY":
                         raise ValueError("benchmark SPY adjusted closes unavailable: "+str(exc)) from exc
                     failures[ticker]=type(exc).__name__
+                    retained=retained_prefix_after_terminal_null(frame,today)
+                    if retained is not None:
+                        rows,candles,missing=retained
+                        retained_prices[ticker]=rows
+                        if candles is not None:
+                            retained_events[ticker]=candles
+                        retained_terminal_null[ticker]={
+                            "missing_session":missing,
+                            "last_verified_close_session":rows[-1]["date"],
+                            "ohlcv_prefix_retained":candles is not None,
+                        }
 
     # A single invalid OLD daily bar can invalidate an entire long downloaded
     # frame. For v2 ONLY, make one additional bounded, same-provider probe
@@ -246,7 +282,10 @@ def gather(archive:Path, downloader, now=None, *, require_core_calendar=False):
     watch_prices,watch_failures=geometry_history(watch)
     # Joint research uses the same bounded at-risk capture set as v2.
     # Do not let its scoped recovery alter the classic breakout results.
-    results=build(archive,prices,prices["SPY"],event_prices=event_prices,
+    # Only the fixed historical builder receives clipped observations;
+    # all separate research, Watch and joint collections keep their inputs.
+    results=build(archive,{**prices,**retained_prices},prices["SPY"],
+                  event_prices={**event_prices,**retained_events},
                   joint_event_prices={**v2_event_prices,**joint_window_recovered})
     if require_core_calendar:
         joint_report=results["pre_pivot_joint_outcome_forward"]
@@ -278,6 +317,7 @@ def gather(archive:Path, downloader, now=None, *, require_core_calendar=False):
         "completed_before_utc_date":today.isoformat(),"benchmark":"SPY",
         "benchmark_core_calendar":SPY_CALENDAR_POLICY if require_core_calendar else None,
         "downloaded":len(prices),"complete_ohlcv":len(event_prices),"failed":failures,
+        "historical_prefixes_retained_after_terminal_null":retained_terminal_null,
         "research_anchor_tickers_requested":len(set(c["ticker"] for c in research)),
         "research_subset_limit":25,
         "negative_control_tickers_requested":len(control_tickers),
