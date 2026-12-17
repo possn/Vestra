@@ -120,6 +120,43 @@ class AnticipatoryForwardTests(unittest.TestCase):
         invalid={**case,"initial":{**case["initial"],"pivot":111.0}}
         self.assertEqual(evaluate(invalid,bars)["anchor_status"],"unverified")
 
+    def test_watch_does_not_count_low_volume_prior_range_break_as_early(self):
+        bars = [{"date": str(date(2026,1,1)+timedelta(days=i)),
+                 "close": 100.0, "high": 101.0, "low": 99.0, "volume": 100_000}
+                for i in range(135)]
+        bars[44]["high"] = 110.0  # Old pivot, never closed above.
+        bars[70].update(close=102.0, high=103.0, volume=10_000)  # Broke lower range.
+        bars[125].update(close=112.0, high=112.05, volume=200_000)
+        anchor = {"close": 100.0, "pivot": 110.0, "last_session": bars[123]["date"],
+                  "base_sessions": 80}
+        case = {"ticker": "TEST", "initial": anchor,
+                "capture_type": "usd_liquidity_gated_geometry_watch",
+                "published_at": anchor["last_session"]+"T22:00:00+00:00"}
+        summary = report([case], 1, {"TEST": bars})
+        r = summary["records"][0]
+        self.assertEqual(r["pre_pivot_reconstruction"]["observed_prior_breakout_dates"], [bars[70]["date"]])
+        self.assertTrue(r["pre_pivot_reconstruction"]["not_contemporaneous_attestation"])
+        self.assertEqual(r["outcomes"], {})
+        self.assertEqual(r["follow_up_after_prior_breakout"]["5"]["event"]["status"], "confirmed")
+        self.assertEqual(summary["horizons"]["5"]["confirmed"], 0)
+        self.assertEqual(summary["horizons"]["5"]["excluded_prior_breakout"], 1)
+        # An intraday wick alone is not a break, nor is the later outcome.
+        bars[70]["close"] = 100.0
+        self.assertEqual(evaluate(case, bars)["outcomes"]["5"]["event"]["status"], "confirmed")
+
+    def test_watch_frozen_reset_and_closed_range_break_are_excluded_even_without_new_prices(self):
+        case = {"ticker": "TEST", "initial": {"last_session": "2026-06-01",
+                  "new_base_after_confirmed_breakout": {"last_prior_breakout_session": "2026-01-02"}},
+                "capture_type": "usd_liquidity_gated_verified_pre_pivot_geometry_watch"}
+        self.assertEqual(evaluate(case, None)["pre_pivot_reconstruction"]["status"],
+                         "excluded_frozen_previous_breakout_reset")
+        case["initial"] = {"last_session": "2026-06-01", "watch_base_evidence": {
+            "base_start_session": "2026-01-03",
+            "initial_watch_lineage_policy": "no_recent_closed_range_break_v1",
+            "initial_watch_price_breakouts": [{"session": "2026-05-01"}, {"session": "2026-06-02"}]}}
+        self.assertEqual(evaluate(case, None)["pre_pivot_reconstruction"]["observed_prior_breakout_dates"],
+                         ["2026-05-01"])
+
     def test_geometry_controls_are_frozen_at_first_complete_capture(self):
         import json
         import tempfile
