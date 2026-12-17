@@ -14,7 +14,7 @@ import math
 from pathlib import Path
 
 from prebreakout_forward_events import breakout_event, has_unexplained_calendar_gap
-from prebreakout_joint_outcome_forward import matching_key, qualifies_candidate
+from prebreakout_joint_outcome_forward import _spy_identity_verified, match_pairs, matching_key, qualifies_candidate
 
 GROUPS = (
     "geometry_pass_ma_pass",
@@ -23,6 +23,8 @@ GROUPS = (
     "geometry_fail_ma_fail",
 )
 HORIZONS = (5, 10, 20, 60)
+CERTIFIED_JOINT_START = "2026-12-18T00:00:00+00:00"
+CERTIFIED_JOINT_CANDIDATE_BUDGET = 8
 
 
 def asof_activity_quality(row: dict) -> str:
@@ -77,15 +79,21 @@ AT_RISK_COHORT_START = "2026-11-24T02:00:00+00:00"
 
 
 def select(archive: Path, per_group: int = 32, *, at_risk_only: bool = False,
-           joint_only: bool = False) -> dict:
+           joint_only: bool = False, certified_joint: bool = False) -> dict:
     if type(per_group) is not int or not 1 <= per_group <= 100:
         raise ValueError("invalid predeclared research cohort budget")
     if joint_only and not at_risk_only:
         raise ValueError("joint selection requires the prospective at-risk archive")
+    if certified_joint and (not joint_only or per_group > CERTIFIED_JOINT_CANDIDATE_BUDGET):
+        raise ValueError("certified joint selection requires the bounded prospective cohort")
     first = {}
     joint_controls = []
+    certified_used_arms = set()
+    certified_control_by_candidate = {}
     excluded = Counter()
     start_at = datetime.fromisoformat(AT_RISK_COHORT_START) if at_risk_only else None
+    if certified_joint:
+        start_at = datetime.fromisoformat(CERTIFIED_JOINT_START)
     instrumented_slots = 0
     instrumented_evaluable_rows = 0
     latest_instrumented_capture = None
@@ -124,6 +132,7 @@ def select(archive: Path, per_group: int = 32, *, at_risk_only: bool = False,
                       if joint_only else {})
         slot_candidate_keys = set()
         slot_controls = []
+        certified_slot_candidates = []
         for row in block["rows"]:
             if not isinstance(row, dict):
                 excluded["invalid_row"] += 1
@@ -197,7 +206,22 @@ def select(archive: Path, per_group: int = 32, *, at_risk_only: bool = False,
                     "canonical_quality_at_capture": asof_canonical_quality(row),
                 } if at_risk_only else {}),
             }
-            if not joint_only:
+            if certified_joint:
+                identity = row.get("prebreakout_validation_benchmark_identity")
+                if (row.get("prebreakout_validation_benchmark_identity_status") != "verified_same_slot"
+                    or not _spy_identity_verified(identity,ticker,
+                        (snapshot.get("universe_provenance_audit") or {}).get("source_index_sha256"),
+                        observed_at=stamp,require_listing_class=True)):
+                    excluded["missing_certified_same_slot_identity"] += 1
+                    continue
+            if certified_joint:
+                if ticker in certified_used_arms:
+                    continue
+                if qualifies_candidate(case):
+                    certified_slot_candidates.append(case)
+                elif group == "geometry_fail_ma_pass" and matching_key(case) is not None:
+                    slot_controls.append(case)
+            elif not joint_only:
                 first[ticker] = case
             elif qualifies_candidate(case) and ticker not in first:
                 # The earlier ineligible capture never fills this ticker's
@@ -206,7 +230,16 @@ def select(archive: Path, per_group: int = 32, *, at_risk_only: bool = False,
                 slot_candidate_keys.add(matching_key(case))
             elif group == "geometry_fail_ma_pass" and matching_key(case) is not None:
                 slot_controls.append(case)
-        if joint_only and slot_candidate_keys:
+        if certified_joint and certified_slot_candidates:
+            _, pairs = match_pairs({"groups":{
+                "geometry_pass_ma_pass":certified_slot_candidates,
+                "geometry_fail_ma_pass":slot_controls}})
+            excluded["no_unused_certified_same_slot_control"] += len(certified_slot_candidates)-len(pairs)
+            for candidate, control in pairs:
+                first[candidate["ticker"]] = candidate
+                certified_control_by_candidate[candidate["ticker"]] = control
+                certified_used_arms.update((candidate["ticker"], control["ticker"]))
+        elif joint_only and slot_candidate_keys:
             joint_controls.extend(case for case in slot_controls
                                   if matching_key(case) in slot_candidate_keys)
     groups = {name: [] for name in GROUPS}
@@ -221,7 +254,13 @@ def select(archive: Path, per_group: int = 32, *, at_risk_only: bool = False,
     for case in sorted(first.values(), key=lambda x: (x["observed_at"], same_slot_priority(x), x["ticker"])):
         if len(groups[case["group"]]) < per_group:
             groups[case["group"]].append(case)
-    if joint_only:
+    if certified_joint:
+        # Keep only controls actually allotted to the selected candidates.
+        # A clipped candidate's control must not re-enter another pair.
+        groups["geometry_fail_ma_pass"] = [
+            certified_control_by_candidate[case["ticker"]]
+            for case in groups["geometry_pass_ma_pass"]]
+    elif joint_only:
         selected_keys = {matching_key(case) for case in groups["geometry_pass_ma_pass"]}
         # Do not let an earlier unrelated comparison consume the control pool.
         # The report will choose at most one exact-slot control per candidate;
@@ -240,11 +279,13 @@ def select(archive: Path, per_group: int = 32, *, at_risk_only: bool = False,
         "eligible_unique_first_observations": dict(sorted(Counter(x["group"] for x in first.values()).items())),
         "excluded_reasons": dict(sorted(excluded.items())),
         "selection_policy": (
+            "first_post_activation_certified_pre_pivot_matched_pair_per_ticker" if certified_joint else
             "first_qualifying_frozen_pre_pivot_capture_per_ticker_v2" if joint_only else
             "first_at_risk_prospective_complete_ma_shadow_per_ticker_v2" if at_risk_only else
             "first_complete_prospective_ma_shadow_and_asof_anchor_per_ticker"),
         "at_risk_baseline_only": at_risk_only,
-        "not_before_instrumented_utc": AT_RISK_COHORT_START if at_risk_only else None,
+        "not_before_instrumented_utc": (CERTIFIED_JOINT_START if certified_joint else
+                                        AT_RISK_COHORT_START if at_risk_only else None),
         "within_publication_selection_order": "sha256_vestra_ma_vcp_2026_v1_ticker_not_alphabetical",
         "deterministic_sample_not_randomized": True,
         "per_group_budget": per_group,

@@ -301,6 +301,13 @@ class StandaloneGapRecoveryTests(unittest.TestCase):
         batch.insert(100,{"date":"2026-07-12","close":None,"high":None,"low":None,"volume":None})
         self.assertEqual(mod.verified_standalone_recovery(batch,self.bars,self.today),self.bars)
 
+    def test_unused_gap_slots_expand_exact_rechecks_without_growing_ticker_cap(self):
+        for gap_candidates, exact_budget in ((0,12),(2,12),(4,12),(6,12),
+                                             (7,11),(10,8),(12,6),(34,6)):
+            with self.subTest(gap_candidates=gap_candidates):
+                self.assertEqual(mod.exact_roundoff_retry_budget(gap_candidates),exact_budget)
+                self.assertLessEqual(min(12,gap_candidates)+exact_budget,18)
+
     def test_gap_recovery_keeps_corroborated_batch_candle_exactly(self):
         batch = [dict(x) for x in self.bars]
         batch[20]["close"] = 100.005

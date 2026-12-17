@@ -1218,6 +1218,11 @@ def verified_ohlc_roundoff_recovery(batch, raw, today, audit):
     return result
 
 
+def exact_roundoff_retry_budget(gap_needed):
+    """Reuse only unneeded gap slots, without raising the combined ticker cap."""
+    return min(12, 18 - min(12, gap_needed))
+
+
 def recover_ohlc_adjustment_roundoff(provider, ticker, expected_currency, batch, today, audit, *, chart_observations=None):
     """Re-fetch exact ticker and quote unit; never use heuristic provider repair."""
     if not isinstance(expected_currency,str) or not expected_currency:
@@ -2066,10 +2071,8 @@ def main():
     # Re-query only a bounded number of suspect ticker histories per slot.
     recovery_budget=12
     recovery_routes={}
-    roundoff_recovery_budget=6
     roundoff_recovery_needed=0
     roundoff_recovery_attempts=[]
-    recovery_needed=0
     recovery_attempted=0
     recovery_verified=0
     recovery_rejected=0
@@ -2082,6 +2085,9 @@ def main():
     except (RuntimeError,ValueError,TypeError,KeyError):
         pass
     batches=provider_calendar_batches(tickers)
+    # Stage only normalized bars, not provider frames: count gap demand
+    # before spending the shared bounded retries on exact roundoff proof.
+    prepared=[]
     for group in batches:
         batch_attempted+=1
         try:
@@ -2104,7 +2110,15 @@ def main():
                 terminal_unpriced=bool(bars and all(bars[-1].get(k) is None
                     for k in ("close","high","low")))
                 needs_recovery=bool(gap_profile["gap_runs"] or terminal_unpriced) and not evaluable_recheck(bars,now.date())
-                recovery_needed+=int(needs_recovery)
+                prepared.append((ticker,bars,trimmed,trailing_trimmed,gap_profile,needs_recovery))
+            except (KeyError,ValueError,TypeError) as exc:
+                row_failed+=1
+                failures.append(f"{ticker}:{type(exc).__name__}")
+    recovery_needed=sum(row[-1] for row in prepared)
+    roundoff_recovery_budget=exact_roundoff_retry_budget(recovery_needed)
+    if prepared:
+        for ticker,bars,trimmed,trailing_trimmed,gap_profile,needs_recovery in prepared:
+            try:
                 if needs_recovery and recovery_attempted<recovery_budget:
                     recovery_attempted+=1
                     recovery_trace={}
@@ -2445,6 +2459,9 @@ def main():
              "ohlc_adjustment_roundoff_audit":{
                  "method":"exact_provider_raw_endpoint_equals_raw_close",
                  "needed":roundoff_recovery_needed,"max_per_slot":roundoff_recovery_budget,
+                 "combined_recheck_ticker_cap":18,
+                 "reserved_gap_attempts":min(recovery_budget,recovery_needed),
+                 "extra_exact_capacity_from_unused_gap_budget":roundoff_recovery_budget-6,
                  "attempted":len(roundoff_recovery_attempts),
                  "verified":sum(row["status"]=="verified_exact_adjustment_roundoff"
                                 for row in roundoff_recovery_attempts),
