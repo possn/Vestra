@@ -77,6 +77,23 @@ def historical_breakout_dates(clean: list[dict], start: int, stop: int) -> list[
             dates.append(bar["day"].isoformat())
     return dates
 
+def closed_range_breakouts(clean, start, stop):
+    """Material closes beyond the prior 20- or 40-session range, without volume."""
+    price_breaks=[]
+    for i in range(max(40,start),min(stop,len(clean))):
+        close_i=clean[i]["close"]
+        # Record the broader breached range first. The shorter range still
+        # matters when it was actually broken, even inside a longer base.
+        for horizon in (40,20):
+            resistance=max(bar["high"] for bar in clean[i-horizon:i])
+            if close_i>resistance*1.005:
+                price_breaks.append({"session":clean[i]["day"].isoformat(),
+                                     "adjusted_close":close_i,"resistance":resistance,
+                                     "reference_sessions":horizon})
+                break
+    return price_breaks
+
+
 def swing_contraction_shadow(bars: list[dict], *, lookback: int=120, radius: int=3)->dict:
     """Research-only VCP geometry from completed local price swings.
 
@@ -493,6 +510,14 @@ def scan_bars(ticker: str, bars: list[dict], today: date|None=None, *, strict_qu
         confirmed_in_base=in_base_breakouts()
     if confirmed_in_base:
         return reject('prior_confirmed_breakout_in_base')
+    if strict_quality:
+        # Keep the existing confirmation semantics for research and the legacy
+        # comparison, but do not publish a strict setup after a price-only break.
+        price_breaks=closed_range_breakouts(clean,len(clean)-40,len(clean))
+        if audit is not None:
+            audit["strict_base_price_breakouts"]=price_breaks
+        if price_breaks:
+            return reject('prior_closed_range_break_in_base')
     earlier_breakouts=historical_breakout_dates(clean, len(clean)-100, len(clean)-40)
     stage="pré-breakout" if 0<=distance<=4 and volume_dry else "compressão"
     contraction=1-w3/max(w1,1e-9)
@@ -1360,7 +1385,7 @@ def capitalization_currency_shadow(stocks, fx, today):
 EARLY_SETUP_POLICY_VERSION = "initial_base_lineage_v2"
 # Row-level proof for carry-forward only. The public feed contract still accepts
 # previously published coverage while awaiting the first scan under this check.
-STRICT_BASE_LINEAGE_REVISION = "inclusive_opening_session_v1"
+STRICT_BASE_LINEAGE_REVISION = "closed_range_break_v2"
 
 
 def recent_verified_signals(previous:dict, scanned_tickers:list[str], now:datetime)->list[dict]:
@@ -1770,21 +1795,7 @@ def watch_base_evidence(bars, watch, closed_before):
             return evidence
     except (KeyError,ValueError,TypeError,OverflowError):
         return evidence
-    # A price breakout is not necessarily a volume-confirmed entry. A
-    # closed break of the prior 20- or 40-session range is enough to rule out an
-    # *initial* setup, even if a more distant resistance is still intact.
-    price_breaks=[]
-    for i in range(max(41,base_start,len(clean)-60),len(clean)):
-        close_i=clean[i]["close"]
-        # Record the broader breached range first. The shorter range still
-        # matters when it was actually broken, even inside a longer base.
-        for horizon in (40,20):
-            resistance=max(bar["high"] for bar in clean[i-horizon:i])
-            if close_i>resistance*1.005:
-                price_breaks.append({"session":clean[i]["day"].isoformat(),
-                                     "adjusted_close":close_i,"resistance":resistance,
-                                     "reference_sessions":horizon})
-                break
+    price_breaks=closed_range_breakouts(clean,max(41,base_start,len(clean)-60),len(clean))
     confirmed=historical_breakout_dates(clean,base_start,len(clean))
     complete=base_start>=41 and all(bar["volume"] is not None and bar["volume"]>0 for bar in clean)
     state=("confirmed_prior_breakout" if confirmed else

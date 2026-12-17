@@ -1496,6 +1496,23 @@ class PrebreakoutDataTests(unittest.TestCase):
         self.assertEqual(audit["research_prebreakout_lineage"]["prior_confirmed_breakouts_in_base"],1)
         self.assertFalse(audit["research_prebreakout_lineage"]["unbroken_prebreakout_position"])
 
+    def test_strict_rejects_closed_range_break_on_first_base_bar_without_volume_confirmation(self):
+        rows=self.bars()
+        rows[-60]["low"]*=.94
+        i=len(rows)-40
+        pivot=max(b["high"] for b in rows[i-40:i])
+        close=pivot*1.0051
+        rows[i].update(close=close,high=close*1.001,low=close*.998,volume=100_000)
+        current=max(b["high"] for b in rows[-40:-1])*.98
+        rows[-1].update(close=current,high=current*1.001,low=current*.999)
+        audit={}
+        self.assertIsNone(mod.scan_bars("PRICE_ONLY",rows,audit=audit))
+        self.assertTrue(audit["geometry_shadow"]["both_pass"])
+        self.assertEqual(audit["research_prebreakout_lineage"]["prior_confirmed_breakouts_in_base"],0)
+        self.assertEqual(audit["first_rejection"],"prior_closed_range_break_in_base")
+        self.assertEqual(audit["strict_base_price_breakouts"][0]["session"],rows[i]["date"])
+        self.assertEqual(audit["strict_base_price_breakouts"][0]["reference_sessions"],40)
+
     def test_unverified_volume_never_confirms_breakout(self):
         rows=self.bars()
         rows[-1]["volume"]=None
