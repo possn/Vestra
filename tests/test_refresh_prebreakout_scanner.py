@@ -67,6 +67,30 @@ class WatchBaseEvidenceTests(unittest.TestCase):
         self.assertEqual(mod.watch_base_evidence(bars,watch,cutoff)["state"],
                          "confirmed_prior_breakout")
 
+    def test_price_break_blocks_initial_lineage_without_fabricating_volume_confirmation(self):
+        bars,watch,cutoff=self.make_rows()
+        bars[80].update(close=107.0,high=108.0,volume=50_000)
+        bars[90].update(high=110.0) # higher resistance can still remain intact
+        proof=mod.watch_base_evidence(bars,{**watch,"pivot":110.0},cutoff)
+        self.assertEqual(proof["state"],"verified_pre_pivot")
+        self.assertEqual(proof["confirmed_breakout_sessions"],[])
+        self.assertEqual(proof["initial_watch_price_breakouts"],[
+            {"session":bars[80]["date"],"adjusted_close":107.0,"resistance":105.0,"reference_sessions":40}
+        ])
+        bars[80].update(close=104.9) # intraday wick is not a closed breakout
+        proof=mod.watch_base_evidence(bars,{**watch,"pivot":110.0},cutoff)
+        self.assertEqual(proof["initial_watch_price_breakouts"],[])
+
+    def test_shorter_range_break_is_not_hidden_by_unbroken_long_range(self):
+        bars,watch,cutoff=self.make_rows()
+        bars[55].update(high=110.0)
+        bars[80].update(close=106.0,high=107.0,volume=100_000)
+        proof=mod.watch_base_evidence(bars,{**watch,"pivot":110.0},cutoff)
+        self.assertEqual(proof["confirmed_breakout_sessions"],[])
+        self.assertEqual(proof["initial_watch_price_breakouts"],[
+            {"session":bars[80]["date"],"adjusted_close":106.0,"resistance":105.0,"reference_sessions":20}
+        ])
+
     def test_missing_lookback_or_volume_is_not_an_unbroken_verdict(self):
         bars,watch,cutoff=self.make_rows()
         self.assertEqual(mod.watch_base_evidence(bars[1:],watch,cutoff)["state"],

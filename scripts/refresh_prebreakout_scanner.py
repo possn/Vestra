@@ -1770,6 +1770,21 @@ def watch_base_evidence(bars, watch, closed_before):
             return evidence
     except (KeyError,ValueError,TypeError,OverflowError):
         return evidence
+    # A price breakout is not necessarily a volume-confirmed entry. A
+    # closed break of the prior 20- or 40-session range is enough to rule out an
+    # *initial* setup, even if a more distant resistance is still intact.
+    price_breaks=[]
+    for i in range(max(41,base_start,len(clean)-60),len(clean)):
+        close_i=clean[i]["close"]
+        # Record the broader breached range first. The shorter range still
+        # matters when it was actually broken, even inside a longer base.
+        for horizon in (40,20):
+            resistance=max(bar["high"] for bar in clean[i-horizon:i])
+            if close_i>resistance*1.005:
+                price_breaks.append({"session":clean[i]["day"].isoformat(),
+                                     "adjusted_close":close_i,"resistance":resistance,
+                                     "reference_sessions":horizon})
+                break
     confirmed=historical_breakout_dates(clean,base_start,len(clean))
     complete=base_start>=41 and all(bar["volume"] is not None and bar["volume"]>0 for bar in clean)
     state=("confirmed_prior_breakout" if confirmed else
@@ -1782,6 +1797,8 @@ def watch_base_evidence(bars, watch, closed_before):
                                               .encode("utf-8")).hexdigest(),
             "history_sessions":len(clean),"reference_lookback_sessions":40,
             "prior_breakout_history_complete":complete,"confirmed_breakout_sessions":confirmed,
+            "initial_watch_lineage_policy":"no_recent_closed_range_break_v1",
+            "initial_watch_price_breakouts":price_breaks,
             "corporate_action_adjustment_verified":False}
 
 

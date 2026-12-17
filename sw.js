@@ -1,5 +1,5 @@
-/* Vestra Service Worker v11.18 — force Crypto market runtime generation. */
-const CACHE_NAME = "vestra-cache-v285";
+/* Vestra Service Worker v11.19 — refresh pre-breakout lineage checks. */
+const CACHE_NAME = "vestra-cache-v286";
 const NETWORK_TIMEOUT_MS = 5000;
 const PRECACHE_CONCURRENCY = 6;
 const APP_SHELL = [
