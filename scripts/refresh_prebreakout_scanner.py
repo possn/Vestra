@@ -951,7 +951,7 @@ def rotation_plan_audit(stocks:list[dict], when:date, watch:list[str]|None=None)
             "not_actual_ohlcv_coverage":True}
 
 
-def dataframe_bars(frame, *, include_reported_adjusted_close=False):
+def dataframe_bars(frame, *, include_reported_adjusted_close=False, include_open=False):
     rows=[]
     if frame is None or getattr(frame,"empty",True):return rows
     for idx,r in frame.iterrows():
@@ -969,6 +969,17 @@ def dataframe_bars(frame, *, include_reported_adjusted_close=False):
                     return n if math.isfinite(n) else None
                 except (KeyError,TypeError,ValueError,OverflowError):return None
             bar={"date":dt,"close":val("Close"),"high":val("High"),"low":val("Low"),"volume":val("Volume")}
+            if include_open:
+                from numbers import Real
+                bar["open"]=val("Open")
+                # Keep literal absence distinct from a boolean, string or
+                # infinite source price which normalization also marks None.
+                try:
+                    raw_close=r["Close"]
+                    bar["_close_is_missing"]=(raw_close is None or
+                        isinstance(raw_close,Real) and math.isnan(float(raw_close)))
+                except (KeyError,TypeError,ValueError,OverflowError):
+                    bar["_close_is_missing"]=False
             if include_reported_adjusted_close:
                 bar["reported_adjusted_close"]=val("Adj Close")
             rows.append(bar)
@@ -1162,6 +1173,89 @@ def verified_standalone_recovery(batch_bars, standalone_bars, today, audit=None)
         audit["verified"] = True
         audit["verified_terminal_unpriced_rows"] = len(terminal_unpriced)
     return result
+
+
+def isolated_missing_close_index(bars):
+    """Recognize one withheld price, not a bad observed candle or a gap."""
+    affected = []
+    for i, bar in enumerate(bars[-252:], start=max(0, len(bars)-252)):
+        if bar.get("close") is not None:
+            continue
+        low, op, high, volume = (bar.get(k) for k in ("low","open","high","volume"))
+        if not (bar.get("_close_is_missing") is True
+                and all(type(v) in (float,int) and math.isfinite(v)
+                        for v in (low,op,high,volume))
+                and 0 < low <= op <= high and volume > 0):
+            return None
+        affected.append(i)
+    return affected[0] if len(affected) == 1 else None
+
+
+def recover_isolated_close(provider, ticker, expected_currency, batch, today, audit,
+                           *, observed_window_only=False):
+    """Read an unobserved close only after corroborating the exact instrument and bar.
+
+    The single-symbol adjusted daily response must preserve the batch candle's
+    quoted range, open and volume exactly. A missing session or a disagreement
+    makes the original series unevaluable. No other recovery route is tried.
+    """
+    def reject(reason):
+        audit["rejection_reason"] = reason
+        return None
+
+    i = isolated_missing_close_index(batch)
+    if i is None or not isinstance(expected_currency,str) or not expected_currency:
+        return reject("partial_close_without_eligible_candle_or_currency")
+    try:
+        instrument = provider.Ticker(ticker)
+        frame = instrument.history(period="18mo",interval="1d",auto_adjust=True,
+                                   repair=False,timeout=10)
+        metadata = instrument.get_history_metadata()
+    except Exception as exc:
+        # The provider can raise its own network errors (e.g. curl transport);
+        # that is missing evidence for this ticker, not a failed scanner slot.
+        return reject("partial_close_provider_exception_"+type(exc).__name__)
+    if (not isinstance(metadata,dict) or metadata.get("symbol") != ticker
+            or metadata.get("currency") != expected_currency
+            or metadata.get("instrumentType") != "EQUITY"):
+        return reject("partial_close_identity_type_or_currency_conflict")
+    try:
+        replacement = completed_sessions(dataframe_bars(frame,include_open=True),today)
+        if observed_window_only:
+            # The collector inspects a bounded original window, possibly
+            # truncated at a verified listing boundary. Do not recover earlier dates.
+            replacement=[bar for bar in replacement if bar["date"]>=batch[0]["date"]]
+        replacement,_ = trim_leading_provider_padding(replacement)
+        replacement,_ = trim_trailing_provider_padding(replacement)
+    except (RuntimeError,ValueError,TypeError,KeyError,AttributeError) as exc:
+        return reject("partial_close_history_exception_"+type(exc).__name__)
+    day = batch[i]["date"]
+    matching = [bar for bar in replacement if bar.get("date") == day]
+    if len(matching) != 1:
+        return reject("partial_close_session_missing_or_duplicated")
+    fetched = matching[0]
+    for field in ("open","low","high","volume"):
+        if fetched.get(field) != batch[i][field]:
+            return reject("partial_close_observed_candle_conflict")
+    close = fetched.get("close")
+    if (type(close) not in (int,float) or not math.isfinite(close)
+            or not batch[i]["low"] <= close <= batch[i]["high"]):
+        return reject("partial_close_missing_or_outside_observed_range")
+    patched = list(batch)
+    patched[i] = {**batch[i],"close":close}
+    overlap_audit = {}
+    reconciled = verified_standalone_recovery(patched,replacement,today,overlap_audit)
+    if reconciled is None:
+        return reject(overlap_audit.get("rejection_reason","partial_close_overlap_unverified"))
+    # Retain exactly the original dated series; a missing-close recheck must
+    # not also backfill dates or strip a contradiction beyond the proven row.
+    if [bar["date"] for bar in reconciled] != [bar["date"] for bar in batch]:
+        return reject("partial_close_session_sequence_conflict")
+    audit.update(verified_route="ticker_history_exact_partial_close",
+                 verified=True, verified_close={"date":day,"close":close,
+                 "open":batch[i]["open"],"high":batch[i]["high"],
+                 "low":batch[i]["low"],"volume":batch[i]["volume"]})
+    return patched
 
 
 def ohlc_roundoff_candidates(bars):
@@ -2105,6 +2199,7 @@ def main():
     recovery_verified=0
     recovery_rejected=0
     recovery_rejection_reasons={}
+    partial_close_attempts=[]
     shadow={"legacy_eligible":0,"strict_eligible":0,"legacy_only":0,"strict_only":0,"neither":0,"compared":0}
     benchmark_bars=[]
     try:
@@ -2129,7 +2224,7 @@ def main():
         for ticker in group:
             try:
                 frame=single_ticker_ohlcv_frame(data,ticker)
-                bars=completed_sessions(dataframe_bars(frame),now.date())
+                bars=completed_sessions(dataframe_bars(frame,include_open=True),now.date())
                 # Only batch-alignment padding before the first observed bar
                 # can be removed. Gaps inside actual trading history remain fatal.
                 bars,trimmed=trim_leading_provider_padding(bars)
@@ -2144,6 +2239,13 @@ def main():
                 failures.append(f"{ticker}:{type(exc).__name__}")
     recovery_needed=sum(row[-1] for row in prepared)
     roundoff_recovery_budget=exact_roundoff_retry_budget(recovery_needed)
+    # Only use slots left over after existing full-gap and roundoff reservations.
+    # This never displaces a check from either existing route.
+    reserved_full_gaps=min(recovery_budget,recovery_needed)
+    remaining_partial_close_budget=min(recovery_budget-reserved_full_gaps,
+                                        18-reserved_full_gaps-roundoff_recovery_budget)
+    partial_close_needed=sum(not row[-1] and isolated_missing_close_index(row[1]) is not None
+                             for row in prepared)
     if prepared:
         for ticker,bars,trimmed,trailing_trimmed,gap_profile,needs_recovery in prepared:
             try:
@@ -2165,6 +2267,19 @@ def main():
                         recovery_rejected+=1
                         reason=recovery_trace.get("rejection_reason","unclassified_rejection")
                         recovery_rejection_reasons[reason]=recovery_rejection_reasons.get(reason,0)+1
+                if (not needs_recovery and len(partial_close_attempts)<remaining_partial_close_budget
+                        and isolated_missing_close_index(bars) is not None):
+                    partial_trace={"ticker":ticker}
+                    partial_close_attempts.append(partial_trace)
+                    repaired=recover_isolated_close(yf,ticker,quote_currencies.get(ticker),
+                                                   bars,now.date(),partial_trace)
+                    if repaired is not None:
+                        bars=repaired
+                # Open is transient corroboration only, not a new feature or
+                # a change to the original scanner's OHLCV/archive schema.
+                for bar in bars:
+                    bar.pop("open",None)
+                    bar.pop("_close_is_missing",None)
                 if ohlc_roundoff_candidates(bars):
                     roundoff_recovery_needed+=1
                     if len(roundoff_recovery_attempts)<roundoff_recovery_budget:
@@ -2484,6 +2599,13 @@ def main():
                  "verified_by_route":recovery_routes,
                  "rejection_reason_counts":dict(sorted(recovery_rejection_reasons.items())),
                  "no_imputation":True,"not_signal_or_performance":True},
+             "isolated_close_recovery_audit":{
+                 "method":"exact_provider_instrument_session_and_observed_open_range_volume",
+                 "needed":partial_close_needed,
+                 "max_per_slot":remaining_partial_close_budget,
+                 "attempted":len(partial_close_attempts),
+                 "verified":sum(row.get("verified") is True for row in partial_close_attempts),
+                 "observations":partial_close_attempts,"no_imputation":True},
              "ohlc_adjustment_roundoff_audit":{
                  "method":"exact_provider_raw_endpoint_equals_raw_close",
                  "needed":roundoff_recovery_needed,"max_per_slot":roundoff_recovery_budget,

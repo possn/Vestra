@@ -1,5 +1,6 @@
 from pathlib import Path
 import unittest
+import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 JS = (ROOT / "dashboard-portfolio-concentration.js").read_text(encoding="utf-8")
@@ -43,7 +44,8 @@ class DashboardPortfolioConcentrationTests(unittest.TestCase):
         self.assertIn("top_holdings", JS)
         self.assertIn("holdingPercent", JS)
         self.assertIn("etf-residual", JS)
-        self.assertIn("não detalhado", JS)
+        self.assertIn("unknown-etf", JS)
+        self.assertIn("A parte por identificar não entra no ranking.", JS)
         self.assertIn("sem dupla contagem", JS)
         self.assertIn("VestraMarketData?.hydrateTicker", JS)
         self.assertIn("function hydrationCandidates", JS)
@@ -53,6 +55,9 @@ class DashboardPortfolioConcentrationTests(unittest.TestCase):
         self.assertEqual(JS.count("buildLookthrough(marketAssets,details)"), 2)
         self.assertNotIn("buildLookthrough(assets,details)", JS)
         self.assertNotIn("fund_theme", JS)
+
+    def test_etf_concentration_runtime_and_rendered_card(self):
+        subprocess.run(["node", str(ROOT / "tests/runtime_dashboard_concentration_contract.js")], check=True)
 
     def test_methodology_is_progressively_disclosed(self):
         self.assertIn("dpc-method", JS)

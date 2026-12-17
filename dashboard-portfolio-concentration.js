@@ -14,10 +14,24 @@
   function getState(){try{return (typeof state!=='undefined'&&state)?state:null;}catch{return null;}}
   function assetValue(asset){return num(asset?.value ?? asset?.currentValue ?? asset?.marketValueEUR ?? asset?.marketValue);}
   function assetTicker(asset){return text(asset?.yahooTicker||asset?.ticker||asset?.symbol).toUpperCase();}
-  function isFundAsset(asset){
-    const cls=text(asset?.class).toLowerCase();
-    return cls.includes('etf')||cls.includes('fund');
+  function quoteKind(row){
+    const quote=text(row?.quote_type||row?.quoteType||row?.meta?.quote_type||row?.meta?.quoteType).toUpperCase();
+    if(quote==='ETF'||quote==='MUTUALFUND'||quote==='FUND') return 'fund';
+    if(quote==='EQUITY') return 'direct';
+    return null;
   }
+
+  function assetKind(asset,detail){
+    const observed=assetTicker(asset)&&assetTicker(asset)===assetTicker(detail)?quoteKind(detail):null;
+    const saved=quoteKind(asset);
+    if(observed&&saved&&observed!==saved) return 'unknown';
+    if(observed||saved) return observed||saved;
+    const cls=normalizedAssetText(asset?.class);
+    if(cls==='acoes/etfs'||cls==='acoes+etfs'||cls==='acoes + etfs') return 'unknown';
+    return /^(etfs?|fundos?(?: de investimento)?|funds?)$/.test(cls)?'fund':'direct';
+  }
+
+  function isFundAsset(asset){return assetKind(asset,S.details[assetTicker(asset)])!=='direct';}
 
   function directHoldings(){
     const assets=Array.isArray(getState()?.assets)?getState().assets:[];
@@ -36,12 +50,11 @@
     return directHoldings().reduce((sum,row)=>sum+row.value,0);
   }
 
-  function concentrationSnapshot(rows=directHoldings()){
-    const total=rows.reduce((sum,row)=>sum+row.value,0);
+  function concentrationSnapshot(rows=directHoldings(),total=rows.reduce((sum,row)=>sum+row.value,0)){
     if(!(total>0)) return {total:0,count:0,top1:null,top3:null,effective:null,rows:[]};
     const weighted=rows.map(row=>({...row,weight:row.value/total})).sort((a,b)=>b.weight-a.weight);
     const top1=weighted[0]?.weight ?? null;
-    const top3=weighted.slice(0,3).reduce((sum,row)=>sum+row.weight,0);
+    const top3=weighted.length?weighted.slice(0,3).reduce((sum,row)=>sum+row.weight,0):null;
     const hhi=weighted.reduce((sum,row)=>sum+row.weight*row.weight,0);
     const effective=hhi>0?1/hhi:null;
     return {total,count:weighted.length,top1,top3,effective,rows:weighted};
@@ -71,10 +84,10 @@
 
   function buildLookthrough(assets,detailsByTicker={}){
     const rows=Array.isArray(assets)?assets:[];
-    const total=rows.reduce((sum,asset)=>sum+(assetValue(asset)||0),0);
-    if(!(total>0)) return {total:0,count:0,rows:[],etfCount:0,coveredEtfs:0,etfCoverage:null,knownUnderlyingWeight:0};
+    const total=rows.reduce((sum,asset)=>sum+Math.max(0,assetValue(asset)||0),0);
+    if(!(total>0)) return {total:0,count:0,rows:[],etfCount:0,coveredEtfs:0,etfCoverage:null,knownUnderlyingWeight:0,unidentifiedWeight:0,residuals:[]};
 
-    const exposures=new Map();
+    const exposures=new Map(),residuals=[];
     let etfValue=0, knownEtfValue=0, etfCount=0, coveredEtfs=0, knownUnderlyingValue=0;
     const add=(key,label,value,kind='direct')=>{
       if(!(value>0)) return;
@@ -87,14 +100,20 @@
       const value=assetValue(asset);
       if(!(value>0)) return;
       const ticker=assetTicker(asset);
-      if(!isFundAsset(asset)){
+      const candidate=detailsByTicker[ticker];
+      const detail=ticker&&assetTicker(candidate)===ticker?candidate:null;
+      const kind=assetKind(asset,detail);
+      if(kind==='unknown'){
+        residuals.push({label:ticker||text(asset?.name)||'Posição',value,kind:'unknown-instrument'});
+        return;
+      }
+      if(kind==='direct'){
         const label=ticker||text(asset?.name)||`Posição ${assetIndex+1}`;
         add(ticker?`ticker:${ticker}`:`direct:${assetIndex}`,label,value,'direct');
         return;
       }
 
       etfCount+=1; etfValue+=value;
-      const detail=detailsByTicker[ticker]||null;
       const holdings=Array.isArray(detail?.top_holdings)?detail.top_holdings:[];
       const parsed=holdings.map((holding,index)=>{
         const fraction=holdingFraction(holding);
@@ -103,28 +122,30 @@
       const rawCoverage=parsed.reduce((sum,row)=>sum+row.fraction,0);
       const valid=parsed.length>0&&rawCoverage>0&&rawCoverage<=1.05;
 
-      if(!valid){
-        add(`etf:${ticker||assetIndex}:unknown`,`${ticker||text(asset?.name)||'ETF'} · não detalhado`,value,'unknown-etf');
-        return;
+      let identified=0;
+      if(valid){
+        const scale=rawCoverage>1 ? 1/rawCoverage : 1;
+        for(const holding of parsed){
+          // Names, missing identifiers and placeholder symbols cannot establish an exposure.
+          if(!holding.key.startsWith('ticker:')||!/^[A-Z0-9][A-Z0-9.^=-]*$/.test(holding.label)||/^(CASH|UNKNOWN|NAN|NONE|NULL)$/.test(holding.label)) continue;
+          const contribution=value*holding.fraction*scale;
+          add(holding.key,holding.label,contribution,'etf-holding');
+          identified+=contribution;
+        }
       }
-
-      const scale=rawCoverage>1 ? 1/rawCoverage : 1;
-      const covered=Math.min(1,rawCoverage*scale);
-      coveredEtfs+=1; knownEtfValue+=value;
-      for(const holding of parsed){
-        const fraction=holding.fraction*scale;
-        const contribution=value*fraction;
-        add(holding.key,holding.label,contribution,'etf-holding');
-        knownUnderlyingValue+=contribution;
-      }
-      const residual=Math.max(0,1-covered);
-      if(residual>.001) add(`etf:${ticker||assetIndex}:residual`,`${ticker||text(asset?.name)||'ETF'} · restante`,value*residual,'etf-residual');
+      if(identified>0){coveredEtfs+=1; knownEtfValue+=value; knownUnderlyingValue+=identified;}
+      const residual=Math.max(0,value-identified);
+      if(residual>0) residuals.push({label:ticker||text(asset?.name)||'ETF',value:residual,kind:valid?'etf-residual':'unknown-etf'});
     });
 
     const exposureRows=[...exposures.values()].sort((a,b)=>b.value-a.value);
-    const snapshot=concentrationSnapshot(exposureRows);
+    const snapshot=concentrationSnapshot(exposureRows,total);
+    const unidentifiedWeight=residuals.reduce((sum,row)=>sum+row.value,0)/total;
     return {
       ...snapshot,
+      effective:unidentifiedWeight>1e-10?null:snapshot.effective,
+      residuals,
+      unidentifiedWeight,
       etfCount,
       coveredEtfs,
       etfCoverage:etfValue>0?knownEtfValue/etfValue:null,
@@ -267,7 +288,7 @@
     eligible.forEach((asset,assetIndex)=>{
       const value=assetValue(asset);
       const ticker=assetTicker(asset);
-      if(!isFundAsset(asset)){
+      if(!/(etf|fund)/.test(text(asset?.class).toLowerCase())){
         const evidence=resolve(ticker,assetThemeEvidence(asset,ticker,detailsByTicker,byTicker));
         add(primaryTheme(evidence),value,ticker||text(asset?.name)||`Posição ${assetIndex+1}`);
         return;
@@ -417,8 +438,8 @@
 
   function metrics(snapshot,usingLookthrough=false){
     return `<div class="dpc-metrics dpc-metrics--secondary">
-      <div><span>${usingLookthrough?'Maior exposição':'Maior posição'}</span><strong>${pct(snapshot.top1)}</strong></div>
-      <div><span>Equivalente a</span><strong>${effective(snapshot.effective)}</strong><small>posições iguais</small></div>
+      <div><span>${usingLookthrough?'Maior exposição identificada':'Maior posição'}</span><strong>${pct(snapshot.top1)}</strong></div>
+      ${usingLookthrough&&snapshot.effective==null?'':`<div><span>Equivalente a</span><strong>${effective(snapshot.effective)}</strong><small>posições iguais</small></div>`}
     </div>`;
   }
 
@@ -435,12 +456,12 @@
 
     const fundCount=direct.rows.filter(row=>isFundAsset(row.asset)).length;
     const usingLookthrough=S.mode==='lookthrough'&&fundCount>0;
-    const snapshot=usingLookthrough&&S.lookthrough ? S.lookthrough : direct;
+    const snapshot=usingLookthrough ? S.lookthrough||concentrationSnapshot([],direct.total) : direct;
     const portfolioTotal=totalPortfolioValue();
     const marketShare=portfolioTotal>0?direct.total/portfolioTotal:null;
     const top3Wealth=snapshot.top3!=null&&marketShare!=null?snapshot.top3*marketShare:null;
-    const headline=usingLookthrough?'Top 3 exposições':'Top 3 posições';
-    const answer=`<div class="dpc-concentration-hero"><span>${headline}</span><strong>${pct(snapshot.top3)}</strong><small>dos ativos de mercado · ${pct(top3Wealth)} do património total</small></div>`;
+    const headline=usingLookthrough?'Top 3 exposições identificadas':'Top 3 posições';
+    const answer=`<div class="dpc-concentration-hero"><span>${headline}</span><strong>${pct(snapshot.top3)}</strong><small>${snapshot.top3==null?'Ainda sem exposições identificadas':`dos ativos de mercado · ${pct(top3Wealth)} do património total`}</small></div>`;
     const description=usingLookthrough
       ? 'Abre os ETFs e soma exposições repetidas.'
       : 'Mede apenas a fatia de mercado da carteira.';
@@ -449,7 +470,7 @@
       ? S.loading
         ? '<div class="dpc-status">A abrir as holdings dos ETFs…</div>'
         : S.lookthrough
-          ? `<div class="dpc-status">Holdings disponíveis em ${pct(S.lookthrough.etfCoverage)} dos ETFs · ${pct(S.lookthrough.knownUnderlyingWeight)} da fatia de mercado identificado.</div>`
+          ? `<div class="dpc-status">${S.lookthrough.etfCoverage==null?'Sem ETFs confirmados':`Dados de composição em ${pct(S.lookthrough.etfCoverage)} do valor dos ETFs confirmados`} · ${pct(S.lookthrough.unidentifiedWeight)} dos ativos de mercado por identificar.</div>`
           : '<div class="dpc-status">Ainda sem holdings suficientes para abrir os ETFs.</div>'
       : `<div class="dpc-status">Ativos de mercado = ${pct(marketShare)} do património total · ${snapshot.count} posições analisadas.</div>`;
 
@@ -460,7 +481,7 @@
       ${holdingsRankMarkup(snapshot.rows)}
       ${metrics(snapshot,usingLookthrough)}
       ${status}
-      <details class="dpc-method" data-dpc-method="concentration"${S.concentrationMethodOpen?' open':''}><summary>Como calculamos</summary><p>${usingLookthrough ? 'Dentro dos ETFs, cada euro é repartido pelas holdings conhecidas e por um residual explícito. A exposição só é agregada quando existem holdings observadas, sem dupla contagem.' : 'A percentagem principal mede apenas ações, ETFs e fundos de mercado. Certificados de Aforro, depósitos, obrigações, PPR, imóveis e cripto ficam de fora; o equivalente sobre o património total aparece no destaque principal.'}</p></details>
+      <details class="dpc-method" data-dpc-method="concentration"${S.concentrationMethodOpen?' open':''}><summary>Como calculamos</summary><p>${usingLookthrough ? 'Dentro dos ETFs, as exposições identificadas são medidas sobre toda a fatia de mercado, sem dupla contagem. A parte por identificar não entra no ranking. O número de posições equivalentes só é apresentado quando não há residual.' : 'A percentagem principal mede apenas ações, ETFs e fundos de mercado. Certificados de Aforro, depósitos, obrigações, PPR, imóveis e cripto ficam de fora; o equivalente sobre o património total aparece no destaque principal.'}</p></details>
     </section>`;
   }
 
@@ -516,7 +537,7 @@
     const assets=(Array.isArray(getState()?.assets)?getState().assets:[]).filter(asset=>assetValue(asset)>0);
     const candidates=hydrationCandidates(assets);
     const marketAssets=assets.filter(isThemeEligibleAsset);
-    const funds=marketAssets.filter(isFundAsset).filter(asset=>assetTicker(asset));
+    const funds=marketAssets.filter(isFundAsset);
     if(!candidates.length){
       S.lookthrough=funds.length?buildLookthrough(marketAssets,{}):null;
       S.themes=buildThemeExposure(assets,{},window.VestraMarketStaticUniverse?.getStocks?.()||[]);
