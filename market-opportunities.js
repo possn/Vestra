@@ -255,17 +255,19 @@
   }
   function watchBaseState(watch){
     const evidence=watch?.watch_base_evidence;
-    if(evidence==null)return 'legacy';
+    if(evidence==null||watch.new_base_after_confirmed_breakout!=null)return 'blocked';
     if(evidence.schema!=='vestra_watch_pre_pivot_evidence_v1'||evidence.research_only!==true||
        evidence.basis!=='yahoo_auto_adjusted_daily_ohlcv_at_capture'||
        evidence.adjusted_close!==watch.close||evidence.adjusted_pivot!==watch.pivot||
        evidence.observed_session!==watch.last_session||evidence.base_sessions!==watch.base_sessions||
        !/^[a-f0-9]{64}$/.test(evidence.closed_bar_sha256??'')||
-       !Array.isArray(evidence.confirmed_breakout_sessions)||evidence.confirmed_breakout_sessions.length)return 'blocked';
+       !Array.isArray(evidence.confirmed_breakout_sessions)||evidence.confirmed_breakout_sessions.length||
+       evidence.initial_watch_lineage_policy!=='no_recent_closed_range_break_v1'||
+       !Array.isArray(evidence.initial_watch_price_breakouts)||evidence.initial_watch_price_breakouts.length)return 'blocked';
     if(evidence.state==='verified_pre_pivot'&&evidence.prior_breakout_history_complete===true&&
        evidence.reference_lookback_sessions===40&&Number.isInteger(evidence.history_sessions)&&
-       evidence.history_sessions>=watch.base_sessions+40)return 'verified';
-    return evidence.state==='incomplete_prior_breakout_history'?'incomplete':'blocked';
+       evidence.history_sessions===watch.base_sessions+41)return 'verified';
+    return 'blocked';
   }
   async function loadPrebreakoutFeed(){
     // Keep an already verified snapshot while checking for a replacement. A
@@ -369,8 +371,8 @@
         }
       }
       anticipatoryRows=(Array.isArray(payload.research_observations?.rows)?payload.research_observations.rows:[]).map(r=>{
-        const options=[r.anticipatory_base,r.geometry_watch].filter(a=>a?.status==='observed'&&watchBaseState(a)!=='blocked');
-        const a=options.find(w=>watchBaseState(w)==='verified')||options[0];
+        const options=[r.anticipatory_base,r.geometry_watch].filter(a=>a?.status==='observed'&&watchBaseState(a)==='verified');
+        const a=options[0];
         return {...r,anticipatory_base:a};
       }).filter(r=>{
         const a=r.anticipatory_base;
@@ -379,8 +381,7 @@
       }).sort((a,b)=>{
         const x=a.anticipatory_base,y=b.anticipatory_base;
         const tier=v=>v.policy==='anticipatory_base_v1'?0:({concordant:1,one_sided:2,marginal:3}[v.accumulation_strength]??4);
-        const proven=v=>watchBaseState(v)==='verified'?0:1;
-        return proven(x)-proven(y)||tier(x)-tier(y)||(x.realized_vol_ratio??x.atr_ratio)-(y.realized_vol_ratio??y.atr_ratio)||x.distance_pct-y.distance_pct||a.ticker.localeCompare(b.ticker);
+        return tier(x)-tier(y)||(x.realized_vol_ratio??x.atr_ratio)-(y.realized_vol_ratio??y.atr_ratio)||x.distance_pct-y.distance_pct||a.ticker.localeCompare(b.ticker);
       });
       prebreakoutFeed=rows;
       prebreakoutResearchWatch=researchWatchRows(payload).filter(r=>!rows.has(t(r.ticker).toUpperCase()));
@@ -1179,7 +1180,7 @@
     if(isBreakout&&prebreakoutFeedStatus==='ready'){
       const panel=document.createElement('div');
       panel.className='vestra-anticipatory-base';
-      panel.innerHTML='<h4>Acumulação antecipada · Experimental</h4><div class="market-empty">Observações para investigação, não sinais de entrada. A ausência de rompimentos anteriores só é avaliada nas bases com histórico verificado.</div>'+ (early.length?early.map(r=>{const a=r.anticipatory_base;return '<div class="market-row ux453-opp" data-market-ticker="'+esc(r.ticker)+'" tabindex="0"><div class="ux453-opp-body"><div class="market-row__title">'+esc(r.ticker)+'</div><div class="market-row__description">Base '+esc(a.base_sessions)+' sessões · '+esc(a.distance_pct)+'% da resistência · ATR ' +esc(a.atr_ratio)+'</div><div class="ux453-opportunity-type">'+(watchBaseState(a)==='verified'?'Pré-pivot observado · Resistência ajustada '+esc(a.pivot.toLocaleString('pt-PT',{maximumFractionDigits:4}))+' · Um fecho nessa resistência ou acima exige reavaliação.':'Linhagem da base por verificar')+'</div><div class="ux453-opportunity-type">Dados '+esc(a.last_session)+' · '+(a.policy==='geometry_watch_v1'?'Geometry First · Acumulação '+esc(({concordant:'concordante',one_sided:'unilateral',marginal:'marginal'})[a.accumulation_strength])+' · Vol. realizada '+esc(a.realized_vol_ratio)+' · ':'V1 · ')+'Investigação, sem probabilidade calibrada</div>'+experimentalWatchEvidence(r,a)+'</div></div>';}).join(''):'<div class="market-empty">Sem observações elegíveis neste ciclo.</div>');
+      panel.innerHTML='<h4>Acumulação antecipada · Experimental</h4><div class="market-empty">Observações para investigação, não sinais de entrada. Só mostra bases verificadas sem rutura recente da faixa anterior. Bases reconstruídas após rutura não entram aqui.</div>'+ (early.length?early.map(r=>{const a=r.anticipatory_base;return '<div class="market-row ux453-opp" data-market-ticker="'+esc(r.ticker)+'" tabindex="0"><div class="ux453-opp-body"><div class="market-row__title">'+esc(r.ticker)+'</div><div class="market-row__description">Base '+esc(a.base_sessions)+' sessões · '+esc(a.distance_pct)+'% da resistência · ATR ' +esc(a.atr_ratio)+'</div><div class="ux453-opportunity-type">'+'Pré-pivot observado · Resistência ajustada '+esc(a.pivot.toLocaleString('pt-PT',{maximumFractionDigits:4}))+' · Um fecho nessa resistência ou acima exige reavaliação.'+'</div><div class="ux453-opportunity-type">Dados '+esc(a.last_session)+' · '+(a.policy==='geometry_watch_v1'?'Geometry First · Acumulação '+esc(({concordant:'concordante',one_sided:'unilateral',marginal:'marginal'})[a.accumulation_strength])+' · Vol. realizada '+esc(a.realized_vol_ratio)+' · ':'V1 · ')+'Investigação, sem probabilidade calibrada</div>'+experimentalWatchEvidence(r,a)+'</div></div>';}).join(''):'<div class="market-empty">Sem observações elegíveis neste ciclo.</div>');
       list.insertAdjacentElement('beforebegin',panel);
     }
     if(activeLens==='smallcap_breakout'&&!qualifiedRows.length){

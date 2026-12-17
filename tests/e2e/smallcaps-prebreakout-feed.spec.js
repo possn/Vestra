@@ -32,6 +32,7 @@ test('iPhone: verified independent small-cap setup appears in the existing oppor
       research_only:true,basis:'yahoo_auto_adjusted_daily_ohlcv_at_capture',
       adjusted_close:10,adjusted_pivot:11,observed_session:date,base_sessions:120,
       closed_bar_sha256:'a'.repeat(64),confirmed_breakout_sessions:[],
+      initial_watch_lineage_policy:'no_recent_closed_range_break_v1',initial_watch_price_breakouts:[],
       prior_breakout_history_complete:true,reference_lookback_sessions:40,history_sessions:161}};
   const blocked={...geometry,watch_base_evidence:{...geometry.watch_base_evidence,
     state:'confirmed_prior_breakout',confirmed_breakout_sessions:[date]}};
@@ -39,7 +40,12 @@ test('iPhone: verified independent small-cap setup appears in the existing oppor
     status:200,contentType:'application/json',body:JSON.stringify({
       schema:'vestra_prebreakout_v1',early_setup_policy_version:'initial_base_lineage_v2',
       generated_at:stamp,signals:[],research_observations:{rows:[{ticker:stock.ticker,evaluable:true,last_session:date,first_rejection:'base_width',geometry_watch:geometry},
-        {ticker:'BROKE',evaluable:true,last_session:date,geometry_watch:blocked}]},recovery_setup_rankings:{scope:'rolling_36h_last_observation',
+        {ticker:'BROKE',evaluable:true,last_session:date,geometry_watch:blocked},
+        {ticker:'LOWVOL',evaluable:true,last_session:date,geometry_watch:{...geometry,
+          watch_base_evidence:{...geometry.watch_base_evidence,initial_watch_price_breakouts:[{session:date}]} }},
+        {ticker:'RESET',evaluable:true,last_session:date,geometry_watch:{...geometry,new_base_after_confirmed_breakout:{}}},
+        {ticker:'OLDCHECK',evaluable:true,last_session:date,anticipatory_base:{...geometry,policy:'anticipatory_base_v1',
+          watch_base_evidence:{...geometry.watch_base_evidence,initial_watch_lineage_policy:undefined}}}]},recovery_setup_rankings:{scope:'rolling_36h_last_observation',
       probability_calibrated:false,small_caps:[heartbeat],mid_large_caps:[]}})}));
   await page.goto('/index.html');
   await page.waitForFunction(()=>typeof window.setView==='function');
