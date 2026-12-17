@@ -51,21 +51,64 @@ def _observed_prior_breakouts(bars, dates, start, end):
     return historical_breakout_dates(window,start-first,len(window))
 
 
+
+def _replayed_watch_price_breaks(bars, dates, start, end):
+    """Compare only observable, reconciled closed ranges before the capture."""
+    from refresh_prebreakout_scanner import closed_range_breakouts
+
+    first = start - 40
+    if first < 0 or has_unexplained_calendar_gap(dates[first:end+1]):
+        return []
+    window = [{**bar, "day": day} for bar, day in zip(bars[first:end+1], dates[first:end+1])]
+    if any(not all(type(bar.get(k)) in (int, float) and math.isfinite(bar[k])
+                   for k in ("close", "high", "low"))
+           or not 0 < bar["low"] <= bar["close"] <= bar["high"] for bar in window):
+        return []
+    return closed_range_breakouts(window, 40, len(window))
+
+
 def evaluate(case,bars, *, include_sessions=False):
     out={**case,"anchor_status":"unverified","outcomes":{}}
-    if not bars:return out
     a=case["initial"]
+    is_watch = case.get("capture_type") in (
+        "usd_liquidity_gated_geometry_watch", "usd_liquidity_gated_verified_pre_pivot_geometry_watch")
+    verified_watch = case.get("capture_type") == "usd_liquidity_gated_verified_pre_pivot_geometry_watch"
+    reset = a.get("new_base_after_confirmed_breakout") if is_watch else None
+    proof = a.get("watch_base_evidence") if is_watch else None
+    frozen_dates = set()
+    if isinstance(proof, dict) and proof.get("initial_watch_lineage_policy") == "no_recent_closed_range_break_v1":
+        breaks = proof.get("initial_watch_price_breakouts")
+        if isinstance(breaks, list):
+            for breach in breaks:
+                try:
+                    d = date.fromisoformat(breach["session"])
+                    if date.fromisoformat(proof["base_start_session"]) <= d <= date.fromisoformat(a["last_session"]):
+                        frozen_dates.add(d.isoformat())
+                except (KeyError, ValueError, TypeError):
+                    continue
+    reset_day = reset.get("last_prior_breakout_session") if isinstance(reset, dict) else None
+    if isinstance(reset_day, str):
+        frozen_dates.add(reset_day)
+    prior = []
+    if frozen_dates:
+        out["pre_pivot_reconstruction"] = {
+            "status": "excluded_frozen_previous_breakout_reset" if reset_day else "contradicted_frozen_recent_range_break",
+            "observed_prior_breakout_dates": sorted(frozen_dates),
+            "reference_basis": "frozen_at_capture",
+            "not_contemporaneous_attestation": False,
+            "not_eligible_for_pre_pivot_outcomes": True,
+        }
+    if not bars:return out
     try:
         dates=[date.fromisoformat(b["date"]) for b in bars]
         i=dates.index(date.fromisoformat(a["last_session"]))
         span=a["base_sessions"]
         if i+1<span or any(x>=y for x,y in zip(dates,dates[1:])):return out
         base=bars[i+1-span:i+1]
-        if case.get("capture_type")=="usd_liquidity_gated_verified_pre_pivot_geometry_watch":
+        if verified_watch:
             if (not _verified_watch_base(a)
                     or base[0]["date"]!=a["watch_base_evidence"]["base_start_session"]):
                 return out
-            reset=a.get("new_base_after_confirmed_breakout")
             if reset is not None:
                 reset_index=i+1-span-41
                 if reset_index<0 or bars[reset_index]["date"]!=reset["reset_start_session"]:
@@ -73,9 +116,19 @@ def evaluate(case,bars, *, include_sessions=False):
         pivot=max(b["high"] for b in base[:-20])
         if abs(pivot-a["pivot"])>0.00002 or abs(bars[i]["close"]-a["close"])>0.00002 or any(b["high"]>=min(pivot,a["pivot"]) for b in base[-20:]):return out
         out["anchor_status"]="reconciled"
-        prior=[]
-        if case.get("capture_type")!="usd_liquidity_gated_verified_pre_pivot_geometry_watch":
+        if not verified_watch:
             prior=_observed_prior_breakouts(bars,dates,i+1-span,i)
+        if "pre_pivot_reconstruction" not in out:
+            replayed = _replayed_watch_price_breaks(bars, dates, max(i+1-span, i+1-60), i) if is_watch else []
+            if replayed or prior:
+                out["pre_pivot_reconstruction"] = {
+                    "status": ("contradicted_prior_confirmed_breakout_in_base" if prior
+                               else "contradicted_recent_closed_range_break"),
+                    "observed_prior_breakout_dates": sorted(set(prior) | {b["session"] for b in replayed}),
+                    "reference_basis": "later_same_basis_ohlcv_reconciled_to_frozen_close_and_pivot",
+                    "not_contemporaneous_attestation": True,
+                    "not_eligible_for_pre_pivot_outcomes": True,
+                }
         snapshot={"schema":"vestra_prebreakout_v1","generated_at":case["published_at"],"signals":[{"ticker":case["ticker"],"date":a["last_session"],"signalClose":a["close"],"resistance":a["pivot"],"signalPriceBasis":"yahoo_auto_adjusted_asof_publication"}]}
         cutoff=max(dates[i],datetime.fromisoformat(case["published_at"]).date())
         future=[b for b,d in zip(bars,dates) if d>cutoff]
@@ -89,19 +142,12 @@ def evaluate(case,bars, *, include_sessions=False):
                 window=future[1:h+1]
                 result["return_pct"]=100*(window[-1]["close"]/entry-1)
                 result["mae_pct"]=100*min(0,min(b["low"]/entry-1 for b in window))
-                if include_sessions or prior:
+                if include_sessions or "pre_pivot_reconstruction" in out:
                     result["observed_session_dates"]=[future[0]["date"],*(b["date"] for b in window)]
-            if prior:
+            if "pre_pivot_reconstruction" in out:
                 out.setdefault("follow_up_after_prior_breakout",{})[str(h)]=result
             else:
                 out["outcomes"][str(h)]=result
-        if prior:
-            out["pre_pivot_reconstruction"]={
-                "status":"contradicted_prior_confirmed_breakout_in_base",
-                "observed_prior_breakout_dates":prior,
-                "reference_basis":"later_same_basis_ohlcv_reconciled_to_frozen_close_and_pivot",
-                "not_contemporaneous_attestation":True,
-                "not_eligible_for_pre_pivot_outcomes":True}
     except (ValueError,TypeError,KeyError,ZeroDivisionError,OverflowError):
         out["anchor_status"]="unverified"
         out["outcomes"]={}
@@ -388,6 +434,7 @@ def report_published_geometry_watch(cases,total,prices, *, limit=PUBLISHED_GEOME
             "schema":"vestra_published_geometry_watch_forward_v1",
             "cohort_policy":"first_archived_usd_liquidity_gated_geometry_watch_per_ticker",
             "capture_not_ui_card_display":True,
+            "excludes_frozen_resets_and_confirmed_recent_closed_range_breaks":True,
             "benchmark_policy":"SPY_only_for_frozen_US_USD_equity_exact_closed_sessions",
             "benchmark_not_sector_or_risk_adjusted":True,
             "max_cases_per_run":limit,
