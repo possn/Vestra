@@ -1,38 +1,38 @@
 {
   "schema": "vestra_prebreakout_paired_gate_audit_v1",
-  "observed_at": "2026-12-17T13:35:48.308691+00:00",
+  "observed_at": "2026-12-17T21:12:52.839815+00:00",
   "scope": "same_slot_same_ticker_as_observed_not_out_of_sample",
   "eligible_universe": 1913,
   "attempted": 500,
   "counts": {
-    "base_width_pass": 72,
-    "both_geometry_below_unbroken_pivot": 7,
-    "both_geometry_pass": 8,
-    "evaluable": 376,
-    "geometry_both_rejected_ma": 2,
-    "geometry_both_unbroken_rejected_ma": 2,
-    "ma_first_rejection": 318,
-    "not_evaluable": 124,
-    "paired_evaluable": 376,
-    "sequential_contractions_pass": 19,
+    "base_width_pass": 63,
+    "both_geometry_below_unbroken_pivot": 2,
+    "both_geometry_pass": 2,
+    "evaluable": 412,
+    "geometry_both_rejected_ma": 1,
+    "geometry_both_unbroken_rejected_ma": 1,
+    "ma_first_rejection": 368,
+    "not_evaluable": 88,
+    "paired_evaluable": 412,
+    "sequential_contractions_pass": 13,
     "strict_structural_pass": 0
   },
   "overlapping_ma_failed_checks": {
-    "ma150_above_ma200": 152,
-    "ma150_rising_10": 178,
-    "ma200_rising_10": 189,
-    "ma50_above_ma150": 200,
-    "ma50_rising_10": 167,
-    "price_above_ma50": 239
+    "ma150_above_ma200": 192,
+    "ma150_rising_10": 247,
+    "ma200_rising_10": 234,
+    "ma50_above_ma150": 264,
+    "ma50_rising_10": 284,
+    "price_above_ma50": 299
   },
   "independent_ma_geometry_matrix": {
     "counts": {
-      "geometry_fail_ma_fail": 316,
-      "geometry_fail_ma_pass": 53,
-      "geometry_pass_ma_fail": 2,
-      "geometry_pass_ma_pass": 5,
+      "geometry_fail_ma_fail": 367,
+      "geometry_fail_ma_pass": 43,
+      "geometry_pass_ma_fail": 1,
+      "geometry_pass_ma_pass": 1,
       "missing_or_conflicting_ma_capture": 0,
-      "paired_rows": 376
+      "paired_rows": 412
     },
     "paired_coverage_of_evaluable": 1.0,
     "scope": "same_ticker_same_slot_completed_bars_only",
@@ -43,17 +43,17 @@
   "alternative_geometry_comparison": {
     "method": "same_ticker_same_slot_complete_case_only",
     "counts": {
-      "alternate_phase_only": 13,
+      "alternate_phase_only": 14,
       "both_fixed_and_swing_pass": 0,
-      "fixed_pass_on_phase_sample": 8,
-      "fixed_pass_on_swing_sample": 7,
-      "fixed_pass_phase_robust": 5,
-      "phase_any_pass": 21,
-      "phase_comparable": 376,
-      "phase_two_or_more_pass": 12,
-      "swing_comparable": 376,
-      "swing_only_pass": 5,
-      "swing_pass": 5
+      "fixed_pass_on_phase_sample": 2,
+      "fixed_pass_on_swing_sample": 2,
+      "fixed_pass_phase_robust": 2,
+      "phase_any_pass": 16,
+      "phase_comparable": 412,
+      "phase_two_or_more_pass": 13,
+      "swing_comparable": 412,
+      "swing_only_pass": 0,
+      "swing_pass": 0
     },
     "missing_or_unverifiable": {},
     "swing_geometry_is_independent_not_a_live_signal": true,
@@ -65,26 +65,16 @@
   "calibrated_probability": null,
   "sample_not_recommendations": [
     {
-      "ticker": "IG.MI",
+      "ticker": "AEXA",
       "first_rejection": "moving_average_structure",
       "ma_failed_checks": [
-        "ma150_above_ma200",
         "ma150_rising_10",
         "ma200_rising_10",
         "ma50_above_ma150",
+        "ma50_rising_10",
         "price_above_ma50"
       ],
-      "close_position20": 0.087,
-      "relative_strength_observed": false,
-      "research_only": true
-    },
-    {
-      "ticker": "RI.PA",
-      "first_rejection": "moving_average_structure",
-      "ma_failed_checks": [
-        "ma200_rising_10"
-      ],
-      "close_position20": 0.323,
+      "close_position20": 0.358,
       "relative_strength_observed": false,
       "research_only": true
     }
