@@ -102,7 +102,20 @@ _DEC14_EXACT_SUMMARIES={
     'THW': ('Abrdn World Healthcare Fund is a closed-ended balanced mutual fund launched and managed by abrdn Inc.',),
 }
 
+# Independently checked sponsor identity and exact canonical listings on Dec 17.
+DEC17_FUND_REVIEWED=date(2026,12,17)
+_DEC17_FUND_IDENTITIES={
+    "MPV":("Barings Participation Investors",
+           "https://mpv.barings.com/press-releases/detail/59/barings-participation-investors-announces-quarterly-cash-dividend-of-0-37-per-share"),
+    "MUA":("BlackRock MuniAssets Fund, Inc.",
+           "https://www.blackrock.com/us/individual/products/240224/muniassets-fund"),
+    "NBB":("Nuveen Taxable Municipal Income Fund",
+           "https://documents.nuveen.com/Documents/Nuveen/Viewer.aspx?uniqueId=d9403dbd-14e7-42d9-95ae-6885975f044c"),
+    "NDMO":("Nuveen Dynamic Municipal Opportunities Fund",
+            "https://documents.nuveen.com/Documents/Nuveen/Viewer.aspx?uniqueId=d9403dbd-14e7-42d9-95ae-6885975f044c"),
+}
 CONFIRMED_FUND_IDENTITIES={
+    **_DEC17_FUND_IDENTITIES,
     **_DEC14_FUND_IDENTITIES,
     **_DEC13_CEF_IDENTITIES,
     # Confirmed exchange tickers in the SEC-filed Aberdeen release, bound
@@ -205,6 +218,10 @@ def _fund_identity_source(symbol,row,as_of):
         return None
     reviewed=(ABERDEEN_LISTING_VERIFIED if evidence[1]==ABERDEEN_LISTING_SOURCE or symbol in WATCH_FUND_REVIEWED
               else FUND_IDENTITY_VERIFIED)
+    if symbol in _DEC17_FUND_IDENTITIES:
+        if (row.get("region"),row.get("currency"),row.get("quote_type"))!=("United States","USD","EQUITY"):
+            return None
+        reviewed=DEC17_FUND_REVIEWED
     if symbol in _DEC14_FUND_IDENTITIES:
         if (row.get("region"),row.get("currency"),row.get("quote_type"))!=("United States","USD","EQUITY"):
             return None

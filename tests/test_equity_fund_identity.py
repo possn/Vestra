@@ -139,6 +139,25 @@ class EquityFundIdentityTests(unittest.TestCase):
             self.assertFalse(verified_fund_identity(ticker,mismatched,now))
             self.assertEqual(exclude_verified_funds([row,mismatched],now)[1],{})
 
+    def test_dec17_closed_end_listing_exclusion_is_exact_and_prospective(self):
+        names = {
+            "MPV": "Barings Participation Investors",
+            "MUA": "BlackRock MuniAssets Fund, Inc.",
+            "NBB": "Nuveen Taxable Municipal Income Fund",
+            "NDMO": "Nuveen Dynamic Municipal Opportunities Fund",
+        }
+        now = date(2026, 12, 17)
+        rows = [dict(ticker=t, name=n, region="United States", currency="USD",
+                     quote_type="EQUITY", market_cap=200e6) for t, n in names.items()]
+        self.assertEqual(cohort(rows, as_of=now), [])
+        self.assertEqual(set(exclude_verified_funds(rows, now)[1]), set(names))
+        self.assertEqual(cohort(rows, as_of=date(2026, 12, 16)), sorted(names))
+        for row in rows:
+            for field, value in (("name", "Unrelated issuer"), ("currency", "CAD"),
+                                 ("region", "Canada"), ("quote_type", "ETF")):
+                variant = {**row, field: value}
+                self.assertEqual(exclude_verified_funds([row, variant], now)[1], {})
+
     def test_name_conflict_and_registry_expiry_cannot_exclude_operating_company(self):
         different={"ticker":"IFN","name":"Other Issuer","quote_type":"EQUITY","market_cap":500e6}
         filtered,removed=exclude_verified_funds([self.rows[0],different],self.as_of)

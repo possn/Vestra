@@ -129,12 +129,54 @@ def artifacts_for(prefix, run, read):
     return json.loads(read(f"{prefix}/runs/{run['id']}/artifacts?per_page=100"))["artifacts"]
 
 
-def verified_artifact(prefix, repo, run, artifact, read):
-    if (type(run["id"]) is not int or run["head_branch"] != "main"
+def verify_run(repo, run):
+    if (type(run["id"]) is not int or run["id"] <= 0
+        or type(run["run_attempt"]) is not int or run["run_attempt"] <= 0
+        or run["head_branch"] != "main"
         or run["path"] != f".github/workflows/{WORKFLOW}" or run["conclusion"] != "success"
         or run.get("head_repository", {}).get("full_name") != repo
-        or run["event"] not in ("schedule", "workflow_dispatch", "push")):
+        or run["event"] not in ("schedule", "workflow_dispatch", "push", "workflow_run")):
         raise ValueError("unexpected workflow archive source")
+
+
+def fallback_evidence_status(prefix, repo, run, read):
+    """Authenticate explicit no-op/producer through the exact GitHub job attempt."""
+    verify_run(repo, run)
+    if run["event"] != "workflow_run":
+        raise ValueError("unexpected fallback event")
+    run_id, attempt = run["id"], run["run_attempt"]
+    payload = json.loads(read(f"{prefix}/runs/{run_id}/attempts/{attempt}/jobs?per_page=2"))
+    if payload["total_count"] != 1 or len(payload["jobs"]) != 1:
+        raise ValueError("unexpected fallback job count")
+    job = payload["jobs"][0]
+    if (job["name"] != "freeze" or job["run_id"] != run_id or job["run_attempt"] != attempt
+        or job["head_sha"] != run["head_sha"] or job["conclusion"] != "success"):
+        raise ValueError("unexpected fallback job provenance")
+    steps = {}
+    for step in job["steps"]:
+        if step["name"] in steps:
+            raise ValueError("ambiguous fallback job step")
+        steps[step["name"]] = step["conclusion"]
+    if (steps.get("Restore exact forecasts and outcomes from deferred runs") != "success"
+        or steps.get("Skip redundant or late fallback before any price requests") != "success"
+        or steps.get("Freeze research-only dated forecast and assess previously matured observations")
+           not in ("success", "skipped")):
+        raise ValueError("unverified fallback job steps")
+    status = steps.get("Attach frozen evidence to workflow")
+    if status == "skipped" and steps.get("Check automated main publish window") == "skipped" and (
+        steps.get("Publish immutable prospective research only") == "skipped"):
+        return "intentional_noop"
+    if status == "success":
+        return "uploaded"
+    raise ValueError("unverified fallback evidence upload")
+
+
+def verified_artifact(prefix, repo, run, artifact, read):
+    verify_run(repo, run)
+    if run["event"] == "workflow_run" and (
+        artifact["name"] != CUMULATIVE + str(run["run_attempt"])
+        or fallback_evidence_status(prefix, repo, run, read) != "uploaded"):
+        raise ValueError("unverified fallback artifact")
     if artifact["expired"] or type(artifact["id"]) is not int or artifact.get("size_in_bytes", MAX_ZIP + 1) > MAX_ZIP:
         raise ValueError("expired or oversized evidence artifact")
     info = artifact["workflow_run"]
@@ -168,6 +210,9 @@ def run_archives(repo, current_id, read=api, *, current_attempt=1):
             continue
         attempt_name = CUMULATIVE + str(run["run_attempt"])
         candidates = [a for a in artifacts_for(prefix, run, read) if a["name"] in (ARTIFACT, attempt_name)]
+        if not candidates and run["event"] == "workflow_run" and (
+            fallback_evidence_status(prefix, repo, run, read) == "intentional_noop"):
+            continue
         if len(candidates) != 1:
             raise ValueError(f"missing or ambiguous evidence artifact in run {run_id}")
         artifact = candidates[0]
