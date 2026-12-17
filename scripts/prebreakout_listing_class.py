@@ -35,7 +35,11 @@ ISSUER_REVIEWED="2026-12-12"
 ISSUER_REVIEW_BY="2027-03-12"
 # These exact share classes were reviewed after the initial pilot. No
 # pre-review capture can inherit a filing certificate from this extension.
-ISSUER_ADDITIONAL_REVIEWED={"MAR":"2026-12-16","ABNB":"2026-12-16"}
+# The December 17 batch uses the next full UTC day to avoid backdating it.
+ISSUER_ADDITIONAL_REVIEWED={
+    "MAR":"2026-12-16","ABNB":"2026-12-16",
+    "CTAS":"2026-12-18","RSG":"2026-12-18","WELL":"2026-12-18",
+}
 ISSUER_CLASS={
     "AAPL":("NMS","Apple Inc. - Common Stock","common_stock",
             "https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm"),
@@ -47,6 +51,18 @@ ISSUER_CLASS={
            "https://www.sec.gov/Archives/edgar/data/1048286/000104828626000043/mar-20260930.htm"),
     "ABNB":("NMS","Airbnb, Inc. - Class A Common Stock","common_stock",
             "https://www.sec.gov/Archives/edgar/data/1559720/000155972026000032/abnb-20260930.htm"),
+    # Same-context SEC title, ticker and exchange reviewed against the
+    # 2026-12-17 07:00 ET directory. WELL c-2 is the common class, not
+    # the distinct WELL/28 and WELL/34 debt guarantee contexts.
+    # SEC accepted CTAS 2026-10-07T20:17:00Z (c-1).
+    "CTAS":("NMS","Cintas Corporation - Common Stock","common_stock",
+            "https://www.sec.gov/Archives/edgar/data/723254/000072325426000047/ctas-20260831.htm"),
+    # SEC accepted RSG 2026-10-30T01:50:50Z (c-1).
+    "RSG":("NYQ","Republic Services, Inc. Common Stock","common_stock",
+           "https://www.sec.gov/Archives/edgar/data/1060391/000106039126000327/rsg-20260930.htm"),
+    # SEC accepted WELL 2026-10-27T20:05:04Z (c-2).
+    "WELL":("NYQ","Welltower Inc. Common Stock","common_stock",
+            "https://www.sec.gov/Archives/edgar/data/766704/000076670426000046/well-20260930.htm"),
     "HMC":("NYQ","Honda Motor Company, Ltd. Common Stock","depositary_share",
            "https://www.sec.gov/Archives/edgar/data/715153/000119312526274991/d116494d20f.htm"),
 }

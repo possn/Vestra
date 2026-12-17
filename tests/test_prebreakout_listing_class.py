@@ -118,6 +118,41 @@ class ProspectiveListingClassTests(unittest.TestCase):
                     ticker,canon(ticker),"USD",DIGEST,chart(ticker,"NGM"),directory,now)[0])
             self.assertEqual(calls,["nasdaqlisted.txt","otherlisted.txt"])
 
+    def test_december_expansion_never_backdates_or_transfers_an_issuer_class(self):
+        footer="1217202607:00"
+        nasdaq_rows=["CTAS|Cintas Corporation - Common Stock|Q|N|N|100|N|N"]
+        other_rows=[
+            "RSG|Republic Services, Inc. Common Stock|N|RSG|N|100|N|RSG",
+            "WELL|Welltower Inc. Common Stock|N|WELL|N|100|N|WELL",
+            "WELL/28|Welltower OP LLC Notes|N|WELL/28|N|100|N|WELL/28",
+        ]
+        before=datetime.fromisoformat("2026-12-17T23:59:59+00:00")
+        after=datetime.fromisoformat("2026-12-18T00:00:00+00:00")
+        for now in (before,after):
+            directory,calls=self.directory(now,nasdaq(nasdaq_rows,footer),other(other_rows,footer))
+            for ticker,exchange in (("CTAS","NMS"),("RSG","NYQ"),("WELL","NYQ")):
+                proof,_=prospective_spy_identity(
+                    ticker,canon(ticker),"USD",DIGEST,chart(ticker,exchange),directory,now)
+                if now==before:
+                    self.assertIsNone(proof)
+                else:
+                    self.assertTrue(_spy_identity_verified(proof,ticker,DIGEST,
+                        observed_at=now,require_listing_class=True))
+                    self.assertFalse(_spy_identity_verified(proof,ticker,DIGEST,
+                        observed_at=before,require_listing_class=True))
+                    self.assertFalse(_spy_identity_verified(proof,ticker,"b"*64,
+                        observed_at=now,require_listing_class=True))
+                mismatched="NMS" if exchange=="NYQ" else "NYQ"
+                self.assertIsNone(prospective_spy_identity(
+                    ticker,canon(ticker),"USD",DIGEST,chart(ticker,mismatched),directory,now)[0])
+            self.assertIsNone(prospective_spy_identity("WELL/28",canon("WELL/28"),"USD",
+                DIGEST,chart("WELL/28","NYQ"),directory,now)[0])
+            self.assertEqual(calls,["nasdaqlisted.txt","otherlisted.txt"])
+        renamed,_=self.directory(after,nasdaq(nasdaq_rows,footer),other([
+            other_rows[1].replace("Inc. Common Stock","Inc. Class B Common Stock")],footer))
+        self.assertIsNone(prospective_spy_identity(
+            "WELL",canon("WELL"),"USD",DIGEST,chart("WELL","NYQ"),renamed,after)[0])
+
     def test_missing_stale_future_or_conflicting_directory_rows_stay_unknown(self):
         directory,calls=self.directory(now=START)
         self.assertIsNone(directory.lookup("UDR"))
