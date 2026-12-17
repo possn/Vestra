@@ -344,6 +344,7 @@ def scan_bars(ticker: str, bars: list[dict], today: date|None=None, *, strict_qu
     # The first dated bar belongs to the active 40-session base. The last bar
     # has its own live pivot test and must not be reclassified as historical.
     confirmed_in_base=None
+    price_breaks=None
     def in_base_breakouts():
         return historical_breakout_dates(clean,len(clean)-40,len(clean)-1)
     if audit is not None:
@@ -356,6 +357,7 @@ def scan_bars(ticker: str, bars: list[dict], today: date|None=None, *, strict_qu
         last_bar=clean[-1]
         pivot_distance_pct=100*(prior_pivot/last_bar["close"]-1)
         confirmed_in_base=in_base_breakouts()
+        price_breaks=closed_range_breakouts(clean,len(clean)-40,len(clean))
         # Freeze the exact as-of reference used by the observation. Later
         # Yahoo auto-adjustments can revise prices; the archived pivot/close
         # are original observed evidence, not a reconstructed price factor.
@@ -397,6 +399,9 @@ def scan_bars(ticker: str, bars: list[dict], today: date|None=None, *, strict_qu
             "prebase_breakout_lookback_sessions":140,
             "distance_to_pivot_pct":round(pivot_distance_pct,3),
             "prior_confirmed_breakouts_in_base":len(confirmed_in_base),
+            "initial_base_closed_range_policy":STRICT_BASE_LINEAGE_REVISION,
+            "prior_closed_range_breakout_count_in_base":len(price_breaks),
+            "first_closed_range_breakout_session_in_base":price_breaks[0]["session"] if price_breaks else None,
             "unbroken_prebreakout_position":(
                 0<=pivot_distance_pct<=8 and
                 last_bar["high"]<=prior_pivot*1.005 and
@@ -513,7 +518,8 @@ def scan_bars(ticker: str, bars: list[dict], today: date|None=None, *, strict_qu
     if strict_quality:
         # Keep the existing confirmation semantics for research and the legacy
         # comparison, but do not publish a strict setup after a price-only break.
-        price_breaks=closed_range_breakouts(clean,len(clean)-40,len(clean))
+        if price_breaks is None:
+            price_breaks=closed_range_breakouts(clean,len(clean)-40,len(clean))
         if audit is not None:
             audit["strict_base_price_breakouts"]=price_breaks
         if price_breaks:
@@ -1403,6 +1409,15 @@ def verified_usd_liquidity(local_turnover, currency, fx, today):
     if not isinstance(currency,str) or not currency.strip():
         return None
     unit=currency.strip()
+    if unit=="USD":
+        # The provider already quoted this cash turnover in USD. USD→USD
+        # consumes no FX observation and must not depend on ECB availability.
+        return local_turnover
+    return _turnover_via_fx(local_turnover,unit,fx,today)
+
+
+def _turnover_via_fx(local_turnover,unit,fx,today):
+    """Pure dated conversion; the cap-currency hypothesis audit also uses it."""
     currency_code="GBP" if unit in ("GBP","GBp","GBX") else unit.upper()
     factor=.01 if unit in ("GBp","GBX") else 1.0
     try:
@@ -1416,7 +1431,50 @@ def verified_usd_liquidity(local_turnover, currency, fx, today):
         return None
     if not 0 <= (today-reference).days <= 7 or not all(math.isfinite(x) and x>0 for x in (local,usd)):
         return None
-    return local_turnover*factor*local/usd
+    converted=local_turnover*factor*local/usd
+    return converted if math.isfinite(converted) else None
+
+
+_NATIVE_USD_LIQUIDITY="verified_native_usd_quote"
+_FX_LIQUIDITY="dated_fx_conversion"
+
+
+def strict_usd_turnover_eligible(usd_turnover):
+    """Use the same observed USD floor for new and carried setups."""
+    if type(usd_turnover) not in (int,float) or not math.isfinite(usd_turnover) or usd_turnover<5_000_000:
+        return False
+    return True
+
+
+def strict_liquidity_diagnostics(local_turnover, currency, fx, today):
+    """Apply the unchanged floor and record whether FX was actually used."""
+    usd=verified_usd_liquidity(local_turnover,currency,fx,today)
+    if not strict_usd_turnover_eligible(usd):
+        return None
+    quote=currency.strip()
+    native=quote=="USD"
+    evidence={"averageLocalTurnover20":local_turnover,"quoteCurrency":quote,
+              "averageDollarVolume20":round(usd,2),"liquidityCurrencySource":"yahoo_fast_info",
+              "liquidityUsdBasis":_NATIVE_USD_LIQUIDITY if native else _FX_LIQUIDITY}
+    if not native:
+        evidence["liquidityFxReferenceDate"]=fx["ecb_reference_date"]
+    return evidence
+
+
+def has_carried_strict_liquidity(q):
+    """Accept legacy dated proof or explicit same-unit provenance."""
+    amount=q.get("averageDollarVolume20")
+    if not strict_usd_turnover_eligible(amount):
+        return False
+    basis=q.get("liquidityUsdBasis")
+    if basis==_NATIVE_USD_LIQUIDITY:
+        local=q.get("averageLocalTurnover20")
+        return (q.get("quoteCurrency")=="USD" and q.get("liquidityCurrencySource")=="yahoo_fast_info"
+                and not q.get("liquidityFxReferenceDate")
+                and strict_usd_turnover_eligible(local) and round(local,2)==amount)
+    return (basis in (None,_FX_LIQUIDITY) and bool(q.get("liquidityCurrencySource"))
+            and bool(q.get("liquidityFxReferenceDate")))
+
 
 def capitalization_currency_shadow(stocks, fx, today):
     """Audit hypothetical USD bands, not verified cap currency or eligibility."""
@@ -1454,7 +1512,7 @@ def capitalization_currency_shadow(stocks, fx, today):
                 continue
             if not str(sources.get("USD") or "").startswith("ECB "):
                 continue
-            normalized = verified_usd_liquidity(cap, unit, fx, today)
+            normalized = _turnover_via_fx(cap, unit, fx, today)
             if normalized is not None:
                 scenarios.append((unit, band(normalized)))
         if not scenarios:
@@ -1505,13 +1563,11 @@ def recent_verified_signals(previous:dict, scanned_tickers:list[str], now:dateti
             if verified.tzinfo is None or not 0 <= (now-verified).total_seconds() <= 18*3600:
                 continue
             q=row["quantitativeDiagnostics"]
-            amount=q["averageDollarVolume20"]
             if (row.get("early_setup_policy_version")!=EARLY_SETUP_POLICY_VERSION or
                 row.get("strict_base_lineage_revision")!=STRICT_BASE_LINEAGE_REVISION or
                 row.get("source")!="yahoo:daily_ohlcv" or
                 signal_day!=now.date() and (now.date()-signal_day).days not in (1,2,3) or
-                not isinstance(amount,(int,float)) or not math.isfinite(amount) or amount<5_000_000 or
-                not q.get("liquidityCurrencySource") or not q.get("liquidityFxReferenceDate") or
+                not has_carried_strict_liquidity(q) or
                 row.get("vcpConfirmed") is not True):
                 continue
         except (KeyError,TypeError,ValueError,AttributeError):
@@ -2482,15 +2538,11 @@ def main():
                     currency=safe_quote_currency(yf,ticker,chart_observations=chart_observations)
                     diagnostics=signal["quantitativeDiagnostics"]
                     local_turnover=diagnostics.get("averageDollarVolume20")
-                    usd_turnover=verified_usd_liquidity(local_turnover,currency,fx,now.date())
-                    if usd_turnover is None or usd_turnover<5_000_000:
+                    liquidity=strict_liquidity_diagnostics(local_turnover,currency,fx,now.date())
+                    if liquidity is None:
                         currency_rejected+=1
                         continue
-                    diagnostics["averageLocalTurnover20"]=local_turnover
-                    diagnostics["quoteCurrency"]=currency
-                    diagnostics["averageDollarVolume20"]=round(usd_turnover,2)
-                    diagnostics["liquidityFxReferenceDate"]=fx["ecb_reference_date"]
-                    diagnostics["liquidityCurrencySource"]="yahoo_fast_info"
+                    diagnostics.update(liquidity)
                     signal["scanner_verified_at"]=now.isoformat()
                     signal["strict_base_lineage_revision"]=STRICT_BASE_LINEAGE_REVISION
                     found.append(signal)

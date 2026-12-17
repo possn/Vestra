@@ -210,3 +210,38 @@ test('iPhone Market distinguishes impaired general and Small Caps scans from no 
   await expect(empty).toContainText('924/1916');
   await expect(page.locator('#marketPrimary .market-list .market-row[data-market-ticker]')).toHaveCount(0);
 });
+
+test('Market keeps a prior price-only break out of unbroken VCP research',async({page})=>{
+  const stamp=new Date().toISOString(),date=stamp.slice(0,10);
+  const proof={research_only_no_eligibility_or_score_effect:true,
+    unbroken_prebreakout_position:true,initial_base_closed_range_policy:'closed_range_break_v2',
+    prior_confirmed_breakouts_in_base:0,prior_closed_range_breakout_count_in_base:0,
+    first_closed_range_breakout_session_in_base:null};
+  const item={evaluable:true,last_session:date,adjusted_close:12.5,
+    first_rejection:'moving_average_structure',ma_failed_checks:['ma50'],
+    geometry_shadow:{research_only_not_eligibility:true,base_width_pass:true,
+      contractions_pass:false,base_width_pct:14},research_prebreakout_lineage:proof};
+  await page.route('**/data/prebreakout-signals.json',route=>route.fulfill({json:{
+    schema:'vestra_prebreakout_v1',early_setup_policy_version:'initial_base_lineage_v2',
+    generated_at:stamp,signals:[],research_observations:{
+      point_in_time_capture_not_historical_reconstruction:true,rows:[
+        {...item,ticker:'INTACT'},
+        {...item,ticker:'PRICEONLY',research_prebreakout_lineage:{...proof,
+          prior_closed_range_breakout_count_in_base:1,first_closed_range_breakout_session_in_base:date}},
+        {...item,ticker:'UNVERIFIED',research_prebreakout_lineage:{...proof,
+          initial_base_closed_range_policy:undefined}}
+      ]}}}));
+  await page.goto('/index.html');
+  await page.waitForFunction(()=>window.__vestraAppHydrated===true);
+  await page.evaluate(()=>window.setView('market'));
+  await page.locator('#viewMarket [data-vestra-lens="breakout"]').click();
+  const research=page.locator('#marketPrimary .vestra-rejected-research');
+  await expect(research).toHaveCount(1);
+  await research.locator('summary').click();
+  await expect(research.locator('[data-market-ticker="INTACT"]')).toContainText('OBSERVAÇÃO');
+  const moved=research.locator('[data-market-ticker="PRICEONLY"]');
+  await expect(moved).toContainText('CONTINUAÇÃO');
+  await expect(moved).toContainText('Fecho acima da faixa anterior em '+date);
+  await expect(research.locator('[data-market-ticker="UNVERIFIED"]')).toHaveCount(0);
+  await expect(page.locator('#marketPrimary .vestra-anticipatory-base [data-market-ticker]')).toHaveCount(0);
+});

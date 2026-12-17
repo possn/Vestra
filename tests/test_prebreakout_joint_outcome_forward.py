@@ -9,6 +9,7 @@ import unittest
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 from prebreakout_joint_outcome_forward import ACTIVE, assess, match_pairs, report, _spy_identity_verified
 from prebreakout_ma_geometry_forward import select
+from refresh_prebreakout_scanner import strict_liquidity_diagnostics
 from build_prebreakout_forward_cohorts import build
 
 
@@ -139,8 +140,8 @@ class JointOutcomeTests(unittest.TestCase):
                         t=r["ticker"]
                         signals.append({"ticker":t,"date":day,"scanner_verified_at":day+"T22:00:00Z",
                             "source":"yahoo:daily_ohlcv","stage":"pré-breakout","vcpConfirmed":True,
-                            "quantitativeDiagnostics":{"quoteCurrency":"USD","averageDollarVolume20":5_000_000,
-                                "liquidityCurrencySource":"yahoo_fast_info"},**publications.get(t,{})})
+                            "quantitativeDiagnostics":strict_liquidity_diagnostics(
+                                5_000_000,"USD",None,date.fromisoformat(day)),**publications.get(t,{})})
                 (slots/f"{day}-slot3.json").write_text(json.dumps({
                     "signals":signals,
                     "schema":"vestra_prebreakout_v1","scan_slot_utc":3,"generated_at":day+"T22:00:00Z",

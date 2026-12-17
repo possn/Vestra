@@ -17,7 +17,10 @@ const observed = {
     base_width_pass: true, contractions_pass: false, base_width_pct: 15},
   research_prebreakout_lineage: {research_only_no_eligibility_or_score_effect: true,
     unbroken_prebreakout_position: true, distance_to_pivot_pct: 3.2,
-    prior_confirmed_breakouts_in_base: 0},
+    prior_confirmed_breakouts_in_base: 0,
+    initial_base_closed_range_policy: 'closed_range_break_v2',
+    prior_closed_range_breakout_count_in_base: 0,
+    first_closed_range_breakout_session_in_base: null},
   ma_failed_checks: []
 };
 const feed = rows => ({research_observations: {
@@ -34,6 +37,15 @@ assert.equal(getRows(feed([{...observed, research_prebreakout_lineage: {
   ...observed.research_prebreakout_lineage, unbroken_prebreakout_position: false}}])).length, 0);
 assert.equal(getRows({research_observations: {rows: [observed]}}).length, 0);
 assert.equal(getRows(feed([{...observed, last_session: '2020-01-01'}])).length, 0);
+const priorRange={...observed,first_rejection:'moving_average_structure',research_prebreakout_lineage:{
+  ...observed.research_prebreakout_lineage,prior_closed_range_breakout_count_in_base:1,
+  first_closed_range_breakout_session_in_base:observed.last_session}};
+assert.equal(getRows(feed([priorRange])).length,0);
+assert.equal(continuations(feed([priorRange])).length,1);
+const oldLineage={...observed, research_prebreakout_lineage:{
+  ...observed.research_prebreakout_lineage,initial_base_closed_range_policy:undefined}};
+assert.equal(getRows(feed([oldLineage])).length,0);
+assert.equal(continuations(feed([oldLineage])).length,0);
 const extended={...observed, first_rejection:'prior_impulse_continuation',
   trend_phase:{classification:'continuation_after_prior_impulse',
     prebase_impulse_pct:34.5}};

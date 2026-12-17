@@ -159,7 +159,7 @@
 
   // Experimental turning-point *confluence*, never a probability or trade signal.
   // Keep the existing cutoff: no price dated on the current UTC day votes;
-  // the weekly grouping below uses only elapsed calendar weeks.
+  // an observed Friday can close its weekly RSI window before Monday.
   function completedHistory(detail,asOf=new Date()){
     const today=asOf.toISOString().slice(0,10);
     const seen=new Set();
@@ -194,7 +194,11 @@
       const date=new Date(`${row.date}T00:00:00Z`);
       const monday=new Date(date.getTime()-((date.getUTCDay()+6)%7)*86400000);
       const weekEnd=new Date(monday.getTime()+7*86400000).toISOString().slice(0,10);
-      if(weekEnd<=today) groups.set(monday.toISOString().slice(0,10),row.close);
+      // An observed Friday below the existing daily cutoff already closes
+      // its week. A Thursday with no Friday is not assumed to be a holiday:
+      // before Monday the established elapsed-week rule still applies.
+      if(weekEnd<=today||(date.getUTCDay()===5&&row.date<today))
+        groups.set(monday.toISOString().slice(0,10),row.close);
     }
     return [...groups.values()];
   }

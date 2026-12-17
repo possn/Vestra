@@ -188,20 +188,35 @@
   let prebreakoutCoverageEvidence=null;
   let prebreakoutResearchWatch=[];
   let prebreakoutContinuationWatch=[];
+  function marketRangeBreakSession(row){
+    const l=row?.research_prebreakout_lineage;
+    const day=l?.first_closed_range_breakout_session_in_base;
+    const dayStamp=typeof day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(day)
+      ?Date.parse(day+'T00:00:00Z'):NaN;
+    return l?.initial_base_closed_range_policy==='closed_range_break_v2'&&
+      Number.isSafeInteger(l.prior_closed_range_breakout_count_in_base)&&
+      l.prior_closed_range_breakout_count_in_base>0&&l.prior_closed_range_breakout_count_in_base<=40&&
+      Number.isFinite(dayStamp)&&day<=row.last_session?day:null;
+  }
   function continuationWatchRows(payload){
     const source=payload?.research_observations;
     if(!source||!Array.isArray(source.rows)||source.point_in_time_capture_not_historical_reconstruction!==true)return [];
     return source.rows.filter(r=>{
       const age=(Date.now()-Date.parse(String(r?.last_session||'')+'T23:59:59Z'))/86400000;
-      return r?.evaluable===true&&r.first_rejection==='prior_impulse_continuation'&&
+      if(r?.evaluable!==true||typeof r.adjusted_close!=='number'||!Number.isFinite(r.adjusted_close)||
+         r.adjusted_close<=0||!/^[A-Z0-9.^-]{1,18}$/.test(t(r.ticker))||!(age>=-1&&age<=7))return false;
+      const measured=r.geometry_shadow?.research_only_not_eligibility===true&&
+        (r.geometry_shadow.base_width_pass===true||r.geometry_shadow.contractions_pass===true);
+      if(measured&&marketRangeBreakSession(r))return true;
+      return r.first_rejection==='prior_impulse_continuation'&&
         ['continuation_after_prior_impulse','continuation_after_confirmed_breakout'].includes(r.trend_phase?.classification)&&
         typeof r.trend_phase.prebase_impulse_pct==='number'&&
         Number.isFinite(r.trend_phase.prebase_impulse_pct)&&
         (r.trend_phase.prebase_impulse_pct>=25||
-          /^\d{4}-\d{2}-\d{2}$/.test(t(r.trend_phase.previous_confirmed_breakout_date)))&&
-        typeof r.adjusted_close==='number'&&Number.isFinite(r.adjusted_close)&&r.adjusted_close>0&&
-        /^[A-Z0-9.^-]{1,18}$/.test(t(r.ticker))&&age>=-1&&age<=7;
-    }).sort((a,b)=>b.trend_phase.prebase_impulse_pct-a.trend_phase.prebase_impulse_pct).slice(0,8);
+          /^\d{4}-\d{2}-\d{2}$/.test(t(r.trend_phase.previous_confirmed_breakout_date)));
+    }).sort((a,b)=>(marketRangeBreakSession(b)||'').localeCompare(marketRangeBreakSession(a)||'')||
+      (b.trend_phase?.prebase_impulse_pct||0)-(a.trend_phase?.prebase_impulse_pct||0)||
+      a.ticker.localeCompare(b.ticker)).slice(0,8);
   }
   function researchWatchRows(payload){
     const source=payload?.research_observations;
@@ -216,6 +231,9 @@
         geometry?.research_only_not_eligibility===true&&
         r?.research_prebreakout_lineage?.research_only_no_eligibility_or_score_effect===true&&
         r.research_prebreakout_lineage.unbroken_prebreakout_position===true&&
+        r.research_prebreakout_lineage.initial_base_closed_range_policy==='closed_range_break_v2'&&
+        r.research_prebreakout_lineage.prior_closed_range_breakout_count_in_base===0&&
+        r.research_prebreakout_lineage.first_closed_range_breakout_session_in_base===null&&
         (geometry.base_width_pass===true||geometry.contractions_pass===true)&&
         ['moving_average_structure','base_width','sequential_vcp_contractions',
           'distance_to_pivot','local_liquidity_or_base_position'].includes(r.first_rejection);
@@ -1221,7 +1239,12 @@
         return `<div class="market-row ux453-opp" data-market-ticker="${esc(item.ticker)}" tabindex="0"><div class="ux453-opp-body"><div class="market-row__title"><span class="market-row__ticker">${esc(item.ticker)}</span></div><div class="market-row__description">Fecho ajustado ${esc(item.adjusted_close.toFixed(2))} · ${esc(item.last_session)} · Base ${esc(g.base_width_pct)}%</div><div class="ux453-thesis">Observado: ${esc(passes)} · Por confirmar: ${esc(missing)}</div><div class="ux453-opportunity-type">${ma?`${ma} verificações de médias móveis falharam · `:''}Exclusão: ${esc(item.first_rejection)} · Apenas investigação, sem sinal validado · Abrir dossier</div></div><div class="ux453-entry"><small>OBSERVAÇÃO</small><strong>—</strong><em>Não confirmado</em></div></div>`;
       }).join('');
       const continuation=prebreakoutFeedStatus==='ready'?prebreakoutContinuationWatch:[];
-      const continuationRows=continuation.map(item=>`<div class="market-row ux453-opp" data-market-ticker="${esc(item.ticker)}" tabindex="0"><div class="ux453-opp-body"><div class="market-row__title"><span class="market-row__ticker">${esc(item.ticker)}</span></div><div class="market-row__description">Fecho ajustado ${esc(item.adjusted_close.toFixed(2))} · ${esc(item.last_session)}</div><div class="ux453-thesis">Subida anterior observada: ${esc(item.trend_phase.prebase_impulse_pct.toFixed(1))}% · Consolidação após impulso, não pré-breakout inicial</div><div class="ux453-opportunity-type">Movimento já desenvolvido · Sem score de entrada antecipada · Abrir dossier</div></div><div class="ux453-entry"><small>CONTINUAÇÃO</small><strong>—</strong><em>Não confirmado</em></div></div>`).join('');
+      const continuationRows=continuation.map(item=>{
+        const priorRangeDay=marketRangeBreakSession(item);
+        const reason=priorRangeDay?`Fecho acima da faixa anterior em ${esc(priorRangeDay)} · Não é pré-breakout inicial`
+          :`Subida anterior observada: ${esc(item.trend_phase.prebase_impulse_pct.toFixed(1))}% · Consolidação após impulso, não pré-breakout inicial`;
+        return `<div class="market-row ux453-opp" data-market-ticker="${esc(item.ticker)}" tabindex="0"><div class="ux453-opp-body"><div class="market-row__title"><span class="market-row__ticker">${esc(item.ticker)}</span></div><div class="market-row__description">Fecho ajustado ${esc(item.adjusted_close.toFixed(2))} · ${esc(item.last_session)}</div><div class="ux453-thesis">${reason}</div><div class="ux453-opportunity-type">Movimento já desenvolvido · Sem score de entrada antecipada · Abrir dossier</div></div><div class="ux453-entry"><small>CONTINUAÇÃO</small><strong>—</strong><em>Não confirmado</em></div></div>`;
+      }).join('');
       list.innerHTML='<div class="market-empty">'+esc(message)+'</div>'+
         ((watchRows||continuationRows)?'<details class="vestra-rejected-research"><summary>Investigação VCP · padrões não elegíveis</summary>'+watchRows+continuationRows+'</details>':'');
       renderPrebreakoutHistory(section);
