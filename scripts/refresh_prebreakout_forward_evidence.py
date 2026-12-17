@@ -14,9 +14,11 @@ from pathlib import Path
 from numbers import Real
 from build_prebreakout_forward_cohorts import cohorts, build, research_anchor_cases
 from prebreakout_negative_controls_forward import archived_cases, compare as compare_negative_controls
-from prebreakout_ma_geometry_forward import select as select_ma_geometry, compare as compare_ma_geometry
+from prebreakout_ma_geometry_forward import (
+    CERTIFIED_JOINT_CANDIDATE_BUDGET, select as select_ma_geometry, compare as compare_ma_geometry,
+)
 from nyse_arca_core_calendar import POLICY as SPY_CALENDAR_POLICY, core_sessions, validate_core_sessions
-from prebreakout_joint_outcome_forward import TOTAL, plan_pairs
+from prebreakout_joint_outcome_forward import TOTAL, plan_pairs, report as report_certified_joint
 
 from prebreakout_emerging_forward import select as select_emerging, compare as compare_emerging
 from prebreakout_heartbeat_forward import select as select_heartbeat, report as report_heartbeat
@@ -118,10 +120,18 @@ def gather(archive:Path, downloader, now=None, *, require_core_calendar=False):
     joint_cases = joint_candidates + [control for _, control in joint_pairs]
     joint_tickers = {case["ticker"] for case in joint_cases}
     scoped_cases += joint_cases
+    certified_joint=select_ma_geometry(
+        archive,per_group=CERTIFIED_JOINT_CANDIDATE_BUDGET,
+        at_risk_only=True,joint_only=True,certified_joint=True)
+    _, certified_candidates, certified_pairs=plan_pairs(archive,certified_joint)
+    certified_tickers={c["ticker"] for c in certified_candidates}
+    certified_tickers.update(control["ticker"] for _,control in certified_pairs)
     emerging=select_emerging(archive)
     emerging_tickers={case['ticker'] for group in emerging['groups'].values() for case in group}
     tickers=sorted(set(c["ticker"] for c in items)
                    |set(c["ticker"] for c in research)|control_tickers|ma_geometry_tickers|at_risk_tickers|joint_tickers|emerging_tickers)
+    certified_extra=sorted(certified_tickers-set(tickers)-{"SPY"})
+    tickers=sorted(set(tickers)|certified_tickers)
     prices={}; event_prices={}; failures={}
     recovered_after_retry=[]
     retained_prices={}; retained_events={}; retained_terminal_null={}
@@ -291,6 +301,19 @@ def gather(archive:Path, downloader, now=None, *, require_core_calendar=False):
         joint_report=results["pre_pivot_joint_outcome_forward"]
         joint_report["calendar_is_exact_observed_spy_sessions_not_independently_verified"]=False
         joint_report["benchmark_core_calendar"]=SPY_CALENDAR_POLICY
+    certified_result=report_certified_joint(archive,certified_joint,v2_event_prices,prices["SPY"])
+    certified_result.update(
+        cohort_start_utc=certified_joint["not_before_instrumented_utc"],
+        cohort_candidate_budget=CERTIFIED_JOINT_CANDIDATE_BUDGET,
+        cohort_price_ticker_budget=2*CERTIFIED_JOINT_CANDIDATE_BUDGET,
+        additional_price_tickers_requested=certified_extra,
+        archive_capture_readiness=certified_joint["capture_readiness"],
+        separate_from_legacy_first_capture_cohort=True,
+    )
+    if require_core_calendar:
+        certified_result["calendar_is_exact_observed_spy_sessions_not_independently_verified"]=False
+        certified_result["benchmark_core_calendar"]=SPY_CALENDAR_POLICY
+    results["prospective_certified_pre_pivot_joint_outcomes"]=certified_result
     results["geometry_first_forward"]=report_geometry_comparison(geometry_groups,geometry_totals,geometry_prices)
     results["geometry_first_forward"]["download_failures"]=geometry_failures
     results["geometry_watch_forward"]=report_published_geometry_watch(watch,watch_total,watch_prices,benchmark=prices["SPY"])

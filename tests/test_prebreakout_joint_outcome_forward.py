@@ -98,6 +98,74 @@ class JointOutcomeTests(unittest.TestCase):
             self.assertTrue(candidates[1]["verified_us_usd_benchmark"])
             self.assertEqual(output["selected_candidates_missing_frozen_benchmark_identity"],1)
 
+    def test_prospective_certified_cohort_never_rewrites_earlier_control_or_uses_future_prices(self):
+        from datetime import datetime
+        from prebreakout_listing_class import ISSUER_CLASS, POLICY, issuer_filing_evidence
+        digest="a"*64
+        def row(ticker, day, passed, certified=True, pivot=104.0):
+            r={"ticker":ticker,"evaluable":True,"last_session":day,
+               "first_rejection":"passed_structural_gates" if passed else "sequential_vcp_contractions",
+               "geometry_shadow":{"base_width_pass":passed,"contractions_pass":passed},
+               "research_prebreakout_lineage":{"unbroken_prebreakout_position":True},
+               "technical_evidence_shadow":{"status":"measured","atr14_pct":2.0,"volume9_to_prior40":1.1},
+               "ma_structure_shadow":{"status":"measured","all_pass":True,"price_order_pass":True,
+                   "three_slopes_rising":True,"research_only_no_eligibility_or_score_effect":True},
+               "asof_base_price_anchor":{"schema":"vestra_prebreakout_asof_base_anchor_v1",
+                   "session":day,"adjusted_close":100.0,"adjusted_pivot_high":pivot,
+                   "window_bars":40,"reference_bars":39,"historical_adjustment_factor_verified":False,
+                   "research_only_no_eligibility_or_score_effect":True}}
+            if certified:
+                listing={"ticker":ticker,"exchange":"NMS","security_name":ISSUER_CLASS[ticker][1],
+                         "security_class":"directory_declares_common_stock","source":"nasdaqlisted.txt",
+                         "source_created_at":day+"T20:00:00+00:00","source_sha256":digest,"policy":POLICY}
+                filing=issuer_filing_evidence(listing,ticker,datetime.fromisoformat(day+"T22:00:00+00:00"))
+                listing.update(issuer_filing_evidence=filing,listing_class_consistency="directory_and_issuer_agree")
+                r["prebreakout_validation_benchmark_identity_status"]="verified_same_slot"
+                r["prebreakout_validation_benchmark_identity"]={
+                    "policy":"geometry_watch_us_usd_broad_market_v2","ticker":ticker,"benchmark":"SPY",
+                    "quote_currency":"USD","canonical_region":"United States","quote_type":"EQUITY",
+                    "provider_chart_listing_exchange":"NMS","price_basis":"yahoo_auto_adjusted_daily_close",
+                    "source_index_sha256":digest,"issuer_domicile_verified":False,"listing_class_evidence":listing}
+            return r
+        with tempfile.TemporaryDirectory() as d:
+            archive=Path(d)
+            slots=archive/"2026"/"slots"
+            slots.mkdir(parents=True)
+            def capture(day, rows):
+                (slots/f"{day}-slot3.json").write_text(json.dumps({
+                    "schema":"vestra_prebreakout_v1","scan_slot_utc":3,"generated_at":day+"T22:00:00Z",
+                    "universe_provenance_audit":{"source_index_sha256":digest},
+                    "research_observations":{"point_in_time_capture_not_historical_reconstruction":True,
+                                             "benchmark_listing_identity_policy":POLICY,"rows":rows}}))
+            pre, unmatched, live, later="2026-12-17","2026-12-18","2026-12-21","2026-12-22"
+            capture(pre,[row("AAPL",pre,True),row("GILD",pre,False,certified=False)])
+            capture(unmatched,[row("AAPL",unmatched,True),row("GILD",unmatched,False,certified=False)])
+            capture(live,[row("AAPL",live,True),row("GILD",live,False),row("ABNB",live,False,pivot=104.8)])
+            capture(later,[row("AAPL",later,True),row("ABNB",later,False)])
+            legacy=select(archive,per_group=32,at_risk_only=True,joint_only=True)
+            self.assertEqual(legacy["groups"]["geometry_pass_ma_pass"][0]["signal_session"],pre)
+            selection=select(archive,per_group=8,at_risk_only=True,joint_only=True,certified_joint=True)
+            self.assertEqual(selection["excluded_reasons"]["no_unused_certified_same_slot_control"],1)
+            _,bars,bench=fixture()
+            new=report(archive,selection,{"ABNB":bars},bench)
+            self.assertEqual(new["matched_pairs_before_outcomes"],1)
+            pair=new["pairs"][0]
+            self.assertEqual((pair["candidate"]["ticker"],pair["control"]["ticker"]),("AAPL","GILD"))
+            self.assertEqual(pair["candidate"]["signal_session"],live)
+            self.assertEqual(pair["control"]["reason"],"missing_asset_ohlcv")
+            self.assertTrue(pair["control"]["verified_us_usd_benchmark"])
+            self.assertFalse(pair["pair_jointly_evaluable"])
+
+            # AAPL matches first alphabetically and reserves closer GILD.
+            # The hashed one-candidate budget retains MAR, not AAPL.
+            capture(live,[row("AAPL",live,True),row("MAR",live,True),
+                          row("GILD",live,False),row("ABNB",live,False,pivot=104.8)])
+            one=select(archive,per_group=1,at_risk_only=True,joint_only=True,certified_joint=True)
+            bounded=report(archive,one,{"GILD":bars},bench)
+            pair=bounded["pairs"][0]
+            self.assertEqual((pair["candidate"]["ticker"],pair["control"]["ticker"]),("MAR","ABNB"))
+            self.assertEqual(pair["control"]["reason"],"missing_asset_ohlcv")
+
     def test_immature_pair_can_report_verified_trigger_prefix_not_an_outcome(self):
         c,b,m=fixture()
         prefix=assess(c,b[:29],m[:29],True)
