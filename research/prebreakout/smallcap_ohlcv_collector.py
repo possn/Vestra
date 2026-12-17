@@ -17,7 +17,10 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:sys.path.insert(0,str(ROOT))
 from scripts.equity_fund_identity import verified_fund_identity, verified_warrant_identity
-from scripts.refresh_prebreakout_scanner import EARLY_SETUP_POLICY_VERSION, STRICT_BASE_LINEAGE_REVISION
+from scripts.refresh_prebreakout_scanner import (
+    EARLY_SETUP_POLICY_VERSION, STRICT_BASE_LINEAGE_REVISION,
+    dataframe_bars, completed_sessions, isolated_missing_close_index, recover_isolated_close,
+)
 DEFAULT_OUTPUT=ROOT/"data"/"breakout-lab-smallcap-ohlcv-research.json"
 MAX_PER_RUN=96
 MIN_BARS=220
@@ -727,6 +730,7 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
     fresh_histories={}
     volume_recheck_budget=8
     volume_recheck_pending=[]
+    isolated_close_pending=[]
     volume_recheck_results=Counter()
     cap_by_ticker={str(row.get("ticker") or "").strip().upper():row.get("market_cap")
                    for row in rows if isinstance(row,dict)}
@@ -794,6 +798,14 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
                 result["verified_listing_start_session"]=listing_start
             if result["status"]=="zero_volume_interrupted_history":
                 volume_recheck_pending.append((len(observed),frame,currency))
+            if result["status"]=="invalid_ohlcv" and hasattr(frame,"tail"):
+                # The same bounded window and listing boundary as inspect().
+                closed=completed_sessions(dataframe_bars(frame.tail(253),include_open=True),
+                                          checked_at.date())
+                if listing_start is not None:
+                    closed=[bar for bar in closed if bar["date"]>=listing_start]
+                if (len(closed)>=MIN_BARS and isolated_missing_close_index(closed) is not None):
+                    isolated_close_pending.append((len(observed),frame,currency,closed))
             history=result.pop("__closed_history",None)
             if isinstance(history,list):fresh_histories[ticker]=history
             result["early_setup_policy_version"]=EARLY_SETUP_POLICY_VERSION
@@ -842,6 +854,47 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
                       volume_recheck_last_attempt_at=checked_at.isoformat(),
                       volume_recheck_last_result=verdict)
         volume_recheck_results[verdict]+=1
+    # Never displace a volume retry or exceed the original shared retry cap.
+    partial_budget=volume_recheck_budget-len(volume_rechecks)
+    isolated_close_attempts=[]
+    for index,frame,currency,closed in isolated_close_pending[:partial_budget]:
+        result=observed[index]
+        ticker=result["ticker"]
+        listing_start=listing_start_by_ticker.get(ticker)
+        trace={"ticker":ticker}
+        isolated_close_attempts.append(trace)
+        try:
+            repaired=recover_isolated_close(provider,ticker,currency,closed,checked_at.date(),
+                                            trace,observed_window_only=True)
+            if repaired is None:
+                continue
+            evidence=trace["verified_close"]
+            # Update precisely one missing Close in a copy of the input frame,
+            # then run the ordinary USD, OHLCV, 220-session and setup gates.
+            matches=[i for i,stamp in enumerate(frame.index)
+                     if stamp.date().isoformat()==evidence["date"]]
+            if len(matches)!=1:
+                trace.update(verified=False,rejection_reason="original_frame_session_not_unique")
+                continue
+            candidate=frame.copy()
+            candidate.iat[matches[0],candidate.columns.get_loc("Close")]=evidence["close"]
+            revised=inspect(ticker,candidate,currency,checked_at,spy_closes=spy_closes,
+                            listing_start=listing_start)
+            if revised["status"]!="evaluable_ohlcv":
+                trace.update(verified=False,rejection_reason="replacement_not_evaluable")
+                continue
+            if listing_start is not None:
+                revised["verified_listing_start_session"]=listing_start
+            history=revised.pop("__closed_history",None)
+            if isinstance(history,list):fresh_histories[ticker]=history
+            revised["early_setup_policy_version"]=EARLY_SETUP_POLICY_VERSION
+            if revised.get("verified_prebreakout_setup"):
+                revised["verified_prebreakout_setup"]["marketCapUSD"]=cap_by_ticker[ticker]
+                revised["verified_prebreakout_setup"]["early_setup_policy_version"]=EARLY_SETUP_POLICY_VERSION
+            revised["isolated_close_recheck"]=evidence
+            observed[index]=revised
+        except (RuntimeError,ValueError,TypeError,KeyError,AttributeError,IndexError) as exc:
+            trace.update(verified=False,rejection_reason="isolated_close_frame_exception_"+type(exc).__name__)
     evaluable=sum(x["status"]=="evaluable_ohlcv" for x in observed)
     technical_rejections=dict(sorted(Counter(
         x.get("technical_first_rejection","not_recorded_legacy")
@@ -875,6 +928,12 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
                 "not_attempted":len(volume_recheck_pending)-len(volume_rechecks),
                 "skipped":volume_recheck_skipped,
                 "results":dict(volume_recheck_results),"same_provider_not_exchange_confirmation":True},
+            "isolated_close_recheck_audit":{"needed":len(isolated_close_pending),
+                "attempted":len(isolated_close_attempts),
+                "verified":sum(row.get("verified") is True for row in isolated_close_attempts),
+                "shared_recheck_cap":volume_recheck_budget,"max_from_unused_slots":partial_budget,
+                "same_provider_not_exchange_confirmation":True,
+                "observations":isolated_close_attempts},
             "evaluable_ohlcv":evaluable,"observed_incomplete":len(observed)-evaluable,
             "technical_first_rejection_counts":technical_rejections,
             "technical_structure_audit":technical_structure_audit(observed),

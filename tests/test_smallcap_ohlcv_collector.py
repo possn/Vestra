@@ -80,6 +80,69 @@ class ResearchCollectorTests(unittest.TestCase):
         self.assertEqual(observed["B"]["volume_recheck_status"],"alternative_identity_or_quote_currency_conflict")
         self.assertEqual(report["volume_recheck_audit"]["attempted"],2)
 
+    def test_isolated_close_collector_preserves_original_and_existing_retry_budget(self):
+        try:
+            import pandas as pd
+        except ImportError:
+            self.skipTest("pandas required for Small Caps collector frame roundtrip")
+        now=datetime(2026,12,17,tzinfo=timezone.utc)
+        dates=pd.bdate_range(end="2026-12-16",periods=280)
+        full=pd.DataFrame({"Open":25.0,"High":25.1,"Low":24.9,
+                           "Close":25.05,"Volume":400000.0},index=dates)
+        eligible=full.copy()
+        eligible.iloc[-1,eligible.columns.get_loc("Close")]=float("nan")
+        pke=eligible.copy()
+        pke.iloc[-1,pke.columns.get_loc("Open")]=25.20
+        pke.iloc[-1,pke.columns.get_loc("High")]=25.09
+        zero=full.copy()
+        zero.iloc[-1,zero.columns.get_loc("Volume")]=0
+
+        class CloseProvider:
+            def __init__(self):
+                self.history_calls=[]
+            def Ticker(self,ticker):
+                calls=self.history_calls
+                class Instrument(Ticker):
+                    def history(self,**kwargs):
+                        calls.append(ticker)
+                        return full.copy()
+                    def get_history_metadata(self):
+                        return {"symbol":("WRONG" if ticker=="CONFLICT" else ticker),
+                                "currency":"USD","instrumentType":"EQUITY"}
+                return Instrument()
+            def download(self,ticker,**kwargs):
+                if isinstance(ticker,list):
+                    return pd.concat({t:self.download(t) for t in ticker},axis=1)
+                return {"SPY":full,"PKE":pke}.get(
+                    ticker,zero if ticker.startswith("VOL") else eligible)
+
+        def rows(tickers):
+            return [{"ticker":t,"market_cap":200e6,"quote_type":"EQUITY"} for t in tickers]
+
+        for batch in (False,True):
+            with self.subTest(batch=batch):
+                provider=CloseProvider()
+                report=mod.collect(rows(["AVO","CONFLICT","PKE","VOL0"]),provider,budget=4,
+                                   checked_at=now,batch_prices=batch)
+                results={row["ticker"]:row for row in report["observations"]}
+                self.assertEqual(results["AVO"]["status"],"evaluable_ohlcv")
+                self.assertEqual(results["AVO"]["isolated_close_recheck"]["close"],25.05)
+                self.assertTrue(pd.isna(eligible["Close"].iloc[-1]))
+                self.assertEqual(results["PKE"]["status"],"invalid_ohlcv")
+                self.assertEqual(results["CONFLICT"]["status"],"invalid_ohlcv")
+                self.assertEqual(provider.history_calls[0],"VOL0")
+                self.assertNotIn("PKE",provider.history_calls)
+                self.assertEqual(report["isolated_close_recheck_audit"]["attempted"],2)
+                self.assertEqual(report["isolated_close_recheck_audit"]["verified"],1)
+
+        provider=CloseProvider()
+        exhausted=mod.collect(rows(["AVO",*(f"VOL{i}" for i in range(8))]),
+                              provider,budget=9,checked_at=now)
+        self.assertEqual(exhausted["volume_recheck_audit"]["attempted"],8)
+        self.assertEqual(exhausted["isolated_close_recheck_audit"]["needed"],1)
+        self.assertEqual(exhausted["isolated_close_recheck_audit"]["attempted"],0)
+        self.assertNotIn("AVO",provider.history_calls)
+
     def test_known_non_usd_does_not_spend_slots_or_change_nominal_roster(self):
         class MixedProvider(Provider):
             def Ticker(self,ticker):
