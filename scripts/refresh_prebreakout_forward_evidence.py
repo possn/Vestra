@@ -308,6 +308,9 @@ def gather(archive:Path, downloader, now=None, *, require_core_calendar=False):
         cohort_price_ticker_budget=2*CERTIFIED_JOINT_CANDIDATE_BUDGET,
         additional_price_tickers_requested=certified_extra,
         archive_capture_readiness=certified_joint["capture_readiness"],
+        requires_fresh_published_liquidity_verified_candidate=True,
+        structural_candidates_without_fresh_published_signal_excluded=certified_joint[
+            "excluded_reasons"].get("candidate_lacks_fresh_published_liquidity_verified_signal",0),
         separate_from_legacy_first_capture_cohort=True,
     )
     if require_core_calendar:

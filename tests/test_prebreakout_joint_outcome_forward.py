@@ -131,14 +131,32 @@ class JointOutcomeTests(unittest.TestCase):
             archive=Path(d)
             slots=archive/"2026"/"slots"
             slots.mkdir(parents=True)
-            def capture(day, rows):
+            def capture(day, rows, publications=None):
+                publications=publications or {}
+                signals=[]
+                for r in rows:
+                    if r["first_rejection"]=="passed_structural_gates":
+                        t=r["ticker"]
+                        signals.append({"ticker":t,"date":day,"scanner_verified_at":day+"T22:00:00Z",
+                            "source":"yahoo:daily_ohlcv","stage":"pré-breakout","vcpConfirmed":True,
+                            "quantitativeDiagnostics":{"quoteCurrency":"USD","averageDollarVolume20":5_000_000,
+                                "liquidityCurrencySource":"yahoo_fast_info"},**publications.get(t,{})})
                 (slots/f"{day}-slot3.json").write_text(json.dumps({
+                    "signals":signals,
                     "schema":"vestra_prebreakout_v1","scan_slot_utc":3,"generated_at":day+"T22:00:00Z",
                     "universe_provenance_audit":{"source_index_sha256":digest},
                     "research_observations":{"point_in_time_capture_not_historical_reconstruction":True,
                                              "benchmark_listing_identity_policy":POLICY,"rows":rows}}))
             pre, unmatched, live, later="2026-12-17","2026-12-18","2026-12-21","2026-12-22"
             capture(pre,[row("AAPL",pre,True),row("GILD",pre,False,certified=False)])
+            # Structural pass and an exact identity are insufficient: a retained
+            # signal or one that failed final USD turnover is not a new candidate.
+            shadow="2026-12-19"
+            capture(shadow,[row("AAPL",shadow,True),row("MAR",shadow,True),row("GILD",shadow,False),
+                            row("ABNB",shadow,False)],publications={
+                "AAPL":{"scanner_verified_at":"2026-12-18T22:00:00Z"},
+                "MAR":{"quantitativeDiagnostics":{"quoteCurrency":"USD","averageDollarVolume20":4_999_999,
+                                                "liquidityCurrencySource":"yahoo_fast_info"}}})
             capture(unmatched,[row("AAPL",unmatched,True),row("GILD",unmatched,False,certified=False)])
             capture(live,[row("AAPL",live,True),row("GILD",live,False),row("ABNB",live,False,pivot=104.8)])
             capture(later,[row("AAPL",later,True),row("ABNB",later,False)])
@@ -146,6 +164,7 @@ class JointOutcomeTests(unittest.TestCase):
             self.assertEqual(legacy["groups"]["geometry_pass_ma_pass"][0]["signal_session"],pre)
             selection=select(archive,per_group=8,at_risk_only=True,joint_only=True,certified_joint=True)
             self.assertEqual(selection["excluded_reasons"]["no_unused_certified_same_slot_control"],1)
+            self.assertEqual(selection["excluded_reasons"]["candidate_lacks_fresh_published_liquidity_verified_signal"],2)
             _,bars,bench=fixture()
             new=report(archive,selection,{"ABNB":bars},bench)
             self.assertEqual(new["matched_pairs_before_outcomes"],1)

@@ -78,6 +78,37 @@ def asof_canonical_quality(row: dict) -> str:
 AT_RISK_COHORT_START = "2026-11-24T02:00:00+00:00"
 
 
+def _fresh_published_signal_sessions(snapshot, stamp):
+    """The certified lane grades actual fresh signals, not structural shadows."""
+    signals=snapshot.get("signals")
+    if not isinstance(signals,list):
+        return {}
+    duplicates=Counter(row.get("ticker") for row in signals
+                       if isinstance(row,dict) and isinstance(row.get("ticker"),str))
+    published={}
+    for row in signals:
+        if not isinstance(row,dict) or not isinstance(row.get("ticker"),str):
+            continue
+        ticker=row["ticker"]
+        q=row.get("quantitativeDiagnostics")
+        q=q if isinstance(q,dict) else {}
+        turnover=q.get("averageDollarVolume20")
+        if (duplicates[ticker]!=1 or row.get("source")!="yahoo:daily_ohlcv"
+            or row.get("stage") not in ("pré-breakout","compressão")
+            or row.get("vcpConfirmed") is not True or q.get("quoteCurrency")!="USD"
+            or type(turnover) not in (int,float) or not math.isfinite(turnover)
+            or turnover<5_000_000 or q.get("liquidityCurrencySource")!="yahoo_fast_info"):
+            continue
+        try:
+            verified=datetime.fromisoformat(row["scanner_verified_at"].replace("Z","+00:00"))
+            session=date.fromisoformat(row["date"]).isoformat()
+        except (AttributeError,KeyError,TypeError,ValueError):
+            continue
+        if verified==stamp:
+            published[ticker]=session
+    return published
+
+
 def select(archive: Path, per_group: int = 32, *, at_risk_only: bool = False,
            joint_only: bool = False, certified_joint: bool = False) -> dict:
     if type(per_group) is not int or not 1 <= per_group <= 100:
@@ -126,6 +157,7 @@ def select(archive: Path, per_group: int = 32, *, at_risk_only: bool = False,
             instrumented_slots += 1
             instrumented_evaluable_rows += slot_instrumented_rows
             latest_instrumented_capture = stamp.isoformat()
+        fresh_signals = _fresh_published_signal_sessions(snapshot,stamp) if certified_joint else {}
         seen_in_slot = set()
         duplicates = (Counter(row.get("ticker") for row in block["rows"]
                               if isinstance(row, dict) and isinstance(row.get("ticker"), str))
@@ -207,6 +239,15 @@ def select(archive: Path, per_group: int = 32, *, at_risk_only: bool = False,
                 } if at_risk_only else {}),
             }
             if certified_joint:
+                if ticker in certified_used_arms:
+                    continue
+                candidate=qualifies_candidate(case)
+                control=group=="geometry_fail_ma_pass" and matching_key(case) is not None
+                if not (candidate or control):
+                    continue
+                if candidate and fresh_signals.get(ticker)!=session:
+                    excluded["candidate_lacks_fresh_published_liquidity_verified_signal"]+=1
+                    continue
                 identity = row.get("prebreakout_validation_benchmark_identity")
                 if (row.get("prebreakout_validation_benchmark_identity_status") != "verified_same_slot"
                     or not _spy_identity_verified(identity,ticker,
@@ -214,12 +255,9 @@ def select(archive: Path, per_group: int = 32, *, at_risk_only: bool = False,
                         observed_at=stamp,require_listing_class=True)):
                     excluded["missing_certified_same_slot_identity"] += 1
                     continue
-            if certified_joint:
-                if ticker in certified_used_arms:
-                    continue
-                if qualifies_candidate(case):
+                if candidate:
                     certified_slot_candidates.append(case)
-                elif group == "geometry_fail_ma_pass" and matching_key(case) is not None:
+                else:
                     slot_controls.append(case)
             elif not joint_only:
                 first[ticker] = case
