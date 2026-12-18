@@ -2336,7 +2336,7 @@ def anticipatory_base(bars, technical, relative):
             "last_session":str(bars[-1]["date"]),"unbroken_recent_pivot":True}
 
 def main():
-    from prebreakout_recovery_setup import recovery_setup, verified_pre_pivot_demand
+    from prebreakout_recovery_setup import freeze_heartbeat_slot, recovery_setup, verified_pre_pivot_demand
     from equity_fund_identity import exclude_verified_funds
     import yfinance as yf
     now=datetime.now(timezone.utc)
@@ -2775,6 +2775,7 @@ def main():
         signal["early_setup_policy_version"] = EARLY_SETUP_POLICY_VERSION
     # Carry forward only recent, unattempted observations; any attempted
     # ticker is removed unless it independently qualifies again.
+    heartbeat_slot=freeze_heartbeat_slot(recovery_rankings,now.isoformat())
     attempted_names={row["ticker"] for row in research_rows}
     prior_rankings=previous.get("recovery_setup_rankings",{})
     for group,items in recovery_rankings.items():
@@ -2882,6 +2883,7 @@ def main():
                  "dated_beyond_buffer":sum(v["status"]=="dated_beyond_buffer" for v in earnings_risks.values())},
              "capitalization_currency_shadow":capitalization_currency_shadow(stocks,fx,now.date()),
              "recovery_gate_funnel":{"scope":"current_observed_slot_only","method":"first_rejection_per_ticker_window_counts_not_unique_tickers","not_predictive_validation":True,"by_cap_group":recovery_funnel},
+             "heartbeat_same_slot_capture":heartbeat_slot,
              "recovery_setup_rankings":{"scope":"rolling_36h_last_observation","capitalization_boundary_index_units":2_000_000_000,
                  "minimum_universe_cap_index_units":300_000_000,"probability_calibrated":False,
                  **{k:sorted(v,key=lambda x:(

@@ -53,7 +53,7 @@ def select(archive:Path):
 
 def select_demand_pairs(archive:Path):
     """Match fresh, intact captures against the same-slot non-expansion controls."""
-    from prebreakout_recovery_setup import HEARTBEAT_DEMAND_POLICY
+    from prebreakout_recovery_setup import HEARTBEAT_DEMAND_POLICY, HEARTBEAT_SLOT_CAPTURE_POLICY
 
     pairs=[]
     used=set()
@@ -70,6 +70,19 @@ def select_demand_pairs(archive:Path):
             rankings=data["recovery_setup_rankings"]
             if rankings["probability_calibrated"] is not False:
                 continue
+            # Legacy slots remain immutable. A versioned capture, even empty,
+            # is authoritative; never substitute from the display ranking.
+            if "heartbeat_same_slot_capture" in data:
+                capture = data["heartbeat_same_slot_capture"]
+                if (not isinstance(capture, dict)
+                        or capture.get("policy") != HEARTBEAT_SLOT_CAPTURE_POLICY
+                        or capture.get("captured_at") != data["generated_at"]
+                        or capture.get("probability_calibrated") is not False):
+                    continue
+                rankings = capture.get("by_cap_group")
+                if not isinstance(rankings, dict) or not all(
+                        isinstance(rankings.get(group), list) for group in ("small_caps", "mid_large_caps")):
+                    continue
         except (OSError,ValueError,TypeError,KeyError):
             continue
         for group in ("small_caps","mid_large_caps"):
