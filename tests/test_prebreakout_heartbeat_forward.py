@@ -35,6 +35,47 @@ class HeartbeatForwardTests(unittest.TestCase):
             self.assertFalse(report["probability_calibrated"])
             self.assertEqual(report["horizons"]["5"]["pending_or_unverified"],1)
 
+    def test_authoritative_slot_freezes_control_before_display_cut_and_excludes_carryover(self):
+        import json
+        import tempfile
+        from prebreakout_heartbeat_forward import select_demand_pairs
+        from prebreakout_recovery_setup import freeze_heartbeat_slot, HEARTBEAT_DEMAND_POLICY
+        stamp="2026-12-18T14:14:00+00:00"
+        base={"last_session":"2026-12-17","resistance":105,"close":100.0,
+              "base_width_pct":30,"usd_turnover20":2_000_000,"base_reference_sessions":120,
+              "breakout_already_observed":False,"probability":None,"verified_at":stamp}
+        policy={"policy":HEARTBEAT_DEMAND_POLICY}
+        demand={**base,"ticker":"GOOD","pre_pivot_demand":{**policy,
+            "stage":"watch_before_breakout","last_session":base["last_session"],"probability":None,
+            "verified_recent_range_break_count":0,"adjusted_close":100.0,"adjusted_pivot":105}}
+        control={**base,"ticker":"MATCH","pre_pivot_demand":{**policy,
+            "stage":"recovery_only","reason":"demand_not_expanding"}}
+        broken=[{**base,"ticker":f"B{i:02d}","pre_pivot_demand":{**policy,
+            "stage":"recovery_only","reason":"prior_closed_range_break"}} for i in range(49)]
+        stale={**control,"ticker":"STALE","verified_at":"2026-12-18T08:20:00+00:00"}
+        capture=freeze_heartbeat_slot({"small_caps":[demand,*broken,control,stale]},stamp)
+        self.assertEqual(capture["adjudication_counts"]["small_caps"],{
+            "watch_before_breakout":1,"demand_not_expanding":1,"prior_closed_range_break":49})
+        self.assertEqual([row["ticker"] for row in capture["by_cap_group"]["small_caps"]],["GOOD","MATCH"])
+        snap={"schema":"vestra_prebreakout_v1","scan_slot_utc":2,"generated_at":stamp,
+              "recovery_setup_rankings":{"probability_calibrated":False,"small_caps":[demand,*broken]}}
+        with tempfile.TemporaryDirectory() as t:
+            p=Path(t)/"2026"/"slots"/"2026-12-18-slot2.json"
+            p.parent.mkdir(parents=True)
+            p.write_text(json.dumps(snap))
+            self.assertEqual(select_demand_pairs(Path(t)),[])
+            snap["heartbeat_same_slot_capture"]=capture
+            p.write_text(json.dumps(snap))
+            self.assertEqual([(a["ticker"],b["ticker"]) for a,b in select_demand_pairs(Path(t))],
+                             [("GOOD","MATCH")])
+            snap["recovery_setup_rankings"]["small_caps"]=[demand,control]
+            snap["heartbeat_same_slot_capture"]=freeze_heartbeat_slot({},stamp)
+            p.write_text(json.dumps(snap))
+            self.assertEqual(select_demand_pairs(Path(t)),[])
+            snap["heartbeat_same_slot_capture"]=None
+            p.write_text(json.dumps(snap))
+            self.assertEqual(select_demand_pairs(Path(t)),[])
+
     def test_width_boundaries(self):
         self.assertEqual([width_stratum(x) for x in (30,50,70,71)],["<=30","30-50","50-70",">70"])
     def fixture(self):

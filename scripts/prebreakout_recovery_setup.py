@@ -4,6 +4,33 @@ from statistics import median
 from datetime import date, timedelta
 
 HEARTBEAT_DEMAND_POLICY = "heartbeat_pre_pivot_demand_v2"
+HEARTBEAT_SLOT_CAPTURE_POLICY = "fresh_heartbeat_before_display_cap_v1"
+HEARTBEAT_CAP_GROUPS = ("small_caps", "mid_large_caps")
+
+
+def freeze_heartbeat_slot(rankings, stamp):
+    """Freeze same-slot comparison arms and all adjudication counts, not a ranking."""
+    by_group = {}
+    counts = {}
+    for group in HEARTBEAT_CAP_GROUPS:
+        arms = []
+        outcomes = {}
+        for row in rankings.get(group, ()):
+            if row.get("verified_at") != stamp:
+                continue
+            proof = row.get("pre_pivot_demand") or {}
+            if proof.get("policy") != HEARTBEAT_DEMAND_POLICY:
+                continue
+            kind = proof.get("stage")
+            outcome = kind if kind == "watch_before_breakout" else proof.get("reason", "unclassified")
+            outcomes[outcome] = outcomes.get(outcome, 0) + 1
+            if kind == "watch_before_breakout" or (
+                    kind == "recovery_only" and outcome == "demand_not_expanding"):
+                arms.append(row)
+        by_group[group] = sorted(arms, key=lambda row: row["ticker"])
+        counts[group] = dict(sorted(outcomes.items()))
+    return {"policy": HEARTBEAT_SLOT_CAPTURE_POLICY, "captured_at": stamp,
+            "probability_calibrated": False, "adjudication_counts": counts, "by_cap_group": by_group}
 
 def heartbeat_turns(base, threshold):
     direction=0; extreme=base[0]["close"]; turns=0
