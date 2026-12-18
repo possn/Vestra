@@ -63,6 +63,45 @@ class ResearchCollectorTests(unittest.TestCase):
         self.assertEqual(mod.merge_slots(next_report,report,now)["heartbeat_pre_pivot_watch"],[])
 
 
+    def test_heartbeat_reuses_long_history_without_changing_strict_coverage(self):
+        from datetime import timedelta
+        from unittest.mock import patch
+        now=datetime(2026,7,12,tzinfo=timezone.utc)
+
+        class LongFrame:
+            empty=False
+            def __init__(self,break_field=None):
+                self.break_field=break_field
+            def iterrows(self):
+                for i in range(321):
+                    bar={"Open":10,"High":11,"Low":9,"Close":10,"Volume":600_000}
+                    if i==52 and self.break_field:
+                        bar[self.break_field]=0
+                    yield now-timedelta(days=321-i),bar
+
+        for span in (200,220,240):
+            with self.subTest(span=span), patch(
+                "scripts.prebreakout_recovery_setup.recovery_setup",
+                side_effect=lambda bars,*a,**kw: {
+                    "setup_score":72,"last_session":bars[-1]["date"],
+                    "base_reference_sessions":span,"resistance":11,
+                } if len(bars)>=span+60 else None,
+            ) as recover, patch(
+                "scripts.prebreakout_recovery_setup.pre_pivot_demand",
+                return_value={"stage":"watch_before_breakout","probability":None},
+            ) as demand:
+                unbroken=mod.inspect("ELIG",LongFrame(),"USD",now,heartbeat_cap=200_000_000)
+                self.assertEqual(len(recover.call_args.args[0]),320)
+                demand.assert_called_once()
+                self.assertEqual(demand.call_args.args[2],[])
+                self.assertTrue(unbroken.pop("__heartbeat_pre_pivot_watch"))
+                for damaged in ("Volume","Low"):
+                    interrupted=mod.inspect("ELIG",LongFrame(damaged),"USD",now,
+                                            heartbeat_cap=200_000_000)
+                    self.assertEqual(len(recover.call_args.args[0]),268)
+                    interrupted.pop("__heartbeat_pre_pivot_watch")
+                    self.assertEqual(unbroken,interrupted)
+
     def test_zero_volume_retry_budget_prefers_fewer_gaps_and_skips_identical_recent_checks(self):
         from datetime import timedelta
         now=datetime(2026,7,12,tzinfo=timezone.utc)
