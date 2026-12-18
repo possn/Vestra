@@ -6,6 +6,35 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 from prebreakout_heartbeat_forward import evaluate,report,width_stratum,HORIZONS,score_strata,component_ablation,COMPONENT_WEIGHTS
 
 class HeartbeatForwardTests(unittest.TestCase):
+    def test_demand_pairs_freeze_only_fresh_same_slot_clean_controls(self):
+        import json
+        import tempfile
+        from prebreakout_heartbeat_forward import select_demand_pairs,report_demand_pairs
+        stamp="2026-12-18T02:25:00+00:00"
+        base={"last_session":"2026-12-17","resistance":105,"close":100.0,
+              "base_width_pct":30,"usd_turnover20":2_000_000,"base_reference_sessions":120,
+              "breakout_already_observed":False,"probability":None,"verified_at":stamp}
+        policy={"policy":"heartbeat_pre_pivot_demand_v1"}
+        treatment={**base,"ticker":"GOOD","pre_pivot_demand":{**policy,
+            "stage":"watch_before_breakout","last_session":base["last_session"],"probability":None,
+            "verified_recent_range_break_count":0,"adjusted_close":100.0,"adjusted_pivot":105}}
+        control={**base,"ticker":"MATCH","pre_pivot_demand":{**policy,
+            "stage":"recovery_only","reason":"demand_not_expanding"}}
+        snap={"schema":"vestra_prebreakout_v1","scan_slot_utc":0,"generated_at":stamp,
+              "recovery_setup_rankings":{"probability_calibrated":False,"small_caps":[
+                  treatment,control,{**control,"ticker":"STALE","verified_at":"2026-12-17T22:00:00+00:00"},
+                  {**control,"ticker":"BROKEN","pre_pivot_demand":{**policy,
+                      "stage":"recovery_only","reason":"prior_closed_range_break"}}]}}
+        with tempfile.TemporaryDirectory() as t:
+            p=Path(t)/"2026"/"slots"/"2026-12-18-slot0.json"
+            p.parent.mkdir(parents=True)
+            p.write_text(json.dumps(snap))
+            pairs=select_demand_pairs(Path(t))
+            self.assertEqual([(a["ticker"],b["ticker"]) for a,b in pairs],[("GOOD","MATCH")])
+            report=report_demand_pairs(pairs,{})
+            self.assertFalse(report["probability_calibrated"])
+            self.assertEqual(report["horizons"]["5"]["pending_or_unverified"],1)
+
     def test_width_boundaries(self):
         self.assertEqual([width_stratum(x) for x in (30,50,70,71)],["<=30","30-50","50-70",">70"])
     def fixture(self):

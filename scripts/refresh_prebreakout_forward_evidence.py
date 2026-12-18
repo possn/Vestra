@@ -335,6 +335,9 @@ def gather(archive:Path, downloader, now=None, *, require_core_calendar=False):
     results["anticipatory_forward"]["download_failures"]=early_failures
     results["heartbeat_forward"]=report_heartbeat(heartbeat,heartbeat_prices)
     results["heartbeat_forward"]["download_failures"]=heartbeat_failures
+    from prebreakout_heartbeat_forward import select_demand_pairs, report_demand_pairs
+    results["heartbeat_forward"]["pre_pivot_demand_validation"]=report_demand_pairs(
+        select_demand_pairs(archive), heartbeat_prices)
     results["negative_controls_forward"]=compare_negative_controls(archive,event_prices,per_group=16)
     results["independent_ma_geometry_forward"]=compare_ma_geometry(ma_geometry,event_prices)
     results["independent_ma_geometry_at_risk_forward"]=compare_ma_geometry(at_risk,v2_event_prices)

@@ -888,7 +888,36 @@ def short_history_retry_rotation(selected, remainder, universe, reserved, verifi
 
 
 
-def candidates(stocks: list[dict], when: date, slot: int = 0, watch: list[str]|None=None, *, recently_verified:set[str]|dict[str,datetime]|None=None, retry_inputs=None, retry_audit=None):
+
+def recovery_near_pivot_rechecks(previous, now):
+    """Use only the repeat lane to look for a newer bar near a recorded pivot."""
+    if previous.get("schema")!="vestra_prebreakout_v1":
+        return []
+    ranked=previous.get("recovery_setup_rankings")
+    if not isinstance(ranked,dict) or ranked.get("scope")!="rolling_36h_last_observation":
+        return []
+    ordered={}
+    for group in ("small_caps","mid_large_caps"):
+        for row in ranked.get(group,[]):
+            try:
+                ticker=row["ticker"]
+                stamp=datetime.fromisoformat(row["verified_at"])
+                session=date.fromisoformat(row["last_session"])
+                close,pivot=row["close"],row["resistance"]
+                if (not isinstance(ticker,str) or not ticker or stamp.tzinfo is None
+                        or not 0 <= (now-stamp).total_seconds() <= 24*3600
+                        or session>=now.date()-timedelta(days=1)
+                        or row.get("breakout_already_observed") is not False
+                        or not all(type(v) in (int,float) and math.isfinite(v) for v in (close,pivot))
+                        or not 0<close<pivot or 100*(pivot/close-1)>8):
+                    continue
+                ordered[ticker]=min(ordered.get(ticker,math.inf),pivot/close-1)
+            except (KeyError,ValueError,TypeError,AttributeError,OverflowError):
+                continue
+    return [t for t,_ in sorted(ordered.items(),key=lambda x:(x[1],x[0]))[:12]]
+
+
+def candidates(stocks: list[dict], when: date, slot: int = 0, watch: list[str]|None=None, *, recently_verified:set[str]|dict[str,datetime]|None=None, retry_inputs=None, retry_audit=None, recovery_rechecks=()):
     universe={}
     for s in stocks:
         ticker=str(s.get("ticker") or "").strip().upper()
@@ -935,6 +964,13 @@ def candidates(stocks: list[dict], when: date, slot: int = 0, watch: list[str]|N
                                               key=recently_verified.__getitem__))
                             for lane in (False,True)}
             repeats=[next(oldest_by_lane[small_cap(t)]) for t in repeats]
+        # At most twelve near-pivot observations may replace already-verified
+        # repeats, including thinly represented small caps. No unseen name
+        # loses its scan and the general breadth/watch budgets stay intact.
+        repeat_set=set(repeats)
+        focus=list(dict.fromkeys(t for t in recovery_rechecks if t in repeat_set))[:12]
+        focus_set=set(focus)
+        repeats=focus+[t for t in repeats if t not in focus_set]
         rotation=unseen+repeats
     tail=budget-len(watchlist)
     selected=watchlist+rotation[:tail]
@@ -2170,7 +2206,7 @@ def anticipatory_base(bars, technical, relative):
             "last_session":str(bars[-1]["date"]),"unbroken_recent_pivot":True}
 
 def main():
-    from prebreakout_recovery_setup import recovery_setup
+    from prebreakout_recovery_setup import recovery_setup, pre_pivot_demand
     from equity_fund_identity import exclude_verified_funds
     import yfinance as yf
     now=datetime.now(timezone.utc)
@@ -2211,13 +2247,16 @@ def main():
             except (KeyError,TypeError,ValueError,AttributeError):
                 continue
     retry_audit={}
+    recovery_rechecks=recovery_near_pivot_rechecks(previous,now)
     tickers=candidates(stocks,now.date(),now.hour//6,watch,recently_verified=prior_verified,
-                       retry_inputs=short_history_retry_inputs(previous,now),retry_audit=retry_audit)
+                       retry_inputs=short_history_retry_inputs(previous,now),retry_audit=retry_audit,
+                       recovery_rechecks=recovery_rechecks)
     slot_selection_audit={"status":"planned_not_observed",
         "previous_verified_24h":len(prior_verified),
         "selected_not_verified_24h":sum(t not in prior_verified for t in tickers),
         "selected_repeat_verified_24h":sum(t in prior_verified for t in tickers),
-        "not_successful_ohlcv_count":True,"short_history_retry":retry_audit}
+        "not_successful_ohlcv_count":True,"short_history_retry":retry_audit,
+        "near_pivot_repeat_rechecks":[t for t in recovery_rechecks if t in tickers and t in prior_verified]}
     rotation_plan=rotation_plan_audit(stocks,now.date(),watch)
     universe_provenance=universe_provenance_audit(stocks,previous,index_bytes)
     universe_provenance["reviewed_fund_identity_exclusions"] = fund_exclusions
@@ -2397,8 +2436,15 @@ def main():
                             usd=verified_usd_liquidity(turnover,currency,fx,now.date())
                             recovery_reason="unverified_usd_liquidity" if usd is None else "liquidity_below_floor"
                             if usd is not None and usd >= (1_000_000 if small else 5_000_000):
+                                # Same observed history, existing USD floors and no extra requests.
+                                lineage_bars=[{**bar,"day":date.fromisoformat(bar["date"])}
+                                              for bar in validated[-80:]]
+                                range_breaks=(closed_range_breakouts(lineage_bars,40,80)
+                                              if len(lineage_bars)==80 else None)
+                                demand=pre_pivot_demand(validated,setup,range_breaks,cutoff=now.date())
                                 recovery_rankings[group].append(
                                     {**setup,"ticker":ticker,"market_cap_index":cap,"usd_turnover20":round(usd,2),
+                                     "pre_pivot_demand":demand,
                                      "verified_at":now.isoformat(),"risk_gate":"unknown"})
                                 recovery_reason=None
                 if recovery_reason is None:
@@ -2707,7 +2753,10 @@ def main():
              "recovery_gate_funnel":{"scope":"current_observed_slot_only","method":"first_rejection_per_ticker_window_counts_not_unique_tickers","not_predictive_validation":True,"by_cap_group":recovery_funnel},
              "recovery_setup_rankings":{"scope":"rolling_36h_last_observation","capitalization_boundary_index_units":2_000_000_000,
                  "minimum_universe_cap_index_units":300_000_000,"probability_calibrated":False,
-                 **{k:sorted(v,key=lambda x:(-x["setup_score"],x["ticker"]))[:50] for k,v in recovery_rankings.items()}},
+                 **{k:sorted(v,key=lambda x:(
+                     not (x.get("verified_at")==now.isoformat() and
+                          (x.get("pre_pivot_demand") or {}).get("stage")=="watch_before_breakout"),
+                     -x["setup_score"],x["ticker"]))[:50] for k,v in recovery_rankings.items()}},
              "signals":published}
     OUTPUT.write_text(json.dumps(payload,ensure_ascii=False,separators=(",",":"))+"\n",encoding="utf-8")
     print(json.dumps({k:v for k,v in payload.items() if k!="signals"}))

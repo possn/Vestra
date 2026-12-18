@@ -30,6 +30,36 @@ class Provider:
         return FakeFrame()
 
 class ResearchCollectorTests(unittest.TestCase):
+    def test_heartbeat_pre_pivot_publishes_only_fresh_usd_below_general_floor(self):
+        from unittest.mock import patch
+        now=datetime(2026,7,12,tzinfo=timezone.utc)
+        rows=[{"ticker":ticker,"quote_type":"EQUITY","name":ticker,"currency":currency,
+               "market_cap":cap} for ticker,currency,cap in [
+                   ("ELIG","USD",299_999_999),("HIGH","USD",300_000_000),
+                   ("FX","CAD",200_000_000),("UNKWN",None,200_000_000)]]
+        provider=Provider()
+        with patch("scripts.prebreakout_recovery_setup.recovery_setup",
+                   return_value={"setup_score":72,"last_session":"2026-07-08"}) as recover, \
+             patch("scripts.prebreakout_recovery_setup.pre_pivot_demand",
+                   return_value={"stage":"watch_before_breakout","probability":None}) as demand:
+            report=mod.collect(rows,provider,budget=4,checked_at=now)
+        recover.assert_called_once()
+        demand.assert_called_once()
+        self.assertEqual(len(recover.call_args.args[0]),250)
+        self.assertEqual(demand.call_args.args[2],[])
+        self.assertEqual(len(report["heartbeat_pre_pivot_watch"]),1)
+        signal=report["heartbeat_pre_pivot_watch"][0]
+        self.assertEqual(signal["ticker"],"ELIG")
+        self.assertEqual(signal["verified_at"],report["generated_at"])
+        self.assertEqual(signal["marketCapUSD"],299_999_999)
+        self.assertEqual(signal["currencyVerified"],"USD")
+        self.assertEqual(signal["usd_turnover20"],6_000_000)
+        self.assertFalse(any("__heartbeat_pre_pivot_watch" in x for x in report["observations"]))
+        self.assertEqual(report["signals"],[])
+        next_report=mod.collect([],provider,budget=1,checked_at=now)
+        self.assertEqual(mod.merge_slots(next_report,report,now)["heartbeat_pre_pivot_watch"],[])
+
+
     def test_zero_volume_retry_budget_prefers_fewer_gaps_and_skips_identical_recent_checks(self):
         from datetime import timedelta
         now=datetime(2026,7,12,tzinfo=timezone.utc)

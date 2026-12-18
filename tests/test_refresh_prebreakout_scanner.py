@@ -1559,6 +1559,26 @@ class PrebreakoutDataTests(unittest.TestCase):
         self.assertEqual(proof["initial_base_closed_range_policy"],mod.STRICT_BASE_LINEAGE_REVISION)
         self.assertNotIn("strict_base_price_breakouts",audit)
 
+    def test_near_pivot_rechecks_never_displace_unseen_names(self):
+        now=datetime.fromisoformat("2026-12-18T00:07:00+00:00")
+        stocks=[{"ticker":f"T{i}","quote_type":"EQUITY","market_cap":1_000_000_000+i}
+                for i in range(550)]
+        recent={f"T{i}":now-timedelta(hours=1) for i in range(200,550)}
+        previous={"schema":"vestra_prebreakout_v1","recovery_setup_rankings":{
+            "scope":"rolling_36h_last_observation","small_caps":[
+                {"ticker":"T549","verified_at":"2026-12-17T22:00:00+00:00","last_session":"2026-12-16",
+                 "breakout_already_observed":False,"close":100.0,"resistance":103.0}]}}
+        focus=mod.recovery_near_pivot_rechecks(previous,now)
+        self.assertEqual(focus,["T549"])
+        a=mod.candidates(stocks,now.date(),recently_verified=recent)
+        b=mod.candidates(stocks,now.date(),recently_verified=recent,recovery_rechecks=focus)
+        self.assertEqual(len(a),len(b))
+        self.assertEqual(set(a)-set(recent),set(b)-set(recent))
+        self.assertIn("T549",b)
+        row=previous["recovery_setup_rankings"]["small_caps"][0]
+        row["last_session"]="2026-12-17"
+        self.assertEqual(mod.recovery_near_pivot_rechecks(previous,now),[])
+
     def test_unverified_volume_never_confirms_breakout(self):
         rows=self.bars()
         rows[-1]["volume"]=None

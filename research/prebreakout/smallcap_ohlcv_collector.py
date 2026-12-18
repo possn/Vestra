@@ -388,7 +388,30 @@ def relative_strength_20(stock_bars, spy_closes):
         return None
 
 
-def inspect(ticker,frame,currency,checked_at,*,spy_closes=None,listing_start=None):
+def heartbeat_pre_pivot_watch(ticker,bars,technical,cap,turnover,checked_at):
+    # Reuse collected evidence only. Keep the <300M lane disjoint from the
+    # general scanner and do not borrow its estimated liquidity or currency.
+    if (type(cap) not in (int,float) or not math.isfinite(cap)
+            or not 100_000_000 <= cap < 300_000_000 or turnover < 1_000_000):
+        return None
+    from scripts.prebreakout_recovery_setup import recovery_setup, pre_pivot_demand
+    from scripts.refresh_prebreakout_scanner import closed_range_breakouts
+    relative={"return20_relative_pct":technical.get("relative_return_20_vs_spy_pct")}
+    setup=recovery_setup(bars,technical,relative,small=True)
+    if not setup:
+        return None
+    lineage=[{**bar,"day":date.fromisoformat(bar["date"])} for bar in bars[-80:]]
+    proof=pre_pivot_demand(bars,setup,closed_range_breakouts(lineage,40,80)
+                           if len(lineage)==80 else None,cutoff=checked_at.date())
+    if proof.get("stage")!="watch_before_breakout":
+        return None
+    return {**setup,"ticker":ticker,"market_cap_index":cap,"usd_turnover20":round(turnover,2),
+            "pre_pivot_demand":proof,"verified_at":checked_at.isoformat(),"risk_gate":"unknown",
+            "source":"yahoo:smallcap_daily_ohlcv","currencyVerified":"USD","marketCapUSD":cap}
+
+
+def inspect(ticker,frame,currency,checked_at,*,spy_closes=None,listing_start=None,
+            heartbeat_cap=None):
     if currency!="USD":
         return {"ticker":ticker,"status":"currency_not_verified_usd","currency":currency}
     if frame is None or getattr(frame,"empty",True):
@@ -474,6 +497,9 @@ def inspect(ticker,frame,currency,checked_at,*,spy_closes=None,listing_start=Non
                "gapRisk":"not_verified","earningsRiskGate":"unknown",
                "observedAt":checked_at.isoformat()}
     return {"ticker":ticker,"status":"evaluable_ohlcv","bars":len(clean),
+            "__heartbeat_pre_pivot_watch":heartbeat_pre_pivot_watch(
+                ticker,full_bars,technical_audit.get("technical_evidence_shadow") or {},
+                heartbeat_cap,turnover,checked_at),
             "__closed_history":[[bar["date"],round(bar["close"],6)] for bar in full_bars],
             "last_adjusted_close":round(clean[-1][1],6),
             "zero_volume_sessions_before_contiguous_window":zero_volume_sessions,
@@ -734,6 +760,8 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
     volume_recheck_results=Counter()
     cap_by_ticker={str(row.get("ticker") or "").strip().upper():row.get("market_cap")
                    for row in rows if isinstance(row,dict)}
+    heartbeat_cap_by_ticker={str(row.get("ticker") or "").strip().upper():row.get("market_cap")
+                             for row in rows if isinstance(row,dict) and row.get("currency")=="USD"}
     listing_start_by_ticker={str(row.get("ticker") or "").strip().upper(): current_listing_start(
         str(row.get("ticker") or "").strip().upper(),row) for row in rows if isinstance(row,dict)}
     # Resolve currency independently before fetching prices. Parallelise only
@@ -793,7 +821,8 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
                 frame=provider.download(ticker,period="18mo",interval="1d",auto_adjust=True,
                                         threads=False,progress=False,timeout=20,multi_level_index=False)
             listing_start=listing_start_by_ticker.get(ticker)
-            result=inspect(ticker,frame,currency,checked_at,spy_closes=spy_closes,listing_start=listing_start)
+            result=inspect(ticker,frame,currency,checked_at,spy_closes=spy_closes,listing_start=listing_start,
+                           heartbeat_cap=heartbeat_cap_by_ticker.get(ticker))
             if listing_start is not None:
                 result["verified_listing_start_session"]=listing_start
             if result["status"]=="zero_volume_interrupted_history":
@@ -832,7 +861,8 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
             else:
                 verdict=verify_zero_volume_recheck(frame,alternative,checked_at,listing_start=listing_start)
             if verdict=="verified":
-                revised=inspect(ticker,alternative,currency,checked_at,spy_closes=spy_closes,listing_start=listing_start)
+                revised=inspect(ticker,alternative,currency,checked_at,spy_closes=spy_closes,listing_start=listing_start,
+                           heartbeat_cap=heartbeat_cap_by_ticker.get(ticker))
                 if listing_start is not None:
                     revised["verified_listing_start_session"]=listing_start
                 if revised["status"]=="evaluable_ohlcv":
@@ -879,7 +909,7 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
             candidate=frame.copy()
             candidate.iat[matches[0],candidate.columns.get_loc("Close")]=evidence["close"]
             revised=inspect(ticker,candidate,currency,checked_at,spy_closes=spy_closes,
-                            listing_start=listing_start)
+                            listing_start=listing_start,heartbeat_cap=heartbeat_cap_by_ticker.get(ticker))
             if revised["status"]!="evaluable_ohlcv":
                 trace.update(verified=False,rejection_reason="replacement_not_evaluable")
                 continue
@@ -903,6 +933,9 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
     provider_error_type_counts=dict(sorted(Counter(x["error_type"] for x in observed
         if x["status"]=="provider_error" and x.get("error_type")).items()))
     signals=[x["verified_prebreakout_setup"] for x in observed if x.get("verified_prebreakout_setup")]
+    heartbeat=[watch for row in observed
+               if (watch:=row.pop("__heartbeat_pre_pivot_watch",None)) is not None]
+    heartbeat.sort(key=lambda row:(-row["setup_score"],row["ticker"]))
     return {"schema":"vestra_breakout_lab_smallcap_ohlcv_research_v1",
             "__fresh_histories":fresh_histories,
             "__spy_closes":spy_closes or {},
@@ -947,6 +980,7 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
             "point_in_time_caveat":"market_caps_from_current_index_not_historical_asof_snapshots",
             "not_breakout_candidates":True,"no_success_probability":True,
             "validated_prebreakout_setups":len(signals),"signals":signals,
+            "heartbeat_pre_pivot_watch":heartbeat,
             "geometry_watch_observations":geometry_watch_observations(observed,checked_at),
             "swing_watch_observations":swing_watch_observations(observed),
             "observations":observed}
