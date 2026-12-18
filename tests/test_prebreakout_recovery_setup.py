@@ -78,6 +78,27 @@ class RecoveryTests(unittest.TestCase):
         bars[-1]["high"]=setup["resistance"]
         self.assertEqual(module.pre_pivot_demand(bars,setup,[])["reason"],"not_within_unbroken_pivot_zone")
 
+    def test_selected_base_lineage_checks_earlier_breaks_and_requires_prehistory(self):
+        from scripts.refresh_prebreakout_scanner import closed_range_breakouts
+        bars=[]
+        x=92
+        for i in range(160):
+            if i>=119:
+                x+=.24 if i%4!=3 else -.14
+            close=92 if i<119 else x
+            high=94 if i<75 else 100 if i==75 else 99.9 if i<140 else 99.7
+            volume=100 if i<150 else 190 if i%4!=3 else 100
+            bars.append({"date":str(date(2026,1,1)+timedelta(days=i)),
+                         "close":close,"high":high,"volume":volume})
+        setup={"last_session":bars[-1]["date"],"resistance":100,"base_reference_sessions":100}
+        check=lambda history: module.verified_pre_pivot_demand(history,setup,closed_range_breakouts)
+        self.assertEqual(check(bars)["stage"],"watch_before_breakout")
+        self.assertEqual(check(bars[1:])["reason"],"unverified_price_lineage")
+        bars[70].update(close=96,high=96)
+        old_tail=[{**b,"day":date.fromisoformat(b["date"])} for b in bars[-80:]]
+        self.assertEqual(closed_range_breakouts(old_tail,40,80),[])
+        self.assertEqual(check(bars)["reason"],"prior_closed_range_break")
+
 
 if __name__=="__main__":
     unittest.main()

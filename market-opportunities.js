@@ -153,7 +153,7 @@
        !/^[A-Z0-9.^-]{1,18}$/.test(t(row.ticker)))return false;
     const age=(now-Date.parse(String(row.last_session)+'T23:59:59Z'))/86400000;
     return row.breakout_already_observed===false&&row.probability===null&&
-      p?.policy==='heartbeat_pre_pivot_demand_v1'&&p.stage==='watch_before_breakout'&&p.probability===null&&
+      p?.policy==='heartbeat_pre_pivot_demand_v2'&&p.stage==='watch_before_breakout'&&p.probability===null&&
       p.last_session===row.last_session&&age>=-1&&age<=7&&
       p.adjusted_close===row.close&&p.adjusted_pivot===row.resistance&&p.verified_recent_range_break_count===0&&
       Number.isFinite(row.resistance)&&Number.isFinite(row.close)&&row.close>0&&row.resistance>row.close&&

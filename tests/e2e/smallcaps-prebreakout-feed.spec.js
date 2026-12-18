@@ -249,7 +249,7 @@ test('Market keeps a prior price-only break out of unbroken VCP research',async(
 test('Heartbeat marks rising demand, keeps stale recovery separate and includes fresh sub-300m names',async({page})=>{
   const now=new Date('2026-12-18T02:25:00Z'), stamp=now.toISOString(), day='2026-12-17';
   await page.clock.install({time:now});
-  const proof={stage:'watch_before_breakout',policy:'heartbeat_pre_pivot_demand_v1',probability:null,
+  const proof={stage:'watch_before_breakout',policy:'heartbeat_pre_pivot_demand_v2',probability:null,
     last_session:day,adjusted_close:100,adjusted_pivot:105,verified_recent_range_break_count:0,
     volume_ratio_10_to_30:1.2,up_session_volume_ratio_10_to_30:1.4,up_session_volume_share_10:.65,
     recent_up_sessions:6,baseline_up_sessions:14};

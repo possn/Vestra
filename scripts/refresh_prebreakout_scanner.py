@@ -2206,7 +2206,7 @@ def anticipatory_base(bars, technical, relative):
             "last_session":str(bars[-1]["date"]),"unbroken_recent_pivot":True}
 
 def main():
-    from prebreakout_recovery_setup import recovery_setup, pre_pivot_demand
+    from prebreakout_recovery_setup import recovery_setup, verified_pre_pivot_demand
     from equity_fund_identity import exclude_verified_funds
     import yfinance as yf
     now=datetime.now(timezone.utc)
@@ -2437,11 +2437,8 @@ def main():
                             recovery_reason="unverified_usd_liquidity" if usd is None else "liquidity_below_floor"
                             if usd is not None and usd >= (1_000_000 if small else 5_000_000):
                                 # Same observed history, existing USD floors and no extra requests.
-                                lineage_bars=[{**bar,"day":date.fromisoformat(bar["date"])}
-                                              for bar in validated[-80:]]
-                                range_breaks=(closed_range_breakouts(lineage_bars,40,80)
-                                              if len(lineage_bars)==80 else None)
-                                demand=pre_pivot_demand(validated,setup,range_breaks,cutoff=now.date())
+                                demand=verified_pre_pivot_demand(
+                                    validated,setup,closed_range_breakouts,cutoff=now.date())
                                 recovery_rankings[group].append(
                                     {**setup,"ticker":ticker,"market_cap_index":cap,"usd_turnover20":round(usd,2),
                                      "pre_pivot_demand":demand,
