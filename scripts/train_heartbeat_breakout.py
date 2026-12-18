@@ -179,7 +179,7 @@ def retrospective_report(series, closes_before):
         considered["complete_histories"]+=1
         next_independent=219
         for i in range(219,len(bars)-5):
-            if i<next_independent or days[i].weekday()!=2:
+            if i<next_independent:
                 continue
             # At a retrospective decision point, feature construction
             # sees only the prefix. Future candles are used only for labels.
@@ -216,6 +216,7 @@ def retrospective_report(series, closes_before):
             next_independent=i+60  # cap overlapping episodes for the same instrument
     rows.sort(key=lambda r:(r["day"],r["ticker"]))
     return {"research_only":True,"sample":"cohort_selected_current_adjusted_provider_history",
+            "decision_sampling":"every_observed_session_with_nonoverlapping_labelled_episodes",
             "strict_intact_base_required":True,"point_in_time_universe_verified":False,
             "exchange_calendar_verified":False,"features":REPLAY_FEATURES,"counts":dict(considered),
             "usable":len(rows),"positive":sum(r["y"] for r in rows),
