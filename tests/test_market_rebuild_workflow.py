@@ -6,13 +6,25 @@ WORKFLOW = ROOT / ".github" / "workflows" / "update-market-data.yml"
 
 
 class MarketRebuildWorkflowTests(unittest.TestCase):
-    def test_market_publishers_are_serialized_and_canonical_runs_supersede_obsolete_work(self):
-        source = WORKFLOW.read_text(encoding="utf-8")
-        startup = (ROOT / ".github" / "workflows" / "rebuild-market-startup.yml").read_text(encoding="utf-8")
-        self.assertIn("group: market-data-publish", source)
-        self.assertIn("group: market-data-publish", startup)
-        self.assertIn("cancel-in-progress: true", source)
-        self.assertIn("cancel-in-progress: false", startup)
+    def test_market_and_earnings_publishers_queue_without_replacing_each_other(self):
+        for name in (
+            "update-market-data.yml",
+            "rebuild-market-startup.yml",
+            "refresh-weekly-earnings.yml",
+        ):
+            with self.subTest(workflow=name):
+                source = WORKFLOW.with_name(name).read_text(encoding="utf-8")
+                self.assertIn(
+                    "\nconcurrency:\n  group: market-data-publish\n"
+                    "  queue: max\n  cancel-in-progress: false\n",
+                    source,
+                )
+                self.assertRegex(
+                    source,
+                    r"(?m)^        uses: actions/checkout@[^\n]+\n"
+                    r"        with:\n          ref: main\n",
+                )
+                self.assertIn("bash scripts/publish_with_retry.sh origin main", source)
 
     def test_canonical_rebuild_is_bounded(self):
         source = WORKFLOW.read_text(encoding="utf-8")

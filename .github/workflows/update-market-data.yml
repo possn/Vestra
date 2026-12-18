@@ -19,12 +19,13 @@ permissions:
   contents: write
   pull-requests: read
 
-# Market builds are evidence-gated and publish only after the pipeline completes.
-# If a newer deliberate rebuild starts, an older run is obsolete and should not
-# consume another hour of Yahoo/SEC/ESEF traffic before publishing stale inputs.
+# All writers of the market index/startup payloads must share this queue.
+# Let the current validated build finish; a queued earnings refresh must not
+# replace a pending market rebuild or update the index between checkout and push.
 concurrency:
   group: market-data-publish
-  cancel-in-progress: true
+  queue: max
+  cancel-in-progress: false
 
 jobs:
   update-data:
@@ -34,8 +35,10 @@ jobs:
     # longer normal work — it is a regression or upstream incident.
     timeout-minutes: 45
     steps:
-      - name: Checkout
+      - name: Checkout current main after acquiring the market writer slot
         uses: actions/checkout@v4
+        with:
+          ref: main
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -49,7 +52,7 @@ jobs:
 
       - name: Validate enrichment modules
         run: |
-          python -m py_compile scripts/universe.py scripts/fundamentals.py scripts/derived_fundamentals.py scripts/zombie_risk.py scripts/yahoo_rate_limit.py scripts/yahoo_retry_hygiene.py scripts/run_market_pipeline.py scripts/sec_enrich.py scripts/sec_archives_enrich.py scripts/sec_archives_runtime.py scripts/sec_worker_fallback.py scripts/seed_sec_ticker_map.py scripts/sec_endpoint_probe.py scripts/sec_fund_identity.py scripts/capital_risk.py scripts/capital_risk_scan_order.py scripts/esef_enrich.py scripts/esef_enrich_v416.py scripts/lse_identity.py scripts/gap_retrieval.py scripts/quarterly_gap_retrieval.py scripts/insiders.py scripts/insider_runtime_metrics.py scripts/insider_archives_runtime.py scripts/insider_prices.py scripts/score.py scripts/score_audit.py scripts/score_forward_validation.py scripts/peer_benchmark.py scripts/score_peer_shadow.py scripts/score_benchmark_audit.py scripts/confidence.py scripts/low52_intelligence.py scripts/scanner.py scripts/congress.py scripts/run.py scripts/postprocess_market.py scripts/normalize_market_provenance.py scripts/build_market_shards.py scripts/coverage_audit.py scripts/esef_coverage_audit.py scripts/extra_ticker_hygiene.py scripts/provenance_audit.py scripts/coverage_guard.py scripts/sync_learned_universe.py
+          python -m py_compile scripts/universe.py scripts/fundamentals.py scripts/derived_fundamentals.py scripts/zombie_risk.py scripts/yahoo_rate_limit.py scripts/yahoo_retry_hygiene.py scripts/run_market_pipeline.py scripts/sec_enrich.py scripts/sec_archives_enrich.py scripts/sec_archives_runtime.py scripts/sec_worker_fallback.py scripts/seed_sec_ticker_map.py scripts/sec_endpoint_probe.py scripts/sec_fund_identity.py scripts/capital_risk.py scripts/capital_risk_scan_order.py scripts/esef_enrich.py scripts/esef_enrich_v416.py scripts/lse_identity.py scripts/gap_retrieval.py scripts/quarterly_gap_retrieval.py scripts/insiders.py scripts/insider_runtime_metrics.py scripts/insider_archives_runtime.py scripts/insider_prices.py scripts/score.py scripts/score_audit.py scripts/score_forward_validation.py scripts/peer_benchmark.py scripts/score_peer_shadow.py scripts/score_benchmark_audit.py scripts/confidence.py scripts/low52_intelligence.py scripts/scanner.py scripts/congress.py scripts/run.py scripts/postprocess_market.py scripts/normalize_market_provenance.py scripts/thesis_history.py scripts/build_market_shards.py scripts/coverage_audit.py scripts/esef_coverage_audit.py scripts/extra_ticker_hygiene.py scripts/provenance_audit.py scripts/coverage_guard.py scripts/sync_learned_universe.py
           if [ -f scripts/reliability_gate.py ]; then python -m py_compile scripts/reliability_gate.py; fi
           if [ -f scripts/opportunity_rank.py ]; then python -m py_compile scripts/opportunity_rank.py; fi
           if [ -f scripts/sector_native.py ]; then python -m py_compile scripts/sector_native.py; fi
