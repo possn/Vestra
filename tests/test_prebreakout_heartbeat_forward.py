@@ -14,7 +14,7 @@ class HeartbeatForwardTests(unittest.TestCase):
         base={"last_session":"2026-12-17","resistance":105,"close":100.0,
               "base_width_pct":30,"usd_turnover20":2_000_000,"base_reference_sessions":120,
               "breakout_already_observed":False,"probability":None,"verified_at":stamp}
-        policy={"policy":"heartbeat_pre_pivot_demand_v1"}
+        policy={"policy":"heartbeat_pre_pivot_demand_v2"}
         treatment={**base,"ticker":"GOOD","pre_pivot_demand":{**policy,
             "stage":"watch_before_breakout","last_session":base["last_session"],"probability":None,
             "verified_recent_range_break_count":0,"adjusted_close":100.0,"adjusted_pivot":105}}

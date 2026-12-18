@@ -394,15 +394,13 @@ def heartbeat_pre_pivot_watch(ticker,bars,technical,cap,turnover,checked_at):
     if (type(cap) not in (int,float) or not math.isfinite(cap)
             or not 100_000_000 <= cap < 300_000_000 or turnover < 1_000_000):
         return None
-    from scripts.prebreakout_recovery_setup import recovery_setup, pre_pivot_demand
+    from scripts.prebreakout_recovery_setup import recovery_setup, verified_pre_pivot_demand
     from scripts.refresh_prebreakout_scanner import closed_range_breakouts
     relative={"return20_relative_pct":technical.get("relative_return_20_vs_spy_pct")}
     setup=recovery_setup(bars,technical,relative,small=True)
     if not setup:
         return None
-    lineage=[{**bar,"day":date.fromisoformat(bar["date"])} for bar in bars[-80:]]
-    proof=pre_pivot_demand(bars,setup,closed_range_breakouts(lineage,40,80)
-                           if len(lineage)==80 else None,cutoff=checked_at.date())
+    proof=verified_pre_pivot_demand(bars,setup,closed_range_breakouts,cutoff=checked_at.date())
     if proof.get("stage")!="watch_before_breakout":
         return None
     return {**setup,"ticker":ticker,"market_cap_index":cap,"usd_turnover20":round(turnover,2),

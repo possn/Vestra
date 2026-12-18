@@ -39,7 +39,10 @@ class ResearchCollectorTests(unittest.TestCase):
                    ("FX","CAD",200_000_000),("UNKWN",None,200_000_000)]]
         provider=Provider()
         with patch("scripts.prebreakout_recovery_setup.recovery_setup",
-                   return_value={"setup_score":72,"last_session":"2026-07-08"}) as recover, \
+                   side_effect=lambda bars,*a,**kw: {
+                       "setup_score":72,"last_session":bars[-1]["date"],
+                       "base_reference_sessions":100,
+                       "resistance":max(b["high"] for b in bars[-120:-20])}) as recover, \
              patch("scripts.prebreakout_recovery_setup.pre_pivot_demand",
                    return_value={"stage":"watch_before_breakout","probability":None}) as demand:
             report=mod.collect(rows,provider,budget=4,checked_at=now)

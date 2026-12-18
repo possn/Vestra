@@ -1,9 +1,9 @@
 """Early recovery setup ranking, not a calibrated breakout probability."""
 import math
 from statistics import median
-from datetime import timedelta
+from datetime import date, timedelta
 
-HEARTBEAT_DEMAND_POLICY = "heartbeat_pre_pivot_demand_v1"
+HEARTBEAT_DEMAND_POLICY = "heartbeat_pre_pivot_demand_v2"
 
 def heartbeat_turns(base, threshold):
     direction=0; extreme=base[0]["close"]; turns=0
@@ -19,6 +19,27 @@ def heartbeat_turns(base, threshold):
                 turns+=1; direction=1; extreme=x
     return turns
 
+
+def verified_pre_pivot_demand(bars, setup, closed_range_breakouts, *, cutoff=None):
+    """Check the selected base and approach on the same completed OHLCV history."""
+    span = setup.get("base_reference_sessions")
+    if type(span) is not int or span not in (80, 100, 120, 150, 180, 200, 220, 240) or len(bars) < span + 60:
+        return pre_pivot_demand(bars, setup, None, cutoff=cutoff)
+    # Exact selected base is [-span-20:-20]; the first 40 bars here are
+    # references only, not part of the selected base.
+    observed = bars[-span-60:]
+    try:
+        lineage = [{**bar, "day": date.fromisoformat(bar["date"])} for bar in observed]
+        if (any(a["day"] >= b["day"] for a, b in zip(lineage, lineage[1:]))
+                or setup["last_session"] != lineage[-1]["day"].isoformat()
+                or setup["resistance"] != max(b["high"] for b in lineage[40:-20])
+                or not all(type(b[k]) in (int, float) and math.isfinite(b[k]) and b[k] > 0
+                           for b in lineage for k in ("close", "high"))
+                or any(b["close"] > b["high"] for b in lineage)):
+            return pre_pivot_demand(bars, setup, None, cutoff=cutoff)
+    except (KeyError, TypeError, ValueError):
+        return pre_pivot_demand(bars, setup, None, cutoff=cutoff)
+    return pre_pivot_demand(bars, setup, closed_range_breakouts(lineage, 40, len(lineage)), cutoff=cutoff)
 
 def pre_pivot_demand(bars, setup, range_breaks, *, cutoff=None):
     """Classify a verified recovery, not a forecast or a VCP signal.
