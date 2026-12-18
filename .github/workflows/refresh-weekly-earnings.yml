@@ -20,9 +20,11 @@ permissions:
   contents: write
   pull-requests: read
 
+# Earnings patches the same index and startup payloads as the market rebuilds.
 concurrency:
-  group: refresh-weekly-earnings
-  cancel-in-progress: true
+  group: market-data-publish
+  queue: max
+  cancel-in-progress: false
 
 jobs:
   refresh:

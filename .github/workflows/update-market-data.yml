@@ -19,12 +19,13 @@ permissions:
   contents: write
   pull-requests: read
 
-# Market builds are evidence-gated and publish only after the pipeline completes.
-# If a newer deliberate rebuild starts, an older run is obsolete and should not
-# consume another hour of Yahoo/SEC/ESEF traffic before publishing stale inputs.
+# All writers of the market index/startup payloads must share this queue.
+# Let the current validated build finish; a queued earnings refresh must not
+# replace a pending market rebuild or update the index between checkout and push.
 concurrency:
   group: market-data-publish
-  cancel-in-progress: true
+  queue: max
+  cancel-in-progress: false
 
 jobs:
   update-data:
@@ -34,8 +35,10 @@ jobs:
     # longer normal work — it is a regression or upstream incident.
     timeout-minutes: 45
     steps:
-      - name: Checkout
+      - name: Checkout current main after acquiring the market writer slot
         uses: actions/checkout@v4
+        with:
+          ref: main
 
       - name: Set up Python
         uses: actions/setup-python@v5

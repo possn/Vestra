@@ -23,6 +23,7 @@ permissions:
 
 concurrency:
   group: market-data-publish
+  queue: max
   cancel-in-progress: false
 
 jobs:
@@ -30,8 +31,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Checkout
+      - name: Checkout current main after acquiring the market writer slot
         uses: actions/checkout@v4
+        with:
+          ref: main
 
       - name: Set up Python
         uses: actions/setup-python@v5
