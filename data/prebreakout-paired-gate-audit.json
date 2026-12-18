@@ -1,38 +1,38 @@
 {
   "schema": "vestra_prebreakout_paired_gate_audit_v1",
-  "observed_at": "2026-12-18T00:07:17.962509+00:00",
+  "observed_at": "2026-12-18T08:22:30.990356+00:00",
   "scope": "same_slot_same_ticker_as_observed_not_out_of_sample",
   "eligible_universe": 1913,
   "attempted": 500,
   "counts": {
     "base_width_pass": 56,
-    "both_geometry_below_unbroken_pivot": 3,
-    "both_geometry_pass": 5,
-    "evaluable": 362,
-    "geometry_both_rejected_ma": 4,
-    "geometry_both_unbroken_rejected_ma": 3,
-    "ma_first_rejection": 313,
-    "not_evaluable": 138,
-    "paired_evaluable": 362,
-    "sequential_contractions_pass": 16,
+    "both_geometry_below_unbroken_pivot": 5,
+    "both_geometry_pass": 7,
+    "evaluable": 370,
+    "geometry_both_rejected_ma": 6,
+    "geometry_both_unbroken_rejected_ma": 4,
+    "ma_first_rejection": 318,
+    "not_evaluable": 130,
+    "paired_evaluable": 370,
+    "sequential_contractions_pass": 20,
     "strict_structural_pass": 0
   },
   "overlapping_ma_failed_checks": {
-    "ma150_above_ma200": 158,
-    "ma150_rising_10": 217,
-    "ma200_rising_10": 210,
-    "ma50_above_ma150": 229,
-    "ma50_rising_10": 236,
-    "price_above_ma50": 256
+    "ma150_above_ma200": 138,
+    "ma150_rising_10": 182,
+    "ma200_rising_10": 183,
+    "ma50_above_ma150": 202,
+    "ma50_rising_10": 212,
+    "price_above_ma50": 245
   },
   "independent_ma_geometry_matrix": {
     "counts": {
-      "geometry_fail_ma_fail": 310,
-      "geometry_fail_ma_pass": 49,
-      "geometry_pass_ma_fail": 3,
-      "geometry_pass_ma_pass": 0,
+      "geometry_fail_ma_fail": 314,
+      "geometry_fail_ma_pass": 51,
+      "geometry_pass_ma_fail": 4,
+      "geometry_pass_ma_pass": 1,
       "missing_or_conflicting_ma_capture": 0,
-      "paired_rows": 362
+      "paired_rows": 370
     },
     "paired_coverage_of_evaluable": 1.0,
     "scope": "same_ticker_same_slot_completed_bars_only",
@@ -43,15 +43,15 @@
   "alternative_geometry_comparison": {
     "method": "same_ticker_same_slot_complete_case_only",
     "counts": {
-      "alternate_phase_only": 11,
+      "alternate_phase_only": 7,
       "both_fixed_and_swing_pass": 0,
-      "fixed_pass_on_phase_sample": 5,
-      "fixed_pass_on_swing_sample": 3,
-      "fixed_pass_phase_robust": 4,
-      "phase_any_pass": 16,
-      "phase_comparable": 362,
-      "phase_two_or_more_pass": 12,
-      "swing_comparable": 362,
+      "fixed_pass_on_phase_sample": 7,
+      "fixed_pass_on_swing_sample": 5,
+      "fixed_pass_phase_robust": 5,
+      "phase_any_pass": 14,
+      "phase_comparable": 370,
+      "phase_two_or_more_pass": 8,
+      "swing_comparable": 370,
       "swing_only_pass": 1,
       "swing_pass": 1
     },
@@ -65,20 +65,41 @@
   "calibrated_probability": null,
   "sample_not_recommendations": [
     {
-      "ticker": "EIX",
+      "ticker": "DB1.DE",
       "first_rejection": "moving_average_structure",
       "ma_failed_checks": [
-        "ma150_above_ma200",
-        "ma150_rising_10",
-        "ma200_rising_10",
-        "ma50_above_ma150"
+        "price_above_ma50"
       ],
-      "close_position20": 0.582,
+      "close_position20": 0.369,
       "relative_strength_observed": false,
       "research_only": true
     },
     {
-      "ticker": "FUGRF",
+      "ticker": "NG.L",
+      "first_rejection": "moving_average_structure",
+      "ma_failed_checks": [
+        "ma150_above_ma200",
+        "ma150_rising_10",
+        "ma200_rising_10"
+      ],
+      "close_position20": 0.341,
+      "relative_strength_observed": false,
+      "research_only": true
+    },
+    {
+      "ticker": "SCHW",
+      "first_rejection": "moving_average_structure",
+      "ma_failed_checks": [
+        "ma200_rising_10",
+        "ma50_above_ma150",
+        "ma50_rising_10"
+      ],
+      "close_position20": 0.515,
+      "relative_strength_observed": false,
+      "research_only": true
+    },
+    {
+      "ticker": "T",
       "first_rejection": "moving_average_structure",
       "ma_failed_checks": [
         "ma150_above_ma200",
@@ -87,18 +108,7 @@
         "ma50_above_ma150",
         "ma50_rising_10"
       ],
-      "close_position20": 0.84,
-      "relative_strength_observed": false,
-      "research_only": true
-    },
-    {
-      "ticker": "KMBIF",
-      "first_rejection": "moving_average_structure",
-      "ma_failed_checks": [
-        "ma50_above_ma150",
-        "ma50_rising_10"
-      ],
-      "close_position20": 0.0,
+      "close_position20": 0.633,
       "relative_strength_observed": false,
       "research_only": true
     }
