@@ -388,7 +388,7 @@ def relative_strength_20(stock_bars, spy_closes):
         return None
 
 
-def heartbeat_pre_pivot_watch(ticker,bars,technical,cap,turnover,checked_at):
+def heartbeat_pre_pivot_watch(ticker,bars,technical,cap,turnover,checked_at,session_evidence=None):
     # Reuse collected evidence only. Keep the <300M lane disjoint from the
     # general scanner and do not borrow its estimated liquidity or currency.
     if (type(cap) not in (int,float) or not math.isfinite(cap)
@@ -400,7 +400,8 @@ def heartbeat_pre_pivot_watch(ticker,bars,technical,cap,turnover,checked_at):
     setup=recovery_setup(bars,technical,relative,small=True)
     if not setup:
         return None
-    proof=verified_pre_pivot_demand(bars,setup,closed_range_breakouts,cutoff=checked_at.date())
+    proof=verified_pre_pivot_demand(bars,setup,closed_range_breakouts,cutoff=checked_at.date(),
+                                    session_evidence=session_evidence)
     if proof.get("stage")!="watch_before_breakout":
         return None
     return {**setup,"ticker":ticker,"market_cap_index":cap,"usd_turnover20":round(turnover,2),
@@ -447,7 +448,7 @@ def smallcap_heartbeat_history(frame,recent,checked_at,listing_start=None):
 
 
 def inspect(ticker,frame,currency,checked_at,*,spy_closes=None,listing_start=None,
-            heartbeat_cap=None):
+            heartbeat_cap=None, heartbeat_session_evidence=None):
     if currency!="USD":
         return {"ticker":ticker,"status":"currency_not_verified_usd","currency":currency}
     if frame is None or getattr(frame,"empty",True):
@@ -533,7 +534,7 @@ def inspect(ticker,frame,currency,checked_at,*,spy_closes=None,listing_start=Non
     return {"ticker":ticker,"status":"evaluable_ohlcv","bars":len(clean),
             "__heartbeat_pre_pivot_watch":heartbeat_pre_pivot_watch(
                 ticker,heartbeat_bars,technical_audit.get("technical_evidence_shadow") or {},
-                heartbeat_cap,turnover,checked_at),
+                heartbeat_cap,turnover,checked_at,heartbeat_session_evidence),
             "__closed_history":[[bar["date"],round(bar["close"],6)] for bar in full_bars],
             "last_adjusted_close":round(clean[-1][1],6),
             "zero_volume_sessions_before_contiguous_window":zero_volume_sessions,
@@ -820,9 +821,27 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
     # Resolve currency independently before fetching prices. Parallelise only
     # metadata; yfinance.download has shared state in older supported versions.
     from concurrent.futures import ThreadPoolExecutor
+    from scripts.prebreakout_listing_class import ListingDirectory
+    from scripts.prebreakout_recovery_setup import heartbeat_us_closure_due, heartbeat_us_session_evidence
+    from scripts.refresh_prebreakout_scanner import _record_scan_chart_metadata
+    holiday_directory = ListingDirectory(checked_at) if heartbeat_us_closure_due(checked_at.date()) else None
+    holiday_charts = {}
+
     def resolve_currency(ticker):
         try:
-            return provider.Ticker(ticker).fast_info.get("currency"), None
+            instrument = provider.Ticker(ticker)
+            currency = instrument.fast_info.get("currency")
+            cap = heartbeat_cap_by_ticker.get(ticker)
+            if (holiday_directory is not None and currency == "USD"
+                    and type(cap) in (float,int) and 100_000_000 <= cap < 300_000_000):
+                try:
+                    # Do not make a per-ticker request or obtain a lazy attribute.
+                    history = vars(instrument).get("_price_history")
+                    chart = vars(history).get("_history_metadata") if history is not None else None
+                    _record_scan_chart_metadata(holiday_charts,ticker,chart,currency)
+                except (TypeError,AttributeError):
+                    pass
+            return currency, None
         except Exception as exc:
             return None, type(exc).__name__
     if batch_prices and selected:
@@ -860,6 +879,10 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
                                 frames[ticker]=part.loc[valid.index[0]:valid.index[-1]]
             except Exception:
                 pass
+    def session_evidence(ticker,currency):
+        return heartbeat_us_session_evidence(
+            ticker,currency,holiday_charts.get(ticker),holiday_directory,checked_at)
+
     for ticker in selected:
         currency,error=metadata[ticker]
         if error:
@@ -875,7 +898,8 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
                                         threads=False,progress=False,timeout=20,multi_level_index=False)
             listing_start=listing_start_by_ticker.get(ticker)
             result=inspect(ticker,frame,currency,checked_at,spy_closes=spy_closes,listing_start=listing_start,
-                           heartbeat_cap=heartbeat_cap_by_ticker.get(ticker))
+                           heartbeat_cap=heartbeat_cap_by_ticker.get(ticker),
+                           heartbeat_session_evidence=session_evidence(ticker,currency))
             if listing_start is not None:
                 result["verified_listing_start_session"]=listing_start
             if result["status"]=="zero_volume_interrupted_history":
@@ -915,7 +939,8 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
                 verdict=verify_zero_volume_recheck(frame,alternative,checked_at,listing_start=listing_start)
             if verdict=="verified":
                 revised=inspect(ticker,alternative,currency,checked_at,spy_closes=spy_closes,listing_start=listing_start,
-                           heartbeat_cap=heartbeat_cap_by_ticker.get(ticker))
+                           heartbeat_cap=heartbeat_cap_by_ticker.get(ticker),
+                           heartbeat_session_evidence=session_evidence(ticker,currency))
                 if listing_start is not None:
                     revised["verified_listing_start_session"]=listing_start
                 if revised["status"]=="evaluable_ohlcv":
@@ -962,7 +987,8 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
             candidate=frame.copy()
             candidate.iat[matches[0],candidate.columns.get_loc("Close")]=evidence["close"]
             revised=inspect(ticker,candidate,currency,checked_at,spy_closes=spy_closes,
-                            listing_start=listing_start,heartbeat_cap=heartbeat_cap_by_ticker.get(ticker))
+                            listing_start=listing_start,heartbeat_cap=heartbeat_cap_by_ticker.get(ticker),
+                            heartbeat_session_evidence=session_evidence(ticker,currency))
             if revised["status"]!="evaluable_ohlcv":
                 trace.update(verified=False,rejection_reason="replacement_not_evaluable")
                 continue

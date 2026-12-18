@@ -2336,7 +2336,8 @@ def anticipatory_base(bars, technical, relative):
             "last_session":str(bars[-1]["date"]),"unbroken_recent_pivot":True}
 
 def main():
-    from prebreakout_recovery_setup import freeze_heartbeat_slot, recovery_setup, verified_pre_pivot_demand
+    from prebreakout_recovery_setup import (freeze_heartbeat_slot, recovery_setup,
+        verified_pre_pivot_demand, heartbeat_us_session_evidence)
     from equity_fund_identity import exclude_verified_funds
     import yfinance as yf
     now=datetime.now(timezone.utc)
@@ -2572,7 +2573,9 @@ def main():
                             if usd is not None and usd >= (1_000_000 if small else 5_000_000):
                                 # Same observed history, existing USD floors and no extra requests.
                                 demand=verified_pre_pivot_demand(
-                                    validated,setup,closed_range_breakouts,cutoff=now.date())
+                                    validated,setup,closed_range_breakouts,cutoff=now.date(),
+                                    session_evidence=heartbeat_us_session_evidence(
+                                        ticker,currency,chart_observations.get(ticker),listing_directory,now))
                                 recovery_rankings[group].append(
                                     {**setup,"ticker":ticker,"market_cap_index":cap,"usd_turnover20":round(usd,2),
                                      "pre_pivot_demand":demand,

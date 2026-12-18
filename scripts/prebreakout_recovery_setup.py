@@ -7,6 +7,53 @@ HEARTBEAT_DEMAND_POLICY = "heartbeat_pre_pivot_demand_v2"
 HEARTBEAT_SLOT_CAPTURE_POLICY = "fresh_heartbeat_before_display_cap_v1"
 HEARTBEAT_CAP_GROUPS = ("small_caps", "mid_large_caps")
 
+# Scope only the closure verified for these US cash equity venues. Neither
+# issuer domicile nor a USD quote establishes where the observed series trades.
+US_CASH_CLOSURE = date(2026, 12, 25)
+US_CASH_CALENDAR = {
+    "NYQ": "https://www.nyse.com/trade/hours-calendars",
+    "ASE": "https://www.nyse.com/trade/hours-calendars",
+    "PCX": "https://www.nyse.com/trade/hours-calendars",
+    "NMS": "https://www.nasdaqtrader.com/TraderNews.aspx?id=ETA2026-79",
+    "NGM": "https://www.nasdaqtrader.com/TraderNews.aspx?id=ETA2026-79",
+    "NCM": "https://www.nasdaqtrader.com/TraderNews.aspx?id=ETA2026-79",
+}
+
+
+def previous_weekday(cutoff):
+    latest = cutoff - timedelta(days=1)
+    while latest.weekday() >= 5:
+        latest -= timedelta(days=1)
+    return latest
+
+
+def heartbeat_us_closure_due(cutoff):
+    return previous_weekday(cutoff) == US_CASH_CLOSURE
+
+
+def heartbeat_us_session_evidence(ticker, currency, chart, directory, now):
+    """Match the exact provider listing against a current official directory."""
+    if (not heartbeat_us_closure_due(now.date()) or directory is None
+            or currency != "USD" or not isinstance(chart, dict)
+            or chart.get("symbol") != ticker or chart.get("currency") != "USD"
+            or chart.get("instrumentType") != "EQUITY"):
+        return None
+    exchange = chart.get("exchangeName")
+    if not isinstance(exchange, str) or exchange not in US_CASH_CALENDAR:
+        return None
+    if __package__:
+        from .prebreakout_listing_class import verified_directory_common_stock_declaration
+    else:
+        from prebreakout_listing_class import verified_directory_common_stock_declaration
+    listing = directory.lookup(ticker)
+    if not verified_directory_common_stock_declaration(listing, ticker, exchange, now):
+        return None
+    return {"ticker": ticker, "exchange": exchange, "calendar_url": US_CASH_CALENDAR[exchange],
+            "scheduled_closure": US_CASH_CLOSURE.isoformat(),
+            "expected_completed_session": previous_weekday(US_CASH_CLOSURE).isoformat(),
+            "listing_directory_sha256": listing["source_sha256"],
+            "listing_directory_created_at": listing["source_created_at"]}
+
 
 def freeze_heartbeat_slot(rankings, stamp):
     """Freeze same-slot comparison arms and all adjudication counts, not a ranking."""
@@ -47,7 +94,7 @@ def heartbeat_turns(base, threshold):
     return turns
 
 
-def verified_pre_pivot_demand(bars, setup, closed_range_breakouts, *, cutoff=None):
+def verified_pre_pivot_demand(bars, setup, closed_range_breakouts, *, cutoff=None, session_evidence=None):
     """Check the selected base and approach on the same completed OHLCV history."""
     span = setup.get("base_reference_sessions")
     if type(span) is not int or span not in (80, 100, 120, 150, 180, 200, 220, 240) or len(bars) < span + 60:
@@ -66,9 +113,10 @@ def verified_pre_pivot_demand(bars, setup, closed_range_breakouts, *, cutoff=Non
             return pre_pivot_demand(bars, setup, None, cutoff=cutoff)
     except (KeyError, TypeError, ValueError):
         return pre_pivot_demand(bars, setup, None, cutoff=cutoff)
-    return pre_pivot_demand(bars, setup, closed_range_breakouts(lineage, 40, len(lineage)), cutoff=cutoff)
+    return pre_pivot_demand(bars, setup, closed_range_breakouts(lineage, 40, len(lineage)),
+                            cutoff=cutoff, session_evidence=session_evidence)
 
-def pre_pivot_demand(bars, setup, range_breaks, *, cutoff=None):
+def pre_pivot_demand(bars, setup, range_breaks, *, cutoff=None, session_evidence=None):
     """Classify a verified recovery, not a forecast or a VCP signal.
 
     Direction comes from completed closes, not order-flow data. Comparing
@@ -81,14 +129,21 @@ def pre_pivot_demand(bars, setup, range_breaks, *, cutoff=None):
         return reject("unverified_price_lineage")
     if range_breaks:
         return reject("prior_closed_range_break")
+    verified_calendar = None
     if cutoff is not None:
-        # Offer no new watch on an older series when a regular weekday could
-        # have moved it. Do not infer holiday closures from a missing row.
-        latest=cutoff-timedelta(days=1)
-        while latest.weekday()>=5:
-            latest-=timedelta(days=1)
-        if setup["last_session"]!=latest.isoformat():
-            return reject("latest_completed_weekday_unverified")
+        latest = previous_weekday(cutoff)
+        if latest == US_CASH_CLOSURE and isinstance(session_evidence, dict):
+            exchange = session_evidence.get("exchange")
+            preceding = previous_weekday(latest)
+            if (isinstance(exchange, str) and exchange in US_CASH_CALENDAR
+                    and session_evidence.get("calendar_url") == US_CASH_CALENDAR[exchange]
+                    and session_evidence.get("scheduled_closure") == latest.isoformat()
+                    and session_evidence.get("expected_completed_session") == preceding.isoformat()):
+                latest = preceding
+                verified_calendar = session_evidence
+        if setup["last_session"] != latest.isoformat():
+            return reject("latest_completed_session_missing" if verified_calendar
+                          else "latest_completed_weekday_unverified")
     pivot = setup["resistance"]
     close = bars[-1]["close"]
     if (not 0 < close < pivot or 100 * (pivot / close - 1) > 8
@@ -118,7 +173,8 @@ def pre_pivot_demand(bars, setup, range_breaks, *, cutoff=None):
             "up_session_volume_ratio_10_to_30": round(up_ratio, 4),
             "up_session_volume_share_10": round(up_share, 4),
             "recent_up_sessions": len(new_up), "baseline_up_sessions": len(old_up),
-            "probability": None}
+            "probability": None,
+            **({"session_calendar_evidence": verified_calendar} if verified_calendar else {})}
 
 def recovery_setup(bars, technical, relative, small=False, audit=None):
     def reject(reason):

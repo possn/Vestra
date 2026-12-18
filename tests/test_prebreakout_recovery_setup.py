@@ -6,6 +6,7 @@ import unittest
 from datetime import date,timedelta
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 
 spec=importlib.util.spec_from_file_location("recovery",Path(__file__).resolve().parents[1]/"scripts/prebreakout_recovery_setup.py")
 module=importlib.util.module_from_spec(spec)
@@ -80,6 +81,68 @@ class RecoveryTests(unittest.TestCase):
         self.assertEqual(module.pre_pivot_demand(bars,setup,[])["reason"],"incomplete_volume")
         bars[-1]["high"]=setup["resistance"]
         self.assertEqual(module.pre_pivot_demand(bars,setup,[])["reason"],"not_within_unbroken_pivot_zone")
+
+    def us_session_fixture(self, exchange, now):
+        source = "otherlisted.txt" if exchange == "NYQ" else "nasdaqlisted.txt"
+        listing = {"ticker":"EXACT","exchange":exchange,"source":source,
+            "policy":"nasdaq_trader_exact_common_stock_at_capture_v1",
+            "source_sha256":"a"*64,"source_created_at":"2026-12-24T20:00:00+00:00",
+            "security_name":"Exact Common Stock","security_class":"directory_declares_common_stock"}
+        chart={"symbol":"EXACT","currency":"USD","instrumentType":"EQUITY","exchangeName":exchange}
+        from unittest.mock import Mock
+        directory=Mock()
+        directory.lookup.return_value=listing
+        return chart,listing,directory
+
+    def test_christmas_calendar_requires_exact_current_listing_and_provider_match(self):
+        from datetime import datetime,timezone
+        now=datetime(2026,12,26,8,tzinfo=timezone.utc)
+        for exchange in ("NYQ","NMS"):
+            with self.subTest(exchange=exchange):
+                chart,listing,directory=self.us_session_fixture(exchange,now)
+                check=lambda chart: module.heartbeat_us_session_evidence(
+                    "EXACT","USD",chart,directory,now)
+                valid=check(chart)
+                self.assertEqual(valid["expected_completed_session"],"2026-12-24")
+                self.assertEqual(valid["scheduled_closure"],"2026-12-25")
+                for bad in ({"symbol":"EXACT.L"},{"instrumentType":"ETF"},
+                            {"currency":"CAD"},{"exchangeName":"BTS"},{"exchangeName":"NCM"}):
+                    self.assertIsNone(check({**chart,**bad}))
+                listing["source_created_at"]="2026-12-20T20:00:00+00:00"
+                self.assertIsNone(check(chart))
+
+    def test_christmas_skip_accepts_only_the_real_last_session_and_keeps_other_gates(self):
+        from datetime import datetime,timezone
+        bars=[]
+        x=90
+        for i in range(90):
+            x += .3 if i%4!=3 else -.2
+            bars.append({"date":str(date(2026,12,24)-timedelta(days=89-i)),
+                         "close":x,"high":x+.2,"low":x-.2,
+                         "volume":100 if i<80 else 155 if i%4!=3 else 90})
+        setup={"last_session":bars[-1]["date"],"resistance":bars[-1]["close"]*1.04}
+        for day in (26,28):
+            now=datetime(2026,12,day,8,tzinfo=timezone.utc)
+            chart,listing,directory=self.us_session_fixture("NYQ",now)
+            if day==28:
+                listing["source_created_at"]="2026-12-28T07:00:00+00:00"
+            proof=module.heartbeat_us_session_evidence("EXACT","USD",chart,directory,now)
+            checked=lambda input_bars, input_setup, breaks, o=None: module.pre_pivot_demand(
+                input_bars,input_setup,breaks,cutoff=now.date(),session_evidence=o)
+            self.assertEqual(checked(bars,setup,[])["reason"],"latest_completed_weekday_unverified")
+            self.assertEqual(checked(bars,setup,[],proof)["session_calendar_evidence"],proof)
+            self.assertEqual(checked(bars,setup,[{}],proof)["reason"],"prior_closed_range_break")
+            self.assertEqual(checked(bars[:-1],{**setup,"last_session":"2026-12-23"},[],proof)["reason"],
+                             "latest_completed_session_missing")
+            self.assertEqual(checked(bars,{**setup,"last_session":"2026-12-25"},[],proof)["reason"],
+                             "latest_completed_session_missing")
+        # A regular weekday after Christmas must not silently reuse the half-day.
+        now=datetime(2026,12,29,8,tzinfo=timezone.utc)
+        self.assertIsNone(module.heartbeat_us_session_evidence("EXACT","USD",chart,directory,now))
+        self.assertEqual(module.pre_pivot_demand(bars,setup,[],cutoff=now.date())["reason"],
+                         "latest_completed_weekday_unverified")
+        self.assertEqual(module.pre_pivot_demand(bars,setup,[],cutoff=date(2026,12,25))["stage"],
+                         "watch_before_breakout")
 
     def test_selected_base_lineage_checks_earlier_breaks_and_requires_prehistory(self):
         from scripts.refresh_prebreakout_scanner import closed_range_breakouts
