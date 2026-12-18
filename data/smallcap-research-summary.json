@@ -1,13 +1,12 @@
 {
   "schema": "vestra_smallcap_research_summary_v1",
-  "generated_at": "2026-12-18T00:07:09.299628+00:00",
+  "generated_at": "2026-12-18T05:38:39.238209+00:00",
   "universe": 1429,
   "fresh_attempts": 96,
   "fresh_attempt_status_counts": {
-    "evaluable_ohlcv": 33,
-    "insufficient_ohlcv": 2,
-    "invalid_ohlcv": 14,
-    "zero_volume_interrupted_history": 47
+    "evaluable_ohlcv": 13,
+    "invalid_ohlcv": 39,
+    "zero_volume_interrupted_history": 44
   },
   "quote_unit_allocation_audit": {
     "nominal_cap_roster": 1429,
@@ -23,14 +22,14 @@
     "fresh_attempts": 96,
     "provider_usd_quote_gate_unchanged": true
   },
-  "rolling_evaluable": 483,
-  "rolling_coverage_pct": 33.8,
+  "rolling_evaluable": 466,
+  "rolling_coverage_pct": 32.61,
   "verified_prebreakout_setups": 0,
   "technical_first_rejection_counts": {
-    "base_width": 22,
-    "below_1m_usd_turnover": 114,
+    "base_width": 19,
+    "below_1m_usd_turnover": 109,
     "local_liquidity_or_base_position": 1,
-    "moving_average_structure": 345,
+    "moving_average_structure": 336,
     "sequential_vcp_contractions": 1
   },
   "accumulation_audit": {
@@ -40,14 +39,12 @@
     "distance_band_experiment": {
       "counts": {
         "near_0_8": 0,
-        "early_8_15": 1,
+        "early_8_15": 0,
         "emerging_15_25": 0
       },
       "example_tickers": {
         "near_0_8": [],
-        "early_8_15": [
-          "AVTX"
-        ],
+        "early_8_15": [],
         "emerging_15_25": []
       },
       "fresh_rows": 96,
@@ -167,9 +164,7 @@
             }
           }
         },
-        "anchor_dispositions": {
-          "new_episode": 1
-        },
+        "anchor_dispositions": {},
         "research_only_not_signal": true,
         "no_predictive_validation": true,
         "no_control_group_or_executable_entry_or_calendar_verification": true
@@ -178,27 +173,19 @@
         "counts_by_limit": {
           "0.8": {
             "near_0_8": 0,
-            "early_8_15": 1,
+            "early_8_15": 0,
             "emerging_15_25": 0
           },
           "1.0": {
-            "near_0_8": 1,
-            "early_8_15": 1,
+            "near_0_8": 0,
+            "early_8_15": 0,
             "emerging_15_25": 0
           }
         },
         "same_fresh_rows": 96,
         "strict_less_than": true,
         "research_only_not_signal": true,
-        "incremental_examples": [
-          {
-            "ticker": "ORC",
-            "last_session": "2026-12-17",
-            "band": "near_0_8",
-            "atr_ratio": 0.996,
-            "distance_pct": 5.534
-          }
-        ],
+        "incremental_examples": [],
         "incremental_prospective": {
           "policy": "accumulation_atr_incremental_v1",
           "by_band": {
@@ -314,9 +301,7 @@
               }
             }
           },
-          "anchor_dispositions": {
-            "existing_episode": 1
-          },
+          "anchor_dispositions": {},
           "research_only_not_signal": true,
           "no_predictive_validation": true,
           "no_control_group_or_executable_entry_or_calendar_verification": true
@@ -445,24 +430,18 @@
         "not_matched_or_causal": true
       },
       "extended_distance_first_rejections": {
-        "prior_breakout_before_base": 6,
-        "atr_compression": 6,
-        "pivot_distance": 1,
-        "passed": 1,
-        "obv_accumulation": 2,
-        "prebase_impulse": 1
+        "prior_breakout_before_base": 2,
+        "atr_compression": 2,
+        "obv_accumulation": 1
       },
       "research_only_not_signal": true,
       "no_forward_validation": true
     },
     "first_rejection_counts": {
-      "atr_compression": 1,
-      "below_pivot_but_too_distant": 17,
-      "close_at_or_above_pivot": 2,
-      "intraday_pivot_touched": 1,
-      "liquidity_below_floor": 8,
-      "ohlcv_not_evaluable": 63,
-      "prior_breakout_before_base": 2,
+      "below_pivot_but_too_distant": 5,
+      "close_at_or_above_pivot": 1,
+      "liquidity_below_floor": 5,
+      "ohlcv_not_evaluable": 83,
       "prior_breakout_in_base": 2
     },
     "anchor_disposition_counts": {},
@@ -647,5 +626,5 @@
   },
   "no_predictive_validation": true,
   "no_control_group_or_executable_entry": true,
-  "source_sha256": "8235b27f2a1a7d0be03eaae9d3176cd1ada033ee76e7990a992ca697ef068504"
+  "source_sha256": "11522f1c8b1c59aa3512b7c9dbc3d645e9e0de32a8dd726a44eaadfa709095e0"
 }
