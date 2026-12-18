@@ -545,6 +545,8 @@ def pick_research_tickers(names,slot,budget,previous,checked_at,ttl_hours=96,
     needs_continuous={}
     needs_price={}
     needs_policy={}
+    measured_liquidity={}
+    structural_zero_volume={}
     for row in previous.get("observations",[]):
         if not isinstance(row,dict):continue
         ticker=str(row.get("ticker") or "").strip().upper()
@@ -566,6 +568,12 @@ def pick_research_tickers(names,slot,budget,previous,checked_at,ttl_hours=96,
             turnover=row.get("average_dollar_volume_20_usd")
             liquid=(type(turnover) in (int,float) and math.isfinite(turnover)
                     and turnover>=1_000_000)
+            measured_liquidity[ticker]=(last_status[ticker]=="evaluable_ohlcv" and liquid
+                and row.get("currency")=="USD" and isinstance(row.get("last_session"),str))
+            zeros=row.get("zero_volume_sessions")
+            closed=row.get("closed_bars")
+            structural_zero_volume[ticker]=(last_status[ticker]=="zero_volume_interrupted_history"
+                and type(zeros) is int and type(closed) is int and 20<=zeros<=closed and closed>=220)
             needs_policy[ticker]=(last_status[ticker]=="evaluable_ohlcv" and liquid and
                 row.get("early_setup_policy_version")!=EARLY_SETUP_POLICY_VERSION)
             price=row.get("last_adjusted_close")
@@ -646,7 +654,18 @@ def pick_research_tickers(names,slot,budget,previous,checked_at,ttl_hours=96,
         return (2,positions_before[ticker])
     positions_before={ticker:i for i,ticker in enumerate(ordered)}
     remaining=sorted((t for t in ordered if t not in reserved),key=coverage_priority)
-    chosen=geometry+followup+remaining[:max(0,budget-len(geometry)-len(followup))]
+    free=max(0,budget-len(geometry)-len(followup))
+    ordinary=remaining[:free]
+    # Spend at most one eighth of existing requests refreshing previously
+    # evaluable liquid listings instead of repeatedly polling histories with
+    # weeks of zero-volume bars. Retain the unseen, geometry, follow-up, and
+    # broad failure-retry lanes. This changes scheduling only, not eligibility.
+    replacement=[t for t in remaining[free:] if measured_liquidity.get(t)
+                 and last_seen[t]<=retry_cutoff]
+    replaceable=[t for t in reversed(ordinary) if structural_zero_volume.get(t)]
+    swaps=min(budget//8,len(replacement),len(replaceable))
+    displaced=set(replaceable[:swaps])
+    chosen=geometry+followup+[t for t in ordinary if t not in displaced]+replacement[:swaps]
     positions={ticker:i for i,ticker in enumerate(ordered)}
     return sorted(chosen,key=lambda ticker:positions[ticker])
 

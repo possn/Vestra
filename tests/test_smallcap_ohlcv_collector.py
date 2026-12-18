@@ -1192,4 +1192,28 @@ class ResearchCollectorTests(unittest.TestCase):
     def test_rejects_invalid_limits(self):
         for slot,budget in ((-1,1),(0,0),(0,97)):
             with self.assertRaises(ValueError):mod.collect([],Provider(),slot,budget)
+
+    def test_bounded_liquid_refresh_displaces_only_structural_zeros(self):
+        now=datetime(2026,12,18,8,tzinfo=timezone.utc)
+        checked="2026-12-16T08:00:00+00:00"
+        def zero(ticker, zeros):
+            return {"ticker":ticker,"status":"zero_volume_interrupted_history",
+                    "zero_volume_sessions":zeros,"closed_bars":250,"observation_checked_at":checked}
+        def liquid(ticker, currency):
+            return {"ticker":ticker,"status":"evaluable_ohlcv","currency":currency,
+                    "last_session":"2026-12-15","observation_checked_at":checked,
+                    "average_dollar_volume_20_usd":2_000_000,"last_adjusted_close":10,
+                    "early_setup_policy_version":mod.EARLY_SETUP_POLICY_VERSION,
+                    "technical_geometry_shadow":dict.fromkeys(
+                        ("prior_width_pct","base_width_pct","w1_pct","w2_pct","w3_pct"),10),
+                    "technical_geometry_phase_shadow":{"both_pass_count":1}}
+        rows=[zero("A",1),zero("B",True)]+[zero(f"Z{i}",40) for i in range(10)]
+        rows += [liquid("L1","USD"),liquid("L2","USD"),liquid("F",None)]
+        previous={"schema":"vestra_breakout_lab_smallcap_ohlcv_research_v1","observations":rows}
+        names=sorted(["UNSEEN"]+[r["ticker"] for r in rows])
+        selected=mod.pick_research_tickers(names,0,8,previous,now)
+        self.assertEqual(len(selected),8)
+        self.assertEqual(set(selected)&{"A","B","UNSEEN","L1","L2","F"},{"A","B","UNSEEN","L1"})
+        self.assertEqual(sum(t.startswith("Z") for t in selected),4)
+
 if __name__=="__main__":unittest.main()
