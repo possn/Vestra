@@ -1,0 +1,53 @@
+name: Train Heartbeat breakout research
+
+on:
+  schedule:
+    # One early daily evaluation; requests no prices and does not wait for
+    # today's close. The separate market data collector keeps its coverage.
+    - cron: '37 10 * * 1-6'
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/train_heartbeat_breakout.py'
+      - 'tests/test_train_heartbeat_breakout.py'
+      - '.github/workflows/train-heartbeat-breakout.yml'
+
+permissions:
+  contents: write
+  pull-requests: read
+
+concurrency:
+  group: train-heartbeat-breakout
+  cancel-in-progress: false
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Verify temporal splits and the no-forecast contract
+        run: python tests/test_train_heartbeat_breakout.py
+      - name: Fit and audit the research model from archived observations
+        run: python scripts/train_heartbeat_breakout.py
+      - name: Avoid blocking pending code integrations
+        id: publish_window
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python scripts/defer_main_publish_if_code_pr.py
+      - name: Publish research metrics, not predictions
+        if: steps.publish_window.outputs.defer != 'true'
+        run: |
+          git config user.name "vestra-data-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/heartbeat-model-evidence.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Actualização do treino experimental Heartbeat"
+            bash scripts/publish_with_retry.sh origin main
+          fi

@@ -335,6 +335,9 @@ def gather(archive:Path, downloader, now=None, *, require_core_calendar=False):
     results["anticipatory_forward"]["download_failures"]=early_failures
     results["heartbeat_forward"]=report_heartbeat(heartbeat,heartbeat_prices)
     results["heartbeat_forward"]["download_failures"]=heartbeat_failures
+    from train_heartbeat_breakout import prospective_report, retrospective_report
+    results["heartbeat_historical_training"]=retrospective_report(heartbeat_prices,today)
+    results["heartbeat_prospective_training"]=prospective_report(archive,heartbeat_prices,today)
     from prebreakout_heartbeat_forward import select_demand_pairs, report_demand_pairs
     results["heartbeat_forward"]["pre_pivot_demand_validation"]=report_demand_pairs(
         select_demand_pairs(archive), heartbeat_prices)
