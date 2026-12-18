@@ -23,6 +23,7 @@ ACTIVE_WORKFLOWS = {
     'smallcap-prebreakout-research.yml',
     'smallcap-publication-health.yml',
     'refresh-prebreakout-forward-evidence.yml',
+    'train-heartbeat-breakout.yml',
     'refresh-score-forward-validation.yml',
     'market-turning-feature-research.yml',
     'market-turning-research-preview.yml',
