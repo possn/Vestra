@@ -105,8 +105,9 @@ class TrainerTests(unittest.TestCase):
         with patch("refresh_prebreakout_scanner.anticipatory_geometry",side_effect=shapes), \
              patch("refresh_prebreakout_scanner.closed_range_breakouts",return_value=[{"break":True}]):
             report=mod.retrospective_report({"X":bars},start+timedelta(days=255))
-        self.assertGreater(len(seen),0)
-        self.assertTrue(all(d.weekday()==2 and d<start+timedelta(days=250) for d in seen))
+        self.assertEqual(seen,[start+timedelta(days=i) for i in range(219,250)])
+        self.assertEqual(report["counts"]["sampled_decision_points"],31)
+        self.assertEqual(report["decision_sampling"],"every_observed_session_with_nonoverlapping_labelled_episodes")
         self.assertEqual(report["usable"],0)
         self.assertFalse(report["point_in_time_universe_verified"])
 

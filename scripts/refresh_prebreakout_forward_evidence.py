@@ -336,7 +336,13 @@ def gather(archive:Path, downloader, now=None, *, require_core_calendar=False):
     results["heartbeat_forward"]=report_heartbeat(heartbeat,heartbeat_prices)
     results["heartbeat_forward"]["download_failures"]=heartbeat_failures
     from train_heartbeat_breakout import prospective_report, retrospective_report
-    results["heartbeat_historical_training"]=retrospective_report(heartbeat_prices,today)
+    # Add disjoint long histories already downloaded for the anticipatory cohort.
+    # Heartbeat's original series win for shared tickers; never stitch candles.
+    replay_prices={**early_prices,**heartbeat_prices}
+    results["heartbeat_historical_training"]=retrospective_report(replay_prices,today)
+    results["heartbeat_historical_training"]["unique_input_histories"]={
+        "heartbeat":len(heartbeat_prices),"additional_anticipatory":len(replay_prices)-len(heartbeat_prices),
+    }
     results["heartbeat_prospective_training"]=prospective_report(archive,heartbeat_prices,today)
     from prebreakout_heartbeat_forward import select_demand_pairs, report_demand_pairs
     results["heartbeat_forward"]["pre_pivot_demand_validation"]=report_demand_pairs(
