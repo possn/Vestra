@@ -870,6 +870,27 @@ class CurrencyLiquidityTests(unittest.TestCase):
         self.assertIsNone(mod.verified_usd_liquidity(9_000_000,"EUR",fx,date(2026,11,10)))
         self.assertIsNone(mod.verified_usd_liquidity(float("nan"),"USD",fx,d))
 
+    def test_native_usd_strict_floor_does_not_require_a_fake_fx_date(self):
+        day=date(2026,12,19)
+        stale={"ecb_reference_date":"2026-12-11","rates_to_eur":{"USD":0.9242,"CAD":0.6442}}
+        for fx in ({},stale,None):
+            with self.subTest(fx=fx):
+                proof=mod.strict_liquidity_diagnostics(5_000_000,"USD",fx,day)
+                self.assertEqual(proof["averageDollarVolume20"],5_000_000)
+                self.assertEqual(proof["liquidityUsdBasis"],"verified_native_usd_quote")
+                self.assertNotIn("liquidityFxReferenceDate",proof)
+                self.assertTrue(mod.has_carried_strict_liquidity(proof))
+                self.assertFalse(mod.has_carried_strict_liquidity({**proof,"quoteCurrency":"CAD"}))
+                self.assertFalse(mod.has_carried_strict_liquidity({**proof,"averageLocalTurnover20":1}))
+                self.assertFalse(mod.has_carried_strict_liquidity({**proof,"liquidityCurrencySource":"guessed"}))
+                self.assertIsNone(mod.strict_liquidity_diagnostics(4_999_999.999,"USD",fx,day))
+                self.assertIsNone(mod.strict_liquidity_diagnostics(9_000_000,"CAD",fx,day))
+                self.assertIsNone(mod.strict_liquidity_diagnostics(9_000_000,None,fx,day))
+        converted=mod.strict_liquidity_diagnostics(9_000_000,"CAD",stale,date(2026,12,18))
+        self.assertEqual(converted["liquidityUsdBasis"],"dated_fx_conversion")
+        self.assertEqual(converted["liquidityFxReferenceDate"],"2026-12-11")
+        self.assertTrue(mod.has_carried_strict_liquidity(converted))
+
     def test_boolean_fx_and_turnover_never_authorize_liquidity(self):
         day=date(2026,10,25)
         good={"ecb_reference_date":"2026-10-23",
@@ -919,6 +940,10 @@ class CrossSlotPersistenceTests(unittest.TestCase):
                   "early_setup_policy_version":mod.EARLY_SETUP_POLICY_VERSION,
                   "generated_at":"2026-10-25T08:00:00+00:00","signals":[row]}
         self.assertEqual(mod.recent_verified_signals(previous,["BBB"],now),[row])
+        native={**row,"quantitativeDiagnostics":mod.strict_liquidity_diagnostics(
+            6_000_000,"USD",None,now.date())}
+        self.assertEqual(mod.recent_verified_signals({**previous,"signals":[native]},["BBB"],now),[native])
+        self.assertEqual(mod.recent_verified_signals({**previous,"signals":[native]},["AAA"],now),[])
         self.assertEqual(mod.recent_verified_signals({**previous,"early_setup_policy_version":"legacy"},["BBB"],now),[])
         self.assertEqual(mod.recent_verified_signals({**previous,"signals":[{**row,"early_setup_policy_version":"legacy"}]},["BBB"],now),[])
         before_inclusive_check={k:v for k,v in row.items() if k!="strict_base_lineage_revision"}
@@ -1512,6 +1537,27 @@ class PrebreakoutDataTests(unittest.TestCase):
         self.assertEqual(audit["first_rejection"],"prior_closed_range_break_in_base")
         self.assertEqual(audit["strict_base_price_breakouts"][0]["session"],rows[i]["date"])
         self.assertEqual(audit["strict_base_price_breakouts"][0]["reference_sessions"],40)
+
+    def test_price_only_break_is_measured_before_an_early_ma_rejection(self):
+        rows=self.bars()
+        for row in rows[:120]:
+            for field in ("close","high","low"):
+                row[field]*=2
+        i=len(rows)-40
+        pivot=max(b["high"] for b in rows[i-40:i])
+        close=pivot*1.0051
+        rows[i].update(close=close,high=close*1.001,low=close*.998,volume=100_000)
+        current=max(b["high"] for b in rows[-40:-1])*.98
+        rows[-1].update(close=current,high=current*1.001,low=current*.999)
+        audit={}
+        self.assertIsNone(mod.scan_bars("MA_REJECTED",rows,audit=audit))
+        self.assertEqual(audit["first_rejection"],"moving_average_structure")
+        proof=audit["research_prebreakout_lineage"]
+        self.assertEqual(proof["prior_confirmed_breakouts_in_base"],0)
+        self.assertEqual(proof["first_closed_range_breakout_session_in_base"],rows[i]["date"])
+        self.assertGreaterEqual(proof["prior_closed_range_breakout_count_in_base"],1)
+        self.assertEqual(proof["initial_base_closed_range_policy"],mod.STRICT_BASE_LINEAGE_REVISION)
+        self.assertNotIn("strict_base_price_breakouts",audit)
 
     def test_unverified_volume_never_confirms_breakout(self):
         rows=self.bars()

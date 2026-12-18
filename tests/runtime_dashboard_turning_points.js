@@ -16,6 +16,32 @@ const rsi=api.weeklyRsi14(Array.from({length:30},(_,i)=>100-i));
 assert.ok(rsi.current>=0&&rsi.current<=1,'Wilder RSI on uninterrupted losses is near zero');
 assert.equal(api.weeklyRsi14(Array.from({length:15},()=>100)),null,'insufficient completed weeks');
 
+// A verified Friday bar joins the weekly indicator as soon as the existing
+// UTC daily cutoff permits it, but a missing Friday cannot be invented.
+const sunday=new Date('2026-12-13T12:00:00Z');
+const monday=new Date('2026-12-14T00:01:00Z');
+const fridayClock=new Date('2026-12-11T23:59:59Z');
+const saturday=new Date('2026-12-12T00:01:00Z');
+const weekendBars=[];
+for(let day=new Date('2026-06-01T00:00:00Z');day<=fridayClock;day=new Date(day.getTime()+86400000)){
+  if(day.getUTCDay()===0||day.getUTCDay()===6) continue;
+  const date=day.toISOString().slice(0,10);
+  weekendBars.push({date,close:date==='2026-12-11'?120:120-weekendBars.length*.2});
+}
+const weekendDetails={
+  SPY:{price_history_1y:weekendBars},
+  '^VIX':{price_history_1y:weekendBars.map(bar=>({...bar,close:20}))},
+};
+const weeklyFactor=(data,clock)=>api.turningPointInputs(data,clock).factors[1];
+const priorWeekly=weeklyFactor(weekendDetails,fridayClock);
+const saturdayWeekly=weeklyFactor(weekendDetails,saturday);
+assert.equal(priorWeekly.bottom,false,'Friday intraday must not affect the weekly evidence');
+assert.equal(saturdayWeekly.bottom,true,'Friday recovery may vote once its bar is eligible on Saturday');
+assert.deepEqual(weeklyFactor(weekendDetails,sunday),saturdayWeekly);
+assert.deepEqual(weeklyFactor(weekendDetails,monday),saturdayWeekly,'no artificial Friday-to-Monday delay');
+const missingFriday={...weekendDetails,SPY:{price_history_1y:weekendBars.slice(0,-1)}};
+assert.deepEqual(weeklyFactor(missingFriday,sunday),priorWeekly,'missing Friday is not early holiday evidence');
+
 const asOf=new Date('2026-11-19T12:00:00Z');
 const days=[];
 for(let d=new Date('2025-11-01T00:00:00Z');d<asOf;d=new Date(d.getTime()+86400000)){
