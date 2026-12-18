@@ -50,6 +50,100 @@ def select(archive:Path):
                     continue
     return list(selected.values())
 
+
+def select_demand_pairs(archive:Path):
+    """Match fresh, intact captures against the same-slot non-expansion controls."""
+    from prebreakout_recovery_setup import HEARTBEAT_DEMAND_POLICY
+
+    pairs=[]
+    used=set()
+    for path in sorted(archive.glob("*/slots/*-slot*.json")):
+        try:
+            data=json.loads(path.read_text(encoding="utf-8"))
+            stamp=datetime.fromisoformat(data["generated_at"])
+            if stamp.tzinfo is None:
+                continue
+            stamp=stamp.astimezone(timezone.utc)
+            if (data["schema"]!="vestra_prebreakout_v1" or data["scan_slot_utc"]!=stamp.hour//6
+                    or path.name!=f"{stamp.date()}-slot{stamp.hour//6}.json"):
+                continue
+            rankings=data["recovery_setup_rankings"]
+            if rankings["probability_calibrated"] is not False:
+                continue
+        except (OSError,ValueError,TypeError,KeyError):
+            continue
+        for group in ("small_caps","mid_large_caps"):
+            cases={}
+            duplicates=set()
+            for row in rankings.get(group,[]):
+                try:
+                    ticker=row["ticker"]
+                    proof=row["pre_pivot_demand"]
+                    observed=date.fromisoformat(row["last_session"])
+                    if (not isinstance(ticker,str) or not ticker or ticker in used
+                            or row["verified_at"]!=data["generated_at"] or observed>=stamp.date()
+                            or row["breakout_already_observed"] is not False or row["probability"] is not None
+                            or proof["policy"]!=HEARTBEAT_DEMAND_POLICY):
+                        continue
+                    close,pivot,width,usd=[row[k] for k in ("close","resistance","base_width_pct","usd_turnover20")]
+                    if (not all(type(v) in (int,float) and math.isfinite(v) for v in (close,pivot,width,usd))
+                            or not 0<close<pivot or not 0<width<=100
+                            or not 80<=row["base_reference_sessions"]<=240
+                            or usd<(1_000_000 if group=="small_caps" else 5_000_000)):
+                        continue
+                    distance=100*(pivot/close-1)
+                    if distance>8:
+                        continue
+                    treatment=(proof["stage"]=="watch_before_breakout" and proof.get("probability") is None
+                               and proof.get("verified_recent_range_break_count")==0
+                               and proof.get("last_session")==row["last_session"]
+                               and proof.get("adjusted_close")==close and proof.get("adjusted_pivot")==pivot)
+                    if not treatment and not (proof["stage"]=="recovery_only" and proof.get("reason")=="demand_not_expanding"):
+                        continue
+                    if ticker in cases:
+                        duplicates.add(ticker)
+                    cases[ticker]={"ticker":ticker,"group":group,"published_at":stamp.isoformat(),
+                        "snapshot":path.name,"initial":row,"demand_expands":treatment,
+                        "distance_pct":distance}
+                except (KeyError,ValueError,TypeError,OverflowError):
+                    continue
+            for ticker in sorted(set(cases)-duplicates):
+                a=cases[ticker]
+                if not a["demand_expands"] or ticker in used:
+                    continue
+                peers=[c for t,c in cases.items() if t not in used and t not in duplicates and
+                       not c["demand_expands"] and c["initial"]["last_session"]==a["initial"]["last_session"] and
+                       abs(c["distance_pct"]-a["distance_pct"])<=2 and
+                       abs(c["initial"]["base_width_pct"]-a["initial"]["base_width_pct"])<=15]
+                if not peers:
+                    continue
+                b=min(peers,key=lambda c:(abs(c["distance_pct"]-a["distance_pct"]),
+                    abs(c["initial"]["base_width_pct"]-a["initial"]["base_width_pct"]),c["ticker"]))
+                pairs.append((a,b))
+                used.update((ticker,b["ticker"]))
+    return pairs
+
+
+def report_demand_pairs(pairs, prices):
+    """Describe paired outcomes, never extrapolate a probability from the sample."""
+    evaluated=[(evaluate(a,prices.get(a["ticker"])),evaluate(b,prices.get(b["ticker"])))
+               for a,b in pairs]
+    out={}
+    for h in HORIZONS:
+        events=[(a["outcomes"][str(h)].get("breakout",{}), b["outcomes"][str(h)].get("breakout",{}))
+                for a,b in evaluated]
+        mature=[(a,b) for a,b in events if all(e.get("horizon_matured") is True
+                and e.get("status") in ("confirmed","not_confirmed") for e in (a,b))]
+        out[str(h)]={"paired_mature":len(mature),"pending_or_unverified":len(pairs)-len(mature),
+            "demand_confirmed":sum(a["status"]=="confirmed" for a,_ in mature),
+            "control_confirmed":sum(b["status"]=="confirmed" for _,b in mature)}
+    return {"policy":"fresh_same_slot_heartbeat_expansion_pairs_v1","recorded_pairs":len(pairs),
+        "probability_calibrated":False,"exchange_calendar_verified":False,
+        "reuse_existing_heartbeat_downloads_only":True,"horizons":out,
+        "members":[{"snapshot":a["snapshot"],"demand":a["ticker"],"control":b["ticker"],
+                    "last_session":a["initial"]["last_session"]} for a,b in pairs]}
+
+
 def evaluate(case,bars):
     """Reconcile the actual frozen Heartbeat base, not the classical VCP pivot.
     Observed asset sessions are not exchange-calendar verified."""

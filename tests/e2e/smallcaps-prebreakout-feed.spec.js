@@ -245,3 +245,38 @@ test('Market keeps a prior price-only break out of unbroken VCP research',async(
   await expect(research.locator('[data-market-ticker="UNVERIFIED"]')).toHaveCount(0);
   await expect(page.locator('#marketPrimary .vestra-anticipatory-base [data-market-ticker]')).toHaveCount(0);
 });
+
+test('Heartbeat marks rising demand, keeps stale recovery separate and includes fresh sub-300m names',async({page})=>{
+  const now=new Date('2026-12-18T02:25:00Z'), stamp=now.toISOString(), day='2026-12-17';
+  await page.clock.install({time:now});
+  const proof={stage:'watch_before_breakout',policy:'heartbeat_pre_pivot_demand_v1',probability:null,
+    last_session:day,adjusted_close:100,adjusted_pivot:105,verified_recent_range_break_count:0,
+    volume_ratio_10_to_30:1.2,up_session_volume_ratio_10_to_30:1.4,up_session_volume_share_10:.65,
+    recent_up_sessions:6,baseline_up_sessions:14};
+  const item={ticker:'RISING',breakout_already_observed:false,probability:null,score_kind:'heuristic_not_calibrated',
+    setup_score:70,evidence_weight_pct:90,close:100,ma150:96,resistance:105,ma150_slope10_pct:1,
+    last_session:day,verified_at:stamp,sessions_since_cross:10,heartbeat_turns:4,distance_pct:5,
+    usd_turnover20:2_000_000,pre_pivot_demand:proof};
+  await page.route('**/data/prebreakout-signals.json',route=>route.fulfill({json:{
+    schema:'vestra_prebreakout_v1',early_setup_policy_version:'initial_base_lineage_v2',
+    generated_at:stamp,signals:[],recovery_setup_rankings:{
+      scope:'rolling_36h_last_observation',probability_calibrated:false,mid_large_caps:[],small_caps:[
+        {...item,ticker:'OLD',verified_at:'2026-12-18T00:01:00Z',setup_score:90},item,
+        {...item,ticker:'BROKEN',pre_pivot_demand:{...proof,verified_recent_range_break_count:1}}
+      ]}}}));
+  await page.route('**/data/breakout-lab-smallcap-ohlcv-research.json',route=>route.fulfill({json:{
+    schema:'vestra_breakout_lab_smallcap_ohlcv_research_v1',generated_at:stamp,signals:[],
+    heartbeat_pre_pivot_watch:[{...item,ticker:'MICRO',marketCapUSD:250_000_000,
+      source:'yahoo:smallcap_daily_ohlcv',currencyVerified:'USD'}]}}));
+  await page.goto('/index.html');
+  await page.waitForFunction(()=>window.__vestraAppHydrated===true);
+  await page.evaluate(()=>window.setView('market'));
+  await page.locator('#viewMarket [data-vestra-lens="smallcap_breakout"]').click();
+  const panel=page.locator('#marketPrimary .vestra-heartbeat-research');
+  await expect(panel.locator('[data-market-ticker="RISING"]')).toContainText('Antes da rutura · Volume nas subidas');
+  await expect(panel.locator('[data-market-ticker="RISING"]')).toContainText('VIGIAR');
+  await expect(panel.locator('[data-market-ticker="MICRO"]')).toContainText('Antes da rutura');
+  await expect(panel.locator('[data-market-ticker="OLD"]')).not.toContainText('VIGIAR');
+  await expect(panel.locator('[data-market-ticker="BROKEN"]')).not.toContainText('VIGIAR');
+  await expect(panel.locator('[data-market-ticker]').first()).not.toContainText('OLD');
+});

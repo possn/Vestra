@@ -55,5 +55,29 @@ class RecoveryTests(unittest.TestCase):
     def test_missing_evidence_not_neutral(self):
         self.assertIsNone(module.recovery_setup(self.bars(),{},{}))
 
+    def test_pre_pivot_demands_sustained_up_volume_without_prior_break(self):
+        bars=[]
+        x=100
+        for i in range(90):
+            x += .3 if i%4!=3 else -.2
+            v=100 if i<80 else 155 if i%4!=3 else 90
+            bars.append({"date":str(date(2026,1,1)+timedelta(days=i)),
+                         "close":x,"high":x+.2,"low":x-.2,"volume":v})
+        setup={"last_session":bars[-1]["date"],"resistance":bars[-1]["close"]*1.04}
+        eligible=module.pre_pivot_demand(bars,setup,[])
+        self.assertEqual(eligible["stage"],"watch_before_breakout")
+        self.assertEqual(eligible["up_session_volume_ratio_10_to_30"],1.55)
+        self.assertIsNone(eligible["probability"])
+        self.assertEqual(module.pre_pivot_demand(bars,setup,[{}])["reason"],"prior_closed_range_break")
+        self.assertEqual(module.pre_pivot_demand(bars,setup,None)["reason"],"unverified_price_lineage")
+        for b in bars[-10:]: b["volume"]=100
+        bars[-1]["volume"]=3000
+        self.assertEqual(module.pre_pivot_demand(bars,setup,[])["reason"],"demand_not_expanding")
+        bars[-3]["volume"]=None
+        self.assertEqual(module.pre_pivot_demand(bars,setup,[])["reason"],"incomplete_volume")
+        bars[-1]["high"]=setup["resistance"]
+        self.assertEqual(module.pre_pivot_demand(bars,setup,[])["reason"],"not_within_unbroken_pivot_zone")
+
+
 if __name__=="__main__":
     unittest.main()
