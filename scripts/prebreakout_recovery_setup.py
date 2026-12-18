@@ -163,18 +163,18 @@ def pre_pivot_demand(bars, setup, range_breaks, *, cutoff=None, session_evidence
     total_ratio = median(v for _, v in recent) / median(v for _, v in baseline)
     up_ratio = median(new_up) / median(old_up)
     up_share = sum(new_up) / sum(v for _, v in recent)
+    evidence = {"last_session":setup["last_session"],"adjusted_close":close,
+                "adjusted_pivot":pivot,"verified_recent_range_break_count":0,
+                "volume_ratio_10_to_30":round(total_ratio,4),
+                "up_session_volume_ratio_10_to_30":round(up_ratio,4),
+                "up_session_volume_share_10":round(up_share,4),
+                "recent_up_sessions":len(new_up),"baseline_up_sessions":len(old_up),
+                "probability":None,
+                **({"session_calendar_evidence": verified_calendar} if verified_calendar else {})}
     if (total_ratio < 1.05 or up_ratio < 1.05 or up_share <= .5
             or close <= sample[-11]["close"]):
-        return reject("demand_not_expanding")
-    return {"stage": "watch_before_breakout", "policy": HEARTBEAT_DEMAND_POLICY,
-            "last_session": setup["last_session"], "adjusted_close": close,
-            "adjusted_pivot": pivot, "verified_recent_range_break_count": 0,
-            "volume_ratio_10_to_30": round(total_ratio, 4),
-            "up_session_volume_ratio_10_to_30": round(up_ratio, 4),
-            "up_session_volume_share_10": round(up_share, 4),
-            "recent_up_sessions": len(new_up), "baseline_up_sessions": len(old_up),
-            "probability": None,
-            **({"session_calendar_evidence": verified_calendar} if verified_calendar else {})}
+        return {**reject("demand_not_expanding"),**evidence}
+    return {"stage":"watch_before_breakout","policy":HEARTBEAT_DEMAND_POLICY,**evidence}
 
 def recovery_setup(bars, technical, relative, small=False, audit=None):
     def reject(reason):
