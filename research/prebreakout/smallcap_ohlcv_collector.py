@@ -408,6 +408,44 @@ def heartbeat_pre_pivot_watch(ticker,bars,technical,cap,turnover,checked_at):
             "source":"yahoo:smallcap_daily_ohlcv","currencyVerified":"USD","marketCapUSD":cap}
 
 
+def smallcap_ohlcv_bar(day,row):
+    fields=("Open","High","Low","Close","Volume")
+    # Boolean values are not observed trade prices or share volume.
+    if any(isinstance(row[k], bool) or (type(row[k]).__module__.startswith("numpy") and type(row[k]).__name__ in ("bool", "bool_")) for k in fields):
+        raise ValueError("invalid_ohlcv")
+    values=[float(row[k]) for k in fields]
+    o,h,l,c,v=values
+    if not all(map(math.isfinite,values)) or not (0<l<=min(o,c)<=max(o,c)<=h and v>=0):
+        raise ValueError("invalid_ohlcv")
+    return {"date":day,"open":o,"high":h,"low":l,"close":c,"volume":v}
+
+
+def smallcap_heartbeat_history(frame,recent,checked_at,listing_start=None):
+    """Reuse a longer suffix already downloaded, without bridging invalid bars."""
+    from collections import deque
+    suffix=[]
+    cutoff=checked_at.date().isoformat()
+    try:
+        for timestamp,row in reversed(deque(frame.iterrows(),maxlen=321)):
+            day=timestamp.date().isoformat()
+            if day==cutoff:
+                continue
+            if (listing_start is not None and day<listing_start) or day>cutoff:
+                break
+            if suffix and day>=suffix[-1]["date"]:
+                break
+            bar=smallcap_ohlcv_bar(day,row)
+            if bar["volume"]<=0:
+                break
+            suffix.append(bar)
+    except (KeyError,TypeError,ValueError,OverflowError,AttributeError):
+        pass
+    suffix.reverse()
+    if recent and len(suffix)>len(recent) and suffix[-len(recent):]==recent:
+        return suffix[-320:]
+    return recent
+
+
 def inspect(ticker,frame,currency,checked_at,*,spy_closes=None,listing_start=None,
             heartbeat_cap=None):
     if currency!="USD":
@@ -434,17 +472,11 @@ def inspect(ticker,frame,currency,checked_at,*,spy_closes=None,listing_start=Non
                 continue
             if day == checked_at.date().isoformat():
                 continue
-            fields=("Open","High","Low","Close","Volume")
-            # Boolean values are not observed trade prices or share volume.
-            if any(isinstance(row[k], bool) or (type(row[k]).__module__.startswith("numpy") and type(row[k]).__name__ in ("bool", "bool_")) for k in fields):
-                return {"ticker":ticker,"status":"invalid_ohlcv"}
-            values=[float(row[k]) for k in fields]
-            o,h,l,c,v=values
-            if not all(map(math.isfinite,values)) or not (0<l<=min(o,c)<=max(o,c)<=h and v>=0):
-                return {"ticker":ticker,"status":"invalid_ohlcv"}
+            bar=smallcap_ohlcv_bar(day,row)
+            c,v=bar["close"],bar["volume"]
             if full_bars and day<=full_bars[-1]['date']:
                 return {"ticker":ticker,"status":"unordered_or_duplicate_sessions"}
-            full_bars.append({'date':day,'open':o,'high':h,'low':l,'close':c,'volume':v})
+            full_bars.append(bar)
             if v==0:
                 zero_volume_sessions+=1
                 clean=[]  # Do not bridge a zero-volume bar in the VCP window.
@@ -494,9 +526,13 @@ def inspect(ticker,frame,currency,checked_at,*,spy_closes=None,listing_start=Non
                "currencyVerified":"USD","spreadVerified":False,
                "gapRisk":"not_verified","earningsRiskGate":"unknown",
                "observedAt":checked_at.isoformat()}
+    heartbeat_bars=full_bars
+    if (type(heartbeat_cap) in (int,float) and 100_000_000<=heartbeat_cap<300_000_000
+            and turnover>=1_000_000):
+        heartbeat_bars=smallcap_heartbeat_history(frame,full_bars,checked_at,listing_start)
     return {"ticker":ticker,"status":"evaluable_ohlcv","bars":len(clean),
             "__heartbeat_pre_pivot_watch":heartbeat_pre_pivot_watch(
-                ticker,full_bars,technical_audit.get("technical_evidence_shadow") or {},
+                ticker,heartbeat_bars,technical_audit.get("technical_evidence_shadow") or {},
                 heartbeat_cap,turnover,checked_at),
             "__closed_history":[[bar["date"],round(bar["close"],6)] for bar in full_bars],
             "last_adjusted_close":round(clean[-1][1],6),
