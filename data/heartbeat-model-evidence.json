@@ -1,6 +1,6 @@
 {
   "schema": "heartbeat_legacy_recovery_h5_purged_logistic_v1",
-  "source_sha256": "2a407bb701fba207fc373922f7576ed3a83132dffaf05427946cf18de8e51983",
+  "source_sha256": "65259059418e646050ab480076c3e9bc3cef987c896c2372b7e7bddfcf4e2e3b",
   "prices_completed_before_utc_date": "2026-12-18",
   "target": "volume_confirmed_breakout_within_5_observed_sessions_after_publication",
   "research_only": true,
@@ -21,8 +21,8 @@
   ],
   "legacy_population": {
     "archived": 273,
-    "usable": 147,
-    "excluded_or_pending": 126,
+    "usable": 146,
+    "excluded_or_pending": 127,
     "positive": 3,
     "capture_dates": 11
   },
@@ -31,7 +31,7 @@
     "same_slot_demand_pairs": 0,
     "coverage_is_not_model_training_or_predictive_validity": true
   },
-  "legacy_fit_digest_not_a_published_forecast": "eb528203e5dfaea5b41d309a313e0e2dcd5deb3720983afda52eb01dbf56d1b1",
+  "legacy_fit_digest_not_a_published_forecast": "3cf6f8ad55be1a2c1df20ff61dc6cd2e25498fbc5d3e3e8230db23c00233c890",
   "walk_forward": {
     "folds": [],
     "skipped_dates": 11,
@@ -45,6 +45,75 @@
       "random_expected_confirmed": null
     }
   },
-  "historical_intact_replay": null,
-  "prospective_intact_cohort": null
+  "historical_intact_replay": {
+    "research_only": true,
+    "sample": "cohort_selected_current_adjusted_provider_history",
+    "strict_intact_base_required": true,
+    "point_in_time_universe_verified": false,
+    "exchange_calendar_verified": false,
+    "features": [
+      "distance_pct",
+      "base_width_pct",
+      "base_sessions",
+      "atr_ratio",
+      "up_day_volume_ratio",
+      "up_day_volume_share",
+      "recent_return_pct"
+    ],
+    "counts": {
+      "complete_histories": 269,
+      "sampled_decision_points": 4647,
+      "intact_near_pivot": 2
+    },
+    "usable": 2,
+    "positive": 0,
+    "fit_digest_not_a_published_forecast": null,
+    "walk_forward": {
+      "folds": [],
+      "skipped_dates": 2,
+      "tested": 0,
+      "test_events": 0,
+      "logistic": null,
+      "base_rate": null,
+      "daily_top3": {
+        "selected": 0,
+        "confirmed": 0,
+        "random_expected_confirmed": null
+      }
+    }
+  },
+  "prospective_intact_cohort": {
+    "research_only": true,
+    "exchange_calendar_verified": false,
+    "features": [
+      "distance_pct",
+      "base_width_pct",
+      "base_reference_sessions",
+      "volume_ratio_10_to_30",
+      "up_session_volume_ratio_10_to_30",
+      "up_session_volume_share_10",
+      "ma150_slope10_pct"
+    ],
+    "first_frozen_per_ticker": 0,
+    "with_expanding_volume": 0,
+    "non_expanding_comparators": 0,
+    "unknown_or_pending": 0,
+    "unusable_by_anchor_status": {},
+    "usable": 0,
+    "positive": 0,
+    "fit_digest_not_a_published_forecast": null,
+    "walk_forward": {
+      "folds": [],
+      "skipped_dates": 0,
+      "tested": 0,
+      "test_events": 0,
+      "logistic": null,
+      "base_rate": null,
+      "daily_top3": {
+        "selected": 0,
+        "confirmed": 0,
+        "random_expected_confirmed": null
+      }
+    }
+  }
 }
