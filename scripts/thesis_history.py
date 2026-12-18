@@ -6,9 +6,12 @@ weakening?"  It is not a price-return backtest and must not be treated as one.
 """
 from __future__ import annotations
 
+import gzip
+import io
 import json
 import logging
 import os
+import tempfile
 
 log = logging.getLogger("thesis_history")
 MAX_DAYS = 365
@@ -28,15 +31,19 @@ SNAPSHOT_FIELDS = (
 
 
 def load(path: str) -> dict:
-    if not os.path.exists(path):
-        return {}
-    try:
-        with open(path) as f:
+    """Load the compressed archive, or the legacy JSON before first migration."""
+    archive = f"{path}.gz"
+    if os.path.exists(archive):
+        with gzip.open(archive, "rt", encoding="utf-8") as f:
             obj = json.load(f)
-        return obj if isinstance(obj, dict) else {}
-    except Exception as exc:
-        log.warning("Could not load thesis history at %s (%s) — starting fresh", path, exc)
+    elif os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            obj = json.load(f)
+    else:
         return {}
+    if not isinstance(obj, dict):
+        raise ValueError(f"Invalid thesis history object at {path}")
+    return obj
 
 
 def snapshot(row: dict) -> dict:
@@ -89,8 +96,30 @@ def update(history: dict, rows: list[dict], today: str) -> dict:
     return history
 
 
+def _write_archive(history: dict, raw) -> None:
+    # Deterministic output prevents a no-op rebuild from changing the archive.
+    with gzip.GzipFile(filename="", fileobj=raw, mode="wb", compresslevel=3, mtime=0) as compressed:
+        with io.TextIOWrapper(compressed, encoding="utf-8") as text:
+            json.dump(history, text, separators=(",", ":"))
+
+
 def save(history: dict, path: str) -> None:
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w") as f:
-        json.dump(history, f, separators=(",", ":"))
-    log.info("Wrote thesis history for %d tickers to %s", len(history), path)
+    archive = f"{path}.gz"
+    directory = os.path.dirname(path) or "."
+    os.makedirs(directory, exist_ok=True)
+    temp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=directory, delete=False) as raw:
+            temp_path = raw.name
+            _write_archive(history, raw)
+        os.replace(temp_path, archive)
+    finally:
+        if temp_path and os.path.exists(temp_path):
+            os.unlink(temp_path)
+
+    # Remove the oversized legacy file only after the new archive is in place.
+    try:
+        os.unlink(path)
+    except FileNotFoundError:
+        pass
+    log.info("Wrote thesis history for %d tickers to %s", len(history), archive)
