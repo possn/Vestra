@@ -889,6 +889,131 @@ def short_history_retry_rotation(selected, remainder, universe, reserved, verifi
 
 
 
+# Only repeat data-integrity failures; never deprioritize provider/network faults.
+MAX_STALE_SESSION_REFRESH_SWAPS = 16
+SESSION_REFRESH_REJECTIONS = {"insufficient_daily_sessions", "inconsistent_ohlc"}
+
+
+def same_session_refresh_inputs(previous, now, verified, archive=ROOT/"data"/"prebreakout-history"):
+    """Read immutable slots, not the rolling display, to prove repeats and stale coverage."""
+    def stamp(payload):
+        try:
+            t = datetime.fromisoformat(payload["generated_at"].replace("Z", "+00:00"))
+            return t.astimezone(timezone.utc) if t.tzinfo else None
+        except (AttributeError, KeyError, TypeError, ValueError):
+            return None
+
+    def slot(t):
+        return t.replace(hour=t.hour//6*6, minute=0, second=0, microsecond=0)
+
+    def prior_weekday(day):
+        day -= timedelta(days=1)
+        while day.weekday() >= 5:
+            day -= timedelta(days=1)
+        return day
+
+    def frozen(at):
+        file = archive/str(at.year)/"slots"/f"{at.date().isoformat()}-slot{at.hour//6}.json"
+        try:
+            payload = json.loads(file.read_text(encoding="utf-8"))
+            t = stamp(payload)
+            observations = payload.get("research_observations")
+            if (payload.get("schema") != "vestra_prebreakout_v1" or t is None or t >= now
+                    or slot(t) != at or not isinstance(observations, dict)
+                    or observations.get("scope") != "current_observed_slot_only"
+                    or stamp({"generated_at": observations.get("captured_at")}) != t
+                    or not isinstance(observations.get("rows"), list)):
+                return None, {}, {}
+            rows = {}
+            for row in observations["rows"]:
+                if not isinstance(row, dict) or type(row.get("ticker")) is not str:
+                    return None, {}, {}
+                ticker = row["ticker"]
+                if ticker in rows:
+                    return None, {}, {}
+                rows[ticker] = row
+            return t, rows, payload
+        except (AttributeError, OSError, TypeError, ValueError):
+            return None, {}, {}
+
+    res = {"status": "not_enough_frozen_same_day_evidence", "repeat_failures": {},
+           "stale_evaluable": {}, "target_session": None}
+    current = slot(now)
+    if current.hour < 12:
+        return res
+    earlier = {}
+    for hour in range(0, current.hour, 6):
+        at = current.replace(hour=hour)
+        earlier[at] = frozen(at)
+    latest, recent, _ = earlier[current-timedelta(hours=6)]
+    older, preceding, _ = earlier[current-timedelta(hours=12)]
+    if not latest or not older or stamp(previous) != latest:
+        return res
+
+    target = prior_weekday(current.date())
+    stale_session = prior_weekday(target).isoformat()
+    already_attempted = {ticker for _, rows, _ in earlier.values() for ticker in rows}
+    already_deferred = set()
+    for _, _, payload in earlier.values():
+        selection = payload.get("slot_selection_audit")
+        audit = selection.get("stale_session_refresh") if isinstance(selection, dict) else None
+        swaps = audit.get("reallocations") if isinstance(audit, dict) else None
+        if isinstance(swaps, list):
+            already_deferred.update(item["deferred_ticker"] for item in swaps if isinstance(item, dict)
+                                    and type(item.get("deferred_ticker")) is str)
+    repeat_failures = {}
+    for ticker, row in recent.items():
+        prior = preceding.get(ticker, {})
+        reason = row.get("first_rejection")
+        if (row.get("evaluable") is False and prior.get("evaluable") is False
+                and type(reason) is str and reason in SESSION_REFRESH_REJECTIONS
+                and prior.get("first_rejection") == reason and ticker not in already_deferred
+                and ticker not in verified):
+            repeat_failures[ticker] = reason
+    stale_evaluable = {}
+    archive_cache = {}
+    for ticker, t in verified.items():
+        if ticker in already_attempted or t.date() >= current.date() or not timedelta(0) < now-t <= timedelta(hours=24):
+            continue
+        at = slot(t)
+        if at not in archive_cache:
+            archive_cache[at] = frozen(at)
+        archived, rows, _ = archive_cache[at]
+        row = rows.get(ticker, {})
+        if archived == t and row.get("evaluable") is True and row.get("last_session") == stale_session:
+            stale_evaluable[ticker] = t
+    return {"status": "frozen_evidence_available", "repeat_failures": repeat_failures,
+            "stale_evaluable": stale_evaluable, "target_session": target.isoformat()}
+
+
+def same_session_refresh_rotation(selected, remainder, universe, reserved, protected, inputs, audit):
+    """Offer bounded fresh-price attempts, with the original budget and cap mix."""
+    failures = inputs["repeat_failures"]
+    stale = inputs["stale_evaluable"]
+    stale_order = sorted((t for t in remainder if t in stale), key=lambda t: (stale[t], t))
+    occupied = set(selected)
+    lane = lambda t: universe[t] < 2_000_000_000
+    replacements = {cap: iter([t for t in stale_order if t not in occupied and lane(t) == cap])
+                    for cap in (False, True)}
+    swaps = []
+    for pos, outgoing in sorted(enumerate(selected[reserved:], start=reserved), key=lambda row: row[1]):
+        if outgoing not in failures or outgoing in protected:
+            continue
+        incoming = next(replacements[lane(outgoing)], None)
+        if incoming is None:
+            continue
+        selected[pos] = incoming
+        swaps.append({"deferred_ticker": outgoing, "replacement_ticker": incoming,
+                      "prior_failure": failures[outgoing]})
+        if len(swaps) >= MAX_STALE_SESSION_REFRESH_SWAPS:
+            break
+    audit.update({"status": inputs["status"], "target_session_weekday_proxy": inputs["target_session"],
+                  "repeat_integrity_failures": len(failures), "previously_evaluable_stale_prices": len(stale),
+                  "max_reallocations": MAX_STALE_SESSION_REFRESH_SWAPS, "reallocations": swaps,
+                  "next_slot_deferral_not_provider_exclusion": True,
+                  "not_verified_new_history_or_signal": True})
+
+
 def recovery_near_pivot_rechecks(previous, now):
     """Use only the repeat lane to look for a newer bar near a recorded pivot."""
     if previous.get("schema")!="vestra_prebreakout_v1":
@@ -917,7 +1042,8 @@ def recovery_near_pivot_rechecks(previous, now):
     return [t for t,_ in sorted(ordered.items(),key=lambda x:(x[1],x[0]))[:12]]
 
 
-def candidates(stocks: list[dict], when: date, slot: int = 0, watch: list[str]|None=None, *, recently_verified:set[str]|dict[str,datetime]|None=None, retry_inputs=None, retry_audit=None, recovery_rechecks=()):
+def candidates(stocks: list[dict], when: date, slot: int = 0, watch: list[str]|None=None, *, recently_verified:set[str]|dict[str,datetime]|None=None, retry_inputs=None, retry_audit=None, recovery_rechecks=(),
+               stale_refresh_inputs=None, stale_refresh_audit=None):
     universe={}
     for s in stocks:
         ticker=str(s.get("ticker") or "").strip().upper()
@@ -977,6 +1103,10 @@ def candidates(stocks: list[dict], when: date, slot: int = 0, watch: list[str]|N
     if retry_inputs is not None and retry_audit is not None:
         short_history_retry_rotation(selected,rotation[tail:],universe,len(watchlist),
                                      recently_verified or (),*retry_inputs,retry_audit)
+    if stale_refresh_inputs is not None and stale_refresh_audit is not None:
+        protected = set(recovery_rechecks) | set((retry_audit or {}).get("retry_selected", []))
+        same_session_refresh_rotation(selected,rotation[tail:],universe,len(watchlist),
+                                      protected,stale_refresh_inputs,stale_refresh_audit)
     return selected
 
 def rotation_plan_audit(stocks:list[dict], when:date, watch:list[str]|None=None)->dict:
@@ -2247,15 +2377,19 @@ def main():
             except (KeyError,TypeError,ValueError,AttributeError):
                 continue
     retry_audit={}
+    stale_refresh_audit={}
+    stale_refresh=same_session_refresh_inputs(previous,now,prior_verified)
     recovery_rechecks=recovery_near_pivot_rechecks(previous,now)
     tickers=candidates(stocks,now.date(),now.hour//6,watch,recently_verified=prior_verified,
                        retry_inputs=short_history_retry_inputs(previous,now),retry_audit=retry_audit,
-                       recovery_rechecks=recovery_rechecks)
+                       recovery_rechecks=recovery_rechecks,stale_refresh_inputs=stale_refresh,
+                       stale_refresh_audit=stale_refresh_audit)
     slot_selection_audit={"status":"planned_not_observed",
         "previous_verified_24h":len(prior_verified),
         "selected_not_verified_24h":sum(t not in prior_verified for t in tickers),
         "selected_repeat_verified_24h":sum(t in prior_verified for t in tickers),
         "not_successful_ohlcv_count":True,"short_history_retry":retry_audit,
+        "stale_session_refresh":stale_refresh_audit,
         "near_pivot_repeat_rechecks":[t for t in recovery_rechecks if t in tickers and t in prior_verified]}
     rotation_plan=rotation_plan_audit(stocks,now.date(),watch)
     universe_provenance=universe_provenance_audit(stocks,previous,index_bytes)
