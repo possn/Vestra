@@ -14,6 +14,7 @@ WRITERS = {
     "refresh-prebreakout-scanner.yml",
     "smallcap-prebreakout-research.yml",
     "refresh-prebreakout-forward-evidence.yml",
+    "train-heartbeat-breakout.yml",
     "refresh-score-forward-validation.yml",
     "market-turning-feature-research.yml",
     "market-turning-prospective-shadow.yml",
