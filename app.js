@@ -272,8 +272,8 @@ if (!PASSIVE_DEFAULTS || !APPRECIATION_DEFAULTS || !DEFAULT_RETURN_SETTINGS ||
 }
 
 /* ─── FINANCIAL ENGINE — moved to app-financial-engine.js ─ */
-const { compoundGrowth, projectFireScenarios, projectDividendScenarios } = window.VestraFinancialEngine || {};
-if (![compoundGrowth, projectFireScenarios, projectDividendScenarios].every(fn => typeof fn === 'function')) {
+const { compoundGrowth, projectFireScenarios, projectDividendScenarios, parseDividendProjectionPercent } = window.VestraFinancialEngine || {};
+if (![compoundGrowth, projectFireScenarios, projectDividendScenarios, parseDividendProjectionPercent].every(fn => typeof fn === 'function')) {
   throw new Error('VestraFinancialEngine não foi carregado antes de app.js');
 }
 
@@ -513,29 +513,15 @@ function getPreferredDividendYieldData() {
   };
 }
 
-function getLegacyWholePortfolioDividendYieldPct() {
-  const divData = calcDividendYield();
-  const totals = calcTotals();
-  const base = parseNum(totals && totals.assetsTotal);
-  return base > 0 ? (parseNum(divData.gross) / base * 100) : 0;
-}
-
 function syncDividendProjectionField(opts = {}) {
   const field = $('divProjYield');
   if (!field) return;
   const pref = getPreferredDividendYieldData();
-  if (!(pref.selectedYieldPct > 0)) return;
-  const current = parseNum(field.value);
-  const legacyWhole = getLegacyWholePortfolioDividendYieldPct();
-  const shouldReplace = !!opts.force
-    || !String(field.value || '').trim()
-    || current <= 0
-    || (
-      legacyWhole > 0
-      && Math.abs(current - legacyWhole) < 0.05
-      && Math.abs(pref.selectedYieldPct - legacyWhole) > 0.15
-    );
-  if (shouldReplace) field.value = fmt(pref.selectedYieldPct, 2);
+  if (opts.force || !String(field.value || '').trim()) {
+    field.value = pref.selectedYieldPct > 0
+      ? new Intl.NumberFormat("pt-PT", { useGrouping: false, maximumFractionDigits: 3 }).format(pref.selectedYieldPct)
+      : '';
+  }
 }
 
 function applyPreferredDividendYieldToProjection() {
@@ -3620,61 +3606,40 @@ function renderDivSummaryChart() {
 }
 
 function renderDivProjection() {
-  const summaries = (state.divSummaries || []).slice().sort((a, b) => b.year - a.year);
-  const latest = summaries[0];
-  const pref = getPreferredDividendYieldData();
-
   // Keep the projection field aligned with the same dividend-base yield shown in the hero card.
   syncDividendProjectionField({ force: false });
-  const projYieldEl = $("divProjYield");
-
-  const projYieldField = parseNum($("divProjYield").value);
-  const baseYield = projYieldField > 0 ? projYieldField : pref.selectedYieldPct;
-
-  if (!baseYield) { toast("Introduz o Dividend Yield no campo acima."); return; }
-
-  const portfolioGrowth = parseNum($("divProjGrowth").value) || 7;
-  const contrib = parseNum($("divProjContrib").value) || 0;
-  const years = parseInt($("divProjYears").value) || 20;
-
-  const divData = calcDividendYield();
-  const useNetYield = getDividendYieldDisplayMode() === 'net';
-
-  let portfolioVal, baseNet, baseGross, effectiveRetRate;
-
-  if (divData.gross > 0 && divData.divPortfolioVal > 0) {
-    baseGross = parseNum(divData.gross);
-    baseNet = parseNum(divData.net);
-    portfolioVal = parseNum(divData.divPortfolioVal);
-    effectiveRetRate = baseGross > 0 ? Math.max(0, Math.min(0.9, 1 - (baseNet / baseGross))) : 0;
-  } else if (latest) {
-    const gross = parseNum(latest.gross);
-    const tax = parseNum(latest.tax);
-    baseGross = gross;
-    baseNet = gross - tax;
-    effectiveRetRate = gross > 0 ? (tax / gross) : 0;
-    const refIncome = useNetYield ? baseNet : baseGross;
-    portfolioVal = baseYield > 0 ? refIncome / (baseYield / 100) : 0;
-  } else {
-    const userRetRate = parseNum($("divProjRet").value) || 0;
-    effectiveRetRate = userRetRate / 100;
-    portfolioVal = parseNum(divData.divPortfolioVal);
-    baseGross = parseNum(divData.gross);
-    baseNet = divData.net > 0 ? parseNum(divData.net) : baseGross * (1 - effectiveRetRate);
+  const divData = getPreferredDividendYieldData();
+  const baseYield = parseDividendProjectionPercent($("divProjYield").value) ?? divData.selectedYieldPct;
+  const portfolioGrowth = parseDividendProjectionPercent($("divProjGrowth").value) ?? 7;
+  const userRetField = parseDividendProjectionPercent($("divProjRet").value);
+  const contrib = parseNum($("divProjContrib").value);
+  const years = Number($("divProjYears").value);
+  if (!(baseYield >= 0 && baseYield <= 100 && portfolioGrowth >= -100 && portfolioGrowth <= 100
+      && (userRetField === null || (userRetField >= 0 && userRetField <= 100))
+      && Number.isFinite(contrib) && contrib >= 0 && Number.isInteger(years) && years >= 1 && years <= 40)) {
+    $("divProjScenarios").style.display = "none";
+    $("divProjMilestones").innerHTML = "";
+    if (divProjChart) { divProjChart.destroy(); divProjChart = null; }
+    toast("Revê as percentagens, a contribuição e o horizonte (1–40 anos).");
+    return;
   }
 
-  if (!portfolioVal || portfolioVal <= 0) {
+  const useNetYield = divData.selectedMode === 'net';
+  const baseGross = divData.gross;
+  const baseNet = divData.net;
+  const portfolioVal = divData.divPortfolioVal;
+
+  if (!(portfolioVal > 0)) {
     toast("Guarda um resumo anual com o bruto e o yield da corretora.");
     return;
   }
 
-  // Usar retenção do campo se preenchida, senão a do resumo
-  const userRetField = parseNum($("divProjRet").value);
-  const retRate = userRetField > 0 ? (userRetField / 100) : effectiveRetRate;
+  const effectiveRetRate = baseGross > 0 ? Math.max(0, Math.min(1, 1 - baseNet / baseGross)) : 0;
+  const retRate = userRetField === null ? effectiveRetRate : userRetField / 100;
 
   // 3 cenários: yield -1%, yield mantido, yield +1%
   const scenarios = [
-    { name: "Conservador", yield: Math.max(0.1, baseYield - 1), color: "#f59e0b" },
+    { name: "Conservador", yield: Math.max(0, baseYield - 1), color: "#f59e0b" },
     { name: "Base (yield mantido)", yield: baseYield, color: "#10b981" },
     { name: "Otimista", yield: baseYield + 1, color: "#20817E" }
   ];
@@ -3684,17 +3649,18 @@ function renderDivProjection() {
     baseGross,
     baseNet,
     retentionRate: retRate,
+    yieldBasis: useNetYield ? "net" : "gross",
     portfolioGrowthPct: portfolioGrowth,
     monthlyContribution: contrib,
     years,
-    baseLabel: latest ? String(latest.year) : "Hoje",
+    baseLabel: "Referência",
     scenarios,
   });
 
   const base = allData[1]; // cenário base
   const finalNet = base.netArr[years];
-  const doubleYear = base.netArr.findIndex(v => v >= baseNet * 2);
-  const tripleYear = base.netArr.findIndex(v => v >= baseNet * 3);
+  const doubleYear = baseNet > 0 ? base.netArr.findIndex(v => v >= baseNet * 2) : -1;
+  const tripleYear = baseNet > 0 ? base.netArr.findIndex(v => v >= baseNet * 3) : -1;
 
   // KPIs
   const kpiEl = $("divProjKPIs");
@@ -3703,18 +3669,18 @@ function renderDivProjection() {
     scenEl.style.display = "";
     kpiEl.innerHTML = `
       <div class="kpi kpi--in">
-        <div class="kpi__k">Dividendo anual em ${years}a</div>
+        <div class="kpi__k">Rendimento líquido em ${years}a</div>
         <div class="kpi__v">${fmtEUR2(finalNet)}</div>
         <div class="kpi__s">${fmtEUR2(finalNet/12)}/mês líquido</div>
       </div>
       <div class="kpi kpi--net">
         <div class="kpi__k">Duplica em</div>
-        <div class="kpi__v">${doubleYear > 0 ? doubleYear + " anos" : "> " + years + "a"}</div>
+        <div class="kpi__v">${doubleYear > 0 ? doubleYear + (doubleYear === 1 ? " ano" : " anos") : "> " + years + "a"}</div>
         <div class="kpi__s">Yield ${getDividendYieldDisplayMode() === 'net' ? 'líquido' : 'bruto'} ${fmtPct(baseYield)} mantido</div>
       </div>
       <div class="kpi">
         <div class="kpi__k">Triplica em</div>
-        <div class="kpi__v">${tripleYear > 0 ? tripleYear + " anos" : "> " + years + "a"}</div>
+        <div class="kpi__v">${tripleYear > 0 ? tripleYear + (tripleYear === 1 ? " ano" : " anos") : "> " + years + "a"}</div>
         <div class="kpi__s">vs ${fmtEUR2(baseNet)} hoje</div>
       </div>`;
   }
@@ -3729,7 +3695,7 @@ function renderDivProjection() {
       return `<div class="item" style="cursor:default">
         <div class="item__l">
           <div class="item__t">+${y} ano${y>1?"s":""}</div>
-          <div class="item__s">+${fmtPct(growth)} vs hoje · ${fmtEUR2(net/12)}/mês</div>
+          <div class="item__s">${growth > 0 ? "+" : ""}${fmtPct(growth)} vs hoje · ${fmtEUR2(net/12)}/mês</div>
         </div>
         <div class="item__v">${fmtEUR2(net)}/ano</div>
       </div>`;

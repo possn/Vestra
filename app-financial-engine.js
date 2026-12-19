@@ -49,11 +49,20 @@
     });
   }
 
+  // Projection percentages do not accept grouping: both 2.071 and 2,071 are decimals.
+  function parseDividendProjectionPercent(value) {
+    const input = String(value ?? '').trim();
+    if (!input) return null;
+    if (!/^[+-]?(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(input)) return NaN;
+    return Number(input.replace(',', '.'));
+  }
+
   function projectDividendScenarios({
     portfolioValue = 0,
     baseGross = 0,
     baseNet = 0,
     retentionRate = 0,
+    yieldBasis = 'gross',
     portfolioGrowthPct = 0,
     monthlyContribution = 0,
     years = 20,
@@ -81,8 +90,10 @@
           grossArr.push(gross0);
           netArr.push(net0);
         } else {
-          const projGross = curPortfolio * (yieldPct / 100);
-          const projNet = projGross * (1 - retention);
+          const income = curPortfolio * (yieldPct / 100);
+          const netBasis = yieldBasis === 'net';
+          const projGross = netBasis && retention < 1 ? income / (1 - retention) : income;
+          const projNet = netBasis ? income : projGross * (1 - retention);
           grossArr.push(projGross);
           netArr.push(projNet);
         }
@@ -97,5 +108,6 @@
     compoundGrowth,
     projectFireScenarios,
     projectDividendScenarios,
+    parseDividendProjectionPercent,
   });
 })();

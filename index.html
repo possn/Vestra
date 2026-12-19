@@ -64,7 +64,7 @@
 <link href="vestra-portfolio-editorial-summary.css?v=20261104-unified-metrics" rel="stylesheet"/>
 <link href="vestra-portfolio-holdings-editorial.css?v=20261104-ledger" rel="stylesheet"/>
 <link href="vestra-iphone-reading-repair.css?v=20261108-p0" rel="stylesheet"/>
-<link href="vestra-dividends-editorial-tabs.css?v=20261108-nav" rel="stylesheet"/>
+<link href="vestra-dividends-editorial-tabs.css?v=20261219-dividend-projection" rel="stylesheet"/>
 <link href="vestra-iphone-screenshot-repairs.css?v=20261109-iphone-four-fixes" rel="stylesheet"/>
 <link href="vestra-portfolio-ui.css?v=3.5-guided-v4" rel="stylesheet"/>
 <!-- Critical market sentiment styling must be available before the iPhone PWA paints.
@@ -121,8 +121,8 @@
 <script defer="" src="app-market-client.js?v=1.0"></script>
 <script defer="" src="app-quote-errors.js?v=1.4"></script>
 <script defer="" src="app-return-assumptions.js?v=1.0"></script>
-<script defer="" src="app-financial-engine.js?v=1.2"></script>
-<script defer="" fetchpriority="high" src="app.js?v=20260930v3&amp;rev=20261109-quote-refresh-truth"></script>
+<script defer="" src="app-financial-engine.js?v=1.2&amp;rev=20261219-dividend-projection"></script>
+<script defer="" fetchpriority="high" src="app.js?v=20260930v3&amp;rev=20261109-quote-refresh-truth&amp;divrev=20261219-dividend-projection"></script>
 <script defer="" src="quote-canonical-repair.js?v=2.6"></script>
 <script defer="" src="market-static-universe.js?v=1.32"></script>
 <script defer="" src="market-runtime-loader.js?v=2.3"></script>
@@ -1029,7 +1029,7 @@
 <div class="chartWrap"><canvas height="220" id="divSummaryChart"></canvas></div>
 </div>
 <!-- Projeção futura -->
-<div class="card">
+<div class="card dividend-projection">
 <div class="card__head">
 <div>
 <div class="card__title">Projeção futura</div>
@@ -1037,12 +1037,12 @@
 </div>
 </div>
 <div class="note" style="margin-bottom:10px">
-          Parte do <b>yield atual</b> da corretora e projeta o que receberás à medida que a carteira cresce — com ou sem contribuições adicionais.
+          Estimativa, não uma previsão. A retenção aplica-se ao yield bruto; o yield líquido já a inclui.
         </div>
 <div class="filters" style="grid-template-columns:1fr 1fr">
 <div>
 <label class="lbl">Yield mantido (%/ano) <button class="info-btn" onclick="openTip('yieldPct')">ℹ️</button></label>
-<input class="input" id="divProjYield" inputmode="decimal" placeholder="ex: 3.2"/>
+<input class="input" id="divProjYield" inputmode="decimal" placeholder="ex: 3,2"/>
 </div>
 <div>
 <label class="lbl">Crescimento carteira/ano (%)</label>

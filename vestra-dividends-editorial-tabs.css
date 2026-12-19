@@ -49,3 +49,21 @@
     font-size:13px;
   }
 }
+
+#viewDividends .dividend-projection,
+#viewDividends .dividend-projection :is(.filters,.filters > div,.chartWrap,.kpi){
+  min-width:0;
+}
+#viewDividends .dividend-projection #divProjKPIs{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));
+  overflow:visible;
+}
+#viewDividends .dividend-projection .kpi :is(.kpi__k,.kpi__v,.kpi__s){
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+#viewDividends .dividend-projection .input{
+  width:100%;
+  box-sizing:border-box;
+}
