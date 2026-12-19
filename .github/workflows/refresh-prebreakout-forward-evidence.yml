@@ -112,12 +112,13 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VESTRA_FORWARD_PREVIOUS: /tmp/vestra-prebreakout-forward-previous.json
         run: python scripts/defer_main_publish_if_code_pr.py --forward-max-staleness-hours 48
-      - name: Publish matured forward evidence
+      - name: Publish matured forward evidence and matching research model
         if: steps.publish_window.outputs.defer != 'true'
         run: |
           git config user.name "vestra-data-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add data/prebreakout-forward-evidence.json data/prebreakout-transitions.json
+          python scripts/train_heartbeat_breakout.py
+          git add data/prebreakout-forward-evidence.json data/prebreakout-transitions.json data/heartbeat-model-evidence.json
           if ! git diff --cached --quiet; then
             git commit -m "Actualização de evidência forward pré-breakout"
             bash scripts/publish_with_retry.sh origin main

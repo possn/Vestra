@@ -332,7 +332,7 @@ def prospective_report(archive, series, cutoff, *, reuse_series=None):
             "walk_forward":walk_forward(samples)}
 
 
-def report(payload, raw):
+def report(payload, raw, *, previous=None):
     cutoff = day(payload["price_metadata"]["completed_before_utc_date"])
     legacy = payload["heartbeat_forward"]["records"]
     counts=Counter(r.get("ticker") for r in legacy if isinstance(r,dict)
@@ -348,7 +348,7 @@ def report(payload, raw):
     rows.sort(key=lambda r:(r["day"],r["ticker"]))
     strict=payload.get("geometry_watch_forward",{}).get("verified_pre_pivot_cohort",{})
     demand=payload.get("heartbeat_forward",{}).get("pre_pivot_demand_validation",{})
-    return {"schema":POLICY,"source_sha256":sha256(raw).hexdigest(),
+    result={"schema":POLICY,
             "prices_completed_before_utc_date":cutoff.isoformat(),
             "target":"volume_confirmed_breakout_within_5_observed_sessions_after_publication",
             "research_only":True,"probability_calibrated":False,"publication_allowed":False,
@@ -360,10 +360,20 @@ def report(payload, raw):
             "strict_reference_only":{"geometry_verified_mature":strict.get("horizons",{}).get("5",{}).get("matured"),
                 "same_slot_demand_pairs":demand.get("recorded_pairs"),
                 "coverage_is_not_model_training_or_predictive_validity":True},
-            "legacy_fit_digest_not_a_published_forecast":fitted_digest(rows),
-            "walk_forward":walk_forward(rows),
             "historical_intact_replay":payload.get("heartbeat_historical_training"),
             "prospective_intact_cohort":payload.get("heartbeat_prospective_training")}
+    # Coverage or write timestamps outside the trainer's inputs cannot trigger
+    # another fit. The observed cohort's dated features and labels can.
+    inputs={"context":result,"rows":[
+        [r["ticker"],r["day"].isoformat(),r["matured"].isoformat(),r["x"],r["y"]] for r in rows]}
+    fingerprint=sha256(json.dumps(inputs,sort_keys=True,separators=(",",":"),allow_nan=False).encode()).hexdigest()
+    if previous is not None:
+        if previous.get("schema")==POLICY and day(previous["prices_completed_before_utc_date"])>cutoff:
+            raise ValueError("refusing to replace model evidence with an older source cutoff")
+        if previous.get("schema")==POLICY and previous.get("training_input_sha256")==fingerprint:
+            return None
+    return {**result,"source_sha256":sha256(raw).hexdigest(),"training_input_sha256":fingerprint,
+            "legacy_fit_digest_not_a_published_forecast":fitted_digest(rows),"walk_forward":walk_forward(rows)}
 
 
 if __name__=="__main__":
@@ -372,5 +382,12 @@ if __name__=="__main__":
     parser.add_argument("--output", type=Path, default=ROOT/"data/heartbeat-model-evidence.json")
     args=parser.parse_args()
     raw=args.input.read_bytes()
-    result=report(json.loads(raw),raw)
-    args.output.write_text(json.dumps(result,indent=2,allow_nan=False)+"\n",encoding="utf-8")
+    payload=json.loads(raw)
+    if payload.get("schema")!="vestra_prebreakout_forward_cohorts_v1":
+        raise ValueError("canonical forward evidence required")
+    previous=json.loads(args.output.read_bytes()) if args.output.exists() else None
+    result=report(payload,raw,previous=previous)
+    if result is None:
+        print("Unchanged Heartbeat training inputs; preserving the analyzed source and model report.")
+    else:
+        args.output.write_text(json.dumps(result,indent=2,allow_nan=False)+"\\n",encoding="utf-8")

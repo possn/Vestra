@@ -49,5 +49,7 @@ jobs:
           git add data/heartbeat-model-evidence.json
           if ! git diff --cached --quiet; then
             git commit -m "Actualização do treino experimental Heartbeat"
-            bash scripts/publish_with_retry.sh origin main
+            # Do not rebase a model-only fallback onto a different input snapshot.
+            # The next forward transaction or scheduled fallback can retry safely.
+            git push origin HEAD:main
           fi

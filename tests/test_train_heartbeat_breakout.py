@@ -55,6 +55,23 @@ class TrainerTests(unittest.TestCase):
         self.assertIsNotNone(mod.fitted_digest(template))
         self.assertEqual(mod.fitted_digest(template),mod.fitted_digest(template))
 
+    def test_fit_only_for_new_relevant_evidence_and_never_older_cutoff(self):
+        src={"price_metadata":{"completed_before_utc_date":"2026-10-20"},
+             "heartbeat_forward":{"records":[archived()]}}
+        initial=mod.report(src,b"original")
+        decorated={**src,"unrelated_publish_timestamp":"different"}
+        with patch.object(mod,"fitted_digest",side_effect=AssertionError("unexpected fit")):
+            self.assertIsNone(mod.report(decorated,b"rewritten source",previous=initial))
+        changed=copy.deepcopy(src)
+        changed["heartbeat_forward"]["records"][0]["initial"]["distance_pct"]=4
+        revised=mod.report(changed,b"new immutable source",previous=initial)
+        self.assertNotEqual(initial["training_input_sha256"],revised["training_input_sha256"])
+        self.assertEqual(revised["source_sha256"],mod.sha256(b"new immutable source").hexdigest())
+        older=copy.deepcopy(src)
+        older["price_metadata"]["completed_before_utc_date"]="2026-10-19"
+        with self.assertRaisesRegex(ValueError,"older source cutoff"):
+            mod.report(older,b"older",previous=revised)
+
     def test_duplicate_ticker_excluded_and_no_probability_even_with_legacy_outcome(self):
         rec=archived()
         report=mod.report({"price_metadata":{"completed_before_utc_date":"2026-10-20"},
