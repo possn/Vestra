@@ -1,4 +1,4 @@
-/* Vestra Global Market Search v2.2 — Worker-backed name search + exact provider identity. */
+/* Vestra Global Market Search v2.3 — Worker-backed name search + exact provider identity. */
 (() => {
   'use strict';
 
@@ -332,10 +332,17 @@
     document.head.appendChild(link);
   }
 
-  document.addEventListener('input',e=>{if(e.target?.id==='marketSearch'){invalidatePendingEnterOpen();schedule(e.target.value);}});
+  document.addEventListener('input',e=>{
+    if(e.target?.id!=='marketSearch')return;
+    invalidatePendingEnterOpen();
+    remoteOpenSeq += 1;
+    seq += 1;
+    document.querySelector('.vestra-global-search')?.remove();
+    schedule(e.target.value);
+  });
   document.addEventListener('focusin',e=>{if(e.target?.id==='marketSearch')schedule(e.target.value);});
   document.addEventListener('click',e=>{const b=e.target.closest?.('[data-vestra-global-ticker]');if(!b)return;e.preventDefault();openRemoteTicker(txt(b.dataset.vestraGlobalTicker).toUpperCase(),{sourceNode:b});});
   document.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.target?.id!=='marketSearch')return;const input=e.target;const raw=txt(input.value);const q=raw.toUpperCase();const aliasTicker=txt(brokerAliasSearch(raw)[0]?.ticker).toUpperCase();const target=aliasTicker||q;if(!validTickerQuery(target)||(!aliasTicker&&localExactPresent(q)))return;const enterRequest=++enterOpenSeq;setTimeout(async()=>{const rows=await validateExactTicker(target);if(enterRequest!==enterOpenSeq||txt(input.value).toUpperCase()!==q)return;if(rows[0])openRemoteTicker(rows[0].ticker,{sourceNode:input});},0);});
   style();
-  window.VestraGlobalMarketSearch=Object.freeze({version:'2.2',validateExactTicker,openRemoteTicker,runSearch,learnCentral,exactProviderIdentity,brokerAliasSearch});
+  window.VestraGlobalMarketSearch=Object.freeze({version:'2.3',validateExactTicker,openRemoteTicker,runSearch,learnCentral,exactProviderIdentity,brokerAliasSearch});
 })();

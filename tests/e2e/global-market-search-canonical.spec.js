@@ -99,3 +99,30 @@ test('iPhone/WebKit: global ticker uses canonical dossier and can return to Mark
 
   expect(pageErrors, `Browser page errors: ${pageErrors.join(' | ')}`).toEqual([]);
 });
+
+test('iPhone/WebKit: clearing the market search cancels a late dossier open', async ({page}) => {
+  let quoteRequested, release;
+  const intercepted = new Promise(resolve => { quoteRequested = resolve; });
+  const slowQuote = new Promise(resolve => { release = resolve; });
+  await page.route('**/quote?ticker=VSTRTEST', async route => {
+    quoteRequested();
+    await slowQuote;
+    await route.fulfill({json: {
+      ticker:'VSTRTEST',provider_symbol:'VSTRTEST',quote_type:'EQUITY',price:10
+    }});
+  });
+  await page.route('**/market?ticker=VSTRTEST', route => route.fulfill({status:404}));
+  await page.goto('/index.html');
+  await page.waitForFunction(() => typeof window.setView==='function' && !!window.VestraMarketLoader);
+  await page.evaluate(() => window.setView('market'));
+  await page.waitForFunction(() => Boolean(window.VestraGlobalMarketSearch && window.VestraNavigation && window.VestraMarket));
+  const search=page.locator('#marketSearch');
+  await search.fill('VSTRTEST');
+  await page.evaluate(() => { window.__pendingGlobalOpen=window.VestraGlobalMarketSearch.openRemoteTicker('VSTRTEST'); });
+  await intercepted;
+  await search.fill('');
+  release();
+  expect(await page.evaluate(() => window.__pendingGlobalOpen)).toBe(false);
+  await expect(page.locator('#marketSheet')).toBeHidden();
+  await expect(page.locator('#viewMarket')).toBeVisible();
+});

@@ -131,7 +131,7 @@ class GlobalMarketSearchTests(unittest.TestCase):
     def test_bootstrap_loads_current_module(self):
         text = BOOTSTRAP.read_text(encoding="utf-8")
         self.assertIn("market-learned-universe.js?v=3.0", text)
-        self.assertIn("market-global-search.js?v=2.2", text)
+        self.assertIn("market-global-search.js?v=2.3", text)
         self.assertIn("market-data-health.js?v=1.3", text)
 
     def test_presentation_has_static_css_owner_and_offline_reachability(self):
@@ -143,7 +143,7 @@ class GlobalMarketSearchTests(unittest.TestCase):
         self.assertIn('.vestra-global-search{', css)
         self.assertIn('.vestra-global-search__row{', css)
         self.assertIn('"./market-global-search.css"', sw)
-        self.assertIn("version:'2.2'", text)
+        self.assertIn("version:'2.3'", text)
 
 
 if __name__ == "__main__":
