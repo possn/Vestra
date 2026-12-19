@@ -1009,3 +1009,25 @@ test('desktop Portfolio stress distinguishes partial and full coverage', async (
     }
   }
 });
+
+test('iPhone/WebKit: a cold dossier hand-off cannot overwrite newer navigation', async ({page}) => {
+  await page.route('**/nav-ownership-fixture.html', route => route.fulfill({
+    contentType:'text/html',
+    body:'<div id="marketSheet" data-tool="portfolio"><div id="marketSheetContent"></div></div><script src="/portfolio-sheet-navigation.js"></script>'
+  }));
+  await page.goto('/nav-ownership-fixture.html');
+  const actual=await page.evaluate(async () => {
+    let release;
+    const pending=new Promise(resolve => { release=resolve; });
+    const sh=document.getElementById('marketSheet');
+    const renders=[];
+    const api={openTicker(ticker){renders.push(ticker);sh.dataset.ticker=ticker;}};
+    window.VestraMarketLoader={ensure:()=>pending};
+    const older=window.VestraNavigation.openCompany('OLD',{origin:'portfolio'});
+    window.VestraMarket=api;
+    const newer=await window.VestraNavigation.openCompany('NEW',{origin:'market'});
+    release(api);
+    return {oldResult:await older,newer,renders,ticker:sh.dataset.ticker,returnView:sh.dataset.returnView||''};
+  });
+  expect(actual).toEqual({oldResult:false,newer:true,renders:['NEW'],ticker:'NEW',returnView:''});
+});

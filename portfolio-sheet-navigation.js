@@ -54,6 +54,7 @@
       if(!api?.openTicker){
         try{ api=await window.VestraMarketLoader?.ensure?.(); }catch(_){}
       }
+      if(request!==navigationSequence) return false;
       if(!api?.openTicker){
         if(origin==='portfolio') openingFromPortfolio=false;
         return false;
