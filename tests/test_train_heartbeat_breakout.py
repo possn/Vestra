@@ -179,5 +179,37 @@ class TrainerTests(unittest.TestCase):
         self.assertFalse(report["point_in_time_universe_verified"])
 
 
+class ProductionLineageAuditTest(unittest.TestCase):
+    def test_vetoed_rows_never_enter_labels_and_controls_are_same_session(self):
+        from heartbeat_production_lineage_audit import audit_production_lineage
+        def row(ticker, kind, day="2026-12-18"):
+            return {"ticker":ticker,"usd_turnover20":2_000_000,"last_session":day,
+                    "distance_pct":3,"base_width_pct":18,"kind":kind}
+        anchors = [("small_caps",row("P","expanding"),True),
+                   ("small_caps",row("Q","nonexpanding","2026-12-17"),True),
+                   ("small_caps",row("R","nonexpanding"),True),
+                   ("small_caps",row("B","prior_closed_range_break"),False)]
+        captures = [("2026-12-19T08:13:00+00:00",
+                     {"small_caps":{"prior_closed_range_break":2}}, anchors)]
+        def inspection(record, *_args):
+            return record["kind"], ({"in_base":1,"in_approach":0,"before_window_in_reference":2}
+                                     if record["ticker"] == "B" else None)
+        with patch("heartbeat_production_lineage_audit.exact_anchors", return_value=captures), \
+             patch("heartbeat_production_lineage_audit.inspect_anchor", side_effect=inspection), \
+             patch("prebreakout_heartbeat_forward.evaluate", return_value={}) as evaluator, \
+             patch("train_heartbeat_breakout.prospective_h5", side_effect=[{"y":1},{"y":0}]):
+            j = audit_production_lineage(None, {"P": [],"R": []}, date(2026,12,30))
+        self.assertEqual([call.args[0]["ticker"] for call in evaluator.call_args_list], ["P","R"])
+        self.assertEqual(j["full_capture_adjudications"]["prior_closed_range_break"],2)
+        self.assertEqual(j["counts"]["accessible_prior_break_anchors"],1)
+        self.assertEqual(j["counts"]["matched_mature_pairs"],1)
+        self.assertEqual(j["prior_break_adjudications_not_exposed_in_accessible_rankings"],1)
+        self.assertFalse(j["can_estimate_lift"])
+        self.assertFalse(j["new_or_independent_holdout"])
+        self.assertEqual(j["reconciled_distinct_ticker_breaks"]["in_base"],1)
+        self.assertFalse(j["publication_allowed"])
+        self.assertFalse(j["probability_calibrated"])
+
+
 if __name__=="__main__":
     unittest.main()

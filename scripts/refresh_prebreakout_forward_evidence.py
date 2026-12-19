@@ -340,6 +340,9 @@ def gather(archive:Path, downloader, now=None, *, require_core_calendar=False):
     # Heartbeat's original series win for shared tickers; never stitch candles.
     replay_prices={**early_prices,**heartbeat_prices}
     results["heartbeat_historical_training"]=retrospective_report(replay_prices,today)
+    from heartbeat_production_lineage_audit import audit_production_lineage
+    results["heartbeat_production_lineage_audit"]=audit_production_lineage(
+        archive,replay_prices,today,benchmark=prices["SPY"])
     results["heartbeat_historical_training"]["unique_input_histories"]={
         "heartbeat":len(heartbeat_prices),"additional_anticipatory":len(replay_prices)-len(heartbeat_prices),
     }
