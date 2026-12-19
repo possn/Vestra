@@ -1036,6 +1036,15 @@ def recovery_near_pivot_rechecks(previous, now):
                         or not all(type(v) in (int,float) and math.isfinite(v) for v in (close,pivot))
                         or not 0<close<pivot or 100*(pivot/close-1)>8):
                     continue
+                proof=row.get("pre_pivot_demand")
+                if (isinstance(proof,dict)
+                        and proof.get("policy") in ("heartbeat_pre_pivot_demand_v1","heartbeat_pre_pivot_demand_v2")
+                        and proof.get("stage")=="recovery_only"
+                        and proof.get("reason")=="prior_closed_range_break"):
+                    # This selected base is already invalidated. Do not spend
+                    # special repeat priority on it; ordinary roster rotation
+                    # still observes the ticker and can find a later new base.
+                    continue
                 ordered[ticker]=min(ordered.get(ticker,math.inf),pivot/close-1)
             except (KeyError,ValueError,TypeError,AttributeError,OverflowError):
                 continue
