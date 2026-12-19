@@ -102,6 +102,21 @@ class ForwardPublishFreshnessTests(unittest.TestCase):
         self.assertIn("--forward-max-staleness-hours 48", workflow)
         self.assertIn("steps.publish_window.outputs.defer != 'true'", workflow)
 
+    def test_heartbeat_model_fallback_shares_the_forward_writer_lock(self):
+        workflows=ROOT / ".github/workflows"
+        forward=(workflows / "refresh-prebreakout-forward-evidence.yml").read_text()
+        fallback=(workflows / "train-heartbeat-breakout.yml").read_text()
+        trigger=fallback.split("\npermissions:",1)[0]
+        self.assertIn("  schedule:",trigger)
+        self.assertIn("  workflow_dispatch:",trigger)
+        self.assertNotIn("\n  push:",trigger)
+        for workflow in (forward,fallback):
+            jobs=workflow.split("\njobs:\n",1)[1]
+            self.assertIn("    concurrency:\n      group: refresh-prebreakout-forward-evidence\n      cancel-in-progress: false",jobs)
+        publish=forward.split("    - name: Publish matured forward evidence and matching research model",1)[1]
+        self.assertIn("python scripts/train_heartbeat_breakout.py",publish)
+        self.assertIn("git add data/prebreakout-forward-evidence.json data/prebreakout-transitions.json data/heartbeat-model-evidence.json",publish)
+
 
 if __name__ == "__main__":
     unittest.main()
