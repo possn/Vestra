@@ -4,6 +4,7 @@ This never creates candidates. Caps and liquidity are the frozen scanner
 classification, not a historically complete security master.
 """
 from collections import Counter
+from hashlib import sha256
 import json
 from datetime import date
 import math
@@ -11,23 +12,33 @@ import math
 from train_heartbeat_breakout import stamp
 
 MAX_SLOTS = 96
+MAX_MISMATCH_DETAILS = 24
 
 
-def exact_anchors(archive, cutoff):
+def digest(value):
+    return sha256(json.dumps(value, separators=(",", ":"), ensure_ascii=True).encode()).hexdigest()
+
+
+def exact_anchors(archive, cutoff, *, diagnostics_asof=None):
     """Eligible comparison arms must predate outcome lookup and come from one slot."""
     from prebreakout_recovery_setup import HEARTBEAT_SLOT_CAPTURE_POLICY, HEARTBEAT_DEMAND_POLICY
 
     groups = ("small_caps", "mid_large_caps")
     # Published slot names are date-sortable; bound scheduled replay work.
-    paths = sorted((p for p in archive.glob("*/slots/*-slot*.json")
-                    if "2026-12-18-slot3.json" <= p.name < f"{cutoff}-"), key=lambda p:p.name)
-    for path in paths[-MAX_SLOTS:]:
+    if diagnostics_asof is None:
+        paths = sorted((p for p in archive.glob("*/slots/*-slot*.json")
+                        if "2026-12-18-slot3.json" <= p.name < f"{cutoff}-"), key=lambda p:p.name)[-MAX_SLOTS:]
+    else:
+        paths = sorted(archive.glob(f"*/slots/{cutoff}-slot*.json"), key=lambda p:p.name)[-4:]
+    for path in paths:
         try:
             snapshot = json.loads(path.read_bytes())
             created = snapshot["generated_at"]
             origin = stamp(created)
             slot = snapshot["heartbeat_same_slot_capture"]
-            if (snapshot["schema"] != "vestra_prebreakout_v1" or origin.date() >= cutoff
+            if (snapshot["schema"] != "vestra_prebreakout_v1"
+                    or (origin.date() >= cutoff if diagnostics_asof is None
+                        else origin.date() != cutoff or origin > diagnostics_asof)
                     or path.name != f"{origin.date()}-slot{origin.hour//6}.json"
                     or snapshot["scan_slot_utc"] != origin.hour//6
                     or slot["policy"] != HEARTBEAT_SLOT_CAPTURE_POLICY
@@ -52,11 +63,11 @@ def exact_anchors(archive, cutoff):
 
 def inspect_anchor(row, group, bars, benchmark, published_at):
     """Replay the actual chosen window before computing outcome or alternatives."""
-    from prebreakout_recovery_setup import recovery_setup, verified_pre_pivot_demand
-    from refresh_prebreakout_scanner import closed_range_breakouts, relative_strength_shadow, technical_evidence_shadow
-
     if not bars:
         return "missing_ohlcv", None
+
+    from prebreakout_recovery_setup import recovery_setup, verified_pre_pivot_demand
+    from refresh_prebreakout_scanner import closed_range_breakouts, relative_strength_shadow, technical_evidence_shadow
     try:
         session = date.fromisoformat(row["last_session"])
         origin = stamp(published_at).date()
@@ -80,9 +91,13 @@ def inspect_anchor(row, group, bars, benchmark, published_at):
                                group == "small_caps", audit)
         if not setup:
             return "legacy_not_replayed:" + (audit.get("first_rejection") or "unknown"), None
-        if (setup["base_reference_sessions"] != row["base_reference_sessions"]
-                or setup["resistance"] != row["resistance"] or setup["close"] != row["close"]):
-            return "frozen_window_or_price_mismatch", None
+        fields = ("base_reference_sessions", "resistance", "close")
+        differences = [name for name in fields if setup[name] != row[name]]
+        if differences:
+            return "frozen_window_or_price_mismatch", {"mismatch": differences,
+                "frozen_anchor_sha256": digest([group, row["last_session"], [row[name] for name in fields]]),
+                "replay_anchor_sha256": digest([group, setup["last_session"], [setup[name] for name in fields]]),
+                "input_prefix_sha256": digest([[b[k] for k in ("date","close","high","low","volume")] for b in prefix])}
         # The frozen capture governs session freshness. The research replay
         # cannot certify a global exchange calendar; it never creates a signal.
         proof = verified_pre_pivot_demand(prefix, setup, closed_range_breakouts)
@@ -111,7 +126,7 @@ def inspect_anchor(row, group, bars, benchmark, published_at):
         return "invalid_anchor", None
 
 
-def audit_production_lineage(archive, series, cutoff, *, benchmark=()):
+def audit_production_lineage(archive, series, cutoff, *, benchmark=(), evaluated_at=None):
     """Observed coverage and matched five-session outcomes; no odds or promotion."""
     from prebreakout_heartbeat_forward import evaluate
     from train_heartbeat_breakout import prospective_h5
@@ -119,31 +134,52 @@ def audit_production_lineage(archive, series, cutoff, *, benchmark=()):
     statuses, adjudications, offsets, totals = Counter(), Counter(), Counter(), Counter()
     seen, offsets_by_ticker = set(), set()
     inspected = {}
-    for created, decisions, rows in exact_anchors(archive, cutoff):
-        totals["slots"] += 1
+    same_day = Counter()
+    same_day_adjudications = Counter()
+    mismatch_counts = Counter()
+    mismatch_details = []
+    feeds = [(False, exact_anchors(archive, cutoff))]
+    if evaluated_at is not None:
+        asof = stamp(evaluated_at)
+        if asof.date() == cutoff:
+            feeds.append((True, exact_anchors(archive, cutoff, diagnostics_asof=asof)))
+    for diagnostic_only, created, decisions, rows in ((lane, *row) for lane, feed in feeds for row in feed):
+        if diagnostic_only:
+            same_day["slots"] += 1
+        else:
+            totals["slots"] += 1
         for counts in decisions.values():
             if isinstance(counts, dict):
-                adjudications.update({key: value for key, value in counts.items()
+                (same_day_adjudications if diagnostic_only else adjudications).update({key: value for key, value in counts.items()
                                       if type(value) is int and value >= 0})
         teams = {}
         for group, row, eligible in rows:
             ticker = row["ticker"]
-            totals["accessible_anchors"] += 1
+            lane_counts = same_day if diagnostic_only else totals
+            lane_counts["accessible_anchors"] += 1
             if not eligible:
-                totals["accessible_prior_break_anchors"] += 1
+                lane_counts["accessible_prior_break_anchors"] += 1
             proof = row.get("pre_pivot_demand") or {}
             key = (ticker, group, created[:10], row.get("last_session"), row.get("close"),
                    row.get("resistance"), row.get("base_reference_sessions"), proof.get("stage"),
                    proof.get("reason"), proof.get("volume_ratio_10_to_30"),
                    proof.get("up_session_volume_ratio_10_to_30"), proof.get("up_session_volume_share_10"))
             if not all(type(value) in (str,int,float,type(None)) for value in key):
-                statuses["invalid_anchor"] += 1
+                (same_day if diagnostic_only else statuses)["invalid_anchor"] += 1
                 continue
             if key not in inspected:
                 inspected[key] = inspect_anchor(row, group, series.get(ticker), benchmark, created)
             status, details = inspected[key]
-            statuses[status] += 1
-            if details is not None and ticker not in offsets_by_ticker:
+            (same_day if diagnostic_only else statuses)[status] += 1
+            if details is not None and status == "frozen_window_or_price_mismatch":
+                lane_name = "same_day_diagnostic" if diagnostic_only else "before_cutoff"
+                for field in details["mismatch"]:
+                    mismatch_counts[f"{lane_name}:{field}"] += 1
+                if len(mismatch_details) < MAX_MISMATCH_DETAILS:
+                    mismatch_details.append({"scope":lane_name, "anchor_id":digest([created,ticker]), **details})
+            if diagnostic_only:
+                continue  # zero access to pair selection or H5 evaluation
+            if details is not None and status == "prior_closed_range_break" and ticker not in offsets_by_ticker:
                 offsets_by_ticker.add(ticker)
                 offsets.update(details)
                 offsets["distinct_reconciled_tickers"] += 1
@@ -194,4 +230,8 @@ def audit_production_lineage(archive, series, cutoff, *, benchmark=()):
         "not_exposed_scope": "adjudications_minus_accessible_unique_in_each_slot_not_distinct_tickers",
         "replay_status": dict(statuses), "reconciled_distinct_ticker_breaks": dict(offsets),
         "breakout_horizon_sessions": 5,
+        "exact_mismatch_component_counts": dict(mismatch_counts),
+        "bounded_mismatch_details": mismatch_details,
+        "same_day_diagnostics_only": {"counts":dict(same_day), "adjudications":dict(same_day_adjudications),
+                                     "included_in_H5":False, "published_no_later_than":evaluated_at},
     }

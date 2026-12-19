@@ -211,5 +211,35 @@ class ProductionLineageAuditTest(unittest.TestCase):
         self.assertFalse(j["probability_calibrated"])
 
 
+class ProductionLineageDiagnosticsTest(unittest.TestCase):
+    def test_same_day_is_diagnostics_only_and_mismatches_are_opaque(self):
+        from heartbeat_production_lineage_audit import audit_production_lineage
+        def row(ticker, kind):
+            return {"ticker":ticker,"usd_turnover20":2_000_000,"last_session":"2026-12-18",
+                    "distance_pct":3,"base_width_pct":18,"kind":kind}
+        anchors = [("small_caps",row("P","expanding"),True),
+                   ("small_caps",row("R","nonexpanding"),True),
+                   ("small_caps",row("B","frozen_window_or_price_mismatch"),False)]
+        captures = [("2026-12-19T08:13:00+00:00",
+                     {"small_caps":{"prior_closed_range_break":1}}, anchors)]
+        def archives(_archive, _cutoff, *, diagnostics_asof=None):
+            return captures if diagnostics_asof is not None else []
+        def inspection(record, *_args):
+            return record["kind"], ({"mismatch":["resistance"],"input_prefix_sha256":"a"*64}
+                                     if record["ticker"] == "B" else None)
+        with patch("heartbeat_production_lineage_audit.exact_anchors", side_effect=archives), \
+             patch("heartbeat_production_lineage_audit.inspect_anchor", side_effect=inspection), \
+             patch("prebreakout_heartbeat_forward.evaluate") as evaluator:
+            j = audit_production_lineage(None, {"P": [],"R": []}, date(2026,12,19),
+                                         evaluated_at="2026-12-19T13:00:00+00:00")
+        evaluator.assert_not_called()
+        self.assertEqual(j["full_capture_adjudications"],{})
+        self.assertFalse(j["same_day_diagnostics_only"]["included_in_H5"])
+        self.assertEqual(j["same_day_diagnostics_only"]["adjudications"],{"prior_closed_range_break":1})
+        self.assertEqual(j["exact_mismatch_component_counts"],{"same_day_diagnostic:resistance":1})
+        self.assertEqual(len(j["bounded_mismatch_details"][0]["anchor_id"]),64)
+        self.assertNotIn("ticker",j["bounded_mismatch_details"][0])
+
+
 if __name__=="__main__":
     unittest.main()
