@@ -1579,6 +1579,38 @@ class PrebreakoutDataTests(unittest.TestCase):
         row["last_session"]="2026-12-17"
         self.assertEqual(mod.recovery_near_pivot_rechecks(previous,now),[])
 
+    def test_prior_breaks_do_not_consume_special_repeat_priority(self):
+        now=datetime.fromisoformat("2026-12-18T20:59:59+00:00")
+        stocks=[{"ticker":f"T{i}","quote_type":"EQUITY","market_cap":1_000_000_000+i}
+                for i in range(406)]
+        recent={f"T{i}":now-timedelta(hours=8) for i in range(399,406)}
+        recent["T399"]=now-timedelta(hours=20)
+        def record(ticker,resistance,policy,reason):
+            return {"ticker":ticker,"verified_at":"2026-12-18T08:22:30+00:00",
+                    "last_session":"2026-12-16","breakout_already_observed":False,
+                    "close":100.0,"resistance":resistance,
+                    "pre_pivot_demand":{"stage":"recovery_only","policy":policy,"reason":reason}}
+        rows=[record("T405",101.0,"heartbeat_pre_pivot_demand_v1","prior_closed_range_break"),
+              record("T404",102.0,"heartbeat_pre_pivot_demand_v2","prior_closed_range_break"),
+              record("T403",103.0,"heartbeat_pre_pivot_demand_v2","latest_completed_weekday_unverified")]
+        previous={"schema":"vestra_prebreakout_v1","recovery_setup_rankings":{
+            "scope":"rolling_36h_last_observation","small_caps":rows}}
+        baseline=mod.candidates(stocks,now.date(),recently_verified=recent)
+        focused=mod.recovery_near_pivot_rechecks(previous,now)
+        self.assertEqual(focused,["T403"])
+        chosen=mod.candidates(stocks,now.date(),recently_verified=recent,recovery_rechecks=focused)
+        self.assertEqual(len(chosen),len(baseline))
+        self.assertEqual(set(chosen)-recent.keys(),set(baseline)-recent.keys())
+        self.assertNotIn("T405",chosen)
+        self.assertIn("T403",chosen)
+        # With no intact/unverified priority, the ordinary oldest repeat is
+        # restored. A known veto never globally removes its ticker.
+        rows.pop()
+        self.assertEqual(mod.recovery_near_pivot_rechecks(previous,now),[])
+        self.assertIn("T399",baseline)
+        recent["T405"]=now-timedelta(hours=23)
+        self.assertIn("T405",mod.candidates(stocks,now.date(),recently_verified=recent))
+
     def test_unverified_volume_never_confirms_breakout(self):
         rows=self.bars()
         rows[-1]["volume"]=None
