@@ -46,12 +46,14 @@
   function parseDate(value) {
     if (value instanceof Date && Number.isFinite(value.getTime())) return value;
     const time = typeof value === 'number' ? value : Date.parse(text(value));
-    return Number.isFinite(time) ? new Date(time) : null;
+    const date = new Date(time);
+    return Number.isFinite(date.getTime()) ? date : null;
   }
 
   function ageMinutes(date, now = new Date()) {
     if (!date) return null;
-    return Math.max(0, Math.round((now.getTime() - date.getTime()) / 60000));
+    const elapsed = now.getTime() - date.getTime();
+    return Number.isFinite(elapsed) && elapsed >= 0 ? Math.round(elapsed / 60000) : null;
   }
 
   function ageLabel(minutes) {
@@ -79,7 +81,8 @@
   function deriveState(guard, minutes) {
     if (!guard) return { key: 'unknown', label: 'Estado dos dados indisponível' };
     if (guard.ok === false || number(guard.violation_count) > 0) return { key: 'bad', label: 'Atenção aos dados' };
-    if (minutes != null && minutes > REFERENCE_STALE_MINUTES) return { key: 'stale', label: 'Dados de referência antigos' };
+    if (guard.ok !== true || minutes == null) return { key: 'unknown', label: 'Atualização da referência por confirmar' };
+    if (minutes > REFERENCE_STALE_MINUTES) return { key: 'stale', label: 'Dados de referência antigos' };
     return { key: 'ok', label: 'Dados de referência atualizados' };
   }
 
@@ -89,7 +92,9 @@
     const failed = number(report?.failed) ?? 0;
     if (failed > 0 && updated <= 0) return { key: 'bad', label: 'Falha nas cotações' };
     if (failed > 0) return { key: 'partial', label: 'Cotações parciais' };
-    if (Math.max(0, now.getTime() - quoteDate.getTime()) > QUOTE_STALE_MS) return { key: 'stale', label: 'Cotações a atualizar' };
+    const elapsed = now.getTime() - quoteDate.getTime();
+    if (!Number.isFinite(elapsed) || elapsed < 0) return { key: 'unknown', label: 'Atualização das cotações por confirmar' };
+    if (elapsed > QUOTE_STALE_MS) return { key: 'stale', label: 'Cotações a atualizar' };
     return { key: 'ok', label: 'Cotações atualizadas' };
   }
 

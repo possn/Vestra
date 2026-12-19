@@ -122,6 +122,18 @@ assert.strictEqual(unknown.state.key, 'unknown');
 assert.strictEqual(unknown.overallState.key, 'unknown');
 assert.strictEqual(unknown.age, 'idade desconhecida');
 
+for (const guard of [{}, {ok:true,generated_at:'not-a-date'}, {ok:true,generated_at:'2026-09-01T18:30:00Z'}]) {
+  const unknownReference = api.model(guard, learned, now, {updated:1}, now);
+  assert.strictEqual(unknownReference.state.key, 'unknown');
+  assert.strictEqual(unknownReference.overallState.key, 'unknown');
+  assert.strictEqual(unknownReference.age, 'idade desconhecida');
+}
+const futureQuote = api.model(guard, learned, now, {updated:1}, new Date('2026-09-01T18:30:00Z'));
+assert.strictEqual(futureQuote.quoteState.key, 'unknown');
+assert.strictEqual(futureQuote.overallState.label, 'Dados de referência atualizados');
+assert.strictEqual(futureQuote.quoteAge, 'idade desconhecida');
+assert.strictEqual(api.model({ok:false}, learned, now).state.key, 'bad');
+
 assert(source.includes("document.addEventListener('quotesUpdated', refresh)"), 'health UI must react immediately after a quote refresh');
 assert(source.includes('lastQuoteRefreshTs'), 'health UI must use the persisted quote timestamp');
 assert(source.includes('window.VestraStorage'), 'health UI must recover freshness after reload from persisted state');
