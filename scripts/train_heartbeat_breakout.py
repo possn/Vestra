@@ -376,6 +376,10 @@ def report(payload, raw, *, previous=None):
             "legacy_fit_digest_not_a_published_forecast":fitted_digest(rows),"walk_forward":walk_forward(rows)}
 
 
+def serialize_report(result):
+    return json.dumps(result,indent=2,allow_nan=False)+"\n"
+
+
 if __name__=="__main__":
     parser=argparse.ArgumentParser()
     parser.add_argument("--input", type=Path, default=ROOT/"data/prebreakout-forward-evidence.json")
@@ -390,4 +394,4 @@ if __name__=="__main__":
     if result is None:
         print("Unchanged Heartbeat training inputs; preserving the analyzed source and model report.")
     else:
-        args.output.write_text(json.dumps(result,indent=2,allow_nan=False)+"\\n",encoding="utf-8")
+        args.output.write_text(serialize_report(result),encoding="utf-8")

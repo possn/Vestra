@@ -55,6 +55,13 @@ class TrainerTests(unittest.TestCase):
         self.assertIsNotNone(mod.fitted_digest(template))
         self.assertEqual(mod.fitted_digest(template),mod.fitted_digest(template))
 
+    def test_serialized_report_round_trips_as_one_json_document(self):
+        import json
+        report={"source_sha256":"a"*64,"publication_allowed":False}
+        output=mod.serialize_report(report)
+        self.assertTrue(output.endswith(chr(10)))
+        self.assertEqual(json.loads(output),report)
+
     def test_fit_only_for_new_relevant_evidence_and_never_older_cutoff(self):
         src={"price_metadata":{"completed_before_utc_date":"2026-10-20"},
              "heartbeat_forward":{"records":[archived()]}}
