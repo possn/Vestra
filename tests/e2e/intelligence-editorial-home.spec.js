@@ -195,3 +195,31 @@ test('iPhone/WebKit: first-screen pre-breakout capture opens the exact research 
   await action.click();
   await expect.poll(()=>page.evaluate(()=>window.__homeRadarTicker)).toBe('AAPL');
 });
+
+test('iPhone/WebKit: Home calendar excludes past earnings and reserves space for official macro', async ({page}) => {
+  const relative = n => new Date(Date.now()+n*86400000).toISOString().slice(0,10);
+  const generated_at = new Date().toISOString();
+  await page.route('**/data/earnings-latest.json*', route => route.fulfill({json:{
+    schema:'vestra_earnings_latest_v1', generated_at, stocks:[
+      {ticker:'OLD', analyst_next_earnings_date:relative(-1)},
+      ...['ACME','BETA','GAMMA','OMEGA'].map(ticker => ({ticker,analyst_next_earnings_date:relative(2)}))
+    ]
+  }}));
+  await page.route('**/data/macro-events.json*', route => route.fulfill({json:{
+    schema_version:2, generated_at, source_status:{fed:{state:'fresh'},ecb:{state:'fresh'}}, events:[
+      {date:relative(1),title:'Decisão Fed',short_title:'Fed',source:'fed',importance:'critical'},
+      {date:relative(3),title:'Decisão BCE',short_title:'BCE',source:'ecb',importance:'critical'},
+      {date:relative(3),title:'Decisão BCE',short_title:'BCE',source:'ecb',importance:'critical'}
+    ]
+  }}));
+  await page.goto('/index.html');
+  const rail = page.locator('#vestraIntelligenceHome [data-vi-canonical-event-list]');
+  await expect(rail.locator('.vi-editorial-tile')).toHaveCount(4);
+  await expect(rail).toContainText('Federal Reserve');
+  await expect(rail).toContainText('ACME');
+  await expect(rail).toContainText('BCE');
+  await expect(rail).not.toContainText('OLD');
+  await expect(rail).not.toContainText('OMEGA');
+  await expect(rail.locator('.vi-editorial-tile .vi-editorial-title')).toHaveText([/Fed$/, /ACME$/, /BETA$/, /BCE$/]);
+  await expect(rail).toContainText('Cobertura macro parcial');
+});
