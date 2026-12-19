@@ -501,7 +501,7 @@ function pruneGeneratedDividendSummaries() {
 function getPreferredDividendYieldData() {
   const d = calcDividendYield();
   const mode = getDividendYieldDisplayMode();
-  const selectedYieldPct = mode === 'net'
+  const selectedYieldPct = d.period === 'all' ? 0 : mode === 'net'
     ? parseNum(d.netYieldPct || 0)
     : parseNum(d.grossYieldPct || d.yieldPct || 0);
   return {
@@ -3157,25 +3157,29 @@ function showDivFields(mode) {
 
 function calcDivFromInputs() {
   const mode = getDivInputMode();
+  const rate = (id, fallback = 0, allowFull = true) => {
+    const n = parseDividendProjectionPercent($(id).value) ?? fallback;
+    return n >= 0 && n <= 100 && (allowFull || n < 100) ? n : NaN;
+  };
   let gross = 0, tax = 0, net = 0, yieldPct = 0;
 
   if (mode === "gross_tax") {
     gross = parseNum($("divSummaryGross").value);
     tax = parseNum($("divSummaryTax").value);
     net = gross - tax;
-    yieldPct = parseNum($("divSummaryYield_gt").value);
+    yieldPct = rate("divSummaryYield_gt");
 
   } else if (mode === "net_only") {
     net = parseNum($("divSummaryNet").value);
-    const retRate = parseNum($("divSummaryRetRate").value) || 0;
-    gross = retRate > 0 ? net / (1 - retRate / 100) : net;
+    const retRate = rate("divSummaryRetRate", 0, false);
+    gross = net / (1 - retRate / 100);
     tax = gross - net;
-    yieldPct = parseNum($("divSummaryYield_net").value);
+    yieldPct = rate("divSummaryYield_net");
 
   } else if (mode === "portfolio_yield") {
     const portfolio = parseNum($("divSummaryPortfolio").value);
-    yieldPct = parseNum($("divSummaryYield_py").value);
-    const retRate = parseNum($("divSummaryRetRate_py").value) || 28;
+    yieldPct = rate("divSummaryYield_py");
+    const retRate = rate("divSummaryRetRate_py", 28);
     gross = portfolio * (yieldPct / 100);
     tax = gross * (retRate / 100);
     net = gross - tax;
@@ -3184,21 +3188,22 @@ function calcDivFromInputs() {
     // Usa só os ativos com yield_pct (ações/ETFs que pagam dividendos)
     const divData = calcDividendYield();
     const portfolioDiv = divData.divPortfolioVal;
-    yieldPct = parseNum($("divSummaryYield_yo").value);
-    const retRate = parseNum($("divSummaryRetRate_yo").value) || 28;
+    yieldPct = rate("divSummaryYield_yo");
+    const retRate = rate("divSummaryRetRate_yo", 28);
     gross = portfolioDiv * (yieldPct / 100);
     tax = gross * (retRate / 100);
     net = gross - tax;
   }
 
-  return { gross, tax, net, yieldPct };
+  const valid = [gross, tax, net, yieldPct].every(Number.isFinite) && gross >= 0 && net >= 0 && tax >= 0 && tax <= gross;
+  return { gross, tax, net, yieldPct, valid };
 }
 
 function updateDivSummaryLive() {
-  const { gross, tax, net, yieldPct } = calcDivFromInputs();
+  const { gross, tax, net, valid } = calcDivFromInputs();
   const liveEl = document.getElementById("divSummaryLive");
   if (!liveEl) return;
-  if (!gross && !net) { liveEl.style.display = "none"; return; }
+  if (!valid || (!gross && !net)) { liveEl.style.display = "none"; return; }
   liveEl.style.display = "";
   const retPct = gross > 0 ? (tax / gross * 100) : 0;
   const setT = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
@@ -3224,10 +3229,10 @@ function deleteDivSummary() {
 
 function saveDivSummary() {
   const year = parseInt($("divSummaryYear").value);
-  const { gross, tax, net, yieldPct } = calcDivFromInputs();
+  const { gross, tax, net, yieldPct, valid } = calcDivFromInputs();
   const notes = ($("divSummaryNotes").value || "").trim();
 
-  if (!gross || gross <= 0) { toast("Não foi possível calcular o bruto. Verifica os valores."); return; }
+  if (!valid || !(gross > 0)) { toast("Revê os valores, o yield e a taxa de retenção."); return; }
   if (!yieldPct || yieldPct <= 0) { toast("Introduz o Dividend Yield da corretora."); return; }
 
   if (!Array.isArray(state.divSummaries)) state.divSummaries = [];
@@ -3260,87 +3265,55 @@ function renderDivSummaryKPIs() {
   const selectedMode    = pref.selectedMode;
   const sourceLabel     = pref.sourceLabel;
 
-  // Real dividend stats from imported data (all years)
-  const sourceDivs = getRealDividendRecords();
+  const { recorded: sourceDivs, currentYtd, priorYtd } = dividendRecordedWindow(getRealDividendRecords());
   const realStats = calcDividendStatsByYear(sourceDivs);
-  const hasRealData = realStats.length > 0 && realStats[0].gross > 0;
-
-  // Annual summaries (mix of auto-generated and manual)
-  const summaries = (state.divSummaries || []).slice().sort((a, b) => b.year - a.year);
-  const latest    = summaries[0];
-
-  // Key metrics for the hero card
-  const now    = new Date();
-  const curY   = now.getFullYear();
-  const curYSt = realStats.find(s => s.year === curY);
-  const prevYSt= realStats.find(s => s.year === curY - 1);
-
-  // TTM = last 12 months (rolling)
-  const cutoff12m = new Date(now.getFullYear()-1, now.getMonth(), now.getDate()).toISOString().slice(0,10);
-  const ttmDivs   = sourceDivs.filter(d => String(d.date||"") >= cutoff12m);
-  const ttmGross  = ttmDivs.reduce((s,d) => s + getDividendGross(d), 0);
-  const ttmNet    = ttmDivs.reduce((s,d) => s + getDividendNet(d), 0);
-  const ttmWh     = ttmGross - ttmNet;
-  const ttmYieldG = divPortfolioVal > 0 ? (ttmGross / divPortfolioVal * 100) : selectedYield;
-  const ttmYieldN = divPortfolioVal > 0 ? (ttmNet   / divPortfolioVal * 100) : 0;
-  const ttmYield  = selectedMode === "net" ? ttmYieldN : ttmYieldG;
-
-  // YoY growth (last full year vs year before)
-  let yoyGrowth = null;
-  if (prevYSt && curYSt) {
-    // Compare current YTD annualised vs prev full year
-    const monthsIn = now.getMonth() + 1;
-    const curAnnual = curYSt.gross * (12 / monthsIn);
-    yoyGrowth = prevYSt.gross > 0 ? ((curAnnual - prevYSt.gross) / prevYSt.gross * 100) : null;
-  } else if (summaries.length >= 2) {
-    yoyGrowth = parseNum(summaries[1].gross) > 0
-      ? ((parseNum(latest.gross) - parseNum(summaries[1].gross)) / parseNum(summaries[1].gross) * 100) : null;
-  }
-
-  // Source badge
-  const usingBrokerReal = sourceDivs.length > 0 && sourceDivs.every(d => d && d.generatedFromBroker);
-  const sourceBadge = usingBrokerReal
-    ? `<span style="background:#d1fae5;color:#065f46;font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px;margin-left:6px">✅ Dados reais da corretora</span>`
-    : hasRealData
-      ? `<span style="background:#dbeafe;color:#1d4ed8;font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px;margin-left:6px">📒 Dividendos registados</span>`
-      : `<span style="background:#fef3c7;color:#92400e;font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px;margin-left:6px">Manual</span>`;
+  const periodLabel = pref.period === 'ttm' ? 'Últimos 12 meses'
+    : pref.period === 'annual_summary' ? 'Resumo anual manual'
+    : pref.period === 'all' ? 'Histórico registado' : 'Estimativa anual';
+  const periodGross = pref.gross;
+  const periodNet = pref.net;
+  const periodRet = periodGross - periodNet;
+  const curGross = currentYtd.reduce((sum, d) => sum + getDividendGross(d), 0);
+  const priorGross = priorYtd.reduce((sum, d) => sum + getDividendGross(d), 0);
+  const yoyGrowth = currentYtd.length && priorGross > 0 ? (curGross / priorGross - 1) * 100 : null;
+  const linkedCount = (pref.linkedDividends || []).length;
 
   el.innerHTML = `
-    <!-- HERO: dividendos TTM -->
+    <!-- HERO: rendimento e período da fonte -->
     <div class="card" style="margin-top:0;padding:0;overflow:hidden">
       <div style="background:linear-gradient(135deg,#173845 0%,#1D6664 62%,#9C8054 130%);padding:16px 16px 14px;color:#fff">
         <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;opacity:.75;margin-bottom:8px">
-          Rendimento de dividendos · TTM${sourceBadge}
+          Dividendos · ${periodLabel}
         </div>
         <div style="display:flex;align-items:baseline;gap:10px;margin-bottom:12px">
-          <div style="font-size:36px;font-weight:900;letter-spacing:-1px;line-height:1">${fmtEUR(ttmNet)}</div>
+          <div style="font-size:36px;font-weight:900;letter-spacing:-1px;line-height:1">${fmtEUR(periodNet)}</div>
           <div>
-            <div style="font-size:14px;font-weight:800">líquido / 12 meses</div>
-            <div style="font-size:11px;opacity:.7">${fmtEUR(ttmNet/12)}/mês estimado</div>
+            <div style="font-size:14px;font-weight:800">líquido</div>
+            ${pref.period !== "all" ? `<div style="font-size:11px;opacity:.7">${fmtEUR(periodNet/12)}/mês em média</div>` : ""}
           </div>
         </div>
-        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px">
+        <div class="dividend-hero-metrics">
           <div style="background:rgba(255,255,255,.15);border-radius:10px;padding:7px 8px">
-            <div style="font-size:9px;opacity:.75;font-weight:700;text-transform:uppercase;letter-spacing:.3px">Bruto TTM</div>
-            <div style="font-size:13px;font-weight:900;margin-top:1px">${fmtEUR(ttmGross)}</div>
+            <div style="font-size:9px;opacity:.75;font-weight:700;text-transform:uppercase;letter-spacing:.3px">Bruto</div>
+            <div style="font-size:13px;font-weight:900;margin-top:1px">${fmtEUR(periodGross)}</div>
           </div>
           <div style="background:rgba(255,255,255,.15);border-radius:10px;padding:7px 8px">
             <div style="font-size:9px;opacity:.75;font-weight:700;text-transform:uppercase;letter-spacing:.3px">Retenção</div>
-            <div style="font-size:13px;font-weight:900;margin-top:1px">-${fmtEUR(ttmWh)}</div>
+            <div style="font-size:13px;font-weight:900;margin-top:1px">-${fmtEUR(periodRet)}</div>
           </div>
           <div style="background:rgba(255,255,255,.15);border-radius:10px;padding:7px 8px">
             <div style="font-size:9px;opacity:.75;font-weight:700;text-transform:uppercase;letter-spacing:.3px">Yield ${selectedLabel}</div>
-            <div style="font-size:13px;font-weight:900;margin-top:1px">${fmtPct(ttmYield)}</div>
+            <div style="font-size:13px;font-weight:900;margin-top:1px">${pref.period === "all" || !(divPortfolioVal > 0) ? "—" : fmtPct(selectedYield)}</div>
           </div>
           <div style="background:rgba(255,255,255,.15);border-radius:10px;padding:7px 8px">
-            <div style="font-size:9px;opacity:.75;font-weight:700;text-transform:uppercase;letter-spacing:.3px">Crescim. YoY</div>
+            <div style="font-size:9px;opacity:.75;font-weight:700;text-transform:uppercase;letter-spacing:.3px">Variação YTD</div>
             <div style="font-size:13px;font-weight:900;margin-top:1px;color:${yoyGrowth===null?"#fff":yoyGrowth>=0?"#a7f3d0":"#fca5a5"}">
               ${yoyGrowth===null?"—":(yoyGrowth>=0?"+":"")+fmtPct(yoyGrowth)}
             </div>
           </div>
         </div>
         <div style="font-size:11px;opacity:.78;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-          <span>Carteira de dividendos: <b>${fmtEUR(divPortfolioVal)}</b> · ${ttmDivs.length} pagamentos TTM</span>
+          <span>Carteira de dividendos: <b>${fmtEUR(divPortfolioVal)}</b>${linkedCount ? ` · ${linkedCount} pagamentos` : ""} · ${sourceLabel}</span>
           <button class="btn btn--outline btn--sm" type="button" onclick="openDividendBaseModal()" style="padding:4px 8px;font-size:11px;border-color:rgba(255,255,255,.35);color:#fff;background:rgba(255,255,255,.08)">Ver base</button>
         </div>
       </div>
@@ -3348,8 +3321,8 @@ function renderDivSummaryKPIs() {
       <!-- Selector yield modo + botão projeção -->
       <div style="padding:12px 16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line)">
         <div class="seg" style="margin:0;flex:1;min-width:200px;max-width:280px">
-          <button class="seg__btn ${selectedMode==='gross'?'seg__btn--active':''}" type="button" data-divyield-mode="gross">Yield bruto TTM</button>
-          <button class="seg__btn ${selectedMode==='net'?'seg__btn--active':''}" type="button" data-divyield-mode="net">Yield líquido TTM</button>
+          <button class="seg__btn ${selectedMode==='gross'?'seg__btn--active':''}" type="button" data-divyield-mode="gross">Yield bruto</button>
+          <button class="seg__btn ${selectedMode==='net'?'seg__btn--active':''}" type="button" data-divyield-mode="net">Yield líquido</button>
         </div>
         <button class="btn btn--primary btn--sm" type="button" data-divyield-apply="1">📈 Usar na projeção</button>
       </div>
@@ -3369,16 +3342,12 @@ function renderDivSummaryKPIs() {
               <th style="padding:8px 8px;text-align:right">Bruto</th>
               <th style="padding:8px 8px;text-align:right">Retenção</th>
               <th style="padding:8px 8px;text-align:right">Líquido</th>
-              <th style="padding:8px 8px;text-align:right">Yield</th>
               <th style="padding:8px 16px;text-align:right">Pagamentos</th>
             </tr>
           </thead>
           <tbody>
             ${realStats.map((s, i) => {
-              const yld = divPortfolioVal > 0 ? (s.gross/divPortfolioVal*100) : 0;
               const isCurrentYear = s.year === new Date().getFullYear();
-              const prev = realStats[i+1];
-              const yoy = prev && prev.gross > 0 ? ((s.gross - prev.gross)/prev.gross*100) : null;
               const rowStyle = i % 2 === 0 ? "" : "background:var(--card2)";
               return `<tr style="${rowStyle}">
                 <td style="padding:9px 16px;font-weight:800">
@@ -3388,8 +3357,7 @@ function renderDivSummaryKPIs() {
                 <td style="padding:9px 8px;text-align:right;font-weight:700">${fmtEUR2(s.gross)}</td>
                 <td style="padding:9px 8px;text-align:right;color:var(--red)">-${fmtEUR2(s.wh)}</td>
                 <td style="padding:9px 8px;text-align:right;color:var(--green);font-weight:900">${fmtEUR2(s.net)}</td>
-                <td style="padding:9px 8px;text-align:right">${yld>0?fmtPct(yld):"—"}</td>
-                <td style="padding:9px 16px;text-align:right;color:var(--muted)">${s.count}${yoy!==null?` <span style="font-size:10px;color:${yoy>=0?"var(--green)":"var(--red)"}">${yoy>=0?"+":""}${yoy.toFixed(0)}%</span>`:""}</td>
+                <td style="padding:9px 16px;text-align:right;color:var(--muted)">${s.count}</td>
               </tr>`;
             }).join("")}
           </tbody>
@@ -3399,7 +3367,6 @@ function renderDivSummaryKPIs() {
               <td style="padding:9px 8px;text-align:right">${fmtEUR2(realStats.reduce((s,r)=>s+r.gross,0))}</td>
               <td style="padding:9px 8px;text-align:right;color:var(--red)">-${fmtEUR2(realStats.reduce((s,r)=>s+r.wh,0))}</td>
               <td style="padding:9px 8px;text-align:right;color:var(--green)">${fmtEUR2(realStats.reduce((s,r)=>s+r.net,0))}</td>
-              <td style="padding:9px 8px;text-align:right">—</td>
               <td style="padding:9px 16px;text-align:right;color:var(--muted)">${realStats.reduce((s,r)=>s+r.count,0)}</td>
             </tr>
           </tfoot>
@@ -3540,25 +3507,21 @@ function renderDivSummaryChart() {
   if (divSummaryChart) divSummaryChart.destroy();
 
   // Prefer real data from imports over manual summaries
-  const realStats = calcDividendStatsByYear();
+  const realStats = calcDividendStatsByYear(dividendRecordedWindow(getRealDividendRecords()).recorded);
   const manualSummaries = (state.divSummaries || []).slice().sort((a, b) => a.year - b.year);
   const useReal = realStats.length > 0;
 
   const summaries = useReal
     ? realStats.slice().sort((a,b) => a.year - b.year).map(s => ({ year: s.year, gross: s.gross, tax: s.wh, net: s.net }))
-    : manualSummaries.map(s => ({ year: s.year, gross: parseNum(s.gross), tax: parseNum(s.tax), net: parseNum(s.gross)-parseNum(s.tax) }));
+    : manualSummaries.map(s => ({ year: s.year, gross: parseNum(s.gross), tax: parseNum(s.tax), net: parseNum(s.gross)-parseNum(s.tax), yieldPct: s.generatedFromBroker ? null : s.yieldPct }));
 
   if (!summaries.length) return;
 
   const labels = summaries.map(s => String(s.year));
-  const grossData = summaries.map(s => +(parseNum(s.gross||0)).toFixed(2));
-  const netData   = summaries.map(s => +(parseNum(s.net || (s.gross - (s.tax||s.wh||0)))).toFixed(2));
+  const netData   = summaries.map(s => +(parseNum(s.net ?? (s.gross - (s.tax ?? s.wh ?? 0)))).toFixed(2));
   const taxData   = summaries.map(s => +(parseNum(s.tax || s.wh || 0)).toFixed(2));
-  // yieldPct may be missing in real stats - compute if possible
-  const divPV = getPreferredDividendYieldData().divPortfolioVal;
-  const yieldData = summaries.map(s =>
-    parseNum(s.yieldPct) || (divPV > 0 && s.gross > 0 ? +(s.gross/divPV*100).toFixed(2) : 0)
-  );
+  const yieldData = summaries.map(s => parseNum(s.yieldPct) > 0 ? parseNum(s.yieldPct) : null);
+  const showDeclaredYield = yieldData.some(yieldPct => yieldPct !== null);
 
   divSummaryChart = new Chart(ctx, {
     type: "bar",
@@ -3567,8 +3530,8 @@ function renderDivSummaryChart() {
       datasets: [
         { label: "Líquido", data: netData, backgroundColor: "#10b981", stack: "s" },
         { label: "Retenção", data: taxData, backgroundColor: "#f59e0b", stack: "s" },
-        {
-          label: "Yield (%)",
+        ...(showDeclaredYield ? [{
+          label: "Yield declarado (%)",
           data: yieldData,
           type: "line",
           yAxisID: "y2",
@@ -3578,7 +3541,7 @@ function renderDivSummaryChart() {
           pointBackgroundColor: "#20817E",
           borderWidth: 2,
           tension: 0.3
-        }
+        }] : [])
       ]
     },
     options: {
@@ -3595,11 +3558,11 @@ function renderDivSummaryChart() {
       scales: {
         x: { stacked: true },
         y: { stacked: true, ticks: { callback: v => fmtEUR(v) } },
-        y2: {
+        ...(showDeclaredYield ? { y2: {
           position: "right",
           grid: { drawOnChartArea: false },
           ticks: { callback: v => fmtPct(v) }
-        }
+        } } : {})
       }
     }
   });
@@ -3609,7 +3572,12 @@ function renderDivProjection() {
   // Keep the projection field aligned with the same dividend-base yield shown in the hero card.
   syncDividendProjectionField({ force: false });
   const divData = getPreferredDividendYieldData();
-  const baseYield = parseDividendProjectionPercent($("divProjYield").value) ?? divData.selectedYieldPct;
+  const enteredYield = parseDividendProjectionPercent($("divProjYield").value);
+  if (enteredYield === null && !(divData.selectedYieldPct > 0)) {
+    toast("Introduz uma taxa anual para a projeção.");
+    return;
+  }
+  const baseYield = enteredYield ?? divData.selectedYieldPct;
   const portfolioGrowth = parseDividendProjectionPercent($("divProjGrowth").value) ?? 7;
   const userRetField = parseDividendProjectionPercent($("divProjRet").value);
   const contrib = parseNum($("divProjContrib").value);
@@ -3625,8 +3593,8 @@ function renderDivProjection() {
   }
 
   const useNetYield = divData.selectedMode === 'net';
-  const baseGross = divData.gross;
-  const baseNet = divData.net;
+  const baseGross = divData.period === "all" ? 0 : divData.gross;
+  const baseNet = divData.period === "all" ? 0 : divData.net;
   const portfolioVal = divData.divPortfolioVal;
 
   if (!(portfolioVal > 0)) {
@@ -5695,13 +5663,29 @@ function getDividendLinkedAssets(opts = {}) {
 
 // Rendimento anual de dividendos (bruto) da carteira
 // Usa dividendos reais da corretora quando existem; caso contrário, summaries manuais ou estimativa conservadora.
-function calcDividendYield() {
-  const now = new Date();
-  const cutoffTTM = new Date(now.getFullYear() - 1, now.getMonth(), now.getDate()).toISOString().slice(0, 10);
+function dividendRecordedWindow(records, now = new Date()) {
+  const localISO = (year, month, day) => [year, month, day].map((n, i) => String(n).padStart(i ? 2 : 4, '0')).join('-');
+  const y = now.getFullYear(), m = now.getMonth() + 1, d = now.getDate();
+  const today = localISO(y, m, d);
+  const priorSameDay = localISO(y - 1, m, Math.min(d, new Date(y - 1, m, 0).getDate()));
+  const recorded = records.filter(r => {
+    const day = String(r.date || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day > today) return false;
+    const parsed = new Date(day + 'T00:00:00Z');
+    return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === day;
+  });
+  const dateOf = r => String(r.date).slice(0, 10);
+  return {
+    recorded,
+    ttm: recorded.filter(r => dateOf(r) > priorSameDay),
+    currentYtd: recorded.filter(r => dateOf(r) >= y + '-01-01'),
+    priorYtd: recorded.filter(r => dateOf(r) >= (y - 1) + '-01-01' && dateOf(r) <= priorSameDay),
+  };
+}
 
-  const sourceDivs = getRealDividendRecords();
+function calcDividendYield() {
+  const { recorded: sourceDivs, ttm: ttmDivs } = dividendRecordedWindow(getRealDividendRecords());
   const brokerOnly = sourceDivs.length > 0 && sourceDivs.every(d => d && d.generatedFromBroker);
-  const ttmDivs = sourceDivs.filter(d => String(d.date || '') >= cutoffTTM);
   const ttmGross = ttmDivs.reduce((s, d) => s + getDividendGross(d), 0);
   const ttmNet = ttmDivs.reduce((s, d) => s + getDividendNet(d), 0);
 
