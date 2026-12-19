@@ -516,6 +516,25 @@
       card.removeAttribute('data-vestra-ticker');
     };
     updateResearchFocus(null, null);
+    const renderOpeningRadar = (candidates) => {
+      const rail = host.querySelector('[data-vi-opening-radar]');
+      if (!rail) return;
+      rail.replaceChildren();
+      rail.hidden = candidates.length === 0;
+      if (rail.hidden) return;
+      rail.append(element('strong','vi-pb-eyebrow','PRÉ-BREAKOUT · VIGILÂNCIA'));
+      const links=element('div');
+      for (const candidate of candidates) {
+        const action=element('button','vi-pb-action',candidate.ticker+' →');
+        action.type='button';
+        action.dataset.vestraGo='market';
+        action.dataset.vestraTicker=candidate.ticker;
+        action.setAttribute('aria-label','Abrir dossier pré-breakout de '+candidate.ticker);
+        links.append(action);
+      }
+      rail.append(links,element('small','','Abaixo da resistência · não é uma previsão'));
+    };
+    renderOpeningRadar([]);
     const render = (title, detail, evidence, active, pick=null, qualified=false) => {
       panel.replaceChildren();
       const top=element('div','vi-pb-top');
@@ -690,6 +709,51 @@
              (row.stage === 'pré-breakout' && row.volumeDry === true &&
               row.distancePct >= 0 && row.distancePct <= 4))) : null;
       const pick = hasCanonicalFocus ? canonicalPick : qualified[0];
+      // The first screen is an independent presentation of eligible signals,
+      // not a replacement for the canonical daily focus or its risk embargo.
+      const openingCandidates = new Map();
+      if (canonicalPick && focus.selection_tier === 'verified_prebreakout' &&
+          canonicalPick.earningsRiskGate?.status === 'dated_beyond_buffer') {
+        openingCandidates.set(canonicalPick.ticker, canonicalPick);
+      }
+      for (const row of qualified) {
+        const session=Date.parse(String(row.date || '')+'T00:00:00Z');
+        const age=Math.floor((Date.parse(new Date(stamp).toISOString().slice(0,10)+'T00:00:00Z')-session)/86400000);
+        if (row.vcpConfirmed === true && row.volumeConfirmed !== true && row.distancePct <= 4 &&
+            age >= 0 && age <= 4 && row.earningsRiskGate?.status === 'dated_beyond_buffer' &&
+            !openingCandidates.has(row.ticker)) openingCandidates.set(row.ticker,row);
+      }
+      const capture=feed.heartbeat_same_slot_capture;
+      if (hours <= 36 && capture?.policy === 'fresh_heartbeat_before_display_cap_v1' &&
+          capture.captured_at === feed.generated_at && capture.probability_calibrated === false) {
+        const verified=[];
+        for (const [group, minimumTurnover] of [['small_caps',1000000],['mid_large_caps',5000000]]) {
+          const arms=capture.by_cap_group?.[group];
+          if (!Array.isArray(arms)) continue;
+          for (const row of arms) {
+            const proof=row?.pre_pivot_demand;
+            if (typeof row?.ticker !== 'string' || !/^[A-Z0-9.\-]{1,16}$/.test(row.ticker) ||
+                row.verified_at !== feed.generated_at || row.breakout_already_observed !== false ||
+                row.probability !== null || proof?.policy !== 'heartbeat_pre_pivot_demand_v2' ||
+                proof.stage !== 'watch_before_breakout' || proof.probability !== null ||
+                proof.verified_recent_range_break_count !== 0 || !Number.isFinite(row.close) ||
+                !Number.isFinite(row.resistance) || row.close <= 0 || row.resistance <= row.close ||
+                row.resistance/row.close > 1.08 || proof.last_session !== row.last_session ||
+                proof.adjusted_close !== row.close || proof.adjusted_pivot !== row.resistance ||
+                !Number.isFinite(row.usd_turnover20) || row.usd_turnover20 < minimumTurnover) continue;
+            const session=Date.parse(String(row.last_session || '')+'T23:59:59Z');
+            if (!Number.isFinite(session) || session >= stamp || stamp-session > 7*86400000) continue;
+            verified.push(row);
+          }
+        }
+        const byTicker=new Map();
+        for (const row of verified) byTicker.set(row.ticker,(byTicker.get(row.ticker) || 0)+1);
+        for (const row of verified.sort((a,b) => a.resistance/a.close-b.resistance/b.close ||
+             a.ticker.localeCompare(b.ticker))) {
+          if (byTicker.get(row.ticker) === 1 && !openingCandidates.has(row.ticker)) openingCandidates.set(row.ticker,row);
+        }
+      }
+      renderOpeningRadar([...openingCandidates.values()].slice(0,4));
       // Research watchlist is independent of the canonical daily pick. A risk
       // embargo still prohibits a featured candidate; it must not erase real
       // observed setups from a clearly labelled investigation-only list.
@@ -1140,7 +1204,13 @@
     syncWealthHero(host);
     syncDailyBrief(host);
     syncCanonicalCards(host);
-    showPrebreakoutSpotlight(host);
+    let lastRadarLoad=-Infinity;
+    const refreshOpeningRadar=()=>{
+      if (Date.now()-lastRadarLoad < 5*60000) return;
+      lastRadarLoad=Date.now();
+      void showPrebreakoutSpotlight(host);
+    };
+    refreshOpeningRadar();
     void loadPublishedNews(host);
     void loadPublishedWeeklyEvents(host);
     syncPortfolioEvidence(host);
@@ -1182,7 +1252,7 @@
       if(event?.detail?.source==='market-sentiment') syncDashboardReadings();
     });
     window.addEventListener('vestra:weekly-data-refreshed', syncDashboardReadings);
-    window.addEventListener('focus', () => { refreshLivePulse(host); syncDailyBrief(host); syncWealthHero(host); syncCanonicalCards(host); void loadPublishedNews(host); });
+    window.addEventListener('focus', () => { refreshOpeningRadar(); refreshLivePulse(host); syncDailyBrief(host); syncWealthHero(host); syncCanonicalCards(host); void loadPublishedNews(host); });
     // The underlying modules hydrate asynchronously; retry a bounded number of times.
     [1200, 3500, 6500].forEach(delay => setTimeout(() => { syncDailyBrief(host); syncWealthHero(host); }, delay));
     showCoverage(host);
