@@ -41,12 +41,19 @@ test('manual annual dividend summary uses decimal yield and honors zero withhold
   await page.evaluate(() => {
     setView('dividends');
     setDivMode('summary');
-    document.querySelector('input[name="divInputMode"][value="portfolio_yield"]').checked = true;
-    document.getElementById('divSummaryPortfolio').value = '10.000';
-    document.getElementById('divSummaryYield_py').value = '2,071';
-    document.getElementById('divSummaryRetRate_py').value = '0';
   });
-  const result = await page.evaluate(() => calcDivFromInputs());
+  await page.locator("#paneDivSummary details > summary").first().click();
+  const selectedYear = page.locator('#divSummaryYear');
+  const previousYear = await selectedYear.locator('option').nth(1).getAttribute('value');
+  await selectedYear.selectOption(previousYear);
+  await page.locator('input[name="divInputMode"][value="portfolio_yield"]').check();
+  await page.locator('#divSummaryPortfolio').fill('10.000');
+  await page.locator('#divSummaryYield_py').fill('2,071');
+  await page.locator('#divSummaryRetRate_py').fill('0');
+  // Simulate a quotes/import-driven redraw while the user is still editing.
+  const result = await page.evaluate(() => { renderDividends(); return calcDivFromInputs(); });
+  await expect(selectedYear).toHaveValue(previousYear);
+  await expect(page.locator('#divSummaryYield_py')).toHaveValue('2,071');
   expect(result.valid).toBe(true);
   expect(result.gross).toBeCloseTo(207.1, 2);
   expect(result.net).toBeCloseTo(207.1, 2);
