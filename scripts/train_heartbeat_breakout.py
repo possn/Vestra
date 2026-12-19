@@ -229,7 +229,26 @@ PROSPECTIVE_FEATURES=("distance_pct","base_width_pct","base_reference_sessions",
                       "up_session_volume_share_10","ma150_slope10_pct")
 
 
-def prospective_report(archive, series, cutoff):
+def prospective_h5(case, outcome, bars, cutoff):
+    """The breakout event needs H5, not the legacy H6 position-return window."""
+    event=outcome["outcomes"][HORIZON]["breakout"]
+    if (outcome["anchor_status"]!="reconciled" or event.get("horizon_matured") is not True
+            or event.get("status") not in ("confirmed","not_confirmed")):
+        raise ValueError("unusable anchor/outcome")
+    captured=stamp(case["published_at"]).date()
+    future=[d for b in bars if (d:=day(b["date"]))>captured]
+    matured=future[int(HORIZON)-1]
+    if matured>=cutoff:
+        raise ValueError("H5 not complete at cutoff")
+    positive=int(event["status"]=="confirmed")
+    if positive and not captured<day(event["event_date"])<=matured:
+        raise ValueError("breakout outside H5")
+    if not positive and event.get("event_date") is not None:
+        raise ValueError("ambiguous negative")
+    return {"ticker":case["ticker"],"day":captured,"matured":matured,"x":case["x"],"y":positive}
+
+
+def prospective_report(archive, series, cutoff, *, reuse_series=None):
     """Use frozen same-slot observations; a missing outcome is never a loss."""
     from prebreakout_heartbeat_forward import evaluate
     from prebreakout_recovery_setup import HEARTBEAT_DEMAND_POLICY, HEARTBEAT_SLOT_CAPTURE_POLICY
@@ -280,19 +299,34 @@ def prospective_report(archive, series, cutoff):
                 continue
     samples=[]
     unknown=Counter()
+    coverage=Counter()
     for ticker,case in captures.items():
-        outcome=evaluate(case,series.get(ticker))
+        # A pre-display arm need not be present in the legacy display archive.
+        # Only backfill absent series, never replace a contradictory primary anchor.
+        bars=series.get(ticker)
+        source="heartbeat"
+        if bars is None:
+            bars=(reuse_series or {}).get(ticker)
+            source="reused_history" if bars is not None else "missing"
+        coverage[source]+=1
+        outcome=evaluate(case,bars)
         try:
-            rec=observation(outcome,cutoff)
-            samples.append({**rec,"x":case["x"]})
-        except (KeyError,ValueError,TypeError,AttributeError,OverflowError):
-            unknown[outcome.get("anchor_status","unknown")]+=1
+            samples.append(prospective_h5(case,outcome,bars,cutoff))
+        except (KeyError,ValueError,TypeError,AttributeError,OverflowError,IndexError):
+            reason=outcome.get("anchor_status","unknown")
+            if reason=="reconciled":
+                event=outcome.get("outcomes",{}).get(HORIZON,{}).get("breakout",{})
+                reason=event.get("status","unknown")
+                if reason in ("confirmed","not_confirmed"):
+                    reason="incomplete_at_cutoff"
+            unknown[reason]+=1
     samples.sort(key=lambda r:(r["day"],r["ticker"]))
     return {"research_only":True,"exchange_calendar_verified":False,"features":PROSPECTIVE_FEATURES,
             "first_frozen_per_ticker":len(captures),
             "with_expanding_volume":sum(c["demand_expands"] for c in captures.values()),
             "non_expanding_comparators":sum(not c["demand_expands"] for c in captures.values()),
             "unknown_or_pending":len(captures)-len(samples),"unusable_by_anchor_status":dict(unknown),
+            "breakout_label_horizon_sessions":int(HORIZON),"price_history_coverage":dict(coverage),
             "usable":len(samples),"positive":sum(r["y"] for r in samples),
             "fit_digest_not_a_published_forecast":fitted_digest(samples),
             "walk_forward":walk_forward(samples)}
