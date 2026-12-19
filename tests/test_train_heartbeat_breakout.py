@@ -93,6 +93,49 @@ class TrainerTests(unittest.TestCase):
         self.assertEqual(output["unknown_or_pending"],1)
         self.assertEqual(output["usable"],0)
         self.assertEqual(output["positive"],0)
+        self.assertEqual(output["price_history_coverage"],{"missing":1})
+
+    def test_prospective_event_matures_on_fifth_session_and_reuses_history(self):
+        import json
+        import tempfile
+        from prebreakout_recovery_setup import HEARTBEAT_SLOT_CAPTURE_POLICY, HEARTBEAT_DEMAND_POLICY
+        captured="2026-12-19T08:13:00+00:00"
+        base={"ticker":"X","verified_at":captured,"last_session":"2026-12-18",
+              "breakout_already_observed":False,"probability":None,"close":96.0,
+              "resistance":100.0,"distance_pct":4.17,"base_width_pct":18.0,
+              "base_reference_sessions":80,"ma150_slope10_pct":.1}
+        base["pre_pivot_demand"]={"stage":"watch_before_breakout","probability":None,
+              "policy":HEARTBEAT_DEMAND_POLICY,"verified_recent_range_break_count":0,
+              "last_session":"2026-12-18","adjusted_close":96.0,"adjusted_pivot":100.0,
+              "volume_ratio_10_to_30":1.1,"up_session_volume_ratio_10_to_30":1.2,
+              "up_session_volume_share_10":.62}
+        snapshot={"schema":"vestra_prebreakout_v1","scan_slot_utc":1,"generated_at":captured,
+                  "heartbeat_same_slot_capture":{"policy":HEARTBEAT_SLOT_CAPTURE_POLICY,
+                      "captured_at":captured,"probability_calibrated":False,
+                      "by_cap_group":{"small_caps":[base],"mid_large_caps":[]}}}
+        end=date(2026,12,18)
+        days=sorted(end-timedelta(days=i) for i in range(140)
+                    if (end-timedelta(days=i)).weekday()<5)
+        bars=[{"date":str(d),"close":96.0,"high":100.0 if i<80 else 97.0,
+               "low":95.0,"volume":100.0} for i,d in enumerate(days)]
+        bars += [{"date":str(d),"close":96.0,"high":97.0,"low":95.0,"volume":100.0}
+                 for d in [date(2026,12,k) for k in (21,22,23,24)]]
+        bars.append({"date":"2026-12-28","close":103.0,"high":103.1,"low":100.0,"volume":200.0})
+        with tempfile.TemporaryDirectory() as root:
+            archive=Path(root)
+            path=archive/"2026"/"slots"/"2026-12-19-slot1.json"
+            path.parent.mkdir(parents=True)
+            path.write_text(json.dumps(snapshot))
+            same_day=mod.prospective_report(archive,{},date(2026,12,28),reuse_series={"X":bars})
+            mature=mod.prospective_report(archive,{},date(2026,12,29),reuse_series={"X":bars})
+            pending=mod.prospective_report(archive,{},date(2026,12,29),reuse_series={"X":bars[:-1]})
+            conflict=copy.deepcopy(bars)
+            conflict[99]["close"]=95.5
+            blocked=mod.prospective_report(archive,{"X":conflict},date(2026,12,29),reuse_series={"X":bars})
+        self.assertEqual((same_day["usable"],pending["usable"],blocked["usable"]),(0,0,0))
+        self.assertEqual((mature["usable"],mature["positive"]),(1,1))
+        self.assertEqual(mature["price_history_coverage"],{"reused_history":1})
+        self.assertEqual(blocked["price_history_coverage"],{"heartbeat":1})
 
     def test_replay_features_only_see_prefix_and_no_post_breakout_bases(self):
         start=date(2025,1,1)
