@@ -126,7 +126,7 @@
 <script defer="" src="quote-canonical-repair.js?v=2.6"></script>
 <script defer="" src="market-static-universe.js?v=1.32"></script>
 <script defer="" src="market-runtime-loader.js?v=2.3"></script>
-<script defer src="vestra-intelligence-home.js?v=38&amp;rev=20261216-terminal-prices"></script>
+<script defer src="vestra-intelligence-home.js?v=38&amp;rev=20261216-terminal-prices&amp;opening=20261219"></script>
 </head>
 <body>
 <!-- Vestra launch mark — identity first, no progress chrome -->
@@ -222,6 +222,7 @@
       <div class="vi-brand"><span class="vi-symbol" aria-hidden="true">◇</span><div><strong>vestra</strong><small>INTELLIGENCE / 2.0</small></div></div>
       <span class="vi-preview-label"><span class="vi-live-dot" aria-hidden="true"></span> LEITURA ATUAL</span>
     </header>
+    <aside data-vi-opening-radar aria-label="Radar pré-breakout" hidden></aside>
     <section class="vi-home-overview" aria-label="Leitura do dia">
       <div class="vi-opening">
         <div class="vi-chapter-index"><span>01 / PANORAMA</span></div>
@@ -230,6 +231,10 @@
           <p class="vi-deck">Primeiro a leitura e a evidência. Depois, as decisões.</p>
           <style>
 /* Intelligence 2.0: mobile-first reading density, without changing financial engines. */
+#vestraIntelligenceHome [data-vi-opening-radar]:not([hidden]){display:grid;gap:4px;padding:8px 12px;border:1px solid currentColor;border-radius:12px}
+#vestraIntelligenceHome [data-vi-opening-radar] small{font-size:11px;opacity:.76}
+#vestraIntelligenceHome [data-vi-opening-radar]>div{display:flex;flex-wrap:wrap;gap:6px}
+#vestraIntelligenceHome [data-vi-opening-radar] button{min-height:44px;margin:0;padding:4px 10px}
 .vi-canonical-card.vi-market-reading { padding-block: 14px !important; }
 .vi-canonical-card.vi-news-reading, .vi-canonical-card.vi-events-reading { padding-block: 14px !important; }
 .vi-canonical-card.vi-market-reading .vi-market-reading-body { min-height: 0 !important; }

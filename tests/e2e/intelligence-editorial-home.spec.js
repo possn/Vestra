@@ -165,3 +165,33 @@ test('iPhone/WebKit: premium Home reads existing patrimonial KPI with privacy co
   await home.locator('.vi-wealth-open').click();
   await expect(page.locator('#viewDashboard .v2-home-stage')).toBeVisible();
 });
+
+test('iPhone/WebKit: first-screen pre-breakout capture opens the exact research dossier', async ({page}) => {
+  const stamp=new Date().toISOString();
+  const day=new Date(Date.now()-86400000).toISOString().slice(0,10);
+  const proof={policy:'heartbeat_pre_pivot_demand_v2',stage:'watch_before_breakout',probability:null,
+    verified_recent_range_break_count:0,last_session:day,adjusted_close:96,adjusted_pivot:100};
+  const row={ticker:'AAPL',verified_at:stamp,breakout_already_observed:false,probability:null,close:96,
+    resistance:100,last_session:day,usd_turnover20:10000000,pre_pivot_demand:proof};
+  await page.route('**/data/prebreakout-signals.json*',route=>route.fulfill({json:{
+    schema:'vestra_prebreakout_v1',generated_at:stamp,attempted:100,with_ohlcv:100,
+    early_setup_policy_version:'initial_base_lineage_v2',signals:[],daily_focus:{status:'none'},
+    heartbeat_same_slot_capture:{policy:'fresh_heartbeat_before_display_cap_v1',
+      captured_at:stamp,probability_calibrated:false,by_cap_group:{small_caps:[
+        {...row,ticker:'ABCD',pre_pivot_demand:{...proof,verified_recent_range_break_count:1}},
+        {...row,ticker:'WXYZ',pre_pivot_demand:{...proof,stage:'recovery_only'}}],mid_large_caps:[row]}}
+  }}));
+  await page.goto('/index.html');
+  await page.waitForFunction(()=>document.getElementById('viewDashboard')?.hidden===false);
+  const rail=page.getByRole('complementary',{name:'Radar pré-breakout'});
+  const action=rail.getByRole('button',{name:'Abrir dossier pré-breakout de AAPL'});
+  await expect(action).toBeInViewport();
+  await expect(rail.getByRole('button')).toHaveCount(1);
+  await page.evaluate(()=>{
+    window.__homeRadarTicker=null;
+    const nav=window.VestraNavigation;
+    window.VestraNavigation={...nav,openCompany:async ticker=>{window.__homeRadarTicker=ticker;}};
+  });
+  await action.click();
+  await expect.poll(()=>page.evaluate(()=>window.__homeRadarTicker)).toBe('AAPL');
+});
