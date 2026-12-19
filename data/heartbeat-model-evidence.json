@@ -1,6 +1,6 @@
 {
   "schema": "heartbeat_legacy_recovery_h5_purged_logistic_v1",
-  "source_sha256": "65259059418e646050ab480076c3e9bc3cef987c896c2372b7e7bddfcf4e2e3b",
+  "source_sha256": "5a2bccd5840dba8cbc7cb88a5ce596360f8416b1a62ca772c5b4547885b796ae",
   "prices_completed_before_utc_date": "2026-12-18",
   "target": "volume_confirmed_breakout_within_5_observed_sessions_after_publication",
   "research_only": true,
@@ -21,8 +21,8 @@
   ],
   "legacy_population": {
     "archived": 273,
-    "usable": 146,
-    "excluded_or_pending": 127,
+    "usable": 147,
+    "excluded_or_pending": 126,
     "positive": 3,
     "capture_dates": 11
   },
@@ -31,7 +31,7 @@
     "same_slot_demand_pairs": 0,
     "coverage_is_not_model_training_or_predictive_validity": true
   },
-  "legacy_fit_digest_not_a_published_forecast": "3cf6f8ad55be1a2c1df20ff61dc6cd2e25498fbc5d3e3e8230db23c00233c890",
+  "legacy_fit_digest_not_a_published_forecast": "eb528203e5dfaea5b41d309a313e0e2dcd5deb3720983afda52eb01dbf56d1b1",
   "walk_forward": {
     "folds": [],
     "skipped_dates": 11,
@@ -48,6 +48,7 @@
   "historical_intact_replay": {
     "research_only": true,
     "sample": "cohort_selected_current_adjusted_provider_history",
+    "decision_sampling": "every_observed_session_with_nonoverlapping_labelled_episodes",
     "strict_intact_base_required": true,
     "point_in_time_universe_verified": false,
     "exchange_calendar_verified": false,
@@ -61,8 +62,8 @@
       "recent_return_pct"
     ],
     "counts": {
-      "complete_histories": 269,
-      "sampled_decision_points": 4647,
+      "complete_histories": 273,
+      "sampled_decision_points": 23016,
       "intact_near_pivot": 2
     },
     "usable": 2,
@@ -80,6 +81,10 @@
         "confirmed": 0,
         "random_expected_confirmed": null
       }
+    },
+    "unique_input_histories": {
+      "heartbeat": 269,
+      "additional_anticipatory": 4
     }
   },
   "prospective_intact_cohort": {
