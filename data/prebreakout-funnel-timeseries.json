@@ -1,63 +1,63 @@
 {
- "attempted_total": 45417,
+ "attempted_total": 45917,
  "first_rejection_share_of_attempted": {
-  "base_width": 0.1181,
+  "base_width": 0.1183,
   "distance_to_pivot": 0.0,
-  "inconsistent_ohlc": 0.033,
-  "insufficient_daily_sessions": 0.0648,
-  "invalid_ohlcv_or_date": 0.0966,
+  "inconsistent_ohlc": 0.0326,
+  "insufficient_daily_sessions": 0.0643,
+  "invalid_ohlcv_or_date": 0.0956,
   "local_liquidity_or_base_position": 0.0009,
-  "moving_average_structure": 0.6658,
+  "moving_average_structure": 0.6673,
   "passed_structural_gates": 0.0002,
   "prior_closed_range_break_in_base": 0.0001,
   "prior_confirmed_breakout_in_base": 0.0002,
   "prior_impulse_continuation": 0.0008,
-  "sequential_vcp_contractions": 0.0193,
+  "sequential_vcp_contractions": 0.0196,
   "stale_or_future_daily_session": 0.0001
  },
  "first_rejection_totals": {
-  "base_width": 5366,
+  "base_width": 5432,
   "distance_to_pivot": 2,
-  "inconsistent_ohlc": 1497,
-  "insufficient_daily_sessions": 2943,
+  "inconsistent_ohlc": 1499,
+  "insufficient_daily_sessions": 2952,
   "invalid_ohlcv_or_date": 4388,
   "local_liquidity_or_base_position": 43,
-  "moving_average_structure": 30240,
+  "moving_average_structure": 30639,
   "passed_structural_gates": 10,
-  "prior_closed_range_break_in_base": 4,
+  "prior_closed_range_break_in_base": 5,
   "prior_confirmed_breakout_in_base": 7,
   "prior_impulse_continuation": 36,
-  "sequential_vcp_contractions": 878,
+  "sequential_vcp_contractions": 901,
   "stale_or_future_daily_session": 3
  },
  "heartbeat_recovery": {
   "by_cap_group": {
    "mid_large_caps": {
-    "acceptance_share": 0.06914105290289323,
-    "accepted": 1073,
+    "acceptance_share": 0.06941756663961546,
+    "accepted": 1112,
     "first_rejection_share": {
-     "evidence_coverage": 6.443714156840002e-05,
-     "heartbeat_turns": 0.0011598685482312006,
-     "liquidity_below_floor": 0.00019331142470520006,
-     "ma150_not_rising": 0.06598363296604162,
-     "missing_or_invalid_volume": 0.0007088085572524003,
-     "no_eligible_base_window": 0.04658805335395322,
-     "no_recent_ma150_cross": 0.2575552548488949,
-     "ohlcv_not_evaluable": 0.13357819447129327,
-     "price_below_ma150": 0.4250273857851666
+     "evidence_coverage": 6.242586928022972e-05,
+     "heartbeat_turns": 0.001123665647044135,
+     "liquidity_below_floor": 0.00018727760784068918,
+     "ma150_not_rising": 0.0657344403520819,
+     "missing_or_invalid_volume": 0.0007491104313627567,
+     "no_eligible_base_window": 0.04694425369873276,
+     "no_recent_ma150_cross": 0.2579436918659092,
+     "ohlcv_not_evaluable": 0.13009551157999874,
+     "price_below_ma150": 0.4277420563081341
     },
     "first_rejection_totals": {
      "evidence_coverage": 1,
      "heartbeat_turns": 18,
      "liquidity_below_floor": 3,
-     "ma150_not_rising": 1024,
-     "missing_or_invalid_volume": 11,
-     "no_eligible_base_window": 723,
-     "no_recent_ma150_cross": 3997,
-     "ohlcv_not_evaluable": 2073,
-     "price_below_ma150": 6596
+     "ma150_not_rising": 1053,
+     "missing_or_invalid_volume": 12,
+     "no_eligible_base_window": 752,
+     "no_recent_ma150_cross": 4132,
+     "ohlcv_not_evaluable": 2084,
+     "price_below_ma150": 6852
     },
-    "observed": 15519
+    "observed": 16019
    },
    "small_caps": {
     "acceptance_share": 0.02284741510617328,
@@ -1981,11 +1981,39 @@
     },
     "file": "2026-12-19-slot1.json",
     "generated_at": "2026-12-19T08:13:42.892397+00:00"
+   },
+   {
+    "by_cap_group": {
+     "mid_large_caps": {
+      "accepted": 39,
+      "first_rejection_counts": {
+       "ma150_not_rising": 29,
+       "missing_or_invalid_volume": 1,
+       "no_eligible_base_window": 29,
+       "no_recent_ma150_cross": 135,
+       "ohlcv_not_evaluable": 11,
+       "price_below_ma150": 256
+      },
+      "observed": 500
+     },
+     "small_caps": {
+      "accepted": 0,
+      "first_rejection_counts": {},
+      "observed": 0
+     },
+     "unknown_cap": {
+      "accepted": 0,
+      "first_rejection_counts": {},
+      "observed": 0
+     }
+    },
+    "file": "2026-12-19-slot2.json",
+    "generated_at": "2026-12-19T14:15:07.189289+00:00"
    }
   ],
   "scope": "captured_slots_only_repeated_ticker_observations",
   "slots_missing_or_inconsistent_capture": 56,
-  "slots_with_valid_capture": 57
+  "slots_with_valid_capture": 58
  },
  "note": "Descriptive only. A high rejection share is not evidence a gate is too strict; see prebreakout-paired-gate-audit / negative-controls for forward outcomes.",
  "rows": [
@@ -3462,8 +3490,21 @@
     "sequential_vcp_contractions": 14
    },
    "generated_at": "2026-12-19T08:13:42.892397+00:00"
+  },
+  {
+   "attempted": 500,
+   "file": "2026-12-19-slot2.json",
+   "first_rejection_counts": {
+    "base_width": 66,
+    "inconsistent_ohlc": 2,
+    "insufficient_daily_sessions": 9,
+    "moving_average_structure": 399,
+    "prior_closed_range_break_in_base": 1,
+    "sequential_vcp_contractions": 23
+   },
+   "generated_at": "2026-12-19T14:15:07.189289+00:00"
   }
  ],
  "schema": "vestra_prebreakout_funnel_timeseries_v1",
- "slots": 113
+ "slots": 114
 }
