@@ -873,37 +873,60 @@
     } catch (_) { /* No false no-news claim when offline. */ }
   }
 
-  // Published weekly calendar is read independently of legacy Dashboard hydration.
-  // Historical records are never presented as upcoming events.
+  // Rolling seven-day preview, distinct from the navigable historical week.
+  let weeklyPreviewCheckedAt = 0;
+  let weeklyPreviewDay = '';
+  let weeklyPreviewLoading = false;
   async function loadPublishedWeeklyEvents(host) {
     const list = host.querySelector('[data-vi-canonical-event-list]');
-    if (!list || list.dataset.publishedEvents === 'true') return;
+    const now = Date.now();
+    if (!list || weeklyPreviewLoading) return;
+    const formatter = new Intl.DateTimeFormat('sv-SE', {timeZone:'Europe/Lisbon',year:'numeric',month:'2-digit',day:'2-digit'});
+    const start = formatter.format(now);
+    if (start === weeklyPreviewDay && now - weeklyPreviewCheckedAt < 300000) return;
+    weeklyPreviewLoading = true;
+    weeklyPreviewCheckedAt = now;
+    weeklyPreviewDay = start;
     try {
-      // The archive (earnings-events.json) contains PAST quarters only.
-      // Upcoming company dates live in the canonical refreshed overlay.
-      const response = await fetch('./data/earnings-latest.json', {cache:'no-store'});
-      if (!response.ok) return;
-      const feed = await response.json();
-      const generated = Date.parse(feed?.generated_at);
-      if (feed?.schema !== 'vestra_earnings_latest_v1' || !Array.isArray(feed.stocks) ||
-          !Number.isFinite(generated) || generated > Date.now() + 3600000 ||
-          Date.now() - generated > 72 * 3600000) return;
-      const today = new Date();
-      const start = today.toISOString().slice(0,10);
-      const end = new Date(Date.UTC(today.getUTCFullYear(),today.getUTCMonth(),today.getUTCDate()+7)).toISOString().slice(0,10);
-      const events = feed.stocks.filter(item => {
-        const day = item?.analyst_next_earnings_date;
-        return typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day) &&
-          day >= start && day < end && typeof item?.ticker === 'string' &&
-          /^[A-Z0-9.\-]{1,16}$/.test(item.ticker);
-      }).sort((a,b) => a.analyst_next_earnings_date.localeCompare(b.analyst_next_earnings_date) ||
-        a.ticker.localeCompare(b.ticker)).slice(0,3);
-      if (!events.length) {
-        if (!list.querySelector('.vi-editorial-tile')) list.textContent =
-          'Sem datas futuras verificáveis neste feed · abrir calendário completo ↗';
-        return;
-      }
-      if (document.querySelector('#dashboardWeeklyEventsCard .weekly-events-list .weekly-event')) return;
+      const read = async request => {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 5000);
+        try {
+          const response = await request(controller.signal);
+          return response.ok ? await response.json() : null;
+        } catch (_) { return null; }
+        finally { clearTimeout(timeout); }
+      };
+      const [earnings, macro] = await Promise.all([
+        read(signal => fetch('./data/earnings-latest.json', {cache:'no-store',signal})),
+        read(signal => fetch('./data/macro-events.json', {cache:'no-store',signal}))
+      ]);
+      // Add calendar dates from Lisbon midnight, not elapsed local hours over DST.
+      const end = new Date(Date.parse(start) + 7 * 86400000).toISOString().slice(0,10);
+      const dateInRange = day => typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day)
+        && Number.isFinite(Date.parse(day)) && new Date(day).toISOString().slice(0,10) === day && day >= start && day < end;
+      const fresh = feed => {
+        const generated = Date.parse(feed?.generated_at);
+        return Number.isFinite(generated) && generated <= now + 3600000 && now - generated <= 72 * 3600000;
+      };
+      const earningsOK = earnings?.schema === 'vestra_earnings_latest_v1' && Array.isArray(earnings.stocks) && fresh(earnings);
+      const macroOK = macro?.schema_version === 2 && Array.isArray(macro.events) && fresh(macro);
+      const select = (rows, key) => [...new Map(rows.map(row => [key(row),row])).values()]
+        .sort((a,b) => a.day.localeCompare(b.day) || b.priority-a.priority || a.title.localeCompare(b.title));
+      const companies = select((earningsOK ? earnings.stocks : []).filter(item =>
+        dateInRange(item?.analyst_next_earnings_date) && /^[A-Z0-9.\-]{1,16}$/.test(item?.ticker || '') &&
+        item.analyst_next_earnings_date !== item.analyst_latest_earnings_date
+      ).map(item => ({day:item.analyst_next_earnings_date,title:item.ticker,
+        detail:[typeof item.name === 'string' ? item.name.trim() : '', 'Resultados previstos · Yahoo Finance'].filter(Boolean).join(' · '), priority:0})), row => row.day+'|'+row.title);
+      const names = {fed:'Federal Reserve',ecb:'BCE',bls:'BLS',bea:'BEA',census:'U.S. Census'};
+      const economic = select((macroOK ? macro.events : []).filter(item =>
+        dateInRange(item?.date) && Object.hasOwn(names,item?.source) && typeof item?.title === 'string' && item.title.trim()
+      ).map(item => ({day:item.date,title:typeof item.short_title === 'string' && item.short_title.trim() ? item.short_title : item.title,
+        detail:names[item.source]+(macro.source_status?.[item.source]?.state === 'fallback' ? ' · calendário de reserva' : '')+(item.time_local ? ' · '+item.time_local : ''),
+        priority:item.importance === 'critical' ? 1 : 0})), row => row.day+'|'+row.title);
+      // Reserve space for both sources: a dense earnings day must not hide macro.
+      const events = select([...companies.slice(0,economic.length ? 2 : 4),
+        ...economic.slice(0,companies.length ? 2 : 4)], row => row.day+'|'+row.title+'|'+row.detail);
       const nodes = events.map((event,index) => {
         const tile = document.createElement('div');
         tile.className = 'vi-editorial-tile';
@@ -914,15 +937,25 @@
         body.className = 'vi-editorial-content';
         const title = document.createElement('p');
         title.className = 'vi-editorial-title';
-        title.textContent = event.ticker + ' · resultados previstos · ' + event.analyst_next_earnings_date;
+        title.textContent = event.day.slice(8)+'/'+event.day.slice(5,7)+' · '+event.title;
         const detail = document.createElement('small');
         detail.className = 'vi-editorial-detail';
-        detail.textContent = 'Fonte: atualização Yahoo Finance · datas sujeitas a alteração';
+        detail.textContent = event.detail;
         body.append(title,detail); tile.append(number,body); return tile;
       });
+      const macroPartial = macroOK && Object.keys(names).some(source =>
+        macro.source_status?.[source]?.state !== 'fresh');
+      if (!earningsOK || !macroOK || macroPartial || !events.length) {
+        const status = document.createElement('p');
+        status.className = 'vi-editorial-title';
+        status.textContent = !earningsOK || !macroOK
+          ? 'Agenda incompleta · consultar calendário'
+          : macroPartial ? 'Cobertura macro parcial · consultar calendário'
+          : 'Sem eventos publicados nos próximos 7 dias.';
+        nodes.push(status);
+      }
       list.replaceChildren(...nodes);
-      list.dataset.publishedEvents = 'true';
-    } catch (_) { /* Network or invalid feed is not evidence of no future events. */ }
+    } finally { weeklyPreviewLoading = false; }
   }
 
   function syncDecisionCenter(host) {
@@ -1081,9 +1114,6 @@
         return card;
       }));
     };
-    syncCards('#dashboardWeeklyEventsCard', '[data-vi-canonical-event-list]',
-      '.weekly-events-list .weekly-event',
-      'Sem calendário futuro verificado · consultar a agenda semanal.', 3);
     syncCards('#vestraDailyNewsCard', '[data-vi-canonical-news-list]',
       '.vestra-daily-news-item',
       'A consultar notícias publicadas e fontes verificáveis…', 3);
@@ -1251,8 +1281,8 @@
     window.addEventListener('vestra:dashboard-signal-updated', event => {
       if(event?.detail?.source==='market-sentiment') syncDashboardReadings();
     });
-    window.addEventListener('vestra:weekly-data-refreshed', syncDashboardReadings);
-    window.addEventListener('focus', () => { refreshOpeningRadar(); refreshLivePulse(host); syncDailyBrief(host); syncWealthHero(host); syncCanonicalCards(host); void loadPublishedNews(host); });
+    window.addEventListener('vestra:weekly-data-refreshed', () => { syncDashboardReadings(); void loadPublishedWeeklyEvents(host); });
+    window.addEventListener('focus', () => { refreshOpeningRadar(); refreshLivePulse(host); syncDailyBrief(host); syncWealthHero(host); syncCanonicalCards(host); void loadPublishedNews(host); void loadPublishedWeeklyEvents(host); });
     // The underlying modules hydrate asynchronously; retry a bounded number of times.
     [1200, 3500, 6500].forEach(delay => setTimeout(() => { syncDailyBrief(host); syncWealthHero(host); }, delay));
     showCoverage(host);

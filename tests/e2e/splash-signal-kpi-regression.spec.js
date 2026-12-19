@@ -25,13 +25,18 @@ test('iPhone/WebKit: splash wordmark stays readable and no empty KPI quadrant ap
 });
 
 test('iPhone/WebKit: Home daily brief separates source event and news fields', async ({ page }) => {
+  const generated_at = new Date().toISOString();
+  const tomorrow = new Date(Date.now()+86400000).toISOString().slice(0,10);
+  await page.route('**/data/earnings-latest.json*', route => route.fulfill({json:{
+    schema:'vestra_earnings_latest_v1', generated_at, stocks:[
+      {ticker:'TEST',name:'Empresa Exemplo',analyst_next_earnings_date:tomorrow}
+    ]
+  }}));
   await page.goto('/index.html');
   await expect(page.locator('#vestraIntelligenceHome')).toBeVisible({ timeout: 20000 });
   await page.evaluate(() => {
-    const list = document.querySelector('#dashboardWeeklyEventsCard .weekly-events-list');
     const news = document.querySelector('#vestraDailyNewsCard');
-    if (!list || !news) throw new Error('canonical source unavailable');
-    list.innerHTML = '<button class="weekly-event" data-weekly-event-date="2099-10-18"><div class="weekly-event__day">Amanhã</div><div class="weekly-event__ticker">TEST</div><div class="weekly-event__name">Empresa Exemplo</div><div class="weekly-event__type">Resultados</div></button>';
+    if (!news) throw new Error('canonical news source unavailable');
     const article = news.querySelector('.vestra-daily-news-item');
     if (!article) throw new Error('news source unavailable');
     article.innerHTML = '<span class="vestra-daily-news-badge">MERCADO</span><strong>Notícia de exemplo</strong><small>Fonte · há 1 h</small>';
