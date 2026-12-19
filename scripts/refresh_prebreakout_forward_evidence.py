@@ -342,7 +342,7 @@ def gather(archive:Path, downloader, now=None, *, require_core_calendar=False):
     results["heartbeat_historical_training"]=retrospective_report(replay_prices,today)
     from heartbeat_production_lineage_audit import audit_production_lineage
     results["heartbeat_production_lineage_audit"]=audit_production_lineage(
-        archive,replay_prices,today,benchmark=prices["SPY"])
+        archive,replay_prices,today,benchmark=prices["SPY"],evaluated_at=now.isoformat())
     results["heartbeat_historical_training"]["unique_input_histories"]={
         "heartbeat":len(heartbeat_prices),"additional_anticipatory":len(replay_prices)-len(heartbeat_prices),
     }
