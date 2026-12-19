@@ -3073,19 +3073,28 @@ let editingDivSummaryId = null;
 let divProjChart = null;
 let divSummaryChart = null;
 
-function initDivSummaryYearSelect() {
+function initDivSummaryYearSelect({ refresh = false } = {}) {
   const sel = $("divSummaryYear");
   if (!sel) return;
   const now = new Date().getFullYear();
-  sel.innerHTML = "";
+  if (sel.dataset.divSummaryInitializedYear === String(now)) {
+    if (refresh) prefillDivSummaryFromYear(Number(sel.value));
+    return;
+  }
+  const selected = Number(sel.value);
+  const previouslyInitialized = Boolean(sel.dataset.divSummaryInitializedYear);
+  sel.replaceChildren();
   for (let y = now; y >= now - 10; y--) {
     const o = document.createElement("option");
     o.value = y; o.textContent = y;
     sel.appendChild(o);
   }
-  // Pre-fill from existing summary for selected year
-  sel.addEventListener("change", () => prefillDivSummaryFromYear(parseInt(sel.value)));
-  prefillDivSummaryFromYear(now);
+  sel.value = String(selected >= now - 10 && selected <= now ? selected : now);
+  sel.dataset.divSummaryInitializedYear = String(now);
+  if (!previouslyInitialized) {
+    sel.addEventListener("change", () => prefillDivSummaryFromYear(Number(sel.value)));
+  }
+  prefillDivSummaryFromYear(Number(sel.value));
 }
 
 function prefillDivSummaryFromYear(year) {
@@ -3223,7 +3232,7 @@ function deleteDivSummary() {
   saveState();
   renderDividends();
   renderDashboard();
-  initDivSummaryYearSelect();
+  initDivSummaryYearSelect({ refresh: true });
   toast("Resumo apagado.");
 }
 
@@ -3245,6 +3254,7 @@ function saveDivSummary() {
   saveState();
   renderDividends();
   renderDashboard();
+  initDivSummaryYearSelect({ refresh: true });
   // Auto-fill projection yield field
   const projYieldEl = $("divProjYield");
   if (projYieldEl && !projYieldEl.value) {
