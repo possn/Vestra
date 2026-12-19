@@ -32,3 +32,33 @@ test('iPhone dividend modes remain readable and do not compress to four tiny col
   await rail.locator('#segDivDetail').click();
   await expect(rail.locator('#segDivDetail')).toHaveClass(/seg__btn--active/);
 });
+
+test('iPhone dividend projection reads decimal yield and applies withholding once', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/index.html');
+  await page.waitForFunction(() => window.__vestraAppHydrated === true);
+  await page.evaluate(() => {
+    state.dividends = [];
+    state.divSummaries = [{ year: 2025, gross: 200, tax: 50, yieldPct: 2 }];
+    setDividendYieldDisplayMode('gross');
+    setView('dividends');
+    setDivMode('summary');
+  });
+  const result = page.locator('#divProjKPIs');
+  await page.locator('#divProjYield').fill('2.071');
+  await page.locator('#divProjGrowth').fill('0');
+  await page.locator('#divProjContrib').fill('1.000');
+  await page.locator('#divProjYears').fill('1');
+  await page.locator('#divProjRet').fill('28');
+  await page.locator('#btnDivProject').click();
+  await expect(result.locator('.kpi__v').first()).toContainText('328,05');
+  await expect(result).not.toContainText('2071%');
+  expect(await result.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await page.evaluate(() => setDividendYieldDisplayMode('net'));
+  await page.locator('#divProjYield').fill('2,071');
+  await page.locator('#btnDivProject').click();
+  await expect(result.locator('.kpi__v').first()).toContainText('455,62');
+  await page.locator('#divProjYield').fill('2071');
+  await page.locator('#btnDivProject').click();
+  await expect(result).not.toBeVisible();
+});
