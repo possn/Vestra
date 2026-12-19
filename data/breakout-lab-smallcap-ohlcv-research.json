@@ -2,7 +2,7 @@
   "schema": "vestra_breakout_lab_smallcap_ohlcv_research_v1",
   "early_setup_policy_version": "initial_base_lineage_v2",
   "status": "observed_research_only_not_breakout_signals",
-  "generated_at": "2026-12-18T20:38:16.810783+00:00",
+  "generated_at": "2026-12-19T02:16:11.929275+00:00",
   "source": "yfinance",
   "universe_100m_2b_count": 1393,
   "universe_cap_range_usd": [
@@ -1406,7 +1406,7 @@
     "ZUUS",
     "ZVRA"
   ],
-  "slot": 4439813,
+  "slot": 4439814,
   "budget": 96,
   "provider_tickers_attempted": 96,
   "quote_unit_allocation_audit": {
@@ -1424,23 +1424,18 @@
     "provider_usd_quote_gate_unchanged": true
   },
   "provider_attempt_status_counts": {
-    "evaluable_ohlcv": 47,
-    "insufficient_ohlcv": 5,
-    "invalid_ohlcv": 5,
-    "provider_error": 1,
-    "zero_volume_interrupted_history": 38
+    "evaluable_ohlcv": 9,
+    "invalid_ohlcv": 74,
+    "zero_volume_interrupted_history": 13
   },
-  "provider_error_type_counts": {
-    "OperationalError": 1
-  },
+  "provider_error_type_counts": {},
   "volume_recheck_audit": {
-    "needed": 38,
+    "needed": 13,
     "attempted": 8,
     "max_per_slot": 8,
-    "not_attempted": 30,
+    "not_attempted": 5,
     "skipped": {
-      "retry_budget_exhausted": 26,
-      "too_few_observed_sessions": 4
+      "retry_budget_exhausted": 5
     },
     "results": {
       "zero_volume_unresolved": 8
@@ -1456,77 +1451,77 @@
     "same_provider_not_exchange_confirmation": true,
     "observations": []
   },
-  "evaluable_ohlcv": 444,
-  "observed_incomplete": 930,
+  "evaluable_ohlcv": 424,
+  "observed_incomplete": 950,
   "technical_first_rejection_counts": {
     "base_width": 20,
-    "below_1m_usd_turnover": 103,
-    "moving_average_structure": 319,
+    "below_1m_usd_turnover": 102,
+    "moving_average_structure": 300,
     "prior_impulse_continuation": 1,
     "sequential_vcp_contractions": 1
   },
   "technical_structure_audit": {
-    "ma_rejected_rows": 319,
-    "diagnosed_ma_rejected_rows": 319,
+    "ma_rejected_rows": 300,
+    "diagnosed_ma_rejected_rows": 300,
     "nonexclusive_failed_check_counts": {
-      "ma150_above_ma200": 181,
-      "ma150_rising_10": 245,
-      "ma200_rising_10": 233,
-      "ma50_above_ma150": 262,
-      "ma50_rising_10": 258,
-      "price_above_ma50": 270
+      "ma150_above_ma200": 173,
+      "ma150_rising_10": 232,
+      "ma200_rising_10": 220,
+      "ma50_above_ma150": 246,
+      "ma50_rising_10": 243,
+      "price_above_ma50": 257
     },
     "not_independent_pass_rates": true
   },
   "independent_geometry_audit": {
     "scope": "evaluable_liquid_series_including_ma_rejections",
-    "liquid_evaluable_rows": 341,
-    "geometry_diagnosed_rows": 341,
-    "continuous_geometry_measurement_rows": 341,
+    "liquid_evaluable_rows": 322,
+    "geometry_diagnosed_rows": 322,
+    "continuous_geometry_measurement_rows": 322,
     "legacy_boolean_only_geometry_rows": 0,
-    "base_width_pass": 19,
-    "contractions_pass": 14,
+    "base_width_pass": 18,
+    "contractions_pass": 13,
     "both_pass": 2,
     "not_eligibility_or_success_probability": true
   },
   "phase_robustness_audit": {
     "scope": "evaluable_liquid_series_with_11_historical_phases",
-    "measured_rows": 341,
+    "measured_rows": 322,
     "canonical_both_pass": 2,
-    "any_phase_both_pass": 7,
-    "alternate_phase_only_both_pass": 5,
-    "multi_phase_both_pass": 3,
+    "any_phase_both_pass": 6,
+    "alternate_phase_only_both_pass": 4,
+    "multi_phase_both_pass": 2,
     "not_eligibility_or_backtest": true
   },
   "swing_geometry_audit": {
     "scope": "liquid_evaluable_series_with_confirmed_local_extrema",
-    "measured_rows": 341,
-    "three_pullbacks": 339,
-    "sequential_contraction_pass": 29,
-    "base_width_pass": 52,
+    "measured_rows": 322,
+    "three_pullbacks": 320,
+    "sequential_contraction_pass": 28,
+    "base_width_pass": 47,
     "all_geometry_pass": 1,
     "research_only_no_signal_promotion_or_performance_claim": true
   },
   "technical_evidence_audit": {
     "scope": "liquid_evaluable_series_independent_of_first_rejection",
-    "eligible_rows": 341,
-    "measured_rows": 341,
+    "eligible_rows": 322,
+    "measured_rows": 322,
     "available_by_metric": {
-      "atr14_pct": 341,
-      "atr14_to_atr60": 341,
-      "realized_vol10_to_vol40": 341,
-      "volume9_to_prior40": 341,
-      "return20_pct": 341,
-      "return60_pct": 341,
-      "efficiency20": 341,
-      "close_position20": 341,
-      "atr14_to_prior46": 341,
-      "normalized_obv_change20": 341,
-      "chaikin_money_flow20": 340
+      "atr14_pct": 322,
+      "atr14_to_atr60": 322,
+      "realized_vol10_to_vol40": 322,
+      "volume9_to_prior40": 322,
+      "return20_pct": 322,
+      "return60_pct": 322,
+      "efficiency20": 322,
+      "close_position20": 322,
+      "atr14_to_prior46": 322,
+      "normalized_obv_change20": 322,
+      "chaikin_money_flow20": 321
     },
-    "atr_contraction_below_0_8": 62,
-    "volume_dry_below_0_8": 85,
-    "relative_strength_observed_rows": 335,
+    "atr_contraction_below_0_8": 59,
+    "volume_dry_below_0_8": 78,
+    "relative_strength_observed_rows": 312,
     "not_independent_predictive_validation_or_signal": true
   },
   "cohort_churn_audit": {
@@ -1535,12 +1530,12 @@
     "removed": 0,
     "retained": 1393,
     "newly_added_evaluable": 0,
-    "retained_evaluable": 444,
+    "retained_evaluable": 424,
     "newly_added_unobserved": 0,
     "not_market_cap_point_in_time_history": true
   },
   "not_observed": 19,
-  "universe_coverage_pct": 31.87,
+  "universe_coverage_pct": 30.44,
   "point_in_time_caveat": "market_caps_from_current_index_not_historical_asof_snapshots",
   "not_breakout_candidates": true,
   "no_success_probability": true,
@@ -9381,135 +9376,15 @@
     },
     {
       "ticker": "NEXN",
-      "status": "evaluable_ohlcv",
-      "bars": 252,
-      "last_adjusted_close": 9.75,
-      "zero_volume_sessions_before_contiguous_window": 0,
-      "verified_prebreakout_setup": null,
-      "technical_first_rejection": "moving_average_structure",
-      "technical_geometry_shadow": {
-        "base_width_pass": false,
-        "contractions_pass": false,
-        "both_pass": false,
-        "prior_width_pct": 30.636,
-        "base_width_pct": 34.003,
-        "w1_pct": 8.0,
-        "w2_pct": 30.882,
-        "w3_pct": 32.811,
-        "all_contraction_windows_nonflat": true,
-        "research_only_not_eligibility": true
-      },
-      "technical_geometry_phase_shadow": {
-        "phase_offsets_sessions": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10
-        ],
-        "base_width_pass_count": 0,
-        "contractions_pass_count": 0,
-        "both_pass_count": 0,
-        "canonical_both_pass": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_swing_geometry_shadow": {
-        "status": "measured",
-        "research_only": true,
-        "method": "confirmed_radius3_local_extrema_last120_closed_bars",
-        "leg_depths_pct": [
-          6.744,
-          11.499,
-          34.003
-        ],
-        "leg_durations_sessions": [
-          4,
-          7,
-          5
-        ],
-        "legs_found": 6,
-        "base_width_pct": 34.003,
-        "distance_to_resistance_pct": 9.538,
-        "sequential_contraction_pass": false,
-        "base_width_pass": false,
-        "below_pivot_pass": false,
-        "latest_pullback_recent": true,
-        "all_geometry_pass": false,
-        "not_a_signal_no_volume_liquidity_lineage_or_forward_validation": true
-      },
-      "technical_evidence_shadow": {
-        "status": "measured",
-        "research_only": true,
-        "atr14_to_prior46": 0.919,
-        "normalized_obv_change20": 0.0477,
-        "chaikin_money_flow20": -0.0331,
-        "atr14_pct": 3.923,
-        "atr14_to_atr60": 0.937,
-        "realized_vol10_to_vol40": 0.626,
-        "volume9_to_prior40": 0.905,
-        "return20_pct": -5.523,
-        "return60_pct": 11.94,
-        "efficiency20": 0.125,
-        "close_position20": 0.681,
-        "relative_strength_to_index": null,
-        "missing_relative_strength_is_not_neutral_or_zero": true,
-        "not_signal_or_backtest_or_calibrated_probability": true,
-        "relative_return_20_vs_spy_pct": 2.0248,
-        "relative_strength_benchmark": "SPY",
-        "relative_strength_sessions": 20,
-        "relative_strength_price_basis": "yfinance_auto_adjusted",
-        "relative_strength_research_only": true
-      },
-      "technical_prebreakout_lineage": {
-        "prebase_impulse_pct": 9.290944338066097,
-        "prebase_volume_lineage_complete": true,
-        "prior_confirmed_breakouts_before_base": 2,
-        "prebase_breakout_lookback_sessions": 140,
-        "distance_to_pivot_pct": 9.538,
-        "prior_confirmed_breakouts_in_base": 1,
-        "unbroken_prebreakout_position": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_base_anchor": {
-        "schema": "vestra_prebreakout_asof_base_anchor_v1",
-        "session": "2026-12-14",
-        "base_start_session": "2026-10-19",
-        "reference_bars": 39,
-        "window_bars": 40,
-        "adjusted_close": 9.75,
-        "adjusted_pivot_high": 10.680000305175781,
-        "observed_last_high": 9.979999542236328,
-        "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-        "closed_bar_snapshot_sha256": "4b1375b4a4c8292b15cb176f02b260a23c1a15ddb8e85264efd0174ab144fcb1",
-        "historical_adjustment_factor_verified": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_failed_ma_checks": [
-        "ma50_above_ma150"
-      ],
-      "first_session": "2025-12-12",
-      "last_session": "2026-12-14",
-      "average_dollar_volume_20_usd": 5726048.13,
-      "liquidity_5m_usd_verified": true,
-      "spread_verified": false,
-      "gap_risk_not_assessed": true,
-      "currency": "USD",
-      "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-15T14:30:10.167300+00:00",
+      "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-15T14:30:10.167300+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "NFJ",
       "status": "evaluable_ohlcv",
       "bars": 253,
-      "last_adjusted_close": 12.74,
+      "last_adjusted_close": 13.13,
       "zero_volume_sessions_before_contiguous_window": 0,
       "verified_prebreakout_setup": null,
       "technical_first_rejection": "moving_average_structure",
@@ -9517,11 +9392,11 @@
         "base_width_pass": false,
         "contractions_pass": false,
         "both_pass": false,
-        "prior_width_pct": 6.061,
-        "base_width_pct": 16.147,
-        "w1_pct": 8.924,
-        "w2_pct": 7.277,
-        "w3_pct": 10.374,
+        "prior_width_pct": 5.281,
+        "base_width_pct": 15.948,
+        "w1_pct": 7.79,
+        "w2_pct": 10.518,
+        "w3_pct": 10.273,
         "all_contraction_windows_nonflat": true,
         "research_only_not_eligibility": true
       },
@@ -9560,8 +9435,8 @@
           7
         ],
         "legs_found": 4,
-        "base_width_pct": 18.721,
-        "distance_to_resistance_pct": 16.672,
+        "base_width_pct": 19.968,
+        "distance_to_resistance_pct": 13.206,
         "sequential_contraction_pass": false,
         "base_width_pass": true,
         "below_pivot_pass": false,
@@ -9572,47 +9447,50 @@
       "technical_evidence_shadow": {
         "status": "measured",
         "research_only": true,
-        "atr14_to_prior46": 1.046,
-        "normalized_obv_change20": -0.1199,
-        "chaikin_money_flow20": -0.3767,
-        "atr14_pct": 2.118,
-        "atr14_to_atr60": 1.035,
-        "realized_vol10_to_vol40": 0.549,
-        "volume9_to_prior40": 0.857,
-        "return20_pct": -8.262,
-        "return60_pct": -14.514,
-        "efficiency20": 0.353,
-        "close_position20": 0.169,
+        "atr14_to_prior46": 1.016,
+        "normalized_obv_change20": 0.1761,
+        "chaikin_money_flow20": -0.1823,
+        "atr14_pct": 2.095,
+        "atr14_to_atr60": 1.013,
+        "realized_vol10_to_vol40": 0.933,
+        "volume9_to_prior40": 0.826,
+        "return20_pct": 0.934,
+        "return60_pct": -10.727,
+        "efficiency20": 0.038,
+        "close_position20": 0.581,
         "relative_strength_to_index": null,
         "missing_relative_strength_is_not_neutral_or_zero": true,
         "not_signal_or_backtest_or_calibrated_probability": true,
-        "relative_return_20_vs_spy_pct": -0.7142,
+        "relative_return_20_vs_spy_pct": null,
         "relative_strength_benchmark": "SPY",
         "relative_strength_sessions": 20,
         "relative_strength_price_basis": "yfinance_auto_adjusted",
         "relative_strength_research_only": true
       },
       "technical_prebreakout_lineage": {
-        "prebase_impulse_pct": 4.072207935551786,
+        "prebase_impulse_pct": 2.2414482723955853,
         "prebase_volume_lineage_complete": true,
         "prior_confirmed_breakouts_before_base": 1,
         "prebase_breakout_lookback_sessions": 140,
-        "distance_to_pivot_pct": 14.142,
+        "distance_to_pivot_pct": 9.413,
         "prior_confirmed_breakouts_in_base": 0,
+        "initial_base_closed_range_policy": "closed_range_break_v2",
+        "prior_closed_range_breakout_count_in_base": 0,
+        "first_closed_range_breakout_session_in_base": null,
         "unbroken_prebreakout_position": false,
         "research_only_no_eligibility_or_score_effect": true
       },
       "technical_base_anchor": {
         "schema": "vestra_prebreakout_asof_base_anchor_v1",
-        "session": "2026-12-14",
-        "base_start_session": "2026-10-19",
+        "session": "2026-12-18",
+        "base_start_session": "2026-10-23",
         "reference_bars": 39,
         "window_bars": 40,
-        "adjusted_close": 12.739999771118164,
-        "adjusted_pivot_high": 14.541729873521694,
-        "observed_last_high": 13.0600004196167,
+        "adjusted_close": 13.130000114440918,
+        "adjusted_pivot_high": 14.365939335755632,
+        "observed_last_high": 13.170000076293945,
         "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-        "closed_bar_snapshot_sha256": "44d149b8cdff405b7da4045e5fd706e408b9dd515af0018ec77a5a3725b3cdc7",
+        "closed_bar_snapshot_sha256": "4b671f228cf30f896bc2f9b6df4777b1a442d7dbb3d9ff8d138f48cedb69245d",
         "historical_adjustment_factor_verified": false,
         "research_only_no_eligibility_or_score_effect": true
       },
@@ -9622,17 +9500,17 @@
         "ma50_rising_10",
         "price_above_ma50"
       ],
-      "first_session": "2025-12-11",
-      "last_session": "2026-12-14",
-      "average_dollar_volume_20_usd": 3242948.76,
+      "first_session": "2025-12-17",
+      "last_session": "2026-12-18",
+      "average_dollar_volume_20_usd": 3302150.9,
       "liquidity_5m_usd_verified": false,
       "spread_verified": false,
       "gap_risk_not_assessed": true,
       "currency": "USD",
       "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-15T14:30:10.167300+00:00",
+      "ohlcv_observed_at": "2026-12-19T02:16:11.929275+00:00",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-15T14:30:10.167300+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "NFTN",
@@ -9662,261 +9540,15 @@
     },
     {
       "ticker": "NGEN",
-      "status": "evaluable_ohlcv",
-      "bars": 252,
-      "last_adjusted_close": 2.03,
-      "zero_volume_sessions_before_contiguous_window": 0,
-      "verified_prebreakout_setup": null,
-      "technical_first_rejection": "moving_average_structure",
-      "technical_geometry_shadow": {
-        "base_width_pass": false,
-        "contractions_pass": false,
-        "both_pass": false,
-        "prior_width_pct": 51.899,
-        "base_width_pct": 83.984,
-        "w1_pct": 35.484,
-        "w2_pct": 51.563,
-        "w3_pct": 34.571,
-        "all_contraction_windows_nonflat": true,
-        "research_only_not_eligibility": true
-      },
-      "technical_geometry_phase_shadow": {
-        "phase_offsets_sessions": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10
-        ],
-        "base_width_pass_count": 0,
-        "contractions_pass_count": 0,
-        "both_pass_count": 0,
-        "canonical_both_pass": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_swing_geometry_shadow": {
-        "status": "measured",
-        "research_only": true,
-        "method": "confirmed_radius3_local_extrema_last120_closed_bars",
-        "leg_depths_pct": [
-          16.456,
-          70.073,
-          21.094
-        ],
-        "leg_durations_sessions": [
-          6,
-          27,
-          5
-        ],
-        "legs_found": 4,
-        "base_width_pct": 87.5,
-        "distance_to_resistance_pct": 18.227,
-        "sequential_contraction_pass": false,
-        "base_width_pass": false,
-        "below_pivot_pass": false,
-        "latest_pullback_recent": false,
-        "all_geometry_pass": false,
-        "not_a_signal_no_volume_liquidity_lineage_or_forward_validation": true
-      },
-      "technical_evidence_shadow": {
-        "status": "measured",
-        "research_only": true,
-        "atr14_to_prior46": 1.407,
-        "normalized_obv_change20": -0.2559,
-        "chaikin_money_flow20": -0.3667,
-        "atr14_pct": 8.726,
-        "atr14_to_atr60": 1.285,
-        "realized_vol10_to_vol40": 0.9,
-        "volume9_to_prior40": 2.708,
-        "return20_pct": 7.979,
-        "return60_pct": -0.976,
-        "efficiency20": 0.087,
-        "close_position20": 0.463,
-        "relative_strength_to_index": null,
-        "missing_relative_strength_is_not_neutral_or_zero": true,
-        "not_signal_or_backtest_or_calibrated_probability": true,
-        "relative_return_20_vs_spy_pct": 15.5267,
-        "relative_strength_benchmark": "SPY",
-        "relative_strength_sessions": 20,
-        "relative_strength_price_basis": "yfinance_auto_adjusted",
-        "relative_strength_research_only": true
-      },
-      "technical_prebreakout_lineage": {
-        "prebase_impulse_pct": -8.875744987496425,
-        "prebase_volume_lineage_complete": true,
-        "prior_confirmed_breakouts_before_base": 1,
-        "prebase_breakout_lookback_sessions": 140,
-        "distance_to_pivot_pct": 16.01,
-        "prior_confirmed_breakouts_in_base": 0,
-        "unbroken_prebreakout_position": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_base_anchor": {
-        "schema": "vestra_prebreakout_asof_base_anchor_v1",
-        "session": "2026-12-14",
-        "base_start_session": "2026-10-19",
-        "reference_bars": 39,
-        "window_bars": 40,
-        "adjusted_close": 2.0299999713897705,
-        "adjusted_pivot_high": 2.3550000190734863,
-        "observed_last_high": 2.1600000858306885,
-        "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-        "closed_bar_snapshot_sha256": "d4c7741c3780d3f008cf67dd5a4c282a7f3c767f5db7ecd6fb02edabcde2f7f7",
-        "historical_adjustment_factor_verified": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_failed_ma_checks": [
-        "ma150_above_ma200",
-        "ma150_rising_10",
-        "ma200_rising_10",
-        "ma50_above_ma150"
-      ],
-      "first_session": "2025-12-12",
-      "last_session": "2026-12-14",
-      "average_dollar_volume_20_usd": 2755868.48,
-      "liquidity_5m_usd_verified": false,
-      "spread_verified": false,
-      "gap_risk_not_assessed": true,
-      "currency": "USD",
-      "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-15T14:30:10.167300+00:00",
+      "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-15T14:30:10.167300+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "NGNE",
-      "status": "evaluable_ohlcv",
-      "bars": 253,
-      "last_adjusted_close": 20.610001,
-      "zero_volume_sessions_before_contiguous_window": 0,
-      "verified_prebreakout_setup": null,
-      "technical_first_rejection": "moving_average_structure",
-      "technical_geometry_shadow": {
-        "base_width_pass": false,
-        "contractions_pass": true,
-        "both_pass": false,
-        "prior_width_pct": 37.422,
-        "base_width_pct": 57.15,
-        "w1_pct": 63.658,
-        "w2_pct": 41.366,
-        "w3_pct": 29.089,
-        "all_contraction_windows_nonflat": true,
-        "research_only_not_eligibility": true
-      },
-      "technical_geometry_phase_shadow": {
-        "phase_offsets_sessions": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10
-        ],
-        "base_width_pass_count": 0,
-        "contractions_pass_count": 7,
-        "both_pass_count": 0,
-        "canonical_both_pass": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_swing_geometry_shadow": {
-        "status": "measured",
-        "research_only": true,
-        "method": "confirmed_radius3_local_extrema_last120_closed_bars",
-        "leg_depths_pct": [
-          19.144,
-          62.59,
-          45.665
-        ],
-        "leg_durations_sessions": [
-          4,
-          17,
-          16
-        ],
-        "legs_found": 4,
-        "base_width_pct": 105.73,
-        "distance_to_resistance_pct": 103.833,
-        "sequential_contraction_pass": false,
-        "base_width_pass": false,
-        "below_pivot_pass": false,
-        "latest_pullback_recent": true,
-        "all_geometry_pass": false,
-        "not_a_signal_no_volume_liquidity_lineage_or_forward_validation": true
-      },
-      "technical_evidence_shadow": {
-        "status": "measured",
-        "research_only": true,
-        "atr14_to_prior46": 0.823,
-        "normalized_obv_change20": -0.1818,
-        "chaikin_money_flow20": -0.2457,
-        "atr14_pct": 8.494,
-        "atr14_to_atr60": 0.858,
-        "realized_vol10_to_vol40": 0.673,
-        "volume9_to_prior40": 1.163,
-        "return20_pct": -13.874,
-        "return60_pct": -35.774,
-        "efficiency20": 0.289,
-        "close_position20": 0.032,
-        "relative_strength_to_index": null,
-        "missing_relative_strength_is_not_neutral_or_zero": true,
-        "not_signal_or_backtest_or_calibrated_probability": true,
-        "relative_return_20_vs_spy_pct": -6.3258,
-        "relative_strength_benchmark": "SPY",
-        "relative_strength_sessions": 20,
-        "relative_strength_price_basis": "yfinance_auto_adjusted",
-        "relative_strength_research_only": true
-      },
-      "technical_prebreakout_lineage": {
-        "prebase_impulse_pct": -9.981379020856018,
-        "prebase_volume_lineage_complete": true,
-        "prior_confirmed_breakouts_before_base": 3,
-        "prebase_breakout_lookback_sessions": 140,
-        "distance_to_pivot_pct": 55.701,
-        "prior_confirmed_breakouts_in_base": 0,
-        "unbroken_prebreakout_position": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_base_anchor": {
-        "schema": "vestra_prebreakout_asof_base_anchor_v1",
-        "session": "2026-12-14",
-        "base_start_session": "2026-10-19",
-        "reference_bars": 39,
-        "window_bars": 40,
-        "adjusted_close": 20.610000610351562,
-        "adjusted_pivot_high": 32.09000015258789,
-        "observed_last_high": 22.190000534057617,
-        "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-        "closed_bar_snapshot_sha256": "a254a473e3645a61ff00b707b1159934820019ccb2010bd8cffea7eb81d290c7",
-        "historical_adjustment_factor_verified": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_failed_ma_checks": [
-        "ma150_rising_10",
-        "ma50_above_ma150",
-        "ma50_rising_10",
-        "price_above_ma50"
-      ],
-      "first_session": "2025-12-11",
-      "last_session": "2026-12-14",
-      "average_dollar_volume_20_usd": 6852361.54,
-      "liquidity_5m_usd_verified": true,
-      "spread_verified": false,
-      "gap_risk_not_assessed": true,
-      "currency": "USD",
-      "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-15T14:30:10.167300+00:00",
+      "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-15T14:30:10.167300+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "NHOXF",
@@ -9945,268 +9577,21 @@
     },
     {
       "ticker": "NKSH",
-      "status": "evaluable_ohlcv",
-      "bars": 253,
-      "last_adjusted_close": 32.900002,
-      "zero_volume_sessions_before_contiguous_window": 0,
-      "verified_prebreakout_setup": null,
-      "technical_first_rejection": "moving_average_structure",
-      "technical_geometry_shadow": {
-        "base_width_pass": false,
-        "contractions_pass": false,
-        "both_pass": false,
-        "prior_width_pct": 20.172,
-        "base_width_pct": 36.954,
-        "w1_pct": 9.703,
-        "w2_pct": 18.899,
-        "w3_pct": 17.479,
-        "all_contraction_windows_nonflat": true,
-        "research_only_not_eligibility": true
-      },
-      "technical_geometry_phase_shadow": {
-        "phase_offsets_sessions": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10
-        ],
-        "base_width_pass_count": 0,
-        "contractions_pass_count": 0,
-        "both_pass_count": 0,
-        "canonical_both_pass": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_swing_geometry_shadow": {
-        "status": "measured",
-        "research_only": true,
-        "method": "confirmed_radius3_local_extrema_last120_closed_bars",
-        "leg_depths_pct": [
-          11.912,
-          5.412,
-          13.033
-        ],
-        "leg_durations_sessions": [
-          10,
-          7,
-          13
-        ],
-        "legs_found": 5,
-        "base_width_pct": 36.954,
-        "distance_to_resistance_pct": 36.829,
-        "sequential_contraction_pass": false,
-        "base_width_pass": false,
-        "below_pivot_pass": false,
-        "latest_pullback_recent": true,
-        "all_geometry_pass": false,
-        "not_a_signal_no_volume_liquidity_lineage_or_forward_validation": true
-      },
-      "technical_evidence_shadow": {
-        "status": "measured",
-        "research_only": true,
-        "atr14_to_prior46": 0.779,
-        "normalized_obv_change20": -0.2964,
-        "chaikin_money_flow20": -0.0213,
-        "atr14_pct": 2.727,
-        "atr14_to_atr60": 0.821,
-        "realized_vol10_to_vol40": 0.406,
-        "volume9_to_prior40": 1.125,
-        "return20_pct": -14.366,
-        "return60_pct": -21.082,
-        "efficiency20": 0.597,
-        "close_position20": 0.005,
-        "relative_strength_to_index": null,
-        "missing_relative_strength_is_not_neutral_or_zero": true,
-        "not_signal_or_backtest_or_calibrated_probability": true,
-        "relative_return_20_vs_spy_pct": -6.8182,
-        "relative_strength_benchmark": "SPY",
-        "relative_strength_sessions": 20,
-        "relative_strength_price_basis": "yfinance_auto_adjusted",
-        "relative_strength_research_only": true
-      },
-      "technical_prebreakout_lineage": {
-        "prebase_impulse_pct": 24.579415562904884,
-        "prebase_volume_lineage_complete": true,
-        "prior_confirmed_breakouts_before_base": 1,
-        "prebase_breakout_lookback_sessions": 140,
-        "distance_to_pivot_pct": 36.829,
-        "prior_confirmed_breakouts_in_base": 0,
-        "unbroken_prebreakout_position": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_base_anchor": {
-        "schema": "vestra_prebreakout_asof_base_anchor_v1",
-        "session": "2026-12-14",
-        "base_start_session": "2026-10-19",
-        "reference_bars": 39,
-        "window_bars": 40,
-        "adjusted_close": 32.900001525878906,
-        "adjusted_pivot_high": 45.01680220316628,
-        "observed_last_high": 33.91999816894531,
-        "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-        "closed_bar_snapshot_sha256": "5f0c9c039042ec7b65426afea3ae2b72dbd1e092d5b58f811fa0c6eb709e0ad3",
-        "historical_adjustment_factor_verified": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_failed_ma_checks": [
-        "ma200_rising_10",
-        "ma50_rising_10",
-        "price_above_ma50"
-      ],
-      "first_session": "2025-12-11",
-      "last_session": "2026-12-14",
-      "average_dollar_volume_20_usd": 1199186.33,
-      "liquidity_5m_usd_verified": false,
-      "spread_verified": false,
-      "gap_risk_not_assessed": true,
-      "currency": "USD",
-      "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-15T14:30:10.167300+00:00",
+      "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-15T14:30:10.167300+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "NKTR",
-      "status": "evaluable_ohlcv",
-      "bars": 252,
-      "last_adjusted_close": 28.389999,
-      "zero_volume_sessions_before_contiguous_window": 0,
-      "verified_prebreakout_setup": null,
-      "technical_first_rejection": "moving_average_structure",
-      "technical_geometry_shadow": {
-        "base_width_pass": false,
-        "contractions_pass": false,
-        "both_pass": false,
-        "prior_width_pct": 18.266,
-        "base_width_pct": 50.56,
-        "w1_pct": 96.125,
-        "w2_pct": 13.215,
-        "w3_pct": 38.769,
-        "all_contraction_windows_nonflat": true,
-        "research_only_not_eligibility": true
-      },
-      "technical_geometry_phase_shadow": {
-        "phase_offsets_sessions": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10
-        ],
-        "base_width_pass_count": 0,
-        "contractions_pass_count": 0,
-        "both_pass_count": 0,
-        "canonical_both_pass": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_swing_geometry_shadow": {
-        "status": "measured",
-        "research_only": true,
-        "method": "confirmed_radius3_local_extrema_last120_closed_bars",
-        "leg_depths_pct": [
-          75.232,
-          12.836,
-          29.771
-        ],
-        "leg_durations_sessions": [
-          12,
-          11,
-          7
-        ],
-        "legs_found": 7,
-        "base_width_pct": 132.836,
-        "distance_to_resistance_pct": 119.796,
-        "sequential_contraction_pass": false,
-        "base_width_pass": false,
-        "below_pivot_pass": false,
-        "latest_pullback_recent": true,
-        "all_geometry_pass": false,
-        "not_a_signal_no_volume_liquidity_lineage_or_forward_validation": true
-      },
-      "technical_evidence_shadow": {
-        "status": "measured",
-        "research_only": true,
-        "atr14_to_prior46": 0.658,
-        "normalized_obv_change20": -0.3222,
-        "chaikin_money_flow20": -0.2423,
-        "atr14_pct": 6.164,
-        "atr14_to_atr60": 0.715,
-        "realized_vol10_to_vol40": 1.039,
-        "volume9_to_prior40": 0.697,
-        "return20_pct": -23.826,
-        "return60_pct": -57.69,
-        "efficiency20": 0.427,
-        "close_position20": 0.153,
-        "relative_strength_to_index": null,
-        "missing_relative_strength_is_not_neutral_or_zero": true,
-        "not_signal_or_backtest_or_calibrated_probability": true,
-        "relative_return_20_vs_spy_pct": -16.2781,
-        "relative_strength_benchmark": "SPY",
-        "relative_strength_sessions": 20,
-        "relative_strength_price_basis": "yfinance_auto_adjusted",
-        "relative_strength_research_only": true
-      },
-      "technical_prebreakout_lineage": {
-        "prebase_impulse_pct": -36.45508240268768,
-        "prebase_volume_lineage_complete": true,
-        "prior_confirmed_breakouts_before_base": 0,
-        "prebase_breakout_lookback_sessions": 140,
-        "distance_to_pivot_pct": 42.128,
-        "prior_confirmed_breakouts_in_base": 0,
-        "unbroken_prebreakout_position": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_base_anchor": {
-        "schema": "vestra_prebreakout_asof_base_anchor_v1",
-        "session": "2026-12-14",
-        "base_start_session": "2026-10-19",
-        "reference_bars": 39,
-        "window_bars": 40,
-        "adjusted_close": 28.389999389648438,
-        "adjusted_pivot_high": 40.349998474121094,
-        "observed_last_high": 29.469999313354492,
-        "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-        "closed_bar_snapshot_sha256": "9f6e961ecbb2257530edc6079346f014901c20e38c20b1515e61dc906f4ff8f9",
-        "historical_adjustment_factor_verified": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_failed_ma_checks": [
-        "ma150_above_ma200",
-        "ma150_rising_10",
-        "ma200_rising_10",
-        "ma50_above_ma150",
-        "ma50_rising_10",
-        "price_above_ma50"
-      ],
-      "first_session": "2025-12-12",
-      "last_session": "2026-12-14",
-      "average_dollar_volume_20_usd": 22334030.46,
-      "liquidity_5m_usd_verified": true,
-      "spread_verified": false,
-      "gap_risk_not_assessed": true,
-      "currency": "USD",
-      "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-15T14:30:10.167300+00:00",
+      "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-15T14:30:10.167300+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "NKX",
       "status": "evaluable_ohlcv",
       "bars": 253,
-      "last_adjusted_close": 10.92,
+      "last_adjusted_close": 10.66,
       "zero_volume_sessions_before_contiguous_window": 0,
       "verified_prebreakout_setup": null,
       "technical_first_rejection": "moving_average_structure",
@@ -10214,11 +9599,11 @@
         "base_width_pass": true,
         "contractions_pass": false,
         "both_pass": false,
-        "prior_width_pct": 10.085,
-        "base_width_pct": 7.542,
+        "prior_width_pct": 13.941,
+        "base_width_pct": 8.11,
         "w1_pct": 10.47,
-        "w2_pct": 7.505,
-        "w3_pct": 7.15,
+        "w2_pct": 6.605,
+        "w3_pct": 8.11,
         "all_contraction_windows_nonflat": true,
         "research_only_not_eligibility": true
       },
@@ -10236,8 +9621,8 @@
           9,
           10
         ],
-        "base_width_pass_count": 1,
-        "contractions_pass_count": 6,
+        "base_width_pass_count": 5,
+        "contractions_pass_count": 3,
         "both_pass_count": 0,
         "canonical_both_pass": false,
         "research_only_no_eligibility_or_score_effect": true
@@ -10258,7 +9643,7 @@
         ],
         "legs_found": 5,
         "base_width_pct": 17.42,
-        "distance_to_resistance_pct": 9.28,
+        "distance_to_resistance_pct": 11.248,
         "sequential_contraction_pass": true,
         "base_width_pass": true,
         "below_pivot_pass": false,
@@ -10269,47 +9654,50 @@
       "technical_evidence_shadow": {
         "status": "measured",
         "research_only": true,
-        "atr14_to_prior46": 1.085,
-        "normalized_obv_change20": -0.2132,
-        "chaikin_money_flow20": 0.0276,
-        "atr14_pct": 1.897,
-        "atr14_to_atr60": 1.064,
-        "realized_vol10_to_vol40": 0.775,
-        "volume9_to_prior40": 0.894,
-        "return20_pct": -2.587,
-        "return60_pct": -1.973,
-        "efficiency20": 0.134,
-        "close_position20": 0.382,
+        "atr14_to_prior46": 1.077,
+        "normalized_obv_change20": -0.1602,
+        "chaikin_money_flow20": 0.0414,
+        "atr14_pct": 1.969,
+        "atr14_to_atr60": 1.058,
+        "realized_vol10_to_vol40": 0.83,
+        "volume9_to_prior40": 1.375,
+        "return20_pct": -2.217,
+        "return60_pct": 0.105,
+        "efficiency20": 0.115,
+        "close_position20": 0.224,
         "relative_strength_to_index": null,
         "missing_relative_strength_is_not_neutral_or_zero": true,
         "not_signal_or_backtest_or_calibrated_probability": true,
-        "relative_return_20_vs_spy_pct": 4.961,
+        "relative_return_20_vs_spy_pct": null,
         "relative_strength_benchmark": "SPY",
         "relative_strength_sessions": 20,
         "relative_strength_price_basis": "yfinance_auto_adjusted",
         "relative_strength_research_only": true
       },
       "technical_prebreakout_lineage": {
-        "prebase_impulse_pct": -2.313370119276159,
+        "prebase_impulse_pct": 0.3228975611853091,
         "prebase_volume_lineage_complete": true,
         "prior_confirmed_breakouts_before_base": 0,
         "prebase_breakout_lookback_sessions": 140,
-        "distance_to_pivot_pct": 4.304,
+        "distance_to_pivot_pct": 6.183,
         "prior_confirmed_breakouts_in_base": 0,
+        "initial_base_closed_range_policy": "closed_range_break_v2",
+        "prior_closed_range_breakout_count_in_base": 0,
+        "first_closed_range_breakout_session_in_base": null,
         "unbroken_prebreakout_position": true,
         "research_only_no_eligibility_or_score_effect": true
       },
       "technical_base_anchor": {
         "schema": "vestra_prebreakout_asof_base_anchor_v1",
-        "session": "2026-12-14",
-        "base_start_session": "2026-10-19",
+        "session": "2026-12-18",
+        "base_start_session": "2026-10-23",
         "reference_bars": 39,
         "window_bars": 40,
-        "adjusted_close": 10.920000076293945,
-        "adjusted_pivot_high": 11.390000343322754,
-        "observed_last_high": 11.050000190734863,
+        "adjusted_close": 10.65999984741211,
+        "adjusted_pivot_high": 11.319073325093377,
+        "observed_last_high": 10.779999732971191,
         "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-        "closed_bar_snapshot_sha256": "4e065135845e1fcf2c6b7bf93a8dbe502b8281d60fd414c5713fa470c044dbb3",
+        "closed_bar_snapshot_sha256": "830f79be8a14d3822e00fad200954e2c736f526824681b493a7de38e09078df6",
         "historical_adjustment_factor_verified": false,
         "research_only_no_eligibility_or_score_effect": true
       },
@@ -10320,147 +9708,23 @@
         "ma50_above_ma150",
         "price_above_ma50"
       ],
-      "first_session": "2025-12-11",
-      "last_session": "2026-12-14",
-      "average_dollar_volume_20_usd": 3033877.32,
+      "first_session": "2025-12-17",
+      "last_session": "2026-12-18",
+      "average_dollar_volume_20_usd": 3566388.84,
       "liquidity_5m_usd_verified": false,
       "spread_verified": false,
       "gap_risk_not_assessed": true,
       "currency": "USD",
       "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-15T14:30:10.167300+00:00",
+      "ohlcv_observed_at": "2026-12-19T02:16:11.929275+00:00",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-15T14:30:10.167300+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "NMAI",
-      "status": "evaluable_ohlcv",
-      "bars": 253,
-      "last_adjusted_close": 12.12,
-      "zero_volume_sessions_before_contiguous_window": 0,
-      "verified_prebreakout_setup": null,
-      "technical_first_rejection": "moving_average_structure",
-      "technical_geometry_shadow": {
-        "base_width_pass": false,
-        "contractions_pass": false,
-        "both_pass": false,
-        "prior_width_pct": 11.062,
-        "base_width_pct": 19.238,
-        "w1_pct": 9.377,
-        "w2_pct": 10.077,
-        "w3_pct": 14.622,
-        "all_contraction_windows_nonflat": true,
-        "research_only_not_eligibility": true
-      },
-      "technical_geometry_phase_shadow": {
-        "phase_offsets_sessions": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10
-        ],
-        "base_width_pass_count": 0,
-        "contractions_pass_count": 0,
-        "both_pass_count": 0,
-        "canonical_both_pass": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_swing_geometry_shadow": {
-        "status": "measured",
-        "research_only": true,
-        "method": "confirmed_radius3_local_extrema_last120_closed_bars",
-        "leg_depths_pct": [
-          9.908,
-          6.692,
-          17.395
-        ],
-        "leg_durations_sessions": [
-          4,
-          5,
-          5
-        ],
-        "legs_found": 8,
-        "base_width_pct": 19.238,
-        "distance_to_resistance_pct": 17.074,
-        "sequential_contraction_pass": false,
-        "base_width_pass": true,
-        "below_pivot_pass": false,
-        "latest_pullback_recent": true,
-        "all_geometry_pass": false,
-        "not_a_signal_no_volume_liquidity_lineage_or_forward_validation": true
-      },
-      "technical_evidence_shadow": {
-        "status": "measured",
-        "research_only": true,
-        "atr14_to_prior46": 0.782,
-        "normalized_obv_change20": -0.1816,
-        "chaikin_money_flow20": -0.324,
-        "atr14_pct": 2.462,
-        "atr14_to_atr60": 0.824,
-        "realized_vol10_to_vol40": 0.64,
-        "volume9_to_prior40": 0.765,
-        "return20_pct": -11.404,
-        "return60_pct": -12.564,
-        "efficiency20": 0.388,
-        "close_position20": 0.126,
-        "relative_strength_to_index": null,
-        "missing_relative_strength_is_not_neutral_or_zero": true,
-        "not_signal_or_backtest_or_calibrated_probability": true,
-        "relative_return_20_vs_spy_pct": -3.8555,
-        "relative_strength_benchmark": "SPY",
-        "relative_strength_sessions": 20,
-        "relative_strength_price_basis": "yfinance_auto_adjusted",
-        "relative_strength_research_only": true
-      },
-      "technical_prebreakout_lineage": {
-        "prebase_impulse_pct": 0.4563642252970457,
-        "prebase_volume_lineage_complete": true,
-        "prior_confirmed_breakouts_before_base": 3,
-        "prebase_breakout_lookback_sessions": 140,
-        "distance_to_pivot_pct": 17.074,
-        "prior_confirmed_breakouts_in_base": 0,
-        "unbroken_prebreakout_position": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_base_anchor": {
-        "schema": "vestra_prebreakout_asof_base_anchor_v1",
-        "session": "2026-12-14",
-        "base_start_session": "2026-10-19",
-        "reference_bars": 39,
-        "window_bars": 40,
-        "adjusted_close": 12.119999885559082,
-        "adjusted_pivot_high": 14.18936370354316,
-        "observed_last_high": 12.244999885559082,
-        "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-        "closed_bar_snapshot_sha256": "c40dbd266e209d835ae1c659b51a3b9dc0ddc4ea276819c68bd61d88034b8df8",
-        "historical_adjustment_factor_verified": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_failed_ma_checks": [
-        "ma150_rising_10",
-        "ma200_rising_10",
-        "ma50_above_ma150",
-        "ma50_rising_10",
-        "price_above_ma50"
-      ],
-      "first_session": "2025-12-11",
-      "last_session": "2026-12-14",
-      "average_dollar_volume_20_usd": 1098499.6,
-      "liquidity_5m_usd_verified": false,
-      "spread_verified": false,
-      "gap_risk_not_assessed": true,
-      "currency": "USD",
-      "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-15T14:30:10.167300+00:00",
+      "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-15T14:30:10.167300+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "NMAKF",
@@ -10477,134 +9741,9 @@
     },
     {
       "ticker": "NMCO",
-      "status": "evaluable_ohlcv",
-      "bars": 253,
-      "last_adjusted_close": 8.39,
-      "zero_volume_sessions_before_contiguous_window": 0,
-      "verified_prebreakout_setup": null,
-      "technical_first_rejection": "moving_average_structure",
-      "technical_geometry_shadow": {
-        "base_width_pass": false,
-        "contractions_pass": false,
-        "both_pass": false,
-        "prior_width_pct": 12.144,
-        "base_width_pct": 10.32,
-        "w1_pct": 17.21,
-        "w2_pct": 6.366,
-        "w3_pct": 7.441,
-        "all_contraction_windows_nonflat": true,
-        "research_only_not_eligibility": true
-      },
-      "technical_geometry_phase_shadow": {
-        "phase_offsets_sessions": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10
-        ],
-        "base_width_pass_count": 3,
-        "contractions_pass_count": 0,
-        "both_pass_count": 0,
-        "canonical_both_pass": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_swing_geometry_shadow": {
-        "status": "measured",
-        "research_only": true,
-        "method": "confirmed_radius3_local_extrema_last120_closed_bars",
-        "leg_depths_pct": [
-          3.107,
-          8.936,
-          7.441
-        ],
-        "leg_durations_sessions": [
-          4,
-          8,
-          8
-        ],
-        "legs_found": 8,
-        "base_width_pct": 10.32,
-        "distance_to_resistance_pct": 8.676,
-        "sequential_contraction_pass": false,
-        "base_width_pass": true,
-        "below_pivot_pass": false,
-        "latest_pullback_recent": true,
-        "all_geometry_pass": false,
-        "not_a_signal_no_volume_liquidity_lineage_or_forward_validation": true
-      },
-      "technical_evidence_shadow": {
-        "status": "measured",
-        "research_only": true,
-        "atr14_to_prior46": 0.721,
-        "normalized_obv_change20": 0.0476,
-        "chaikin_money_flow20": -0.1712,
-        "atr14_pct": 1.597,
-        "atr14_to_atr60": 0.771,
-        "realized_vol10_to_vol40": 0.894,
-        "volume9_to_prior40": 1.103,
-        "return20_pct": -3.452,
-        "return60_pct": -12.14,
-        "efficiency20": 0.185,
-        "close_position20": 0.203,
-        "relative_strength_to_index": null,
-        "missing_relative_strength_is_not_neutral_or_zero": true,
-        "not_signal_or_backtest_or_calibrated_probability": true,
-        "relative_return_20_vs_spy_pct": 4.0958,
-        "relative_strength_benchmark": "SPY",
-        "relative_strength_sessions": 20,
-        "relative_strength_price_basis": "yfinance_auto_adjusted",
-        "relative_strength_research_only": true
-      },
-      "technical_prebreakout_lineage": {
-        "prebase_impulse_pct": -5.299453951557032,
-        "prebase_volume_lineage_complete": true,
-        "prior_confirmed_breakouts_before_base": 0,
-        "prebase_breakout_lookback_sessions": 140,
-        "distance_to_pivot_pct": 8.676,
-        "prior_confirmed_breakouts_in_base": 0,
-        "unbroken_prebreakout_position": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_base_anchor": {
-        "schema": "vestra_prebreakout_asof_base_anchor_v1",
-        "session": "2026-12-14",
-        "base_start_session": "2026-10-19",
-        "reference_bars": 39,
-        "window_bars": 40,
-        "adjusted_close": 8.390000343322754,
-        "adjusted_pivot_high": 9.117941022856701,
-        "observed_last_high": 8.524999618530273,
-        "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-        "closed_bar_snapshot_sha256": "b965c85cd92ad01c1481639d76e993e643bb3446cf4d5db0cc92c62261c0c761",
-        "historical_adjustment_factor_verified": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_failed_ma_checks": [
-        "ma150_above_ma200",
-        "ma150_rising_10",
-        "ma200_rising_10",
-        "ma50_above_ma150",
-        "ma50_rising_10",
-        "price_above_ma50"
-      ],
-      "first_session": "2025-12-11",
-      "last_session": "2026-12-14",
-      "average_dollar_volume_20_usd": 5953538.32,
-      "liquidity_5m_usd_verified": true,
-      "spread_verified": false,
-      "gap_risk_not_assessed": true,
-      "currency": "USD",
-      "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-15T14:30:10.167300+00:00",
+      "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-15T14:30:10.167300+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "NMFC",
@@ -16931,13 +16070,13 @@
       "ticker": "BHB",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "BKKT",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "BKLRF",
@@ -16969,85 +16108,85 @@
       "ticker": "BWFG",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "CGEN",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "CGNT",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "CMTG",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "CRMD",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "CRNT",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "CWH",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "CXDO",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "CYRX",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "DBI",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "DBVT",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "DEA",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "DHX",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "DLX",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "DLY",
@@ -17846,73 +16985,73 @@
       "ticker": "FLOC",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "FMC",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "FOSL",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "FPI",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "FRMI",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "GAU",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "GCTS",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "GEMI",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "GLAS",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "GLDG",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "GLOO",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "GLRE",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "GLTK",
@@ -17944,7 +17083,7 @@
       "ticker": "GNE",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "GNFTF",
@@ -17976,13 +17115,13 @@
       "ticker": "GO",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "GOOD",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "FCCN",
@@ -18084,13 +17223,13 @@
       "ticker": "FSTR",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "FWDI",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "FXNC",
@@ -18123,19 +17262,40 @@
       "ticker": "GBX",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "GF",
-      "status": "invalid_ohlcv",
+      "status": "evaluable_ohlcv",
+      "bars": 253,
+      "last_adjusted_close": 9.76,
+      "zero_volume_sessions_before_contiguous_window": 0,
+      "verified_prebreakout_setup": null,
+      "technical_first_rejection": "below_1m_usd_turnover",
+      "technical_geometry_shadow": null,
+      "technical_geometry_phase_shadow": null,
+      "technical_swing_geometry_shadow": null,
+      "technical_evidence_shadow": null,
+      "technical_prebreakout_lineage": null,
+      "technical_base_anchor": null,
+      "technical_failed_ma_checks": null,
+      "first_session": "2025-12-17",
+      "last_session": "2026-12-18",
+      "average_dollar_volume_20_usd": 699106.57,
+      "liquidity_5m_usd_verified": false,
+      "spread_verified": false,
+      "gap_risk_not_assessed": true,
+      "currency": "USD",
+      "price_basis": "yfinance_auto_adjusted",
+      "ohlcv_observed_at": "2026-12-19T02:16:11.929275+00:00",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "GHM",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "GIBO",
@@ -18156,13 +17316,13 @@
       "ticker": "GNK",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "GORO",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "GPSAF",
@@ -18226,13 +17386,13 @@
       "ticker": "GRPN",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "GRRR",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "GRVY",
@@ -18365,7 +17525,7 @@
       "ticker": "GSHD",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "GSHR",
@@ -18424,7 +17584,7 @@
       "ticker": "GTY",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "GUDDY",
@@ -18458,7 +17618,7 @@
       "ticker": "GUG",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "GUKYF",
@@ -18633,7 +17793,7 @@
       "ticker": "GWRS",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "GZUHF",
@@ -18684,7 +17844,7 @@
       "ticker": "HBCP",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "HBFGF",
@@ -18705,25 +17865,25 @@
       "ticker": "HBNC",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "HE",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "HFWA",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "HIVE",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "HIZOF",
@@ -18735,7 +17895,7 @@
       "ticker": "HLLY",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "HLOSF",
@@ -18754,7 +17914,7 @@
       "ticker": "HLP",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "HMBAF",
@@ -18773,19 +17933,19 @@
       "ticker": "HNRG",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "HNST",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "HOFT",
       "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T04:46:59.822280+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "HRZN",
@@ -18904,12 +18064,12 @@
       "bars": 0,
       "zero_volume_sessions": 251,
       "closed_bars": 253,
-      "zero_volume_window_sha256": "abc2f3895dbd337d3cc23b60b5f39dd44b380b1b69de9b10b3ed02364f804114",
+      "zero_volume_window_sha256": "3602c8fa9fe49946d54831b7a2eb00fe69a6570d2bd5d4da8cc60e5f2188fb37",
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
       "volume_recheck_status": "retry_budget_exhausted",
-      "observation_checked_at": "2026-12-15T22:04:51.652673+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "IIIN",
@@ -19186,12 +18346,14 @@
       "bars": 0,
       "zero_volume_sessions": 244,
       "closed_bars": 253,
-      "zero_volume_window_sha256": "a29a62daebc376fac461debfcdc247210ed13647b1b7627b07aa2e2d0139bb8a",
+      "zero_volume_window_sha256": "af49d3eb641b4c8d162424aaa5ff917e8f70a81a6a62d5cf5b4e6258581cc7b5",
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "volume_recheck_status": "retry_budget_exhausted",
-      "observation_checked_at": "2026-12-15T22:04:51.652673+00:00"
+      "volume_recheck_status": "zero_volume_unresolved",
+      "volume_recheck_last_attempt_at": "2026-12-19T02:16:11.929275+00:00",
+      "volume_recheck_last_result": "zero_volume_unresolved",
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "IQI",
@@ -19205,12 +18367,12 @@
       "bars": 0,
       "zero_volume_sessions": 250,
       "closed_bars": 253,
-      "zero_volume_window_sha256": "e303eaae6f843a6d357057bd6afb0bc735f19f3d72217f55fe3f62669e079646",
+      "zero_volume_window_sha256": "1cfc4ad1ee68a44e45402e1ae5fe9ce085e2bb8ca3fbb804e2cdbb4f5c2fab70",
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
       "volume_recheck_status": "retry_budget_exhausted",
-      "observation_checked_at": "2026-12-15T22:04:51.652673+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "IRD",
@@ -22374,132 +21536,9 @@
     },
     {
       "ticker": "CERS",
-      "status": "evaluable_ohlcv",
-      "bars": 252,
-      "last_adjusted_close": 2.47,
-      "zero_volume_sessions_before_contiguous_window": 0,
-      "verified_prebreakout_setup": null,
-      "technical_first_rejection": "moving_average_structure",
-      "technical_geometry_shadow": {
-        "base_width_pass": false,
-        "contractions_pass": false,
-        "both_pass": false,
-        "prior_width_pct": 50.971,
-        "base_width_pct": 38.462,
-        "w1_pct": 26.415,
-        "w2_pct": 36.957,
-        "w3_pct": 37.363,
-        "all_contraction_windows_nonflat": true,
-        "research_only_not_eligibility": true
-      },
-      "technical_geometry_phase_shadow": {
-        "phase_offsets_sessions": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10
-        ],
-        "base_width_pass_count": 0,
-        "contractions_pass_count": 0,
-        "both_pass_count": 0,
-        "canonical_both_pass": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_swing_geometry_shadow": {
-        "status": "measured",
-        "research_only": true,
-        "method": "confirmed_radius3_local_extrema_last120_closed_bars",
-        "leg_depths_pct": [
-          59.709,
-          25.714,
-          13.679
-        ],
-        "leg_durations_sessions": [
-          11,
-          18,
-          9
-        ],
-        "legs_found": 4,
-        "base_width_pct": 80.769,
-        "distance_to_resistance_pct": 33.198,
-        "sequential_contraction_pass": true,
-        "base_width_pass": false,
-        "below_pivot_pass": false,
-        "latest_pullback_recent": false,
-        "all_geometry_pass": false,
-        "not_a_signal_no_volume_liquidity_lineage_or_forward_validation": true
-      },
-      "technical_evidence_shadow": {
-        "status": "measured",
-        "research_only": true,
-        "atr14_to_prior46": 0.939,
-        "normalized_obv_change20": 0.2741,
-        "chaikin_money_flow20": 0.034,
-        "atr14_pct": 4.858,
-        "atr14_to_atr60": 0.952,
-        "realized_vol10_to_vol40": 0.577,
-        "volume9_to_prior40": 0.677,
-        "return20_pct": 30.0,
-        "return60_pct": -7.491,
-        "efficiency20": 0.504,
-        "close_position20": 0.956,
-        "relative_strength_to_index": null,
-        "missing_relative_strength_is_not_neutral_or_zero": true,
-        "not_signal_or_backtest_or_calibrated_probability": true,
-        "relative_return_20_vs_spy_pct": 34.9547,
-        "relative_strength_benchmark": "SPY",
-        "relative_strength_sessions": 20,
-        "relative_strength_price_basis": "yfinance_auto_adjusted",
-        "relative_strength_research_only": true
-      },
-      "technical_prebreakout_lineage": {
-        "prebase_impulse_pct": 3.017248865327926,
-        "prebase_volume_lineage_complete": true,
-        "prior_confirmed_breakouts_before_base": 0,
-        "prebase_breakout_lookback_sessions": 140,
-        "distance_to_pivot_pct": 2.024,
-        "prior_confirmed_breakouts_in_base": 0,
-        "unbroken_prebreakout_position": true,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_base_anchor": {
-        "schema": "vestra_prebreakout_asof_base_anchor_v1",
-        "session": "2026-12-16",
-        "base_start_session": "2026-10-21",
-        "reference_bars": 39,
-        "window_bars": 40,
-        "adjusted_close": 2.4700000286102295,
-        "adjusted_pivot_high": 2.5199999809265137,
-        "observed_last_high": 2.490000009536743,
-        "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-        "closed_bar_snapshot_sha256": "94549378e13c07726a97d54f155d6e72b85e72c9c043971a66c10a2a11b1338c",
-        "historical_adjustment_factor_verified": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_failed_ma_checks": [
-        "ma150_rising_10",
-        "ma200_rising_10",
-        "ma50_above_ma150",
-        "ma50_rising_10"
-      ],
-      "first_session": "2025-12-16",
-      "last_session": "2026-12-16",
-      "average_dollar_volume_20_usd": 5093364.74,
-      "liquidity_5m_usd_verified": true,
-      "spread_verified": false,
-      "gap_risk_not_assessed": true,
-      "currency": "USD",
-      "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-17T20:39:38.410934+00:00",
+      "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-17T20:39:38.410934+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "CHCT",
@@ -25162,129 +24201,9 @@
     },
     {
       "ticker": "MAGN",
-      "status": "evaluable_ohlcv",
-      "bars": 252,
-      "last_adjusted_close": 12.58,
-      "zero_volume_sessions_before_contiguous_window": 0,
-      "verified_prebreakout_setup": null,
-      "technical_first_rejection": "moving_average_structure",
-      "technical_geometry_shadow": {
-        "base_width_pass": false,
-        "contractions_pass": false,
-        "both_pass": false,
-        "prior_width_pct": 27.402,
-        "base_width_pct": 28.795,
-        "w1_pct": 17.317,
-        "w2_pct": 23.091,
-        "w3_pct": 20.586,
-        "all_contraction_windows_nonflat": true,
-        "research_only_not_eligibility": true
-      },
-      "technical_geometry_phase_shadow": {
-        "phase_offsets_sessions": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10
-        ],
-        "base_width_pass_count": 0,
-        "contractions_pass_count": 0,
-        "both_pass_count": 0,
-        "canonical_both_pass": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_swing_geometry_shadow": {
-        "status": "measured",
-        "research_only": true,
-        "method": "confirmed_radius3_local_extrema_last120_closed_bars",
-        "leg_depths_pct": [
-          13.035,
-          15.245,
-          14.156
-        ],
-        "leg_durations_sessions": [
-          5,
-          4,
-          4
-        ],
-        "legs_found": 7,
-        "base_width_pct": 33.206,
-        "distance_to_resistance_pct": 11.288,
-        "sequential_contraction_pass": false,
-        "base_width_pass": false,
-        "below_pivot_pass": false,
-        "latest_pullback_recent": true,
-        "all_geometry_pass": false,
-        "not_a_signal_no_volume_liquidity_lineage_or_forward_validation": true
-      },
-      "technical_evidence_shadow": {
-        "status": "measured",
-        "research_only": true,
-        "atr14_to_prior46": 1.226,
-        "normalized_obv_change20": 0.3479,
-        "chaikin_money_flow20": 0.1153,
-        "atr14_pct": 5.104,
-        "atr14_to_atr60": 1.164,
-        "realized_vol10_to_vol40": 1.195,
-        "volume9_to_prior40": 0.685,
-        "return20_pct": 0.801,
-        "return60_pct": 6.34,
-        "efficiency20": 0.015,
-        "close_position20": 0.406,
-        "relative_strength_to_index": null,
-        "missing_relative_strength_is_not_neutral_or_zero": true,
-        "not_signal_or_backtest_or_calibrated_probability": true,
-        "relative_return_20_vs_spy_pct": 7.745,
-        "relative_strength_benchmark": "SPY",
-        "relative_strength_sessions": 20,
-        "relative_strength_price_basis": "yfinance_auto_adjusted",
-        "relative_strength_research_only": true
-      },
-      "technical_prebreakout_lineage": {
-        "prebase_impulse_pct": 0.18099098410988557,
-        "prebase_volume_lineage_complete": true,
-        "prior_confirmed_breakouts_before_base": 0,
-        "prebase_breakout_lookback_sessions": 140,
-        "distance_to_pivot_pct": 11.288,
-        "prior_confirmed_breakouts_in_base": 0,
-        "unbroken_prebreakout_position": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_base_anchor": {
-        "schema": "vestra_prebreakout_asof_base_anchor_v1",
-        "session": "2026-12-15",
-        "base_start_session": "2026-10-20",
-        "reference_bars": 39,
-        "window_bars": 40,
-        "adjusted_close": 12.579999923706055,
-        "adjusted_pivot_high": 14.0,
-        "observed_last_high": 12.779999732971191,
-        "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-        "closed_bar_snapshot_sha256": "494af3eaa250486621d9ebfbe76a5c31c8d5171bf5b5143fc66c3f5150900761",
-        "historical_adjustment_factor_verified": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_failed_ma_checks": [
-        "ma200_rising_10"
-      ],
-      "first_session": "2025-12-15",
-      "last_session": "2026-12-15",
-      "average_dollar_volume_20_usd": 5568775.22,
-      "liquidity_5m_usd_verified": true,
-      "spread_verified": false,
-      "gap_risk_not_assessed": true,
-      "currency": "USD",
-      "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-16T19:40:18.735221+00:00",
+      "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-16T19:40:18.735221+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "MAIFF",
@@ -25498,15 +24417,17 @@
     {
       "ticker": "MNPP",
       "status": "zero_volume_interrupted_history",
-      "bars": 1,
-      "zero_volume_sessions": 206,
+      "bars": 0,
+      "zero_volume_sessions": 209,
       "closed_bars": 253,
-      "zero_volume_window_sha256": "6c42667d69332088a1fdd2581d5adb565edeb5841121be14505754b1f483a897",
+      "zero_volume_window_sha256": "ed207ef76205eff4edeb7c06961c25e43998deba749604a6f56c977f69f66046",
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "volume_recheck_status": "retry_budget_exhausted",
-      "observation_checked_at": "2026-12-15T22:04:51.652673+00:00"
+      "volume_recheck_status": "zero_volume_unresolved",
+      "volume_recheck_last_attempt_at": "2026-12-19T02:16:11.929275+00:00",
+      "volume_recheck_last_result": "zero_volume_unresolved",
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "MNPR",
@@ -25772,25 +24693,27 @@
       "bars": 0,
       "zero_volume_sessions": 252,
       "closed_bars": 253,
-      "zero_volume_window_sha256": "63a9a20ed054c7e937355bf327ed7a0e0cc4c92f90de050ab0031e9f27fb02a9",
+      "zero_volume_window_sha256": "b9eca5644c0b8b9bd89838e0c5910c845468b16c955ec385c56ee8f2effb3a6e",
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
       "volume_recheck_status": "retry_budget_exhausted",
-      "observation_checked_at": "2026-12-15T22:04:51.652673+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "MODVF",
       "status": "zero_volume_interrupted_history",
       "bars": 0,
-      "zero_volume_sessions": 170,
+      "zero_volume_sessions": 169,
       "closed_bars": 253,
-      "zero_volume_window_sha256": "a1b1c0a6877540d773961ea36a8e02be3229783638a928b2487eaf94f4aaf922",
+      "zero_volume_window_sha256": "6a0a962ba409fcd1847e1f840fd43081448a66594238e3ca9f12d546bc3fe31f",
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "volume_recheck_status": "retry_budget_exhausted",
-      "observation_checked_at": "2026-12-15T22:04:51.652673+00:00"
+      "volume_recheck_status": "zero_volume_unresolved",
+      "volume_recheck_last_attempt_at": "2026-12-19T02:16:11.929275+00:00",
+      "volume_recheck_last_result": "zero_volume_unresolved",
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "MOV",
@@ -25926,12 +24849,14 @@
       "bars": 0,
       "zero_volume_sessions": 242,
       "closed_bars": 253,
-      "zero_volume_window_sha256": "0c4a6afc59d63a903451c1056c2513c324c222482d226e499f4b09ec912733bd",
+      "zero_volume_window_sha256": "70762571719fb381f521140ca738a3f8dc7bace2cf3e60e382a7b55031ad9688",
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "volume_recheck_status": "retry_budget_exhausted",
-      "observation_checked_at": "2026-12-15T22:04:51.652673+00:00"
+      "volume_recheck_status": "zero_volume_unresolved",
+      "volume_recheck_last_attempt_at": "2026-12-19T02:16:11.929275+00:00",
+      "volume_recheck_last_result": "zero_volume_unresolved",
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "MPGPY",
@@ -26237,15 +25162,17 @@
     {
       "ticker": "MRETF",
       "status": "zero_volume_interrupted_history",
-      "bars": 2,
-      "zero_volume_sessions": 63,
+      "bars": 6,
+      "zero_volume_sessions": 61,
       "closed_bars": 253,
-      "zero_volume_window_sha256": "dac7aeb322ed8a340b66ef96ee98fc32f3983b5eae14fe1ef5c6dda34c0964f7",
+      "zero_volume_window_sha256": "5a2e59d2d416affb45ef642a57a96b872ff72392c7159f82a36f0c73f28131d6",
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "volume_recheck_status": "retry_budget_exhausted",
-      "observation_checked_at": "2026-12-15T22:04:51.652673+00:00"
+      "volume_recheck_status": "zero_volume_unresolved",
+      "volume_recheck_last_attempt_at": "2026-12-19T02:16:11.929275+00:00",
+      "volume_recheck_last_result": "zero_volume_unresolved",
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "MRRDF",
@@ -26398,25 +25325,27 @@
       "bars": 0,
       "zero_volume_sessions": 252,
       "closed_bars": 253,
-      "zero_volume_window_sha256": "f27b06ba066dec799a4c7f5612a6d3ac190911dae453c1386d5754678ec70992",
+      "zero_volume_window_sha256": "5f71eb268facbb24f482fb1021a11a17fafded1b92817f4ae3dab3f4c9f5b08f",
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
       "volume_recheck_status": "retry_budget_exhausted",
-      "observation_checked_at": "2026-12-15T22:04:51.652673+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "MRVSY",
       "status": "zero_volume_interrupted_history",
-      "bars": 1,
-      "zero_volume_sessions": 96,
+      "bars": 4,
+      "zero_volume_sessions": 93,
       "closed_bars": 253,
-      "zero_volume_window_sha256": "6f64e1bde209c65ca7649505961a9017a990c2ad93cb656b9a0ab20e9970de09",
+      "zero_volume_window_sha256": "4a6300e503aa3d8b93f8c6eeb7649ad527bcff4d00050bb405e7003332143965",
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "volume_recheck_status": "retry_budget_exhausted",
-      "observation_checked_at": "2026-12-15T22:04:51.652673+00:00"
+      "volume_recheck_status": "zero_volume_unresolved",
+      "volume_recheck_last_attempt_at": "2026-12-19T02:16:11.929275+00:00",
+      "volume_recheck_last_result": "zero_volume_unresolved",
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "MSBI",
@@ -26697,12 +25626,12 @@
       "bars": 0,
       "zero_volume_sessions": 250,
       "closed_bars": 253,
-      "zero_volume_window_sha256": "dc5164736fc25b11fc7a56ca7fa9790863a9cff232dbee32dcb96f10bbd66ad1",
+      "zero_volume_window_sha256": "d8a2bd09f99d7b9fd139c81fd7c5af86a8f71d80a000f8233e4f046b4aec0bdd",
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
       "volume_recheck_status": "retry_budget_exhausted",
-      "observation_checked_at": "2026-12-15T22:04:51.652673+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "MSIF",
@@ -26836,15 +25765,17 @@
     {
       "ticker": "MSWV",
       "status": "zero_volume_interrupted_history",
-      "bars": 2,
+      "bars": 0,
       "zero_volume_sessions": 58,
-      "closed_bars": 252,
-      "zero_volume_window_sha256": "77f677c6f7a123656ef77783631beb88ecfaa1079f3d79bc345621df26737e87",
+      "closed_bars": 253,
+      "zero_volume_window_sha256": "780bbcde243e9caffff034b5604685ef421b283f6892a6e291ab76d3f73c6aee",
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "volume_recheck_status": "retry_budget_exhausted",
-      "observation_checked_at": "2026-12-15T22:04:51.652673+00:00"
+      "volume_recheck_status": "zero_volume_unresolved",
+      "volume_recheck_last_attempt_at": "2026-12-19T02:16:11.929275+00:00",
+      "volume_recheck_last_result": "zero_volume_unresolved",
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "MTAK",
@@ -28796,15 +27727,17 @@
     {
       "ticker": "PTRUF",
       "status": "zero_volume_interrupted_history",
-      "bars": 2,
-      "zero_volume_sessions": 40,
+      "bars": 5,
+      "zero_volume_sessions": 39,
       "closed_bars": 253,
-      "zero_volume_window_sha256": "98423efa3691d8fbe97dddd2c6e394bbd2e3b18b0a695d9336c88d0a5af75f34",
+      "zero_volume_window_sha256": "0885a19c2e5e38ed7337e252f4f2180fc5c33e2ad61aec565b56aeb3fb1f9981",
       "research_only": true,
       "setup_blocked": true,
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "volume_recheck_status": "retry_budget_exhausted",
-      "observation_checked_at": "2026-12-15T22:04:51.652673+00:00"
+      "volume_recheck_status": "zero_volume_unresolved",
+      "volume_recheck_last_attempt_at": "2026-12-19T02:16:11.929275+00:00",
+      "volume_recheck_last_result": "zero_volume_unresolved",
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "PVARF",
@@ -41053,134 +39986,9 @@
     },
     {
       "ticker": "CTNM",
-      "status": "evaluable_ohlcv",
-      "bars": 252,
-      "last_adjusted_close": 9.57,
-      "zero_volume_sessions_before_contiguous_window": 0,
-      "verified_prebreakout_setup": null,
-      "technical_first_rejection": "moving_average_structure",
-      "technical_geometry_shadow": {
-        "base_width_pass": false,
-        "contractions_pass": false,
-        "both_pass": false,
-        "prior_width_pct": 38.297,
-        "base_width_pct": 44.132,
-        "w1_pct": 106.022,
-        "w2_pct": 36.142,
-        "w3_pct": 35.824,
-        "all_contraction_windows_nonflat": true,
-        "research_only_not_eligibility": true
-      },
-      "technical_geometry_phase_shadow": {
-        "phase_offsets_sessions": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10
-        ],
-        "base_width_pass_count": 0,
-        "contractions_pass_count": 6,
-        "both_pass_count": 0,
-        "canonical_both_pass": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_swing_geometry_shadow": {
-        "status": "measured",
-        "research_only": true,
-        "method": "confirmed_radius3_local_extrema_last120_closed_bars",
-        "leg_depths_pct": [
-          11.298,
-          106.022,
-          28.294
-        ],
-        "leg_durations_sessions": [
-          4,
-          6,
-          7
-        ],
-        "legs_found": 8,
-        "base_width_pct": 106.022,
-        "distance_to_resistance_pct": 44.775,
-        "sequential_contraction_pass": false,
-        "base_width_pass": false,
-        "below_pivot_pass": false,
-        "latest_pullback_recent": true,
-        "all_geometry_pass": false,
-        "not_a_signal_no_volume_liquidity_lineage_or_forward_validation": true
-      },
-      "technical_evidence_shadow": {
-        "status": "measured",
-        "research_only": true,
-        "atr14_to_prior46": 0.774,
-        "normalized_obv_change20": -0.0488,
-        "chaikin_money_flow20": -0.1427,
-        "atr14_pct": 7.846,
-        "atr14_to_atr60": 0.817,
-        "realized_vol10_to_vol40": 1.083,
-        "volume9_to_prior40": 0.427,
-        "return20_pct": 0.209,
-        "return60_pct": -28.582,
-        "efficiency20": 0.003,
-        "close_position20": 0.351,
-        "relative_strength_to_index": null,
-        "missing_relative_strength_is_not_neutral_or_zero": true,
-        "not_signal_or_backtest_or_calibrated_probability": true,
-        "relative_return_20_vs_spy_pct": 5.1641,
-        "relative_strength_benchmark": "SPY",
-        "relative_strength_sessions": 20,
-        "relative_strength_price_basis": "yfinance_auto_adjusted",
-        "relative_strength_research_only": true
-      },
-      "technical_prebreakout_lineage": {
-        "prebase_impulse_pct": -31.332232843351782,
-        "prebase_volume_lineage_complete": true,
-        "prior_confirmed_breakouts_before_base": 0,
-        "prebase_breakout_lookback_sessions": 140,
-        "distance_to_pivot_pct": 20.637,
-        "prior_confirmed_breakouts_in_base": 0,
-        "unbroken_prebreakout_position": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_base_anchor": {
-        "schema": "vestra_prebreakout_asof_base_anchor_v1",
-        "session": "2026-12-16",
-        "base_start_session": "2026-10-21",
-        "reference_bars": 39,
-        "window_bars": 40,
-        "adjusted_close": 9.569999694824219,
-        "adjusted_pivot_high": 11.545000076293945,
-        "observed_last_high": 10.470000267028809,
-        "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-        "closed_bar_snapshot_sha256": "58d37d8f3c4e65912c3bb06dd239ff5c679094972d2e44d77de252a8876ef328",
-        "historical_adjustment_factor_verified": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_failed_ma_checks": [
-        "ma150_above_ma200",
-        "ma150_rising_10",
-        "ma200_rising_10",
-        "ma50_above_ma150",
-        "ma50_rising_10",
-        "price_above_ma50"
-      ],
-      "first_session": "2025-12-16",
-      "last_session": "2026-12-16",
-      "average_dollar_volume_20_usd": 2874272.53,
-      "liquidity_5m_usd_verified": false,
-      "spread_verified": false,
-      "gap_risk_not_assessed": true,
-      "currency": "USD",
-      "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-17T20:39:38.410934+00:00",
+      "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-17T20:39:38.410934+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "BKUTK",
@@ -48209,7 +47017,7 @@
       "ticker": "PGLDF",
       "status": "evaluable_ohlcv",
       "bars": 253,
-      "last_adjusted_close": 0.63,
+      "last_adjusted_close": 0.605,
       "zero_volume_sessions_before_contiguous_window": 0,
       "verified_prebreakout_setup": null,
       "technical_first_rejection": "below_1m_usd_turnover",
@@ -48220,17 +47028,17 @@
       "technical_prebreakout_lineage": null,
       "technical_base_anchor": null,
       "technical_failed_ma_checks": null,
-      "first_session": "2025-12-11",
-      "last_session": "2026-12-14",
-      "average_dollar_volume_20_usd": 92294.65,
+      "first_session": "2025-12-16",
+      "last_session": "2026-12-17",
+      "average_dollar_volume_20_usd": 87083.72,
       "liquidity_5m_usd_verified": false,
       "spread_verified": false,
       "gap_risk_not_assessed": true,
       "currency": "USD",
       "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-15T05:14:08.926212+00:00",
+      "ohlcv_observed_at": "2026-12-19T02:16:11.929275+00:00",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-15T05:14:08.926212+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "PHAT",
@@ -48918,265 +47726,15 @@
     },
     {
       "ticker": "PZZA",
-      "status": "evaluable_ohlcv",
-      "bars": 253,
-      "last_adjusted_close": 17.1,
-      "zero_volume_sessions_before_contiguous_window": 0,
-      "verified_prebreakout_setup": null,
-      "technical_first_rejection": "moving_average_structure",
-      "technical_geometry_shadow": {
-        "base_width_pass": false,
-        "contractions_pass": false,
-        "both_pass": false,
-        "prior_width_pct": 61.958,
-        "base_width_pct": 25.629,
-        "w1_pct": 12.567,
-        "w2_pct": 18.305,
-        "w3_pct": 25.629,
-        "all_contraction_windows_nonflat": true,
-        "research_only_not_eligibility": true
-      },
-      "technical_geometry_phase_shadow": {
-        "phase_offsets_sessions": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10
-        ],
-        "base_width_pass_count": 8,
-        "contractions_pass_count": 0,
-        "both_pass_count": 0,
-        "canonical_both_pass": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_swing_geometry_shadow": {
-        "status": "measured",
-        "research_only": true,
-        "method": "confirmed_radius3_local_extrema_last120_closed_bars",
-        "leg_depths_pct": [
-          8.404,
-          12.825,
-          14.326
-        ],
-        "leg_durations_sessions": [
-          4,
-          8,
-          5
-        ],
-        "legs_found": 6,
-        "base_width_pct": 25.629,
-        "distance_to_resistance_pct": 22.69,
-        "sequential_contraction_pass": false,
-        "base_width_pass": false,
-        "below_pivot_pass": false,
-        "latest_pullback_recent": true,
-        "all_geometry_pass": false,
-        "not_a_signal_no_volume_liquidity_lineage_or_forward_validation": true
-      },
-      "technical_evidence_shadow": {
-        "status": "measured",
-        "research_only": true,
-        "atr14_to_prior46": 1.173,
-        "normalized_obv_change20": -0.3074,
-        "chaikin_money_flow20": -0.1251,
-        "atr14_pct": 5.351,
-        "atr14_to_atr60": 1.127,
-        "realized_vol10_to_vol40": 1.085,
-        "volume9_to_prior40": 0.894,
-        "return20_pct": -14.157,
-        "return60_pct": -13.549,
-        "efficiency20": 0.276,
-        "close_position20": 0.093,
-        "relative_strength_to_index": null,
-        "missing_relative_strength_is_not_neutral_or_zero": true,
-        "not_signal_or_backtest_or_calibrated_probability": true,
-        "relative_return_20_vs_spy_pct": -6.6086,
-        "relative_strength_benchmark": "SPY",
-        "relative_strength_sessions": 20,
-        "relative_strength_price_basis": "yfinance_auto_adjusted",
-        "relative_strength_research_only": true
-      },
-      "technical_prebreakout_lineage": {
-        "prebase_impulse_pct": -5.856081029850902,
-        "prebase_volume_lineage_complete": true,
-        "prior_confirmed_breakouts_before_base": 0,
-        "prebase_breakout_lookback_sessions": 140,
-        "distance_to_pivot_pct": 22.69,
-        "prior_confirmed_breakouts_in_base": 0,
-        "unbroken_prebreakout_position": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_base_anchor": {
-        "schema": "vestra_prebreakout_asof_base_anchor_v1",
-        "session": "2026-12-14",
-        "base_start_session": "2026-10-19",
-        "reference_bars": 39,
-        "window_bars": 40,
-        "adjusted_close": 17.100000381469727,
-        "adjusted_pivot_high": 20.979999542236328,
-        "observed_last_high": 17.260000228881836,
-        "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-        "closed_bar_snapshot_sha256": "f76e8fc93a35e4767b9a0e534e8a1e989dc32f1e6dbb69380dd811561deb0c85",
-        "historical_adjustment_factor_verified": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_failed_ma_checks": [
-        "ma150_above_ma200",
-        "ma150_rising_10",
-        "ma200_rising_10",
-        "ma50_above_ma150",
-        "ma50_rising_10",
-        "price_above_ma50"
-      ],
-      "first_session": "2025-12-11",
-      "last_session": "2026-12-14",
-      "average_dollar_volume_20_usd": 22669691.19,
-      "liquidity_5m_usd_verified": true,
-      "spread_verified": false,
-      "gap_risk_not_assessed": true,
-      "currency": "USD",
-      "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-15T05:14:08.926212+00:00",
+      "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-15T05:14:08.926212+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "QDEL",
-      "status": "evaluable_ohlcv",
-      "bars": 253,
-      "last_adjusted_close": 7.38,
-      "zero_volume_sessions_before_contiguous_window": 0,
-      "verified_prebreakout_setup": null,
-      "technical_first_rejection": "moving_average_structure",
-      "technical_geometry_shadow": {
-        "base_width_pass": false,
-        "contractions_pass": false,
-        "both_pass": false,
-        "prior_width_pct": 74.131,
-        "base_width_pct": 103.146,
-        "w1_pct": 47.533,
-        "w2_pct": 44.455,
-        "w3_pct": 51.3,
-        "all_contraction_windows_nonflat": true,
-        "research_only_not_eligibility": true
-      },
-      "technical_geometry_phase_shadow": {
-        "phase_offsets_sessions": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10
-        ],
-        "base_width_pass_count": 0,
-        "contractions_pass_count": 0,
-        "both_pass_count": 0,
-        "canonical_both_pass": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_swing_geometry_shadow": {
-        "status": "measured",
-        "research_only": true,
-        "method": "confirmed_radius3_local_extrema_last120_closed_bars",
-        "leg_depths_pct": [
-          58.107,
-          56.093,
-          86.09
-        ],
-        "leg_durations_sessions": [
-          4,
-          28,
-          15
-        ],
-        "legs_found": 3,
-        "base_width_pct": 146.785,
-        "distance_to_resistance_pct": 144.444,
-        "sequential_contraction_pass": false,
-        "base_width_pass": false,
-        "below_pivot_pass": false,
-        "latest_pullback_recent": true,
-        "all_geometry_pass": false,
-        "not_a_signal_no_volume_liquidity_lineage_or_forward_validation": true
-      },
-      "technical_evidence_shadow": {
-        "status": "measured",
-        "research_only": true,
-        "atr14_to_prior46": 0.855,
-        "normalized_obv_change20": -0.3683,
-        "chaikin_money_flow20": -0.269,
-        "atr14_pct": 11.914,
-        "atr14_to_atr60": 0.885,
-        "realized_vol10_to_vol40": 1.035,
-        "volume9_to_prior40": 1.075,
-        "return20_pct": -31.285,
-        "return60_pct": -30.508,
-        "efficiency20": 0.388,
-        "close_position20": 0.019,
-        "relative_strength_to_index": null,
-        "missing_relative_strength_is_not_neutral_or_zero": true,
-        "not_signal_or_backtest_or_calibrated_probability": true,
-        "relative_return_20_vs_spy_pct": -23.7369,
-        "relative_strength_benchmark": "SPY",
-        "relative_strength_sessions": 20,
-        "relative_strength_price_basis": "yfinance_auto_adjusted",
-        "relative_strength_research_only": true
-      },
-      "technical_prebreakout_lineage": {
-        "prebase_impulse_pct": 16.63620400646093,
-        "prebase_volume_lineage_complete": true,
-        "prior_confirmed_breakouts_before_base": 0,
-        "prebase_breakout_lookback_sessions": 140,
-        "distance_to_pivot_pct": 101.22,
-        "prior_confirmed_breakouts_in_base": 0,
-        "unbroken_prebreakout_position": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_base_anchor": {
-        "schema": "vestra_prebreakout_asof_base_anchor_v1",
-        "session": "2026-12-14",
-        "base_start_session": "2026-10-19",
-        "reference_bars": 39,
-        "window_bars": 40,
-        "adjusted_close": 7.380000114440918,
-        "adjusted_pivot_high": 14.850000381469727,
-        "observed_last_high": 8.880000114440918,
-        "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-        "closed_bar_snapshot_sha256": "f23840942914ec5ca9ac3872d28ad5950e81588eb022897d9d6f829297522a6e",
-        "historical_adjustment_factor_verified": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_failed_ma_checks": [
-        "ma150_above_ma200",
-        "ma150_rising_10",
-        "ma200_rising_10",
-        "ma50_above_ma150",
-        "ma50_rising_10",
-        "price_above_ma50"
-      ],
-      "first_session": "2025-12-11",
-      "last_session": "2026-12-14",
-      "average_dollar_volume_20_usd": 24055227.69,
-      "liquidity_5m_usd_verified": true,
-      "spread_verified": false,
-      "gap_risk_not_assessed": true,
-      "currency": "USD",
-      "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-15T05:14:08.926212+00:00",
+      "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-15T05:14:08.926212+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "QEPC",
@@ -49223,7 +47781,7 @@
       "ticker": "TWN",
       "status": "evaluable_ohlcv",
       "bars": 253,
-      "last_adjusted_close": 72.0,
+      "last_adjusted_close": 77.440002,
       "zero_volume_sessions_before_contiguous_window": 0,
       "verified_prebreakout_setup": null,
       "technical_first_rejection": "moving_average_structure",
@@ -49231,10 +47789,10 @@
         "base_width_pass": false,
         "contractions_pass": false,
         "both_pass": false,
-        "prior_width_pct": 41.319,
-        "base_width_pct": 53.327,
-        "w1_pct": 16.357,
-        "w2_pct": 30.784,
+        "prior_width_pct": 38.022,
+        "base_width_pct": 48.891,
+        "w1_pct": 20.3,
+        "w2_pct": 34.123,
         "w3_pct": 32.05,
         "all_contraction_windows_nonflat": true,
         "research_only_not_eligibility": true
@@ -49264,18 +47822,18 @@
         "research_only": true,
         "method": "confirmed_radius3_local_extrema_last120_closed_bars",
         "leg_depths_pct": [
-          22.091,
           27.0,
-          38.973
+          38.973,
+          21.714
         ],
         "leg_durations_sessions": [
-          13,
+          7,
           7,
           7
         ],
         "legs_found": 5,
-        "base_width_pct": 71.53,
-        "distance_to_resistance_pct": 50.375,
+        "base_width_pct": 48.891,
+        "distance_to_resistance_pct": 21.358,
         "sequential_contraction_pass": false,
         "base_width_pass": false,
         "below_pivot_pass": false,
@@ -49286,47 +47844,50 @@
       "technical_evidence_shadow": {
         "status": "measured",
         "research_only": true,
-        "atr14_to_prior46": 1.093,
-        "normalized_obv_change20": -0.327,
-        "chaikin_money_flow20": -0.1356,
-        "atr14_pct": 6.767,
-        "atr14_to_atr60": 1.07,
-        "realized_vol10_to_vol40": 0.701,
-        "volume9_to_prior40": 0.612,
-        "return20_pct": -14.112,
-        "return60_pct": -27.28,
-        "efficiency20": 0.177,
-        "close_position20": 0.439,
+        "atr14_to_prior46": 0.919,
+        "normalized_obv_change20": 0.1138,
+        "chaikin_money_flow20": 0.0827,
+        "atr14_pct": 5.558,
+        "atr14_to_atr60": 0.937,
+        "realized_vol10_to_vol40": 0.725,
+        "volume9_to_prior40": 0.886,
+        "return20_pct": 10.313,
+        "return60_pct": -23.531,
+        "efficiency20": 0.117,
+        "close_position20": 0.708,
         "relative_strength_to_index": null,
         "missing_relative_strength_is_not_neutral_or_zero": true,
         "not_signal_or_backtest_or_calibrated_probability": true,
-        "relative_return_20_vs_spy_pct": -6.5639,
+        "relative_return_20_vs_spy_pct": null,
         "relative_strength_benchmark": "SPY",
         "relative_strength_sessions": 20,
         "relative_strength_price_basis": "yfinance_auto_adjusted",
         "relative_strength_research_only": true
       },
       "technical_prebreakout_lineage": {
-        "prebase_impulse_pct": 4.845320987796353,
+        "prebase_impulse_pct": 1.1857266402416577,
         "prebase_volume_lineage_complete": true,
         "prior_confirmed_breakouts_before_base": 0,
         "prebase_breakout_lookback_sessions": 140,
-        "distance_to_pivot_pct": 34.417,
+        "distance_to_pivot_pct": 21.358,
         "prior_confirmed_breakouts_in_base": 0,
+        "initial_base_closed_range_policy": "closed_range_break_v2",
+        "prior_closed_range_breakout_count_in_base": 0,
+        "first_closed_range_breakout_session_in_base": null,
         "unbroken_prebreakout_position": false,
         "research_only_no_eligibility_or_score_effect": true
       },
       "technical_base_anchor": {
         "schema": "vestra_prebreakout_asof_base_anchor_v1",
-        "session": "2026-12-14",
-        "base_start_session": "2026-10-19",
+        "session": "2026-12-18",
+        "base_start_session": "2026-10-23",
         "reference_bars": 39,
         "window_bars": 40,
-        "adjusted_close": 72.0,
-        "adjusted_pivot_high": 96.77999877929688,
-        "observed_last_high": 74.48999786376953,
+        "adjusted_close": 77.44000244140625,
+        "adjusted_pivot_high": 93.9800033569336,
+        "observed_last_high": 77.98999786376953,
         "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-        "closed_bar_snapshot_sha256": "a987a11ac4ae596831e388d557b06b5c297c6e04f89c4f23bc78d10b43807518",
+        "closed_bar_snapshot_sha256": "6154252c9b1f98d3f50ecfd4e6087e6628c4ca5b6a50f9c96cfe605da3254714",
         "historical_adjustment_factor_verified": false,
         "research_only_no_eligibility_or_score_effect": true
       },
@@ -49336,17 +47897,17 @@
         "ma50_rising_10",
         "price_above_ma50"
       ],
-      "first_session": "2025-12-11",
-      "last_session": "2026-12-14",
-      "average_dollar_volume_20_usd": 1764715.58,
+      "first_session": "2025-12-17",
+      "last_session": "2026-12-18",
+      "average_dollar_volume_20_usd": 1738827.38,
       "liquidity_5m_usd_verified": false,
       "spread_verified": false,
       "gap_risk_not_assessed": true,
       "currency": "USD",
       "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-15T05:14:08.926212+00:00",
+      "ohlcv_observed_at": "2026-12-19T02:16:11.929275+00:00",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-15T05:14:08.926212+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "TXWHY",
@@ -49433,7 +47994,7 @@
       "ticker": "UBSFY",
       "status": "evaluable_ohlcv",
       "bars": 253,
-      "last_adjusted_close": 0.78,
+      "last_adjusted_close": 0.835,
       "zero_volume_sessions_before_contiguous_window": 0,
       "verified_prebreakout_setup": null,
       "technical_first_rejection": "below_1m_usd_turnover",
@@ -49444,17 +48005,17 @@
       "technical_prebreakout_lineage": null,
       "technical_base_anchor": null,
       "technical_failed_ma_checks": null,
-      "first_session": "2025-12-11",
-      "last_session": "2026-12-14",
-      "average_dollar_volume_20_usd": 137787.75,
+      "first_session": "2025-12-17",
+      "last_session": "2026-12-18",
+      "average_dollar_volume_20_usd": 141605.6,
       "liquidity_5m_usd_verified": false,
       "spread_verified": false,
       "gap_risk_not_assessed": true,
       "currency": "USD",
       "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-15T05:14:08.926212+00:00",
+      "ohlcv_observed_at": "2026-12-19T02:16:11.929275+00:00",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-15T05:14:08.926212+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "UELKY",
@@ -49464,387 +48025,21 @@
     },
     {
       "ticker": "UHT",
-      "status": "evaluable_ohlcv",
-      "bars": 253,
-      "last_adjusted_close": 38.009998,
-      "zero_volume_sessions_before_contiguous_window": 0,
-      "verified_prebreakout_setup": null,
-      "technical_first_rejection": "moving_average_structure",
-      "technical_geometry_shadow": {
-        "base_width_pass": true,
-        "contractions_pass": false,
-        "both_pass": false,
-        "prior_width_pct": 15.197,
-        "base_width_pct": 9.64,
-        "w1_pct": 9.287,
-        "w2_pct": 9.64,
-        "w3_pct": 7.276,
-        "all_contraction_windows_nonflat": true,
-        "research_only_not_eligibility": true
-      },
-      "technical_geometry_phase_shadow": {
-        "phase_offsets_sessions": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10
-        ],
-        "base_width_pass_count": 11,
-        "contractions_pass_count": 3,
-        "both_pass_count": 3,
-        "canonical_both_pass": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_swing_geometry_shadow": {
-        "status": "measured",
-        "research_only": true,
-        "method": "confirmed_radius3_local_extrema_last120_closed_bars",
-        "leg_depths_pct": [
-          4.215,
-          9.19,
-          4.427
-        ],
-        "leg_durations_sessions": [
-          5,
-          10,
-          4
-        ],
-        "legs_found": 6,
-        "base_width_pct": 14.327,
-        "distance_to_resistance_pct": 8.492,
-        "sequential_contraction_pass": false,
-        "base_width_pass": true,
-        "below_pivot_pass": false,
-        "latest_pullback_recent": true,
-        "all_geometry_pass": false,
-        "not_a_signal_no_volume_liquidity_lineage_or_forward_validation": true
-      },
-      "technical_evidence_shadow": {
-        "status": "measured",
-        "research_only": true,
-        "atr14_to_prior46": 0.717,
-        "normalized_obv_change20": 0.2533,
-        "chaikin_money_flow20": -0.1268,
-        "atr14_pct": 1.834,
-        "atr14_to_atr60": 0.768,
-        "realized_vol10_to_vol40": 0.605,
-        "volume9_to_prior40": 0.824,
-        "return20_pct": -2.187,
-        "return60_pct": -2.638,
-        "efficiency20": 0.116,
-        "close_position20": 0.545,
-        "relative_strength_to_index": null,
-        "missing_relative_strength_is_not_neutral_or_zero": true,
-        "not_signal_or_backtest_or_calibrated_probability": true,
-        "relative_return_20_vs_spy_pct": 5.3607,
-        "relative_strength_benchmark": "SPY",
-        "relative_strength_sessions": 20,
-        "relative_strength_price_basis": "yfinance_auto_adjusted",
-        "relative_strength_research_only": true
-      },
-      "technical_prebreakout_lineage": {
-        "prebase_impulse_pct": -3.901539453650227,
-        "prebase_volume_lineage_complete": true,
-        "prior_confirmed_breakouts_before_base": 1,
-        "prebase_breakout_lookback_sessions": 140,
-        "distance_to_pivot_pct": 5.025,
-        "prior_confirmed_breakouts_in_base": 0,
-        "unbroken_prebreakout_position": true,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_base_anchor": {
-        "schema": "vestra_prebreakout_asof_base_anchor_v1",
-        "session": "2026-12-14",
-        "base_start_session": "2026-10-19",
-        "reference_bars": 39,
-        "window_bars": 40,
-        "adjusted_close": 38.0099983215332,
-        "adjusted_pivot_high": 39.91999816894531,
-        "observed_last_high": 38.459999084472656,
-        "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-        "closed_bar_snapshot_sha256": "1bb412bba1cec01e8a8294131eab80ea0933a7988c2196f5ff935e1348eeb453",
-        "historical_adjustment_factor_verified": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_failed_ma_checks": [
-        "ma150_above_ma200",
-        "ma150_rising_10",
-        "ma200_rising_10",
-        "ma50_above_ma150",
-        "ma50_rising_10"
-      ],
-      "first_session": "2025-12-11",
-      "last_session": "2026-12-14",
-      "average_dollar_volume_20_usd": 3627735.27,
-      "liquidity_5m_usd_verified": false,
-      "spread_verified": false,
-      "gap_risk_not_assessed": true,
-      "currency": "USD",
-      "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-15T05:14:08.926212+00:00",
+      "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-15T05:14:08.926212+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "UIS",
-      "status": "evaluable_ohlcv",
-      "bars": 253,
-      "last_adjusted_close": 2.76,
-      "zero_volume_sessions_before_contiguous_window": 0,
-      "verified_prebreakout_setup": null,
-      "technical_first_rejection": "moving_average_structure",
-      "technical_geometry_shadow": {
-        "base_width_pass": false,
-        "contractions_pass": false,
-        "both_pass": false,
-        "prior_width_pct": 50.42,
-        "base_width_pct": 54.091,
-        "w1_pct": 18.396,
-        "w2_pct": 35.455,
-        "w3_pct": 42.437,
-        "all_contraction_windows_nonflat": true,
-        "research_only_not_eligibility": true
-      },
-      "technical_geometry_phase_shadow": {
-        "phase_offsets_sessions": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10
-        ],
-        "base_width_pass_count": 0,
-        "contractions_pass_count": 0,
-        "both_pass_count": 0,
-        "canonical_both_pass": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_swing_geometry_shadow": {
-        "status": "measured",
-        "research_only": true,
-        "method": "confirmed_radius3_local_extrema_last120_closed_bars",
-        "leg_depths_pct": [
-          12.736,
-          17.749,
-          25.21
-        ],
-        "leg_durations_sessions": [
-          6,
-          6,
-          4
-        ],
-        "legs_found": 9,
-        "base_width_pct": 59.906,
-        "distance_to_resistance_pct": 22.826,
-        "sequential_contraction_pass": false,
-        "base_width_pass": false,
-        "below_pivot_pass": false,
-        "latest_pullback_recent": true,
-        "all_geometry_pass": false,
-        "not_a_signal_no_volume_liquidity_lineage_or_forward_validation": true
-      },
-      "technical_evidence_shadow": {
-        "status": "measured",
-        "research_only": true,
-        "atr14_to_prior46": 1.395,
-        "normalized_obv_change20": 0.021,
-        "chaikin_money_flow20": -0.0163,
-        "atr14_pct": 7.505,
-        "atr14_to_atr60": 1.277,
-        "realized_vol10_to_vol40": 1.058,
-        "volume9_to_prior40": 1.199,
-        "return20_pct": -3.158,
-        "return60_pct": 15.0,
-        "efficiency20": 0.038,
-        "close_position20": 0.376,
-        "relative_strength_to_index": null,
-        "missing_relative_strength_is_not_neutral_or_zero": true,
-        "not_signal_or_backtest_or_calibrated_probability": true,
-        "relative_return_20_vs_spy_pct": 4.3901,
-        "relative_strength_benchmark": "SPY",
-        "relative_strength_sessions": 20,
-        "relative_strength_price_basis": "yfinance_auto_adjusted",
-        "relative_strength_research_only": true
-      },
-      "technical_prebreakout_lineage": {
-        "prebase_impulse_pct": -5.4852271012524545,
-        "prebase_volume_lineage_complete": true,
-        "prior_confirmed_breakouts_before_base": 4,
-        "prebase_breakout_lookback_sessions": 140,
-        "distance_to_pivot_pct": 22.826,
-        "prior_confirmed_breakouts_in_base": 0,
-        "unbroken_prebreakout_position": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_base_anchor": {
-        "schema": "vestra_prebreakout_asof_base_anchor_v1",
-        "session": "2026-12-14",
-        "base_start_session": "2026-10-19",
-        "reference_bars": 39,
-        "window_bars": 40,
-        "adjusted_close": 2.759999990463257,
-        "adjusted_pivot_high": 3.390000104904175,
-        "observed_last_high": 2.809999942779541,
-        "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-        "closed_bar_snapshot_sha256": "de6f61a438b3cb9b736b766117bb87e56a712c03fbee288455a3cedd3800d723",
-        "historical_adjustment_factor_verified": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_failed_ma_checks": [
-        "ma50_above_ma150"
-      ],
-      "first_session": "2025-12-11",
-      "last_session": "2026-12-14",
-      "average_dollar_volume_20_usd": 3339709.78,
-      "liquidity_5m_usd_verified": false,
-      "spread_verified": false,
-      "gap_risk_not_assessed": true,
-      "currency": "USD",
-      "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-15T05:14:08.926212+00:00",
+      "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-15T05:14:08.926212+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "UNTY",
-      "status": "evaluable_ohlcv",
-      "bars": 253,
-      "last_adjusted_close": 51.889999,
-      "zero_volume_sessions_before_contiguous_window": 0,
-      "verified_prebreakout_setup": null,
-      "technical_first_rejection": "moving_average_structure",
-      "technical_geometry_shadow": {
-        "base_width_pass": false,
-        "contractions_pass": false,
-        "both_pass": false,
-        "prior_width_pct": 9.438,
-        "base_width_pct": 17.183,
-        "w1_pct": 11.649,
-        "w2_pct": 10.573,
-        "w3_pct": 13.012,
-        "all_contraction_windows_nonflat": true,
-        "research_only_not_eligibility": true
-      },
-      "technical_geometry_phase_shadow": {
-        "phase_offsets_sessions": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10
-        ],
-        "base_width_pass_count": 0,
-        "contractions_pass_count": 1,
-        "both_pass_count": 0,
-        "canonical_both_pass": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_swing_geometry_shadow": {
-        "status": "measured",
-        "research_only": true,
-        "method": "confirmed_radius3_local_extrema_last120_closed_bars",
-        "leg_depths_pct": [
-          15.419,
-          3.433,
-          6.456
-        ],
-        "leg_durations_sessions": [
-          14,
-          4,
-          5
-        ],
-        "legs_found": 4,
-        "base_width_pct": 17.683,
-        "distance_to_resistance_pct": 17.637,
-        "sequential_contraction_pass": false,
-        "base_width_pass": true,
-        "below_pivot_pass": false,
-        "latest_pullback_recent": true,
-        "all_geometry_pass": false,
-        "not_a_signal_no_volume_liquidity_lineage_or_forward_validation": true
-      },
-      "technical_evidence_shadow": {
-        "status": "measured",
-        "research_only": true,
-        "atr14_to_prior46": 0.863,
-        "normalized_obv_change20": -0.467,
-        "chaikin_money_flow20": -0.1894,
-        "atr14_pct": 2.228,
-        "atr14_to_atr60": 0.892,
-        "realized_vol10_to_vol40": 0.796,
-        "volume9_to_prior40": 1.46,
-        "return20_pct": -11.66,
-        "return60_pct": -10.552,
-        "efficiency20": 0.612,
-        "close_position20": 0.003,
-        "relative_strength_to_index": null,
-        "missing_relative_strength_is_not_neutral_or_zero": true,
-        "not_signal_or_backtest_or_calibrated_probability": true,
-        "relative_return_20_vs_spy_pct": -4.1123,
-        "relative_strength_benchmark": "SPY",
-        "relative_strength_sessions": 20,
-        "relative_strength_price_basis": "yfinance_auto_adjusted",
-        "relative_strength_research_only": true
-      },
-      "technical_prebreakout_lineage": {
-        "prebase_impulse_pct": 3.7118321966734147,
-        "prebase_volume_lineage_complete": true,
-        "prior_confirmed_breakouts_before_base": 0,
-        "prebase_breakout_lookback_sessions": 140,
-        "distance_to_pivot_pct": 17.138,
-        "prior_confirmed_breakouts_in_base": 0,
-        "unbroken_prebreakout_position": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_base_anchor": {
-        "schema": "vestra_prebreakout_asof_base_anchor_v1",
-        "session": "2026-12-14",
-        "base_start_session": "2026-10-19",
-        "reference_bars": 39,
-        "window_bars": 40,
-        "adjusted_close": 51.88999938964844,
-        "adjusted_pivot_high": 60.78287268028089,
-        "observed_last_high": 53.939998626708984,
-        "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-        "closed_bar_snapshot_sha256": "0730ae4d4e570b7a3d4522224686c6af33c8ca81c484019a2805852bfa658f5f",
-        "historical_adjustment_factor_verified": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_failed_ma_checks": [
-        "ma50_above_ma150",
-        "ma50_rising_10",
-        "price_above_ma50"
-      ],
-      "first_session": "2025-12-11",
-      "last_session": "2026-12-14",
-      "average_dollar_volume_20_usd": 3209041.67,
-      "liquidity_5m_usd_verified": false,
-      "spread_verified": false,
-      "gap_risk_not_assessed": true,
-      "currency": "USD",
-      "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-15T05:14:08.926212+00:00",
+      "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-15T05:14:08.926212+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "UTDAY",
@@ -49874,136 +48069,15 @@
     },
     {
       "ticker": "UTMD",
-      "status": "evaluable_ohlcv",
-      "bars": 253,
-      "last_adjusted_close": 70.32,
-      "zero_volume_sessions_before_contiguous_window": 0,
-      "verified_prebreakout_setup": null,
-      "technical_first_rejection": "moving_average_structure",
-      "technical_geometry_shadow": {
-        "base_width_pass": false,
-        "contractions_pass": false,
-        "both_pass": false,
-        "prior_width_pct": 16.16,
-        "base_width_pct": 14.94,
-        "w1_pct": 5.012,
-        "w2_pct": 14.94,
-        "w3_pct": 6.89,
-        "all_contraction_windows_nonflat": true,
-        "research_only_not_eligibility": true
-      },
-      "technical_geometry_phase_shadow": {
-        "phase_offsets_sessions": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10
-        ],
-        "base_width_pass_count": 0,
-        "contractions_pass_count": 0,
-        "both_pass_count": 0,
-        "canonical_both_pass": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_swing_geometry_shadow": {
-        "status": "measured",
-        "research_only": true,
-        "method": "confirmed_radius3_local_extrema_last120_closed_bars",
-        "leg_depths_pct": [
-          5.012,
-          14.94,
-          6.776
-        ],
-        "leg_durations_sessions": [
-          9,
-          6,
-          7
-        ],
-        "legs_found": 5,
-        "base_width_pct": 15.45,
-        "distance_to_resistance_pct": 9.343,
-        "sequential_contraction_pass": false,
-        "base_width_pass": true,
-        "below_pivot_pass": false,
-        "latest_pullback_recent": true,
-        "all_geometry_pass": false,
-        "not_a_signal_no_volume_liquidity_lineage_or_forward_validation": true
-      },
-      "technical_evidence_shadow": {
-        "status": "measured",
-        "research_only": true,
-        "atr14_to_prior46": 1.107,
-        "normalized_obv_change20": 0.0246,
-        "chaikin_money_flow20": 0.1688,
-        "atr14_pct": 2.29,
-        "atr14_to_atr60": 1.08,
-        "realized_vol10_to_vol40": 0.551,
-        "volume9_to_prior40": 0.63,
-        "return20_pct": -2.293,
-        "return60_pct": -4.922,
-        "efficiency20": 0.111,
-        "close_position20": 0.258,
-        "relative_strength_to_index": null,
-        "missing_relative_strength_is_not_neutral_or_zero": true,
-        "not_signal_or_backtest_or_calibrated_probability": true,
-        "relative_return_20_vs_spy_pct": 5.2554,
-        "relative_strength_benchmark": "SPY",
-        "relative_strength_sessions": 20,
-        "relative_strength_price_basis": "yfinance_auto_adjusted",
-        "relative_strength_research_only": true
-      },
-      "technical_prebreakout_lineage": {
-        "prebase_impulse_pct": 14.998351772571205,
-        "prebase_volume_lineage_complete": true,
-        "prior_confirmed_breakouts_before_base": 1,
-        "prebase_breakout_lookback_sessions": 140,
-        "distance_to_pivot_pct": 8.86,
-        "prior_confirmed_breakouts_in_base": 0,
-        "unbroken_prebreakout_position": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_base_anchor": {
-        "schema": "vestra_prebreakout_asof_base_anchor_v1",
-        "session": "2026-12-14",
-        "base_start_session": "2026-10-19",
-        "reference_bars": 39,
-        "window_bars": 40,
-        "adjusted_close": 70.31999969482422,
-        "adjusted_pivot_high": 76.55000305175781,
-        "observed_last_high": 70.87999725341797,
-        "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-        "closed_bar_snapshot_sha256": "ead09cc03e492cb3ba032ddd996ae0d8d16cff81e3af240b10ec4aa2d6e87a63",
-        "historical_adjustment_factor_verified": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_failed_ma_checks": [
-        "ma50_rising_10",
-        "price_above_ma50"
-      ],
-      "first_session": "2025-12-11",
-      "last_session": "2026-12-14",
-      "average_dollar_volume_20_usd": 1592720.09,
-      "liquidity_5m_usd_verified": false,
-      "spread_verified": false,
-      "gap_risk_not_assessed": true,
-      "currency": "USD",
-      "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-15T05:14:08.926212+00:00",
+      "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-15T05:14:08.926212+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "UURAF",
       "status": "evaluable_ohlcv",
       "bars": 253,
-      "last_adjusted_close": 1.2,
+      "last_adjusted_close": 1.3,
       "zero_volume_sessions_before_contiguous_window": 0,
       "verified_prebreakout_setup": null,
       "technical_first_rejection": "below_1m_usd_turnover",
@@ -50014,200 +48088,35 @@
       "technical_prebreakout_lineage": null,
       "technical_base_anchor": null,
       "technical_failed_ma_checks": null,
-      "first_session": "2025-12-11",
-      "last_session": "2026-12-14",
-      "average_dollar_volume_20_usd": 505946.5,
+      "first_session": "2025-12-17",
+      "last_session": "2026-12-18",
+      "average_dollar_volume_20_usd": 448683.67,
       "liquidity_5m_usd_verified": false,
       "spread_verified": false,
       "gap_risk_not_assessed": true,
       "currency": "USD",
       "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-15T05:14:08.926212+00:00",
+      "ohlcv_observed_at": "2026-12-19T02:16:11.929275+00:00",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-15T05:14:08.926212+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "UVSP",
-      "status": "evaluable_ohlcv",
-      "bars": 253,
-      "last_adjusted_close": 34.98,
-      "zero_volume_sessions_before_contiguous_window": 0,
-      "verified_prebreakout_setup": null,
-      "technical_first_rejection": "moving_average_structure",
-      "technical_geometry_shadow": {
-        "base_width_pass": false,
-        "contractions_pass": false,
-        "both_pass": false,
-        "prior_width_pct": 10.468,
-        "base_width_pct": 21.69,
-        "w1_pct": 6.867,
-        "w2_pct": 9.639,
-        "w3_pct": 16.366,
-        "all_contraction_windows_nonflat": true,
-        "research_only_not_eligibility": true
-      },
-      "technical_geometry_phase_shadow": {
-        "phase_offsets_sessions": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10
-        ],
-        "base_width_pass_count": 0,
-        "contractions_pass_count": 0,
-        "both_pass_count": 0,
-        "canonical_both_pass": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_swing_geometry_shadow": {
-        "status": "measured",
-        "research_only": true,
-        "method": "confirmed_radius3_local_extrema_last120_closed_bars",
-        "leg_depths_pct": [
-          7.849,
-          5.514,
-          10.783
-        ],
-        "leg_durations_sessions": [
-          12,
-          6,
-          12
-        ],
-        "legs_found": 6,
-        "base_width_pct": 23.141,
-        "distance_to_resistance_pct": 23.035,
-        "sequential_contraction_pass": false,
-        "base_width_pass": false,
-        "below_pivot_pass": false,
-        "latest_pullback_recent": true,
-        "all_geometry_pass": false,
-        "not_a_signal_no_volume_liquidity_lineage_or_forward_validation": true
-      },
-      "technical_evidence_shadow": {
-        "status": "measured",
-        "research_only": true,
-        "atr14_to_prior46": 1.187,
-        "normalized_obv_change20": -0.592,
-        "chaikin_money_flow20": -0.2996,
-        "atr14_pct": 2.877,
-        "atr14_to_atr60": 1.137,
-        "realized_vol10_to_vol40": 0.467,
-        "volume9_to_prior40": 1.022,
-        "return20_pct": -13.672,
-        "return60_pct": -17.192,
-        "efficiency20": 0.703,
-        "close_position20": 0.005,
-        "relative_strength_to_index": null,
-        "missing_relative_strength_is_not_neutral_or_zero": true,
-        "not_signal_or_backtest_or_calibrated_probability": true,
-        "relative_return_20_vs_spy_pct": -6.1242,
-        "relative_strength_benchmark": "SPY",
-        "relative_strength_sessions": 20,
-        "relative_strength_price_basis": "yfinance_auto_adjusted",
-        "relative_strength_research_only": true
-      },
-      "technical_prebreakout_lineage": {
-        "prebase_impulse_pct": 5.6403979674440885,
-        "prebase_volume_lineage_complete": true,
-        "prior_confirmed_breakouts_before_base": 1,
-        "prebase_breakout_lookback_sessions": 140,
-        "distance_to_pivot_pct": 21.585,
-        "prior_confirmed_breakouts_in_base": 0,
-        "unbroken_prebreakout_position": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_base_anchor": {
-        "schema": "vestra_prebreakout_asof_base_anchor_v1",
-        "session": "2026-12-14",
-        "base_start_session": "2026-10-19",
-        "reference_bars": 39,
-        "window_bars": 40,
-        "adjusted_close": 34.97999954223633,
-        "adjusted_pivot_high": 42.53059762551762,
-        "observed_last_high": 37.06999969482422,
-        "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-        "closed_bar_snapshot_sha256": "45c31b03d47e01d1ac58cc4e1f4540c4a7296ef6ea87e00d4cb873ee78692bcd",
-        "historical_adjustment_factor_verified": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_failed_ma_checks": [
-        "ma150_rising_10",
-        "ma50_above_ma150",
-        "ma50_rising_10",
-        "price_above_ma50"
-      ],
-      "first_session": "2025-12-11",
-      "last_session": "2026-12-14",
-      "average_dollar_volume_20_usd": 7197576.22,
-      "liquidity_5m_usd_verified": true,
-      "spread_verified": false,
-      "gap_risk_not_assessed": true,
-      "currency": "USD",
-      "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-15T05:14:08.926212+00:00",
+      "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-15T05:14:08.926212+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "UXIN",
-      "status": "evaluable_ohlcv",
-      "bars": 253,
-      "last_adjusted_close": 0.79,
-      "zero_volume_sessions_before_contiguous_window": 0,
-      "verified_prebreakout_setup": null,
-      "technical_first_rejection": "below_1m_usd_turnover",
-      "technical_geometry_shadow": null,
-      "technical_geometry_phase_shadow": null,
-      "technical_swing_geometry_shadow": null,
-      "technical_evidence_shadow": null,
-      "technical_prebreakout_lineage": null,
-      "technical_base_anchor": null,
-      "technical_failed_ma_checks": null,
-      "first_session": "2025-12-11",
-      "last_session": "2026-12-14",
-      "average_dollar_volume_20_usd": 105634.49,
-      "liquidity_5m_usd_verified": false,
-      "spread_verified": false,
-      "gap_risk_not_assessed": true,
-      "currency": "USD",
-      "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-15T05:14:08.926212+00:00",
+      "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-15T05:14:08.926212+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "VALN",
-      "status": "evaluable_ohlcv",
-      "bars": 253,
-      "last_adjusted_close": 4.76,
-      "zero_volume_sessions_before_contiguous_window": 0,
-      "verified_prebreakout_setup": null,
-      "technical_first_rejection": "below_1m_usd_turnover",
-      "technical_geometry_shadow": null,
-      "technical_geometry_phase_shadow": null,
-      "technical_swing_geometry_shadow": null,
-      "technical_evidence_shadow": null,
-      "technical_prebreakout_lineage": null,
-      "technical_base_anchor": null,
-      "technical_failed_ma_checks": null,
-      "first_session": "2025-12-11",
-      "last_session": "2026-12-14",
-      "average_dollar_volume_20_usd": 51166.03,
-      "liquidity_5m_usd_verified": false,
-      "spread_verified": false,
-      "gap_risk_not_assessed": true,
-      "currency": "USD",
-      "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-15T05:14:08.926212+00:00",
+      "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-15T05:14:08.926212+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "VCHYF",
@@ -50525,7 +48434,7 @@
       "ticker": "FRSPF",
       "status": "evaluable_ohlcv",
       "bars": 253,
-      "last_adjusted_close": 1.04,
+      "last_adjusted_close": 1.02,
       "zero_volume_sessions_before_contiguous_window": 0,
       "verified_prebreakout_setup": null,
       "technical_first_rejection": "below_1m_usd_turnover",
@@ -50536,17 +48445,17 @@
       "technical_prebreakout_lineage": null,
       "technical_base_anchor": null,
       "technical_failed_ma_checks": null,
-      "first_session": "2025-12-11",
-      "last_session": "2026-12-14",
-      "average_dollar_volume_20_usd": 157956.13,
+      "first_session": "2025-12-17",
+      "last_session": "2026-12-18",
+      "average_dollar_volume_20_usd": 102982.08,
       "liquidity_5m_usd_verified": false,
       "spread_verified": false,
       "gap_risk_not_assessed": true,
       "currency": "USD",
       "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-15T05:14:08.926212+00:00",
+      "ohlcv_observed_at": "2026-12-19T02:16:11.929275+00:00",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-15T05:14:08.926212+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "FSBC",
@@ -51082,134 +48991,9 @@
     },
     {
       "ticker": "GBFH",
-      "status": "evaluable_ohlcv",
-      "bars": 252,
-      "last_adjusted_close": 13.6,
-      "zero_volume_sessions_before_contiguous_window": 0,
-      "verified_prebreakout_setup": null,
-      "technical_first_rejection": "moving_average_structure",
-      "technical_geometry_shadow": {
-        "base_width_pass": false,
-        "contractions_pass": false,
-        "both_pass": false,
-        "prior_width_pct": 71.123,
-        "base_width_pct": 57.211,
-        "w1_pct": 17.873,
-        "w2_pct": 57.211,
-        "w3_pct": 15.627,
-        "all_contraction_windows_nonflat": true,
-        "research_only_not_eligibility": true
-      },
-      "technical_geometry_phase_shadow": {
-        "phase_offsets_sessions": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10
-        ],
-        "base_width_pass_count": 0,
-        "contractions_pass_count": 0,
-        "both_pass_count": 0,
-        "canonical_both_pass": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_swing_geometry_shadow": {
-        "status": "measured",
-        "research_only": true,
-        "method": "confirmed_radius3_local_extrema_last120_closed_bars",
-        "leg_depths_pct": [
-          7.352,
-          21.713,
-          8.714
-        ],
-        "leg_durations_sessions": [
-          5,
-          13,
-          5
-        ],
-        "legs_found": 9,
-        "base_width_pct": 57.211,
-        "distance_to_resistance_pct": 33.051,
-        "sequential_contraction_pass": false,
-        "base_width_pass": false,
-        "below_pivot_pass": false,
-        "latest_pullback_recent": true,
-        "all_geometry_pass": false,
-        "not_a_signal_no_volume_liquidity_lineage_or_forward_validation": true
-      },
-      "technical_evidence_shadow": {
-        "status": "measured",
-        "research_only": true,
-        "atr14_to_prior46": 0.848,
-        "normalized_obv_change20": -0.2163,
-        "chaikin_money_flow20": -0.1029,
-        "atr14_pct": 5.373,
-        "atr14_to_atr60": 0.879,
-        "realized_vol10_to_vol40": 0.792,
-        "volume9_to_prior40": 1.586,
-        "return20_pct": -9.754,
-        "return60_pct": -28.118,
-        "efficiency20": 0.251,
-        "close_position20": 0.139,
-        "relative_strength_to_index": null,
-        "missing_relative_strength_is_not_neutral_or_zero": true,
-        "not_signal_or_backtest_or_calibrated_probability": true,
-        "relative_return_20_vs_spy_pct": -2.2065,
-        "relative_strength_benchmark": "SPY",
-        "relative_strength_sessions": 20,
-        "relative_strength_price_basis": "yfinance_auto_adjusted",
-        "relative_strength_research_only": true
-      },
-      "technical_prebreakout_lineage": {
-        "prebase_impulse_pct": -9.963291289647746,
-        "prebase_volume_lineage_complete": true,
-        "prior_confirmed_breakouts_before_base": 0,
-        "prebase_breakout_lookback_sessions": 140,
-        "distance_to_pivot_pct": 33.051,
-        "prior_confirmed_breakouts_in_base": 0,
-        "unbroken_prebreakout_position": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_base_anchor": {
-        "schema": "vestra_prebreakout_asof_base_anchor_v1",
-        "session": "2026-12-14",
-        "base_start_session": "2026-10-19",
-        "reference_bars": 39,
-        "window_bars": 40,
-        "adjusted_close": 13.600000381469727,
-        "adjusted_pivot_high": 18.094999313354492,
-        "observed_last_high": 14.739999771118164,
-        "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-        "closed_bar_snapshot_sha256": "26add31098203bb413e549896eb5dd7ab0be39c6645ef23f2be55c60579f913b",
-        "historical_adjustment_factor_verified": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_failed_ma_checks": [
-        "ma150_above_ma200",
-        "ma150_rising_10",
-        "ma200_rising_10",
-        "ma50_above_ma150",
-        "ma50_rising_10",
-        "price_above_ma50"
-      ],
-      "first_session": "2025-12-12",
-      "last_session": "2026-12-14",
-      "average_dollar_volume_20_usd": 1722136.48,
-      "liquidity_5m_usd_verified": false,
-      "spread_verified": false,
-      "gap_risk_not_assessed": true,
-      "currency": "USD",
-      "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-15T14:30:10.167300+00:00",
+      "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-15T14:30:10.167300+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "GBGPF",
@@ -51293,133 +49077,9 @@
     },
     {
       "ticker": "GDOT",
-      "status": "evaluable_ohlcv",
-      "bars": 253,
-      "last_adjusted_close": 10.22,
-      "zero_volume_sessions_before_contiguous_window": 0,
-      "verified_prebreakout_setup": null,
-      "technical_first_rejection": "moving_average_structure",
-      "technical_geometry_shadow": {
-        "base_width_pass": false,
-        "contractions_pass": false,
-        "both_pass": false,
-        "prior_width_pct": 8.287,
-        "base_width_pct": 28.131,
-        "w1_pct": 14.68,
-        "w2_pct": 18.04,
-        "w3_pct": 18.588,
-        "all_contraction_windows_nonflat": true,
-        "research_only_not_eligibility": true
-      },
-      "technical_geometry_phase_shadow": {
-        "phase_offsets_sessions": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10
-        ],
-        "base_width_pass_count": 0,
-        "contractions_pass_count": 0,
-        "both_pass_count": 0,
-        "canonical_both_pass": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_swing_geometry_shadow": {
-        "status": "measured",
-        "research_only": true,
-        "method": "confirmed_radius3_local_extrema_last120_closed_bars",
-        "leg_depths_pct": [
-          4.967,
-          3.583,
-          18.04
-        ],
-        "leg_durations_sessions": [
-          8,
-          4,
-          4
-        ],
-        "legs_found": 6,
-        "base_width_pct": 28.131,
-        "distance_to_resistance_pct": 26.125,
-        "sequential_contraction_pass": false,
-        "base_width_pass": false,
-        "below_pivot_pass": false,
-        "latest_pullback_recent": true,
-        "all_geometry_pass": false,
-        "not_a_signal_no_volume_liquidity_lineage_or_forward_validation": true
-      },
-      "technical_evidence_shadow": {
-        "status": "measured",
-        "research_only": true,
-        "atr14_to_prior46": 0.85,
-        "normalized_obv_change20": -0.3959,
-        "chaikin_money_flow20": -0.2652,
-        "atr14_pct": 2.74,
-        "atr14_to_atr60": 0.881,
-        "realized_vol10_to_vol40": 0.679,
-        "volume9_to_prior40": 1.481,
-        "return20_pct": -11.592,
-        "return60_pct": -22.399,
-        "efficiency20": 0.435,
-        "close_position20": 0.086,
-        "relative_strength_to_index": null,
-        "missing_relative_strength_is_not_neutral_or_zero": true,
-        "not_signal_or_backtest_or_calibrated_probability": true,
-        "relative_return_20_vs_spy_pct": -4.0437,
-        "relative_strength_benchmark": "SPY",
-        "relative_strength_sessions": 20,
-        "relative_strength_price_basis": "yfinance_auto_adjusted",
-        "relative_strength_research_only": true
-      },
-      "technical_prebreakout_lineage": {
-        "prebase_impulse_pct": -3.120002746582029,
-        "prebase_volume_lineage_complete": true,
-        "prior_confirmed_breakouts_before_base": 1,
-        "prebase_breakout_lookback_sessions": 140,
-        "distance_to_pivot_pct": 26.125,
-        "prior_confirmed_breakouts_in_base": 0,
-        "unbroken_prebreakout_position": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_base_anchor": {
-        "schema": "vestra_prebreakout_asof_base_anchor_v1",
-        "session": "2026-12-14",
-        "base_start_session": "2026-10-19",
-        "reference_bars": 39,
-        "window_bars": 40,
-        "adjusted_close": 10.220000267028809,
-        "adjusted_pivot_high": 12.890000343322754,
-        "observed_last_high": 10.510000228881836,
-        "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-        "closed_bar_snapshot_sha256": "2bb11d7b2fd2e4046d36e91e993e0f82fca5d8cfc3b257c723867bfde759bb8b",
-        "historical_adjustment_factor_verified": false,
-        "research_only_no_eligibility_or_score_effect": true
-      },
-      "technical_failed_ma_checks": [
-        "ma150_rising_10",
-        "ma200_rising_10",
-        "ma50_above_ma150",
-        "ma50_rising_10",
-        "price_above_ma50"
-      ],
-      "first_session": "2025-12-11",
-      "last_session": "2026-12-14",
-      "average_dollar_volume_20_usd": 4611177.67,
-      "liquidity_5m_usd_verified": false,
-      "spread_verified": false,
-      "gap_risk_not_assessed": true,
-      "currency": "USD",
-      "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-15T14:30:10.167300+00:00",
+      "status": "invalid_ohlcv",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-15T14:30:10.167300+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "GDQMF",
@@ -51520,7 +49180,7 @@
       "ticker": "GHY",
       "status": "evaluable_ohlcv",
       "bars": 253,
-      "last_adjusted_close": 10.33,
+      "last_adjusted_close": 10.34,
       "zero_volume_sessions_before_contiguous_window": 0,
       "verified_prebreakout_setup": null,
       "technical_first_rejection": "moving_average_structure",
@@ -51528,10 +49188,10 @@
         "base_width_pass": false,
         "contractions_pass": false,
         "both_pass": false,
-        "prior_width_pct": 5.025,
+        "prior_width_pct": 7.113,
         "base_width_pct": 6.541,
-        "w1_pct": 6.479,
-        "w2_pct": 4.06,
+        "w1_pct": 3.756,
+        "w2_pct": 5.037,
         "w3_pct": 4.751,
         "all_contraction_windows_nonflat": true,
         "research_only_not_eligibility": true
@@ -51561,21 +49221,21 @@
         "research_only": true,
         "method": "confirmed_radius3_local_extrema_last120_closed_bars",
         "leg_depths_pct": [
-          4.718,
           6.473,
-          6.161
+          6.161,
+          4.751
         ],
         "leg_durations_sessions": [
-          7,
           11,
+          9,
           9
         ],
-        "legs_found": 4,
-        "base_width_pct": 11.071,
-        "distance_to_resistance_pct": 9.028,
+        "legs_found": 5,
+        "base_width_pct": 8.652,
+        "distance_to_resistance_pct": 6.55,
         "sequential_contraction_pass": false,
         "base_width_pass": true,
-        "below_pivot_pass": false,
+        "below_pivot_pass": true,
         "latest_pullback_recent": true,
         "all_geometry_pass": false,
         "not_a_signal_no_volume_liquidity_lineage_or_forward_validation": true
@@ -51583,47 +49243,50 @@
       "technical_evidence_shadow": {
         "status": "measured",
         "research_only": true,
-        "atr14_to_prior46": 0.885,
-        "normalized_obv_change20": -0.2893,
-        "chaikin_money_flow20": 0.004,
-        "atr14_pct": 1.273,
-        "atr14_to_atr60": 0.909,
-        "realized_vol10_to_vol40": 0.745,
-        "volume9_to_prior40": 1.534,
-        "return20_pct": -2.565,
-        "return60_pct": -5.405,
-        "efficiency20": 0.205,
-        "close_position20": 0.394,
+        "atr14_to_prior46": 0.893,
+        "normalized_obv_change20": -0.0659,
+        "chaikin_money_flow20": 0.053,
+        "atr14_pct": 1.269,
+        "atr14_to_atr60": 0.916,
+        "realized_vol10_to_vol40": 0.707,
+        "volume9_to_prior40": 1.464,
+        "return20_pct": 0.051,
+        "return60_pct": -2.63,
+        "efficiency20": 0.004,
+        "close_position20": 0.415,
         "relative_strength_to_index": null,
         "missing_relative_strength_is_not_neutral_or_zero": true,
         "not_signal_or_backtest_or_calibrated_probability": true,
-        "relative_return_20_vs_spy_pct": 4.9827,
+        "relative_return_20_vs_spy_pct": null,
         "relative_strength_benchmark": "SPY",
         "relative_strength_sessions": 20,
         "relative_strength_price_basis": "yfinance_auto_adjusted",
         "relative_strength_research_only": true
       },
       "technical_prebreakout_lineage": {
-        "prebase_impulse_pct": -1.3889436193664007,
+        "prebase_impulse_pct": -1.4941492600250017,
         "prebase_volume_lineage_complete": true,
         "prior_confirmed_breakouts_before_base": 1,
         "prebase_breakout_lookback_sessions": 140,
-        "distance_to_pivot_pct": 4.582,
+        "distance_to_pivot_pct": 4.48,
         "prior_confirmed_breakouts_in_base": 0,
+        "initial_base_closed_range_policy": "closed_range_break_v2",
+        "prior_closed_range_breakout_count_in_base": 0,
+        "first_closed_range_breakout_session_in_base": null,
         "unbroken_prebreakout_position": true,
         "research_only_no_eligibility_or_score_effect": true
       },
       "technical_base_anchor": {
         "schema": "vestra_prebreakout_asof_base_anchor_v1",
-        "session": "2026-12-14",
-        "base_start_session": "2026-10-19",
+        "session": "2026-12-18",
+        "base_start_session": "2026-10-23",
         "reference_bars": 39,
         "window_bars": 40,
-        "adjusted_close": 10.329999923706055,
+        "adjusted_close": 10.34000015258789,
         "adjusted_pivot_high": 10.803277758710149,
-        "observed_last_high": 10.359999656677246,
+        "observed_last_high": 10.390000343322754,
         "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-        "closed_bar_snapshot_sha256": "2f1e992c054f666a1b3b4527d8a69017e3a7cb0bb5b0ea5583f4ed3821c288e7",
+        "closed_bar_snapshot_sha256": "7b3a41c3ab34eca336d251b3e37e40ad0626d8af382cb9d4038ce2817b836f3d",
         "historical_adjustment_factor_verified": false,
         "research_only_no_eligibility_or_score_effect": true
       },
@@ -51635,17 +49298,17 @@
         "ma50_rising_10",
         "price_above_ma50"
       ],
-      "first_session": "2025-12-11",
-      "last_session": "2026-12-14",
-      "average_dollar_volume_20_usd": 2282012.88,
+      "first_session": "2025-12-17",
+      "last_session": "2026-12-18",
+      "average_dollar_volume_20_usd": 2337164.87,
       "liquidity_5m_usd_verified": false,
       "spread_verified": false,
       "gap_risk_not_assessed": true,
       "currency": "USD",
       "price_basis": "yfinance_auto_adjusted",
-      "ohlcv_observed_at": "2026-12-15T14:30:10.167300+00:00",
+      "ohlcv_observed_at": "2026-12-19T02:16:11.929275+00:00",
       "early_setup_policy_version": "initial_base_lineage_v2",
-      "observation_checked_at": "2026-12-15T14:30:10.167300+00:00"
+      "observation_checked_at": "2026-12-19T02:16:11.929275+00:00"
     },
     {
       "ticker": "GISMF",
@@ -59586,7 +57249,7 @@
       "observation_checked_at": "2026-12-18T20:38:16.810783+00:00"
     }
   ],
-  "universe_source_index_sha256": "452f93ccafb4875a1568bbbdcf5a6e2355ec3eea48cfd8fced51bc741f2008a0",
+  "universe_source_index_sha256": "69c999ee27614401b3ab5f33a64d8afa0eb98c169e2b70b2ad2db8d0ad748cc5",
   "setup_verification_window_hours": 18,
   "historical_setups_excluded_as_stale": 0,
   "previous_policy_setups_excluded": 0,
@@ -65901,28 +63564,13 @@
           "1.0": {
             "near_0_8": 0,
             "early_8_15": 0,
-            "emerging_15_25": 2
+            "emerging_15_25": 0
           }
         },
         "same_fresh_rows": 96,
         "strict_less_than": true,
         "research_only_not_signal": true,
-        "incremental_examples": [
-          {
-            "ticker": "ESEA",
-            "last_session": "2026-12-17",
-            "band": "emerging_15_25",
-            "atr_ratio": 0.823,
-            "distance_pct": 19.488
-          },
-          {
-            "ticker": "PHAT",
-            "last_session": "2026-12-17",
-            "band": "emerging_15_25",
-            "atr_ratio": 0.837,
-            "distance_pct": 21.498
-          }
-        ],
+        "incremental_examples": [],
         "incremental_prospective": {
           "policy": "accumulation_atr_incremental_v1",
           "by_band": {
@@ -66038,9 +63686,7 @@
               }
             }
           },
-          "anchor_dispositions": {
-            "new_episode": 2
-          },
+          "anchor_dispositions": {},
           "research_only_not_signal": true,
           "no_predictive_validation": true,
           "no_control_group_or_executable_entry_or_calendar_verification": true
@@ -66169,21 +63815,18 @@
         "not_matched_or_causal": true
       },
       "extended_distance_first_rejections": {
-        "obv_accumulation": 4,
-        "prior_breakout_before_base": 14,
-        "atr_compression": 7
+        "relative_strength_unknown": 1,
+        "prior_breakout_before_base": 1
       },
       "research_only_not_signal": true,
       "no_forward_validation": true
     },
     "first_rejection_counts": {
-      "atr_compression": 5,
-      "below_pivot_but_too_distant": 25,
-      "liquidity_below_floor": 11,
-      "obv_accumulation": 1,
-      "ohlcv_not_evaluable": 49,
+      "below_pivot_but_too_distant": 2,
+      "liquidity_below_floor": 5,
+      "ohlcv_not_evaluable": 87,
       "prior_breakout_before_base": 1,
-      "prior_breakout_in_base": 4
+      "relative_strength_unknown": 1
     },
     "anchor_disposition_counts": {},
     "funnel_scope": "fresh_observations_only_first_exclusion_not_independent_gate_rates",
