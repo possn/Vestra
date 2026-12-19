@@ -75,6 +75,8 @@ jobs:
         run: |
           if [ "$GITHUB_EVENT_NAME" = "push" ]; then
             python scripts/check_prebreakout_scan_due.py --force-current-slot
+          elif [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
+            python scripts/check_prebreakout_scan_due.py --wait-scheduled-grace
           else
             python scripts/check_prebreakout_scan_due.py
           fi

@@ -97,5 +97,36 @@ class DueContract(unittest.TestCase):
             with self.assertRaises(ValueError):
                 mod.should_scan(datetime(2026,10,15,21,35),Path(directory))
 
+    def test_scheduled_early_start_waits_and_revalidates_current_slot(self):
+        from unittest.mock import patch, Mock
+        early=datetime(2026,12,19,14,6,42,tzinfo=timezone.utc)
+        opened=early.replace(minute=10,second=0)
+        archive=Path("/fixture-archive")
+        def decision(after, files=(False,False,False)):
+            clock=Mock(return_value=after)
+            sleep=Mock()
+            with patch.object(Path,"exists",side_effect=files):
+                result=mod.wait_scheduled_admission(early,archive,clock=clock,wait=sleep)
+            return result,sleep
+        admitted,sleep=decision(opened)
+        self.assertEqual(admitted,(opened,True))
+        sleep.assert_called_once_with(198.0)
+        self.assertEqual(mod.utc_slot_key(early),mod.utc_slot_key(opened))
+        self.assertEqual(opened.date().isoformat(),"2026-12-19")  # same prior-close cutoff
+        duplicate,_=decision(opened,(False,True))
+        self.assertEqual(duplicate,(opened,False))
+        changed,_=decision(opened.replace(hour=20))
+        self.assertEqual(changed,(opened.replace(hour=20),False))
+        early_again,_=decision(early)
+        self.assertEqual(early_again,(early,False))
+        clock,sleep=Mock(),Mock()
+        with patch.object(Path,"exists",return_value=True):
+            self.assertEqual(mod.wait_scheduled_admission(early,archive,clock=clock,wait=sleep),(early,False))
+        for instant in (early.replace(hour=2),early.replace(hour=13),early.replace(day=20)):
+            self.assertEqual(mod.wait_scheduled_admission(instant,archive,clock=clock,wait=sleep),(instant,False))
+        self.assertEqual(mod.wait_scheduled_admission(opened,archive,clock=clock,wait=sleep),(opened,True))
+        clock.assert_not_called()
+        sleep.assert_not_called()
+
 if __name__=="__main__":
     unittest.main()

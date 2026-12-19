@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from prebreakout_scan_calendar import SLOT_HOURS, scheduled_scan_slots
@@ -30,6 +31,27 @@ def utc_slot_key(now):
     return f"{utc.date().isoformat()}-slot{utc.hour // 6}"
 
 
+def wait_scheduled_admission(now, archive, *, clock, wait):
+    """Only early cron may wait to the existing current-slot minimum."""
+    if should_scan(now, archive):
+        return now, True
+    utc = now.astimezone(timezone.utc)
+    slot = utc.hour//6
+    # Do not wait across hours, windows or dates, and do not wait if the
+    # archive already exists or this is not a real slot in its calendar.
+    if utc.hour != SLOT_HOURS[slot] or utc.minute >= 10:
+        return now, False
+    if not should_scan(now, archive, force_current_slot=True):
+        return now, False
+    opens_at = utc.replace(minute=10, second=0, microsecond=0)
+    seconds = (opens_at-utc).total_seconds()
+    if not 0 < seconds <= 600:
+        return now, False
+    wait(seconds)
+    current = clock()
+    return current, utc_slot_key(now) == utc_slot_key(current) and should_scan(current, archive)
+
+
 def earnings_clock_in_current_slot(now, started, completed):
     """Only use a successful earnings run during its original UTC scanner slot."""
     try:
@@ -45,11 +67,17 @@ def earnings_clock_in_current_slot(now, started, completed):
 if __name__=="__main__":
     parser=argparse.ArgumentParser()
     parser.add_argument("--archive",type=Path,default=ROOT/"data/prebreakout-history")
-    parser.add_argument("--force-current-slot",action="store_true",
+    admission=parser.add_mutually_exclusive_group()
+    admission.add_argument("--wait-scheduled-grace",action="store_true",
+                           help="wait no more than ten minutes for the current scheduled slot")
+    admission.add_argument("--force-current-slot",action="store_true",
                         help="allow a code-change scan early in a scheduled slot, never outside the calendar")
     args=parser.parse_args()
     now=datetime.now(timezone.utc)
-    enabled=should_scan(now,args.archive,force_current_slot=args.force_current_slot)
+    if args.wait_scheduled_grace and os.environ.get("GITHUB_EVENT_NAME") == "schedule":
+        now,enabled=wait_scheduled_admission(now,args.archive,clock=lambda: datetime.now(timezone.utc),wait=time.sleep)
+    else:
+        enabled=should_scan(now,args.archive,force_current_slot=args.force_current_slot)
     slot_key = utc_slot_key(now)
     expected = os.environ.get("EXPECTED_SCANNER_SLOT")
     if expected:
