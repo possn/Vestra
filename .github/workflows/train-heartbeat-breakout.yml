@@ -6,23 +6,18 @@ on:
     # today's close. The separate market data collector keeps its coverage.
     - cron: '37 10 * * 1-6'
   workflow_dispatch: {}
-  push:
-    branches: [main]
-    paths:
-      - 'scripts/train_heartbeat_breakout.py'
-      - 'tests/test_train_heartbeat_breakout.py'
-      - '.github/workflows/train-heartbeat-breakout.yml'
+  # Code changes to the trainer already trigger the canonical forward writer.
+  # This is only the scheduled/manual fallback, not a second push writer.
 
 permissions:
   contents: write
   pull-requests: read
 
-concurrency:
-  group: train-heartbeat-breakout
-  cancel-in-progress: false
-
 jobs:
   train:
+    concurrency:
+      group: refresh-prebreakout-forward-evidence
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
