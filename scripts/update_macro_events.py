@@ -97,6 +97,54 @@ def bls_events(s: requests.Session) -> list[dict]:
     return out
 
 
+
+def bls_monthly_events(s: requests.Session, today: date) -> list[dict]:
+    """Bounded alternate official transport when the BLS subscription trails."""
+    month_start = today.replace(day=1)
+    next_month = (month_start + timedelta(days=32)).replace(day=1)
+    names = {
+        "Consumer Price Index": ("CPI EUA", "inflation", "high"),
+        "Producer Price Index": ("PPI EUA", "inflation", "high"),
+        "Employment Situation": ("NFP EUA", "labour", "critical"),
+        "Job Openings and Labor Turnover Survey": ("JOLTS", "labour", "high"),
+    }
+    out = []
+    for month in (month_start, next_month):
+        url = f"https://www.bls.gov/schedule/{month.year}/{month.month:02d}_sched_list.htm"
+        try:
+            page = html.fromstring(fetch_text(s, url))
+        except (requests.RequestException, ValueError, html.etree.ParserError):
+            continue
+        for row in page.xpath("//tr[td[@class='date-cell'] and td[@class='desc-cell']]"):
+            cells = {td.get("class"): " ".join(td.text_content().split()) for td in row.xpath("./td")}
+            strong = row.xpath("./td[@class='desc-cell']//strong")
+            name = " ".join(strong[0].text_content().split()) if len(strong) == 1 else ""
+            if name not in names:
+                continue
+            dm = re.fullmatch(r"[A-Za-z]+, ([A-Za-z]+) (\d{1,2}), (\d{4})", cells.get("date-cell", ""))
+            tm = re.fullmatch(r"(0?[1-9]|1[0-2]):([0-5]\d) (AM|PM)", cells.get("time-cell", ""))
+            if not dm or not tm:
+                continue
+            try:
+                released = date(int(dm[3]), MONTHS[dm[1]], int(dm[2]))
+            except (KeyError, ValueError):
+                continue
+            if released < today or released.replace(day=1) != month:
+                continue
+            short_title, category, importance = names[name]
+            ref = re.fullmatch(re.escape(name) + r" for ([A-Za-z]+ \d{4})", cells.get("desc-cell", ""))
+            title = "Payrolls / NFP EUA" if short_title == "NFP EUA" else short_title
+            if ref:
+                title += " · " + ref[1]
+            hour_24 = int(tm[1]) % 12 + (12 if tm[3] == "PM" else 0)
+            out.append({
+                "date": iso(released), "title": title, "short_title": short_title,
+                "category": category, "region": "EUA", "importance": importance, "source": "bls",
+                "time_local": f"{hour_24:02d}:{tm[2]} ET", "source_url": url,
+            })
+    return out
+
+
 def fed_events(s: requests.Session) -> list[dict]:
     page = fetch_text(s, SOURCES["fed"][1])
     txt = " ".join(html.fromstring(page).text_content().split())
@@ -274,9 +322,18 @@ def main() -> int:
 
     for source, adapter in ADAPTERS.items():
         try:
-            fresh = validate_events(source, adapter(s), today)
+            source_rows = adapter(s)
+            try:
+                fresh = validate_events(source, source_rows, today)
+                status = {"state": "fresh", "count": len(fresh)}
+            except RuntimeError as primary_error:
+                if source != "bls":
+                    raise
+                fresh = validate_events(source, source_rows + bls_monthly_events(s, today), today)
+                status = {"state": "fresh", "count": len(fresh),
+                          "transport": "official_monthly_fallback", "primary_error": str(primary_error)}
             merged.extend(fresh)
-            statuses[source] = {"state": "fresh", "count": len(fresh)}
+            statuses[source] = status
         except Exception as exc:
             fallback = [e for e in previous_events if e.get("source") == source]
             fallback = [e for e in fallback if str(e.get("date", "")) >= iso(today - timedelta(days=90))]
