@@ -33,7 +33,7 @@
     const reviewTotal=num(c?.querySelector('.market-research-queue')?.dataset.queuePending);
     const research=t(summary?.dataset.vpuResearch)||kpiByLabel(c,'Com research')||'';
     const coverageRaw=t(summary?.dataset.vpuCoverage);
-    const coverage=coverageRaw?coverageRaw+'%':kpiByLabel(c,'Cobertura')||'';
+    const coverage=summary?(coverageRaw ? coverageRaw+'%' : ''):kpiByLabel(c,'Cobertura')||'';
     const conviction=t(dc?.dataset.vpuConviction)||(dcTxt.match(/CONVICÇÃO\s*([0-9.,]+)/i)||[])[1]||'';
     const risk=t(dc?.dataset.vpuRisk)||(dcTxt.match(/RISK (?:FIT|BUDGET)\s*([0-9.,]+)/i)||[])[1]||'';
     return {
@@ -44,6 +44,7 @@
   }
   function status(m){
     const conv=num(m.conviction), riskFit=num(m.risk), cov=num(m.coverage), review=num(m.review);
+    if(num(m.positions)===0) return {title:'Carteira sem posições',tone:'neutral',sub:'Sem ativos para analisar.'};
     const materiallyPartial=cov!=null&&cov<80;
     const evidenceAvailable=cov!=null||riskFit!=null||conv!=null||review>0;
     let title=!evidenceAvailable?'Dados insuficientes para avaliar a carteira':materiallyPartial?'Avaliação parcial da carteira':'Carteira com indicadores disponíveis para revisão', tone=materiallyPartial?'warn':'neutral'; const bits=[];
@@ -56,7 +57,8 @@
   function nextStep(m){
     const coverage=num(m.coverage), review=num(m.review), risk=num(m.risk);
     // Prioritise evidence quality before recommending portfolio changes.
-    if(coverage==null)return {title:'Começa pelas posições',detail:'Não há cobertura suficiente para priorizar alterações.',action:'positions'};
+    if(num(m.positions)===0)return {title:'Ainda não tens posições',detail:'Adiciona ou importa posições na Carteira para começar.',action:'positions'};
+    if(coverage==null)return {title:'Sem valor elegível para calcular cobertura',detail:'Consulta as posições e os respetivos valores antes de avaliar o research.',action:'positions'};
     if(coverage<80)return {title:'Primeiro, confirmar a cobertura',detail:`Apenas ${m.coverage} do valor elegível tem research. Não extrapolar os indicadores para toda a carteira.`,action:'positions'};
     if(review>0)return {title:`${review} ${review===1?'posição merece':'posições merecem'} revisão`,detail:'Consulta as prioridades antes de considerar reforços ou trocas.',action:'review'};
     if(risk!=null&&risk<65)return {title:'Rever a diversificação',detail:'O Risk Fit da parte analisada está baixo. Investiga a exposição antes de agir.',action:'risk'};
@@ -82,8 +84,8 @@
       // instead measures their value / all research-eligible portfolio value.
       // They have different denominators and must never look interchangeable.
       hero.querySelector('.vpu-grid>div:last-child small').textContent='Cobertura por valor';
-      hero.querySelector('.vpu-grid>div:last-child span').textContent='dos ativos elegíveis';
-      hero.querySelector('.vpu-evidence').textContent=`${m.research||'—'} instrumentos com research · A cobertura mede valor, não percentagem de títulos.`;
+      hero.querySelector('.vpu-grid>div:last-child span').textContent=cov==null?'por determinar':'dos ativos elegíveis';
+      hero.querySelector('.vpu-evidence').textContent=cov==null?'':`${m.research||'—'} instrumentos com research · A cobertura mede valor, não percentagem de títulos.`;
       hero.querySelector('.vpu-health-row:last-child span').textContent='Cobertura por valor';
     }
     // Older analysis shortcut buttons may still be present in cached markup.

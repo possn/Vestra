@@ -1031,3 +1031,30 @@ test('iPhone/WebKit: a cold dossier hand-off cannot overwrite newer navigation',
   });
   expect(actual).toEqual({oldResult:false,newer:true,renders:['NEW'],ticker:'NEW',returnView:''});
 });
+
+test('iPhone/WebKit: portfolio coverage distinguishes no denominator from genuine zero and restores focus', async ({page}) => {
+  await page.goto('/index.html');
+  await page.waitForFunction(() => window.__vestraAppHydrated && typeof window.setView==='function');
+  await page.evaluate(() => { state.settings.autoRefreshQuotes=false; window.setView('market'); });
+  const button=page.locator('#viewMarket .market-portfolio-access[data-market-tool="portfolio"]');
+  const sheet=page.locator('#marketSheet[data-tool="portfolio"]');
+  const hero=sheet.locator('.vpu-overview');
+  const coverage=sheet.locator('.market-portfolio-summary');
+  const close=sheet.locator('[data-market-close].market-close-persistent');
+  for(const sample of [
+    {assets:[],expected:'',reason:'Ainda não tens posições'},
+    {assets:[{id:'coverage-crypto',ticker:'BTC',name:'Bitcoin',class:'Cripto',value:400}],expected:'',reason:'Sem valor elegível para calcular cobertura'},
+    {assets:[{id:'coverage-unpriced',ticker:'AAPL',name:'Apple',class:'Ações/ETFs',value:0}],expected:'',reason:'Sem valor elegível para calcular cobertura'},
+    {assets:[{id:'coverage-missing',ticker:'VSTRUNCOV',name:'Posição sem research',class:'Ações/ETFs',value:400}],expected:'0',reason:'0%'},
+  ]){
+    await page.evaluate(assets=>{state.assets=assets;},sample.assets);
+    await button.tap();
+    await expect(sheet).toBeVisible();
+    await expect(coverage).toHaveAttribute('data-vpu-coverage',sample.expected);
+    await expect(hero).toContainText(sample.reason);
+    if(sample.expected==='') await expect(hero).not.toContainText('Avaliação parcial da carteira');
+    await close.tap();
+    await expect(sheet).toBeHidden();
+    await expect(button).toBeFocused();
+  }
+});
