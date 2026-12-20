@@ -2294,7 +2294,7 @@ function ageText(){ return marketRowUI?.ageText() || ''; }
   }
 
   function portfolioIntelligence(rows,total){
-    if(!rows.length) return '';
+    if(!rows.length || !(total>0)) return '';
     const analysed=rows.reduce((a,r)=>a+r.value,0)||1;
     const portfolioBase=total>0?total:analysed;
     const ranked=rows.map(r=>({...r,conviction:portfolioConviction(r.stock)}));
@@ -2764,7 +2764,7 @@ function ageText(){ return marketRowUI?.ageText() || ''; }
         const cryptoGrouped=aggregateAssets(crypto), otherGrouped=aggregateAssets(other);
         const assetPlainRow=(a,tone='other')=>`<div class="market-asset-row"><div><div class="market-asset-row__title"><strong>${esc(a.name||assetTicker(a)||'Ativo')}</strong><span class="market-class-badge market-class-badge--${tone}">${esc(a.class||'Outro')}</span></div><div class="market-asset-row__meta">${assetTicker(a)?esc(assetTicker(a))+' · ':''}${tone==='crypto'?'Criptoativo — métricas empresariais não se aplicam.':tone==='unmatched'?'Sem dados de research confirmados para esta posição.':'Gerido na Carteira, fora do scanner fundamental.'}</div></div><div class="market-asset-row__value">${euro(portfolioValue(a))}</div></div>`;
         c.innerHTML=`<div class="market-detail-head"><div><div class="market-kicker">CARTEIRA × MERCADO</div><h2>As minhas posições</h2><p>Primeiro o que é analisável. Cripto e outros ativos ficam separados para não serem confundidos com empresas.</p></div><button class="market-close" data-market-close>×</button></div>
-          <div class="market-portfolio-summary" hidden data-vpu-positions="${assets.length}" data-vpu-research="${rows.length}" data-vpu-coverage="${researchTotal>0?Math.round(analysed/researchTotal*100):0}"></div>
+          <div class="market-portfolio-summary" hidden data-vpu-positions="${assets.length}" data-vpu-research="${rows.length}" data-vpu-coverage="${researchTotal>0?Math.round(analysed/researchTotal*100):''}"></div>
           ${portfolioIntelligence(rows,researchTotal)}
           <div class="market-portfolio-section"><div class="market-portfolio-section__head"><h3>Ações, ETFs e fundos</h3><span>${rows.length} reconhecidas</span></div><div class="market-asset-note">Ordenadas pelo valor que tens em carteira. Toca numa posição para abrir o Investment Case e ver o que mudou.</div><div class="market-list">${researchRows||'<div class="market-empty">Ainda não encontrei posições elegíveis no universo do scanner.</div>'}</div>${restRows}</div>
           ${unmatched.length?`<div class="market-portfolio-section" data-portfolio-unmatched><div class="market-portfolio-section__head"><h3>Sem correspondência exata</h3><span>${unmatched.length}</span></div><div class="market-asset-note">Continuam na carteira, mas ficam fora da análise para não atribuir dados de outro instrumento.</div>${unmatched.slice(0,6).map(a=>assetPlainRow(a,'unmatched')).join('')}${unmatched.length>6?`<details class="market-detail-disclosure"><summary>Ver mais ${unmatched.length-6} posições</summary>${unmatched.slice(6).map(a=>assetPlainRow(a,'unmatched')).join('')}</details>`:''}</div>`:''}

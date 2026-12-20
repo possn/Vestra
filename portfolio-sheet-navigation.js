@@ -137,6 +137,8 @@
         else if(el.classList?.contains('view')) el.hidden=true;
       });
     }
+    const opener=document.querySelector('#viewMarket .market-portfolio-access[data-market-tool="portfolio"]');
+    if(opener?.isConnected && !opener.closest('[hidden]')) opener.focus({preventScroll:true});
     return true;
   }
 

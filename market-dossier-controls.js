@@ -69,6 +69,14 @@
     // registered first because dossier controls are loaded dynamically; do not
     // hide the sheet or erase returnView before the portfolio handler runs.
     if (returnView === 'portfolio' || sheet.dataset.tool === 'ticker-from-portfolio') return false;
+    // The global capture handler sees this X first. Let the canonical Market
+    // portfolio close restore view and opener focus before generic cleanup.
+    if (returnView === 'market' && sheet.dataset.tool === 'portfolio'
+        && window.VestraPortfolioSheetNavigation?.closePortfolioToMarket?.()) {
+      event.preventDefault();
+      event.stopPropagation();
+      return true;
+    }
 
     event.preventDefault();
     event.stopPropagation();
