@@ -40,6 +40,36 @@ class MacroCalendarTests(unittest.TestCase):
         self.assertEqual(events[0]['time_local'], '08:30 ET')
         self.assertEqual(events[2]['importance'], 'critical')
 
+
+    def test_bls_monthly_rollover_accepts_only_matching_official_release_rows(self):
+        class MonthlySession:
+            def __init__(self):
+                self.urls = []
+            def get(self, url, **kwargs):
+                self.urls.append(url)
+                if "/2026/" in url:
+                    return _Response("<table></table>")
+                return _Response("""<table>
+                  <tr><td class="date-cell">Friday, January 08, 2027</td><td class="time-cell">08:30 AM</td>
+                  <td class="desc-cell"><strong>Employment Situation</strong> for December 2026</td></tr>
+                  <tr><td class="date-cell">Wednesday, January 13, 2027</td><td class="time-cell">01:00 PM</td>
+                  <td class="desc-cell"><strong>Consumer Price Index</strong> for December 2026</td></tr>
+                  <tr><td class="date-cell">Thursday, February 01, 2027</td><td class="time-cell">08:30 AM</td>
+                  <td class="desc-cell"><strong>Producer Price Index</strong></td></tr>
+                  <tr><td class="date-cell">Thursday, January 14, 2027</td><td class="time-cell">08:30 AM</td>
+                  <td class="desc-cell"><strong>Metropolitan Employment Situation</strong></td></tr>
+                </table>""")
+
+        session = MonthlySession()
+        rows = mod.bls_monthly_events(session, date(2026, 12, 19))
+        self.assertEqual(len(session.urls), 2)
+        self.assertEqual([(r["date"], r["short_title"], r["time_local"]) for r in rows], [
+            ("2027-01-08", "NFP EUA", "08:30 ET"),
+            ("2027-01-13", "CPI EUA", "13:00 ET"),
+        ])
+        self.assertEqual(rows[0]["source_url"], "https://www.bls.gov/schedule/2027/01_sched_list.htm")
+        self.assertEqual(mod.validate_events("bls", rows, date(2026, 12, 19)), rows)
+
     def test_fed_parser_stops_at_next_fomc_year_heading(self):
         page = '''<html><body>
         <h4>2026 FOMC Meetings</h4>
