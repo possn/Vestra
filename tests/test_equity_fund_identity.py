@@ -158,6 +158,39 @@ class EquityFundIdentityTests(unittest.TestCase):
                 variant = {**row, field: value}
                 self.assertEqual(exclude_verified_funds([row, variant], now)[1], {})
 
+    def test_dec21_closed_end_funds_need_exact_issuer_and_venue_in_both_paths(self):
+        names = [
+            ("EOI", "Eaton Vance Enhance Equity Inco", "Eaton Vance Enhanced Equity Income Fund is a closed ended equity mutual fund launched and managed by…", "XNYS"),
+            ("ETG", "Eaton Vance Tax-Advantaged Glob", "Eaton Vance Tax-Advantaged Global Dividend Income Fund is a closed ended equity mutual fund launched…", "XNYS"),
+            ("ETV", "Eaton Vance Corporation Eaton V", "Eaton Vance Tax-Managed Buy-Write Opportunities Fund is a closed-ended equity mutual fund launched…", "XNYS"),
+            ("EVN", "Eaton Vance Municipal Income Tr", "Eaton Vance Municipal Income Trust is a close ended fixed income mutual fund launched and managed by…", "XNYS"),
+            ("EIM", "100401", "Eaton Vance Municipal Bond Fund is a closed ended fixed income mutual fund launched and managed by…", "XASE"),
+            ("EOS", "Eaton Vance Enhance Equity Inco", "Eaton Vance Enhanced Equity Income Fund II is a closed-ended equity mutual fund launched and managed…", "XNYS"),
+            ("ETX", "Eaton Vance Municipal Income 20", "Eaton Vance Municipal Income 2028 Term Trust is a closed ended fixed income mutual fund launched and…", "XNYS"),
+            ("OPP", "RiverNorth/DoubleLine Strategic", "RiverNorth/DoubleLine Strategic Opportunity Fund, Inc.", "XNYS"),
+        ]
+        now=date(2026,12,21)
+        rows=[dict(ticker=t,name=n,business_summary=s,region="United States",
+                   currency="USD",quote_type="EQUITY",market_cap=500e6)
+              for t,n,s,_ in names]
+        tickers={x["ticker"] for x in rows}
+        untouched=[{**rows[0],"ticker":"OSG","name":"Overseas Shipholding Group"}]
+        filtered,removed=exclude_verified_funds([*rows,*untouched],now)
+        self.assertEqual(set(removed),tickers)
+        self.assertEqual(eligible_universe_tickers(filtered),{"OSG"})
+        self.assertEqual(candidates(filtered,now),["OSG"])
+        self.assertEqual(cohort([*rows,*untouched],as_of=now),["OSG"])
+        self.assertEqual(set(cohort(rows,as_of=date(2026,12,20))),tickers)
+        for row,(_,_,_,venue) in zip(rows,names):
+            ticker=row["ticker"]
+            self.assertTrue(verified_fund_identity(ticker,{**row,"venue":venue},now))
+            for variant in ({"name":"Different issuer"},{"business_summary":"Different issuer"},
+                            {"currency":"CAD"},{"quote_type":"PREFERRED"},
+                            {"venue":"XASE" if venue=="XNYS" else "XNYS"}):
+                other={**row,**variant}
+                self.assertFalse(verified_fund_identity(ticker,other,now))
+                self.assertEqual(exclude_verified_funds([row,other],now)[1],{})
+
     def test_name_conflict_and_registry_expiry_cannot_exclude_operating_company(self):
         different={"ticker":"IFN","name":"Other Issuer","quote_type":"EQUITY","market_cap":500e6}
         filtered,removed=exclude_verified_funds([self.rows[0],different],self.as_of)

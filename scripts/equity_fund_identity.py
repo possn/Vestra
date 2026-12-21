@@ -114,7 +114,28 @@ _DEC17_FUND_IDENTITIES={
     "NDMO":("Nuveen Dynamic Municipal Opportunities Fund",
             "https://documents.nuveen.com/Documents/Nuveen/Viewer.aspx?uniqueId=d9403dbd-14e7-42d9-95ae-6885975f044c"),
 }
+# Exact index display-name + issuer description from the SHA-256 2e6b24cd… snapshot.
+# Nasdaq Trader otherlisted.txt independently lists the same named fund shares:
+# EIM is NYSE American (A); the other seven are NYSE (N). The canonical
+# index has no venue field; an explicit future contradictory venue fails closed.
+_DEC21_CEF_REVIEWED=date(2026,12,21)
+_DEC21_CEF_IDENTITIES={
+    "EOI": ("Eaton Vance Enhance Equity Inco", "Eaton Vance Enhanced Equity Income Fund is a closed ended equity mutual fund launched and managed by…", "XNYS", "https://www.sec.gov/Archives/edgar/data/1300391/000094039420001524/noncontestedfinal.htm"),
+    "ETG": ("Eaton Vance Tax-Advantaged Glob", "Eaton Vance Tax-Advantaged Global Dividend Income Fund is a closed ended equity mutual fund launched…", "XNYS", "https://www.sec.gov/Archives/edgar/data/1300391/000094039420001524/noncontestedfinal.htm"),
+    "ETV": ("Eaton Vance Corporation Eaton V", "Eaton Vance Tax-Managed Buy-Write Opportunities Fund is a closed-ended equity mutual fund launched…", "XNYS", "https://www.sec.gov/Archives/edgar/data/1300391/000094039420001524/noncontestedfinal.htm"),
+    "EVN": ("Eaton Vance Municipal Income Tr", "Eaton Vance Municipal Income Trust is a close ended fixed income mutual fund launched and managed by…", "XNYS", "https://www.sec.gov/Archives/edgar/data/1300391/000094039420001524/noncontestedfinal.htm"),
+    "EIM": ("100401", "Eaton Vance Municipal Bond Fund is a closed ended fixed income mutual fund launched and managed by…", "XASE", "https://www.sec.gov/Archives/edgar/data/1300391/000094039420001524/noncontestedfinal.htm"),
+    "EOS": ("Eaton Vance Enhance Equity Inco", "Eaton Vance Enhanced Equity Income Fund II is a closed-ended equity mutual fund launched and managed…", "XNYS", "https://www.sec.gov/Archives/edgar/data/1300391/000094039420001524/noncontestedfinal.htm"),
+    "ETX": ("Eaton Vance Municipal Income 20", "Eaton Vance Municipal Income 2028 Term Trust is a closed ended fixed income mutual fund launched and…", "XNYS", "https://www.eatonvance.com/content/dam/im/assets/publication/factsheet/eatonvanceclosedend/6928.pdf"),
+    "OPP": ("RiverNorth/DoubleLine Strategic", "RiverNorth/DoubleLine Strategic Opportunity Fund, Inc.", "XNYS", "https://www.rivernorth.com/investments/opp/"),
+}
+_DEC21_KNOWN_VENUES={
+    "XNYS": {"XNYS", "NYQ", "NYSE", "N"},
+    "XASE": {"XASE", "ASE", "NYSE AMERICAN", "A"},
+}
+
 CONFIRMED_FUND_IDENTITIES={
+    **{symbol:(name,source) for symbol,(name,_,_,source) in _DEC21_CEF_IDENTITIES.items()},
     **_DEC17_FUND_IDENTITIES,
     **_DEC14_FUND_IDENTITIES,
     **_DEC13_CEF_IDENTITIES,
@@ -218,6 +239,17 @@ def _fund_identity_source(symbol,row,as_of):
         return None
     reviewed=(ABERDEEN_LISTING_VERIFIED if evidence[1]==ABERDEEN_LISTING_SOURCE or symbol in WATCH_FUND_REVIEWED
               else FUND_IDENTITY_VERIFIED)
+    if symbol in _DEC21_CEF_IDENTITIES:
+        _, summary, venue, _=_DEC21_CEF_IDENTITIES[symbol]
+        if ((row.get("region"),row.get("currency"),row.get("quote_type"))
+                !=("United States","USD","EQUITY") or row.get("business_summary")!=summary):
+            return None
+        for field in ("exchange", "venue", "mic"):
+            reported=row.get(field)
+            if reported is not None and (not isinstance(reported,str)
+                    or reported.strip().upper() not in _DEC21_KNOWN_VENUES[venue]):
+                return None
+        reviewed=_DEC21_CEF_REVIEWED
     if symbol in _DEC17_FUND_IDENTITIES:
         if (row.get("region"),row.get("currency"),row.get("quote_type"))!=("United States","USD","EQUITY"):
             return None
