@@ -32,6 +32,16 @@ def describe_reference_outcomes(episodes):
     return outcomes
 
 
+def compact_heartbeat_transition(report):
+    lane=report.get("heartbeat_sma150_transition")
+    if (not isinstance(lane,dict) or lane.get("policy")!="heartbeat_sma150_transition_v1"
+            or lane.get("captured_at")!=report.get("generated_at")
+            or lane.get("probability_calibrated") is not False
+            or not isinstance(lane.get("rows"),list)):
+        return None
+    return {**lane,"rows":lane["rows"][:12]}
+
+
 def summarize(report):
     audit=report.get("accumulation_audit")
     outcomes=describe_reference_outcomes(report.get("accumulation_episodes")) if isinstance(audit,dict) else None
@@ -44,6 +54,8 @@ def summarize(report):
             "rolling_evaluable":report.get("evaluable_ohlcv"),
             "rolling_coverage_pct":report.get("universe_coverage_pct"),
             "verified_prebreakout_setups":report.get("validated_prebreakout_setups"),
+            # Same atomic small-cap publisher, compact Home read. No prices fetched.
+            "heartbeat_sma150_transition":compact_heartbeat_transition(report),
             "technical_first_rejection_counts":report.get("technical_first_rejection_counts"),
             "accumulation_audit":audit,
             "accumulation_forward_descriptive":outcomes,

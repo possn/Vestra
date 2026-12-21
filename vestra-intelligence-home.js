@@ -470,6 +470,37 @@
     }
   }
 
+  function heartbeatTransitionObservation(row,generatedAt,minimumUsd,now=Date.now()){
+    const p=row?.pre_pivot_demand, levels=row?.ma50_turn_levels;
+    const age=(now-Date.parse(String(row?.last_session||'')+'T23:59:59Z'))/86400000;
+    const confirmed=row?.stage==='first_close_above_sma150';
+    if(!row||row.policy!=='heartbeat_sma150_transition_v1'||row.verified_at!==generatedAt||
+       !(Date.parse(row.verified_at)<=now&&now-Date.parse(row.verified_at)<36*3600000)||
+       !(/^[A-Z0-9.-]{1,16}$/.test(row.ticker))||
+       row.probability!==null||row.breakout_already_observed!==false||!(age>=-1&&age<=7)||
+       ![row.close,row.resistance,row.ma150,row.ma50,row.ma50_5_sessions_ago,row.usd_turnover20].every(Number.isFinite)||
+       !(row.close>0&&row.resistance>0&&row.ma150>0&&row.ma50>row.ma50_5_sessions_ago&&row.usd_turnover20>=minimumUsd)||
+       !Array.isArray(levels)||levels.length!==3||!levels.every(Number.isFinite)||
+       !(levels[1]<=levels[0]&&levels[2]>levels[1])||
+       !(/^\d{4}-\d{2}-\d{2}$/.test(row.ma50_turn_session))|| row.ma50_turn_session>row.last_session||
+       !Number.isInteger(row.ma50_turn_age_sessions)||row.ma50_turn_age_sessions<0||row.ma50_turn_age_sessions>4||
+       p?.policy!=='heartbeat_pre_pivot_demand_v2'||p.probability!==null||p.last_session!==row.last_session||
+       p.adjusted_close!==row.close||p.adjusted_pivot!==row.resistance||p.verified_recent_range_break_count!==0||
+       ![p.volume_ratio_10_to_30,p.up_session_volume_ratio_10_to_30,p.up_session_volume_share_10].every(Number.isFinite)||
+       !(p.volume_ratio_10_to_30>=1.05&&p.up_session_volume_ratio_10_to_30>=1.05&&p.up_session_volume_share_10>.5&&p.up_session_volume_share_10<=1))return false;
+    const both=row.same_close_price_resistance_break===true;
+    if(confirmed){
+      const ext=100*(row.close/row.ma150-1);
+      const max=Math.min(2,row.atr14_pct);
+      if(!Number.isFinite(row.atr14_pct)||row.recent_below_ma150_sessions!==19||!(ext>0&&ext<=max))return false;
+      if(both)return row.close>row.resistance&&100*(row.close/row.resistance-1)<=max&&p.stage==='first_closed_price_resistance_break';
+    }else if(row.stage!=='watch_before_sma150_cross'||row.recent_below_ma150_sessions!==20||
+        !(row.close<row.ma150&&100*(row.ma150/row.close-1)<=5&&
+          100*(row.ma150/row.close-1)<row.ma150_distance_10_sessions_ago_pct))return false;
+    return row.same_close_price_resistance_break===false&&row.close<row.resistance&&
+      100*(row.resistance/row.close-1)<=8&&p.stage==='watch_before_breakout';
+  }
+
   async function showPrebreakoutSpotlight(host) {
     let panel = host.querySelector('[data-vi-prebreakout-spotlight]');
     if (!panel) {
@@ -522,17 +553,23 @@
       rail.replaceChildren();
       rail.hidden = candidates.length === 0;
       if (rail.hidden) return;
-      rail.append(element('strong','vi-pb-eyebrow','PRÉ-BREAKOUT · VIGILÂNCIA'));
+      rail.append(element('strong','vi-pb-eyebrow','HEARTBEAT · TRANSIÇÃO DA MM150'));
       const links=element('div');
       for (const candidate of candidates) {
-        const action=element('button','vi-pb-action',candidate.ticker+' →');
+        const action=element('button','vi-pb-action',candidate.ticker+
+          (candidate.stage==='first_close_above_sma150'?' · Primeiro fecho':' · A aproximar-se')+' →');
         action.type='button';
         action.dataset.vestraGo='market';
         action.dataset.vestraTicker=candidate.ticker;
         action.setAttribute('aria-label','Abrir dossier pré-breakout de '+candidate.ticker);
+        const price=x=>x.toLocaleString('pt-PT',{maximumFractionDigits:4});
+        action.append(element('small','','Fecho '+price(candidate.close)+' · MM150 '+price(candidate.ma150)+
+            ' · Resistência '+price(candidate.resistance)+' · '+candidate.last_session+
+            ' · MM50 virou '+candidate.ma50_turn_session+
+            (candidate.same_close_price_resistance_break?' · rutura no mesmo fecho':'')));
         links.append(action);
       }
-      rail.append(links,element('small','','Abaixo da resistência · não é uma previsão'));
+      rail.append(links,element('small','','Com base em fechos publicados · não é uma previsão'));
     };
     renderOpeningRadar([]);
     const render = (title, detail, evidence, active, pick=null, qualified=false) => {
@@ -709,51 +746,36 @@
              (row.stage === 'pré-breakout' && row.volumeDry === true &&
               row.distancePct >= 0 && row.distancePct <= 4))) : null;
       const pick = hasCanonicalFocus ? canonicalPick : qualified[0];
-      // The first screen is an independent presentation of eligible signals,
-      // not a replacement for the canonical daily focus or its risk embargo.
-      const openingCandidates = new Map();
-      if (canonicalPick && focus.selection_tier === 'verified_prebreakout' &&
-          canonicalPick.earningsRiskGate?.status === 'dated_beyond_buffer') {
-        openingCandidates.set(canonicalPick.ticker, canonicalPick);
-      }
-      for (const row of qualified) {
-        const session=Date.parse(String(row.date || '')+'T00:00:00Z');
-        const age=Math.floor((Date.parse(new Date(stamp).toISOString().slice(0,10)+'T00:00:00Z')-session)/86400000);
-        if (row.vcpConfirmed === true && row.volumeConfirmed !== true && row.distancePct <= 4 &&
-            age >= 0 && age <= 4 && row.earningsRiskGate?.status === 'dated_beyond_buffer' &&
-            !openingCandidates.has(row.ticker)) openingCandidates.set(row.ticker,row);
-      }
-      const capture=feed.heartbeat_same_slot_capture;
-      if (hours <= 36 && capture?.policy === 'fresh_heartbeat_before_display_cap_v1' &&
-          capture.captured_at === feed.generated_at && capture.probability_calibrated === false) {
-        const verified=[];
-        for (const [group, minimumTurnover] of [['small_caps',1000000],['mid_large_caps',5000000]]) {
-          const arms=capture.by_cap_group?.[group];
-          if (!Array.isArray(arms)) continue;
-          for (const row of arms) {
-            const proof=row?.pre_pivot_demand;
-            if (typeof row?.ticker !== 'string' || !/^[A-Z0-9.\-]{1,16}$/.test(row.ticker) ||
-                row.verified_at !== feed.generated_at || row.breakout_already_observed !== false ||
-                row.probability !== null || proof?.policy !== 'heartbeat_pre_pivot_demand_v2' ||
-                proof.stage !== 'watch_before_breakout' || proof.probability !== null ||
-                proof.verified_recent_range_break_count !== 0 || !Number.isFinite(row.close) ||
-                !Number.isFinite(row.resistance) || row.close <= 0 || row.resistance <= row.close ||
-                row.resistance/row.close > 1.08 || proof.last_session !== row.last_session ||
-                proof.adjusted_close !== row.close || proof.adjusted_pivot !== row.resistance ||
-                !Number.isFinite(row.usd_turnover20) || row.usd_turnover20 < minimumTurnover) continue;
-            const session=Date.parse(String(row.last_session || '')+'T23:59:59Z');
-            if (!Number.isFinite(session) || session >= stamp || stamp-session > 7*86400000) continue;
-            verified.push(row);
+      const transitionRows = (publication,independent=false) => {
+        const transition=publication?.heartbeat_sma150_transition;
+        if(transition?.policy!=='heartbeat_sma150_transition_v1'||
+            transition.captured_at!==publication.generated_at||
+            transition.probability_calibrated!==false||!Array.isArray(transition.rows))return [];
+        return transition.rows.filter(row=>(independent
+          ? row?.source==='yahoo:smallcap_daily_ohlcv'&&row.currencyVerified==='USD'&&
+            row.marketCapUSD>=100000000&&row.marketCapUSD<300000000
+          : row?.source==='yahoo:daily_ohlcv'&&['small_caps','mid_large_caps'].includes(row.cap_group))&&
+          heartbeatTransitionObservation(row,publication.generated_at,row.cap_group==='small_caps'?1000000:5000000));
+      };
+      const mainTransitions=transitionRows(feed);
+      const showTransitions=(rows)=>{
+        const count=new Map();
+        for (const row of rows) count.set(row.ticker,(count.get(row.ticker)||0)+1);
+        renderOpeningRadar(rows.filter(row=>count.get(row.ticker)===1).sort((a,b)=>
+          Number(b.stage==='first_close_above_sma150')-Number(a.stage==='first_close_above_sma150')||
+          Math.abs(a.ma150_distance_pct)-Math.abs(b.ma150_distance_pct)||a.ticker.localeCompare(b.ticker)).slice(0,4));
+      };
+      showTransitions(mainTransitions);
+      // The summary is a bounded first-party Pages artifact, not a quote lookup
+      // or a full independent OHLCV history; never block the first screen on it.
+      const independentController=new AbortController();
+      const independentTimeout=setTimeout(()=>independentController.abort(),4000);
+      fetch('./data/smallcap-research-summary.json',{cache:'no-store',signal:independentController.signal})
+        .then(response=>response.ok?response.json():null).then(summary=>{
+          if(summary?.schema==='vestra_smallcap_research_summary_v1'){
+            showTransitions([...mainTransitions,...transitionRows(summary,true)]);
           }
-        }
-        const byTicker=new Map();
-        for (const row of verified) byTicker.set(row.ticker,(byTicker.get(row.ticker) || 0)+1);
-        for (const row of verified.sort((a,b) => a.resistance/a.close-b.resistance/b.close ||
-             a.ticker.localeCompare(b.ticker))) {
-          if (byTicker.get(row.ticker) === 1 && !openingCandidates.has(row.ticker)) openingCandidates.set(row.ticker,row);
-        }
-      }
-      renderOpeningRadar([...openingCandidates.values()].slice(0,4));
+        }).catch(()=>{}).finally(()=>clearTimeout(independentTimeout));
       // Research watchlist is independent of the canonical daily pick. A risk
       // embargo still prohibits a featured candidate; it must not erase real
       // observed setups from a clearly labelled investigation-only list.

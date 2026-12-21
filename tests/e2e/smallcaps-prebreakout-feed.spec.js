@@ -59,7 +59,7 @@ test('iPhone: verified independent small-cap setup appears in the existing oppor
   const recovery=page.locator('#marketPrimary .vestra-heartbeat-research');
   await expect(recovery).toContainText('Heartbeat');
   await expect(recovery.locator('[data-market-ticker]')).toHaveCount(0);
-  await expect.poll(()=>recovery.evaluate(el=>!!(el.compareDocumentPosition(el.parentElement.querySelector('.market-list')) & Node.DOCUMENT_POSITION_PRECEDING))).toBe(true);
+  await expect.poll(()=>recovery.evaluate(el=>!!(el.compareDocumentPosition(el.parentElement.querySelector('.market-list')) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
   // General pre-breakout must include small caps, not only the empty larger-cap sleeve.
   const general=page.locator('#viewMarket [data-vestra-lens="breakout"]');
   await general.click();
@@ -136,12 +136,18 @@ test('an open Market expires Heartbeat rows and recovers the published pre-break
   const hours=60*60*1000;
   const iso=ms=>new Date(ms).toISOString();
   const observation=(ticker,verified)=>({ticker,breakout_already_observed:false,probability:null,
-    score_kind:'heuristic_not_calibrated',setup_score:75,evidence_weight_pct:95,
-    close:10,ma150:9,resistance:11,ma150_slope10_pct:1,sessions_since_cross:5,
-    verified_at:iso(verified),last_session:'2026-12-11',heartbeat_turns:5,distance_pct:10});
+    policy:'heartbeat_sma150_transition_v1',stage:'first_close_above_sma150',source:'yahoo:daily_ohlcv',
+    cap_group:'small_caps',close:10,ma150:9.9,resistance:10.4,atr14_pct:2,ma150_distance_pct:-1,
+    ma50:9.7,ma50_5_sessions_ago:9.6,ma50_turn_age_sessions:1,ma50_turn_session:'2026-12-10',
+    ma50_turn_levels:[9.6,9.5,9.7],recent_below_ma150_sessions:19,same_close_price_resistance_break:false,
+    usd_turnover20:2_000_000,verified_at:iso(verified),last_session:'2026-12-11',
+    pre_pivot_demand:{policy:'heartbeat_pre_pivot_demand_v2',stage:'watch_before_breakout',
+      probability:null,last_session:'2026-12-11',adjusted_close:10,adjusted_pivot:10.4,
+      verified_recent_range_break_count:0,volume_ratio_10_to_30:1.2,
+      up_session_volume_ratio_10_to_30:1.4,up_session_volume_share_10:.65}});
   const report=(generated,rows)=>({schema:'vestra_prebreakout_v1',early_setup_policy_version:'initial_base_lineage_v2',
-    generated_at:iso(generated),signals:[],recovery_setup_rankings:{scope:'rolling_36h_last_observation',
-      probability_calibrated:false,small_caps:rows,mid_large_caps:[]}});
+    generated_at:iso(generated),signals:[],heartbeat_sma150_transition:{policy:'heartbeat_sma150_transition_v1',
+      captured_at:iso(generated),probability_calibrated:false,rows}});
   const older=observation('OLDER',start-36*hours+5*60*1000);
   const recent=observation('RECENT',start-35*hours);
   const next=observation('NEW',start+60*60*1000);
@@ -163,7 +169,8 @@ test('an open Market expires Heartbeat rows and recovers the published pre-break
   await page.locator('#navMarket').click();
   await page.locator('#viewMarket [data-vestra-lens="breakout"]').click();
   const heartbeat=page.locator('#marketPrimary .vestra-heartbeat-research');
-  await expect(heartbeat.locator('[data-market-ticker]')).toHaveCount(2);
+  await expect(heartbeat.locator('[data-market-ticker]')).toHaveCount(1);
+  await expect(heartbeat.locator('[data-market-ticker="OLDER"]')).toHaveCount(0);
   expect(await requests()).toBe(1);
 
   await page.clock.fastForward(6*60*1000);
@@ -246,37 +253,43 @@ test('Market keeps a prior price-only break out of unbroken VCP research',async(
   await expect(page.locator('#marketPrimary .vestra-anticipatory-base [data-market-ticker]')).toHaveCount(0);
 });
 
-test('Heartbeat marks rising demand, keeps stale recovery separate and includes fresh sub-300m names',async({page})=>{
+test('Heartbeat separates first above close and approaching watch; rejects broken or aged recovery',async({page})=>{
   const now=new Date('2026-12-18T02:25:00Z'), stamp=now.toISOString(), day='2026-12-17';
   await page.clock.install({time:now});
   const proof={stage:'watch_before_breakout',policy:'heartbeat_pre_pivot_demand_v2',probability:null,
-    last_session:day,adjusted_close:100,adjusted_pivot:105,verified_recent_range_break_count:0,
+    last_session:day,adjusted_close:100,adjusted_pivot:104,verified_recent_range_break_count:0,
     volume_ratio_10_to_30:1.2,up_session_volume_ratio_10_to_30:1.4,up_session_volume_share_10:.65,
     recent_up_sessions:6,baseline_up_sessions:14};
-  const item={ticker:'RISING',breakout_already_observed:false,probability:null,score_kind:'heuristic_not_calibrated',
-    setup_score:70,evidence_weight_pct:90,close:100,ma150:96,resistance:105,ma150_slope10_pct:1,
-    last_session:day,verified_at:stamp,sessions_since_cross:10,heartbeat_turns:4,distance_pct:5,
-    usd_turnover20:2_000_000,pre_pivot_demand:proof};
+  const item={ticker:'RISING',breakout_already_observed:false,probability:null,
+    policy:'heartbeat_sma150_transition_v1',stage:'first_close_above_sma150',
+    source:'yahoo:daily_ohlcv',cap_group:'small_caps',close:100,ma150:99,resistance:104,
+    ma150_distance_pct:-1,atr14_pct:2,ma50:96,ma50_5_sessions_ago:95,
+    ma50_turn_levels:[95,94,96],ma50_turn_session:day,ma50_turn_age_sessions:0,
+    recent_below_ma150_sessions:19,same_close_price_resistance_break:false,last_session:day,
+    verified_at:stamp,usd_turnover20:2_000_000,pre_pivot_demand:proof};
+  const transition=rows=>({policy:'heartbeat_sma150_transition_v1',
+    captured_at:stamp,probability_calibrated:false,rows});
   await page.route('**/data/prebreakout-signals.json',route=>route.fulfill({json:{
     schema:'vestra_prebreakout_v1',early_setup_policy_version:'initial_base_lineage_v2',
-    generated_at:stamp,signals:[],recovery_setup_rankings:{
-      scope:'rolling_36h_last_observation',probability_calibrated:false,mid_large_caps:[],small_caps:[
-        {...item,ticker:'OLD',verified_at:'2026-12-18T00:01:00Z',setup_score:90},item,
-        {...item,ticker:'BROKEN',pre_pivot_demand:{...proof,verified_recent_range_break_count:1}}
-      ]}}}));
+    generated_at:stamp,signals:[],heartbeat_sma150_transition:transition([
+      {...item,ticker:'OLD',recent_below_ma150_sessions:5},item,
+      {...item,ticker:'BROKEN',pre_pivot_demand:{...proof,verified_recent_range_break_count:1}}
+    ])}}));
   await page.route('**/data/breakout-lab-smallcap-ohlcv-research.json',route=>route.fulfill({json:{
     schema:'vestra_breakout_lab_smallcap_ohlcv_research_v1',generated_at:stamp,signals:[],
-    heartbeat_pre_pivot_watch:[{...item,ticker:'MICRO',marketCapUSD:250_000_000,
-      source:'yahoo:smallcap_daily_ohlcv',currencyVerified:'USD'}]}}));
+    heartbeat_sma150_transition:transition([{...item,ticker:'MICRO',marketCapUSD:250_000_000,
+      stage:'watch_before_sma150_cross',ma150:102,ma150_distance_pct:2,
+      ma150_distance_10_sessions_ago_pct:4,recent_below_ma150_sessions:20,
+      source:'yahoo:smallcap_daily_ohlcv',currencyVerified:'USD'}])}}));
   await page.goto('/index.html');
   await page.waitForFunction(()=>window.__vestraAppHydrated===true);
   await page.evaluate(()=>window.setView('market'));
   await page.locator('#viewMarket [data-vestra-lens="smallcap_breakout"]').click();
   const panel=page.locator('#marketPrimary .vestra-heartbeat-research');
-  await expect(panel.locator('[data-market-ticker="RISING"]')).toContainText('Antes da rutura · Volume nas subidas');
-  await expect(panel.locator('[data-market-ticker="RISING"]')).toContainText('VIGIAR');
-  await expect(panel.locator('[data-market-ticker="MICRO"]')).toContainText('Antes da rutura');
-  await expect(panel.locator('[data-market-ticker="OLD"]')).not.toContainText('VIGIAR');
-  await expect(panel.locator('[data-market-ticker="BROKEN"]')).not.toContainText('VIGIAR');
-  await expect(panel.locator('[data-market-ticker]').first()).not.toContainText('OLD');
+  await expect(panel.locator('[data-market-ticker="RISING"]')).toContainText('Primeiro fecho acima da MM150');
+  await expect(panel.locator('[data-market-ticker="RISING"]')).toContainText('Volume nas subidas');
+  await expect(panel.locator('[data-market-ticker="MICRO"]')).toContainText('A aproximar-se da MM150');
+  await expect(panel.locator('[data-market-ticker="OLD"]')).toHaveCount(0);
+  await expect(panel.locator('[data-market-ticker="BROKEN"]')).toHaveCount(0);
+  await expect(panel.locator('[data-market-ticker]').first()).toContainText('RISING');
 });

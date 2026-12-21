@@ -409,6 +409,22 @@ def heartbeat_pre_pivot_watch(ticker,bars,technical,cap,turnover,checked_at,sess
             "source":"yahoo:smallcap_daily_ohlcv","currencyVerified":"USD","marketCapUSD":cap}
 
 
+def heartbeat_transition_watch(ticker,bars,technical,cap,turnover,checked_at,session_evidence=None):
+    if (type(cap) not in (int,float) or not math.isfinite(cap)
+            or not 100_000_000<=cap<300_000_000 or turnover<1_000_000):
+        return None,"outside_independent_heartbeat_lane"
+    from scripts.prebreakout_recovery_setup import heartbeat_pre_cross_setup
+    from scripts.refresh_prebreakout_scanner import closed_range_breakouts
+    audit={}
+    watch=heartbeat_pre_cross_setup(bars,technical,closed_range_breakouts,
+        cutoff=checked_at.date(),small=True,session_evidence=session_evidence,audit=audit)
+    if watch is None:
+        return None,audit.get("reason","unknown")
+    return ({**watch,"ticker":ticker,"marketCapUSD":cap,"usd_turnover20":round(turnover,2),
+              "verified_at":checked_at.isoformat(),"risk_gate":"unknown","cap_group":"small_caps",
+              "source":"yahoo:smallcap_daily_ohlcv","currencyVerified":"USD"},audit["reason"])
+
+
 def smallcap_ohlcv_bar(day,row):
     fields=("Open","High","Low","Close","Volume")
     # Boolean values are not observed trade prices or share volume.
@@ -531,7 +547,11 @@ def inspect(ticker,frame,currency,checked_at,*,spy_closes=None,listing_start=Non
     if (type(heartbeat_cap) in (int,float) and 100_000_000<=heartbeat_cap<300_000_000
             and turnover>=1_000_000):
         heartbeat_bars=smallcap_heartbeat_history(frame,full_bars,checked_at,listing_start)
+    transition=heartbeat_transition_watch(ticker,heartbeat_bars,
+        technical_audit.get("technical_evidence_shadow") or {},heartbeat_cap,turnover,
+        checked_at,heartbeat_session_evidence)
     return {"ticker":ticker,"status":"evaluable_ohlcv","bars":len(clean),
+            "__heartbeat_sma150_transition":transition,
             "__heartbeat_pre_pivot_watch":heartbeat_pre_pivot_watch(
                 ticker,heartbeat_bars,technical_audit.get("technical_evidence_shadow") or {},
                 heartbeat_cap,turnover,checked_at,heartbeat_session_evidence),
@@ -1015,6 +1035,11 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
     heartbeat=[watch for row in observed
                if (watch:=row.pop("__heartbeat_pre_pivot_watch",None)) is not None]
     heartbeat.sort(key=lambda row:(-row["setup_score"],row["ticker"]))
+    from scripts.prebreakout_recovery_setup import HEARTBEAT_PRE_CROSS_POLICY
+    transition=[item for row in observed
+                if (item:=row.pop("__heartbeat_sma150_transition",None)) is not None]
+    transition_rows=sorted((row for row,_ in transition if row is not None),
+        key=lambda row:(row["stage"]!="first_close_above_sma150",abs(row["ma150_distance_pct"]),row["ticker"]))
     return {"schema":"vestra_breakout_lab_smallcap_ohlcv_research_v1",
             "__fresh_histories":fresh_histories,
             "__spy_closes":spy_closes or {},
@@ -1060,6 +1085,10 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
             "not_breakout_candidates":True,"no_success_probability":True,
             "validated_prebreakout_setups":len(signals),"signals":signals,
             "heartbeat_pre_pivot_watch":heartbeat,
+            "heartbeat_sma150_transition":{"policy":HEARTBEAT_PRE_CROSS_POLICY,
+                 "captured_at":checked_at.isoformat(),"probability_calibrated":False,
+                 "first_adjudication_counts":dict(sorted(Counter(reason for _,reason in transition).items())),
+                 "rows":transition_rows},
             "geometry_watch_observations":geometry_watch_observations(observed,checked_at),
             "swing_watch_observations":swing_watch_observations(observed),
             "observations":observed}

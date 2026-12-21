@@ -94,7 +94,8 @@ def heartbeat_turns(base, threshold):
     return turns
 
 
-def verified_pre_pivot_demand(bars, setup, closed_range_breakouts, *, cutoff=None, session_evidence=None):
+def verified_pre_pivot_demand(bars, setup, closed_range_breakouts, *, cutoff=None, session_evidence=None,
+                              latest_trigger=False):
     """Check the selected base and approach on the same completed OHLCV history."""
     span = setup.get("base_reference_sessions")
     if type(span) is not int or span not in (80, 100, 120, 150, 180, 200, 220, 240) or len(bars) < span + 60:
@@ -113,10 +114,10 @@ def verified_pre_pivot_demand(bars, setup, closed_range_breakouts, *, cutoff=Non
             return pre_pivot_demand(bars, setup, None, cutoff=cutoff)
     except (KeyError, TypeError, ValueError):
         return pre_pivot_demand(bars, setup, None, cutoff=cutoff)
-    return pre_pivot_demand(bars, setup, closed_range_breakouts(lineage, 40, len(lineage)),
-                            cutoff=cutoff, session_evidence=session_evidence)
+    return pre_pivot_demand(bars, setup, closed_range_breakouts(lineage, 40, len(lineage)-int(latest_trigger)),
+                            cutoff=cutoff, session_evidence=session_evidence,latest_trigger=latest_trigger)
 
-def pre_pivot_demand(bars, setup, range_breaks, *, cutoff=None, session_evidence=None):
+def pre_pivot_demand(bars, setup, range_breaks, *, cutoff=None, session_evidence=None, latest_trigger=False):
     """Classify a verified recovery, not a forecast or a VCP signal.
 
     Direction comes from completed closes, not order-flow data. Comparing
@@ -146,7 +147,10 @@ def pre_pivot_demand(bars, setup, range_breaks, *, cutoff=None, session_evidence
                           else "latest_completed_weekday_unverified")
     pivot = setup["resistance"]
     close = bars[-1]["close"]
-    if (not 0 < close < pivot or 100 * (pivot / close - 1) > 8
+    if latest_trigger:
+        if not close>pivot>0 or any(b["high"]>=pivot for b in bars[-20:-1]):
+            return reject("not_first_closed_price_resistance_break")
+    elif (not 0 < close < pivot or 100 * (pivot / close - 1) > 8
             or any(b["high"] >= pivot for b in bars[-20:])):
         return reject("not_within_unbroken_pivot_zone")
     sample = bars[-41:]
@@ -174,7 +178,8 @@ def pre_pivot_demand(bars, setup, range_breaks, *, cutoff=None, session_evidence
     if (total_ratio < 1.05 or up_ratio < 1.05 or up_share <= .5
             or close <= sample[-11]["close"]):
         return {**reject("demand_not_expanding"),**evidence}
-    return {"stage":"watch_before_breakout","policy":HEARTBEAT_DEMAND_POLICY,**evidence}
+    return {"stage":"first_closed_price_resistance_break" if latest_trigger else "watch_before_breakout",
+            "policy":HEARTBEAT_DEMAND_POLICY,**evidence}
 
 def recovery_setup(bars, technical, relative, small=False, audit=None):
     def reject(reason):
@@ -270,3 +275,110 @@ def recovery_setup(bars, technical, relative, small=False, audit=None):
             "heartbeat_turns":turns,"prior_drawdown_pct":round(drawdown,2),
             "base_width_pct":round(width,2),"last_session":str(bars[-1]["date"]),
             "close":c[-1],"breakout_already_observed":False}
+
+
+HEARTBEAT_PRE_CROSS_POLICY = "heartbeat_sma150_transition_v1"
+
+
+def heartbeat_pre_cross_setup(bars, technical, closed_range_breakouts, *, cutoff,
+                              small=False, session_evidence=None, audit=None):
+    """Below-SMA150 watch or first completed cross, with a still-intact price base."""
+    def reject(reason):
+        if audit is not None:
+            audit["reason"]=reason
+        return None
+
+    if len(bars)<220:
+        return reject("insufficient_history")
+    bars=bars[-300:]
+    try:
+        dates=[date.fromisoformat(b["date"]) for b in bars]
+        if dates[-1]>=cutoff or any(a>=b for a,b in zip(dates,dates[1:])):
+            return reject("unclosed_or_unordered_history")
+        c=[b["close"] for b in bars]
+        if not all(type(v) in (float,int) and math.isfinite(v) and v>0 for v in c):
+            return reject("invalid_closes")
+    except (KeyError,ValueError,TypeError):
+        return reject("unverified_price_lineage")
+    def sma(n, offset=0):
+        end=len(c)-offset
+        return sum(c[end-n:end])/n
+    m150=sma(150)
+    if c[-1]==m150:
+        return reject("sma150_touch_not_cross")
+    if any(c[-offset-1]>=sma(150,offset) for offset in range(1,20)):
+        return reject("recent_sma150_touch_or_cross")
+    above=c[-1]>m150
+    distance=100*(m150/c[-1]-1)
+    prior_distance=100*(sma(150,10)/c[-11]-1)
+    extension=100*(c[-1]/m150-1) if above else 0
+    if above:
+        atr_pct=technical.get("atr14_pct")
+        if (type(atr_pct) not in (int,float) or not math.isfinite(atr_pct) or atr_pct<=0):
+            return reject("missing_completed_atr")
+        if extension>min(2,atr_pct):
+            return reject("extended_sma150_cross")
+    elif distance>5 or distance>=prior_distance:
+        return reject("not_approaching_sma150")
+    fast, fast5=sma(50),sma(50,5)
+    turn=next(((o,sma(50,o),sma(50,o+5),sma(50,o+10)) for o in range(5)
+               if sma(50,o)>sma(50,o+5) and sma(50,o+5)<=sma(50,o+10)),None)
+    if not fast>fast5 or turn is None:
+        return reject("sma50_not_turning")
+    offset, turn_fast, turn_prior, turn_older=turn
+    atr=technical.get("atr14_to_prior46")
+    if not (type(atr) in (float,int) and math.isfinite(atr) and 0<atr<=.85):
+        return reject("unverified_volatility_compression")
+    try:
+        # Choose the longest structurally eligible base once, before the lineage
+        # veto. Never try a different window merely to erase an earlier break.
+        for span in (240,220,200,180,150,120,100,80):
+            if len(bars)<span+60:
+                continue
+            base=bars[-span-20:-20]
+            pivot=max(b["high"] for b in base)
+            low=min(b["low"] for b in base)
+            peak=max(b["high"] for b in bars[:-span-20])
+            if not all(type(v) in (float,int) and math.isfinite(v) and v>0 for v in (pivot,low,peak)):
+                continue
+            new_price_break=above and c[-1]>pivot
+            in_zone=(100*(c[-1]/pivot-1)<=min(2,atr_pct) if new_price_break else
+                     0<100*(pivot/c[-1]-1)<=8 and bars[-1]["high"]<pivot)
+            if (not 0<low<pivot or pivot/low-1>(1 if small else .65) or not in_zone
+                    or any(b["high"]>=pivot for b in bars[-20:-1])
+                    or 100*(1-low/peak)<15):
+                continue
+            turns=heartbeat_turns(base,.07 if small else .045)
+            if turns<3:
+                continue
+            break
+        else:
+            return reject("no_intact_heartbeat_geometry")
+        latest_trigger=above and c[-1]>pivot
+        if latest_trigger:
+            if 100*(c[-1]/pivot-1)>min(2,atr_pct):
+                return reject("extended_price_resistance_break")
+        elif not 0<100*(pivot/c[-1]-1)<=8 or bars[-1]["high"]>=pivot:
+            return reject("not_within_unbroken_pivot_zone")
+        setup={"policy":HEARTBEAT_PRE_CROSS_POLICY,"close":c[-1],"resistance":pivot,
+               "ma150":m150,"ma150_distance_pct":distance,"ma150_distance_10_sessions_ago_pct":prior_distance,
+               "ma50":fast,"ma50_5_sessions_ago":fast5,
+               "ma50_turn_session":dates[-offset-1].isoformat(),"ma50_turn_age_sessions":offset,
+               "ma50_turn_levels":[turn_older,turn_prior,turn_fast],
+               "recent_below_ma150_sessions":19 if above else 20,
+               "ma150_extension_pct":extension,
+               "atr14_pct":technical.get("atr14_pct") if above else None,
+               "distance_pct":100*(pivot/c[-1]-1),
+               "base_reference_sessions":span,"base_width_pct":100*(pivot/low-1),
+               "heartbeat_turns":turns,"last_session":dates[-1].isoformat(),
+               "breakout_already_observed":False,"same_close_price_resistance_break":latest_trigger,"probability":None}
+        proof=verified_pre_pivot_demand(bars,setup,closed_range_breakouts,cutoff=cutoff,
+                                      session_evidence=session_evidence,latest_trigger=latest_trigger)
+    except (ValueError,KeyError,TypeError,ZeroDivisionError):
+        return reject("unverified_price_lineage")
+    if proof.get("stage")!=("first_closed_price_resistance_break" if latest_trigger else "watch_before_breakout"):
+        return reject(proof.get("reason","unverified_pre_pivot_demand"))
+    if audit is not None:
+        audit["reason"]="qualified"
+    return {**setup,"stage":"first_close_above_sma150" if above else "watch_before_sma150_cross",
+            "pre_pivot_demand":proof}

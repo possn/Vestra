@@ -112,10 +112,9 @@
             typeof r.distance_to_resistance_pct==='number'&&Number.isFinite(r.distance_to_resistance_pct)&&r.distance_to_resistance_pct>=0&&r.distance_to_resistance_pct<=8&&
             ageDays>=-1&&ageDays<=7;
         }).slice(0,8);
-      smallcapHeartbeatWatch=(Array.isArray(payload.heartbeat_pre_pivot_watch)?payload.heartbeat_pre_pivot_watch:[])
-        .filter(row=>row?.source==='yahoo:smallcap_daily_ohlcv'&&row?.currencyVerified==='USD'&&
-          Number.isFinite(row.marketCapUSD)&&row.marketCapUSD>=100000000&&row.marketCapUSD<300000000&&
-          heartbeatDemandObservation(row,smallcapFeedGeneratedAt,1000000)).slice(0,12);
+      smallcapHeartbeatWatch=heartbeatTransitionRows(payload,()=>1000000)
+        .filter(row=>row.source==='yahoo:smallcap_daily_ohlcv'&&row.currencyVerified==='USD'&&
+          Number.isFinite(row.marketCapUSD)&&row.marketCapUSD>=100000000&&row.marketCapUSD<300000000).slice(0,12);
       smallcapFeedStatus='ready';
       if(isBreakoutLens())opportunities();
     }catch(error){
@@ -163,6 +162,41 @@
       Number.isFinite(p.up_session_volume_share_10)&&p.up_session_volume_share_10>.5&&p.up_session_volume_share_10<=1&&
       Number.isInteger(p.recent_up_sessions)&&p.recent_up_sessions>=3&&p.recent_up_sessions<=10&&
       Number.isInteger(p.baseline_up_sessions)&&p.baseline_up_sessions>=6&&p.baseline_up_sessions<=30;
+  }
+  function heartbeatTransitionObservation(row,generatedAt,minimumUsd,now=Date.now()){
+    const p=row?.pre_pivot_demand, levels=row?.ma50_turn_levels;
+    const age=(now-Date.parse(String(row?.last_session||'')+'T23:59:59Z'))/86400000;
+    const confirmed=row?.stage==='first_close_above_sma150';
+    if(!row||row.policy!=='heartbeat_sma150_transition_v1'||row.verified_at!==generatedAt||
+       !currentHeartbeatObservation(row,now)||!(/^[A-Z0-9.^-]{1,18}$/.test(t(row.ticker)))||
+       row.probability!==null||row.breakout_already_observed!==false||!(age>=-1&&age<=7)||
+       ![row.close,row.resistance,row.ma150,row.ma50,row.ma50_5_sessions_ago,row.usd_turnover20].every(Number.isFinite)||
+       !(row.close>0&&row.resistance>0&&row.ma150>0&&row.ma50>row.ma50_5_sessions_ago&&row.usd_turnover20>=minimumUsd)||
+       !Array.isArray(levels)||levels.length!==3||!levels.every(Number.isFinite)||
+       !(levels[1]<=levels[0]&&levels[2]>levels[1])||
+       !(/^\d{4}-\d{2}-\d{2}$/.test(row.ma50_turn_session))|| row.ma50_turn_session>row.last_session||
+       !Number.isInteger(row.ma50_turn_age_sessions)||row.ma50_turn_age_sessions<0||row.ma50_turn_age_sessions>4||
+       p?.policy!=='heartbeat_pre_pivot_demand_v2'||p.probability!==null||p.last_session!==row.last_session||
+       p.adjusted_close!==row.close||p.adjusted_pivot!==row.resistance||p.verified_recent_range_break_count!==0||
+       ![p.volume_ratio_10_to_30,p.up_session_volume_ratio_10_to_30,p.up_session_volume_share_10].every(Number.isFinite)||
+       !(p.volume_ratio_10_to_30>=1.05&&p.up_session_volume_ratio_10_to_30>=1.05&&p.up_session_volume_share_10>.5&&p.up_session_volume_share_10<=1))return false;
+    const both=row.same_close_price_resistance_break===true;
+    if(confirmed){
+      const ext=100*(row.close/row.ma150-1);
+      const max=Math.min(2,row.atr14_pct);
+      if(!Number.isFinite(row.atr14_pct)||row.recent_below_ma150_sessions!==19||!(ext>0&&ext<=max))return false;
+      if(both)return row.close>row.resistance&&100*(row.close/row.resistance-1)<=max&&p.stage==='first_closed_price_resistance_break';
+    }else if(row.stage!=='watch_before_sma150_cross'||row.recent_below_ma150_sessions!==20||
+        !(row.close<row.ma150&&100*(row.ma150/row.close-1)<=5&&
+          100*(row.ma150/row.close-1)<row.ma150_distance_10_sessions_ago_pct))return false;
+    return row.same_close_price_resistance_break===false&&row.close<row.resistance&&
+      100*(row.resistance/row.close-1)<=8&&p.stage==='watch_before_breakout';
+  }
+  function heartbeatTransitionRows(payload,minimumUsd){
+    const block=payload.heartbeat_sma150_transition;
+    if(block?.policy!=='heartbeat_sma150_transition_v1'||block.captured_at!==payload.generated_at||
+       block.probability_calibrated!==false||!Array.isArray(block.rows))return [];
+    return block.rows.filter(row=>heartbeatTransitionObservation(row,payload.generated_at,minimumUsd(row)));
   }
   function expirePrebreakoutSnapshot(now=Date.now()){
     if(prebreakoutFeedStatus!=='ready'||now<Date.parse(prebreakoutFeedGeneratedAt)+PREBREAKOUT_MAX_AGE_MS)return false;
@@ -398,20 +432,11 @@
         if(Number.isFinite(Number(item.breakoutExtensionPct))&&Number(item.breakoutExtensionPct)>0)continue;
         rows.set(t(item.ticker).toUpperCase(),item);
       }
-      const recovery=payload.recovery_setup_rankings;
-      if(['current_slot_only','rolling_36h_last_observation'].includes(recovery?.scope)&&recovery.probability_calibrated===false){
-        recoveryRankings={};
-        for(const key of ['small_caps','mid_large_caps']){
-          recoveryRankings[key]=(Array.isArray(recovery[key])?recovery[key]:[]).filter(x=>
-            typeof x.ticker==='string'&&x.breakout_already_observed===false&&x.probability===null&&
-            x.score_kind==='heuristic_not_calibrated'&&typeof x.setup_score==='number'&&
-            x.setup_score>=0&&x.setup_score<=100&&x.evidence_weight_pct>=85&&
-            x.close>x.ma150&&x.resistance>x.close&&x.ma150_slope10_pct>0&&
-            x.sessions_since_cross>=0&&x.sessions_since_cross<=30&&
-            Date.parse(x.verified_at)<=generated&&generated-Date.parse(x.verified_at)<=36*3600000&&
-            Date.now()-Date.parse(x.last_session+'T23:59:59Z')<=7*86400000);
-        }
-      }
+      const transition=heartbeatTransitionRows(payload,row=>row?.cap_group==='small_caps'?1000000:5000000);
+      recoveryRankings={
+        small_caps:transition.filter(row=>row.source==='yahoo:daily_ohlcv'&&row.cap_group==='small_caps'),
+        mid_large_caps:transition.filter(row=>row.source==='yahoo:daily_ohlcv'&&row.cap_group==='mid_large_caps')
+      };
       anticipatoryRows=(Array.isArray(payload.research_observations?.rows)?payload.research_observations.rows:[]).map(r=>{
         const options=[r.anticipatory_base,r.geometry_watch].filter(a=>a?.status==='observed'&&watchBaseState(a)==='verified');
         const a=options[0];
@@ -1097,7 +1122,7 @@
     section.querySelector('.vestra-smallcaps-entry')?.remove();
   }
   function lensMeta(lens){
-    if(lens==='smallcap_breakout')return ['Small Caps · Pré-breakout','Acumulação antecipada e VCP clássico; Heartbeat como recuperação separada.'];
+    if(lens==='smallcap_breakout')return ['Small Caps · Pré-breakout','Heartbeat na transição da MM150; acumulação e VCP clássico separados.'];
     if(lens==='breakout')return ['Pré-breakout','Acumulação antecipada e VCP clássico; Heartbeat como recuperação separada.'];
     if(lens==='low52')return ['Mínimos 52 semanas','Empresas até 5% acima do mínimo observado. A proximidade do mínimo não significa qualidade: verifica o risco indicado em cada empresa.'];
     if(lens==='emerging')return ['A começar','Setups ainda numa fase inicial: timing a melhorar, sem recuperação já madura.'];
@@ -1178,20 +1203,18 @@
       ? (activeLens==='smallcap_breakout'?recoveryRankings.small_caps:
         [...recoveryRankings.small_caps,...recoveryRankings.mid_large_caps]) : null;
     const demandFor=row=>row.source==='yahoo:smallcap_daily_ohlcv'
-      ?heartbeatDemandObservation(row,smallcapFeedGeneratedAt,1000000)
-      :heartbeatDemandObservation(row,prebreakoutFeedGeneratedAt,recoveryRankings?.small_caps?.includes(row)?1000000:5000000);
+      ?heartbeatTransitionObservation(row,smallcapFeedGeneratedAt,1000000)
+      :heartbeatTransitionObservation(row,prebreakoutFeedGeneratedAt,row?.cap_group==='small_caps'?1000000:5000000);
     const supplementalHeartbeat=isBreakout&&smallcapFeedStatus==='ready'
       ?smallcapHeartbeatWatch.filter(demandFor):[];
     const heartbeatSource=generalHeartbeat!==null||supplementalHeartbeat.length
       ? [...new Map([...(generalHeartbeat||[]),...supplementalHeartbeat].map(r=>[r.ticker,r])).values()]
-        .sort((a,b)=>Number(demandFor(b))-Number(demandFor(a))||b.setup_score-a.setup_score||a.ticker.localeCompare(b.ticker))
+        .sort((a,b)=>Number(b.stage==='first_close_above_sma150')-Number(a.stage==='first_close_above_sma150')||Math.abs(a.ma150_distance_pct)-Math.abs(b.ma150_distance_pct)||a.ticker.localeCompare(b.ticker))
       : null;
     const displayedHeartbeat=heartbeatSource===null?[]:
-      heartbeatSource.filter(x=>currentHeartbeatObservation(x)&&(sec==='all'||universe.some(s=>t(s.ticker).toUpperCase()===x.ticker&&t(s.sector)===sec))).slice(0,25);
+      heartbeatSource.filter(x=>demandFor(x)&&(sec==='all'||universe.some(s=>t(s.ticker).toUpperCase()===x.ticker&&t(s.sector)===sec))).slice(0,25);
     const demandTickers=new Set(displayedHeartbeat.filter(demandFor).map(r=>r.ticker));
-    const heartbeatTickers=new Set(displayedHeartbeat.map(x=>t(x.ticker).toUpperCase()));
     const qualifiedRows=rankLens(universe,activeLens,{limit:12,sector:sec});
-    const overlap=new Map(qualifiedRows.filter(s=>heartbeatTickers.has(t(s.ticker).toUpperCase())).map(s=>[t(s.ticker).toUpperCase(),breakoutSetup(s,activeLens)]));
     const rows=qualifiedRows;
     const early=isBreakout&&prebreakoutFeedStatus==='ready'?anticipatoryRows.filter(r=>!demandTickers.has(r.ticker)&&!qualifiedRows.some(s=>t(s.ticker).toUpperCase()===r.ticker)&&(activeLens!=='smallcap_breakout'||r.anticipatory_base.cap_group_index_units==='small_caps')&&(sec==='all'||universe.some(s=>t(s.ticker).toUpperCase()===r.ticker&&t(s.sector)===sec))).slice(0,12):[];
     const visibleEarlyTickers=new Set(early.map(r=>r.ticker));
@@ -1216,16 +1239,21 @@
       }
     }
     decorate(section);
-    // Classical candidates retain ownership of their cards. Recovery is a
-    // distinct secondary section and never duplicates a qualified VCP.
+    // The user's Heartbeat shortlist is the transition lane, not the
+    // old recovery score. Classical VCP remains a separate research lens.
     section.querySelectorAll('.vestra-heartbeat-research').forEach(el=>el.remove());
     if(heartbeatSource!==null){
-      const candidates=displayedHeartbeat.filter(x=>!overlap.has(t(x.ticker).toUpperCase())&&!visibleEarlyTickers.has(t(x.ticker).toUpperCase()));
       const panel=document.createElement('div');
       panel.className='vestra-heartbeat-research';
-      panel.innerHTML='<h4>Heartbeat · Recuperação estrutural</h4><div class="heartbeat-source">'+esc(prebreakoutProvenanceLabel())+'</div>'+'<div class="market-empty">A indicação «Antes da rutura» exige resistência intacta e mais volume nas sessões de subida. As restantes são recuperações, não sinais de entrada. Risco fundamental por avaliar.</div>'+
-        (candidates.length?candidates.map(x=>{const vcp=overlap.get(t(x.ticker).toUpperCase());const demand=demandFor(x)?x.pre_pivot_demand:null;return `<div class="market-row ux453-opp" data-market-ticker="${esc(x.ticker)}" tabindex="0"><div class="ux453-opp-body"><div class="market-row__title"><span class="market-row__ticker">${esc(x.ticker)}</span></div><div class="market-row__description">Heartbeat · MM150 recuperada há ${esc(x.sessions_since_cross)} sessões · ${esc(x.distance_pct)}% abaixo da resistência</div><div class="ux453-thesis">${demand?`Antes da rutura · Volume nas subidas ${esc(demand.up_session_volume_ratio_10_to_30.toLocaleString('pt-PT',{maximumFractionDigits:2}))}× · Resistência ajustada ${esc(x.resistance.toLocaleString('pt-PT',{maximumFractionDigits:4}))}`:`Recuperação · ${esc(x.heartbeat_turns)} oscilações · MM150 ascendente`}</div><div class="ux453-opportunity-type">Dados ${esc(x.last_session)} · Abrir dossier</div>${vcp?`<div class="ux453-opportunity-type">VCP · ${esc(vcp.stage)} · Score ${esc(vcp.score)}/100 · Dados ${esc(vcp.date||"—")} · ${esc(vcp.distancePct)}% da resistência · ${esc(earningsRiskText(vcp))}${activeLens==="smallcap_breakout"?" · Spread/gap por validar":""}</div>`:""}</div><div class="ux453-entry"><small>HEARTBEAT</small><strong>${demand?'VIGIAR':esc(x.setup_score)}</strong><em>${demand?'Não é uma previsão':'/100 · técnico'}</em></div></div>`;}).join(''):'<div class="market-empty">Sem configurações elegíveis nas observações recentes e neste filtro. Não representa todo o universo.</div>');
-      list.insertAdjacentElement('afterend',panel);
+      panel.innerHTML='<h4>Heartbeat · Transição da MM150</h4><div class="heartbeat-source">'+esc(prebreakoutProvenanceLabel())+'</div>'+
+        (displayedHeartbeat.length?displayedHeartbeat.map(x=>{
+          const first=x.stage==='first_close_above_sma150',p=x.pre_pivot_demand;
+          const label=first?'Primeiro fecho acima da MM150':'A aproximar-se da MM150';
+          const pivot=x.same_close_price_resistance_break?'Primeira rutura da resistência no mesmo fecho':'Resistência ainda intacta';
+          const price=v=>v.toLocaleString('pt-PT',{maximumFractionDigits:4});
+          return `<div class="market-row ux453-opp" data-market-ticker="${esc(x.ticker)}" tabindex="0"><div class="ux453-opp-body"><div class="market-row__title"><span class="market-row__ticker">${esc(x.ticker)}</span></div><div class="market-row__description">${esc(label)} · MM50 a virar em ${esc(x.ma50_turn_session)}</div><div class="ux453-thesis">${esc(pivot)} · Volume nas subidas ${esc(p.up_session_volume_ratio_10_to_30.toLocaleString('pt-PT',{maximumFractionDigits:2}))}×</div><div class="ux453-opportunity-type">Fecho ${esc(x.last_session)}: ${esc(price(x.close))} · MM150 ${esc(price(x.ma150))} · Resistência ${esc(price(x.resistance))} · Abrir dossier</div></div><div class="ux453-entry"><small>HEARTBEAT</small><strong>${first?'PRIMEIRO FECHO':'VIGIAR'}</strong><em>Não é uma previsão</em></div></div>`;
+        }).join(''):'<div class="market-empty">Sem transições confirmadas nem aproximações elegíveis nas observações recentes.</div>');
+      list.insertAdjacentElement('beforebegin',panel);
     }
     section.querySelectorAll('.vestra-anticipatory-base').forEach(el=>el.remove());
     if(isBreakout&&prebreakoutFeedStatus==='ready'){
