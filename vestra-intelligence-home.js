@@ -600,6 +600,46 @@
         panel.append(action);
       }
     };
+    const transitionRows = (publication,independent=false) => {
+      const transition=publication?.heartbeat_sma150_transition;
+      if(transition?.policy!=='heartbeat_sma150_transition_v1'||
+          transition.captured_at!==publication.generated_at||
+          transition.probability_calibrated!==false||!Array.isArray(transition.rows))return [];
+      return transition.rows.filter(row=>(independent
+        ? row?.source==='yahoo:smallcap_daily_ohlcv'&&row.currencyVerified==='USD'&&
+          row.marketCapUSD>=100000000&&row.marketCapUSD<300000000
+        : row?.source==='yahoo:daily_ohlcv'&&['small_caps','mid_large_caps'].includes(row.cap_group))&&
+        heartbeatTransitionObservation(row,publication.generated_at,row.cap_group==='small_caps'?1000000:5000000));
+    };
+    let mainTransitions=[], independentTransitions=[];
+    const generation=Symbol();
+    panel.heartbeatTransitionGeneration=generation;
+    clearTimeout(panel.heartbeatTransitionExpiry);
+    const showTransitions=()=>{
+      if(panel.heartbeatTransitionGeneration!==generation||!panel.isConnected)return;
+      clearTimeout(panel.heartbeatTransitionExpiry);
+      const now=Date.now();
+      let nextExpiry=Infinity;
+      const fresh=[...mainTransitions,...independentTransitions].filter(row=>{
+        const expiry=Date.parse(row.verified_at)+36*3600000;
+        if(!Number.isFinite(expiry)||now>=expiry)return false;
+        nextExpiry=Math.min(nextExpiry,expiry);
+        return true;
+      });
+      renderOpeningRadar((globalThis.VestraHeartbeatTransition?.rank(fresh)||[]).slice(0,4));
+      if(Number.isFinite(nextExpiry))panel.heartbeatTransitionExpiry=setTimeout(showTransitions,Math.max(1,nextExpiry-now));
+    };
+    // These are independent first-party observations. A General outage does
+    // not invalidate an exact completed Small Caps transition.
+    const independentController=new AbortController();
+    const independentTimeout=setTimeout(()=>independentController.abort(),4000);
+    fetch('./data/smallcap-research-summary.json',{cache:'no-store',signal:independentController.signal})
+      .then(response=>response.ok?response.json():null).then(summary=>{
+        if(summary?.schema==='vestra_smallcap_research_summary_v1'){
+          independentTransitions=transitionRows(summary,true);
+          showTransitions();
+        }
+      }).catch(()=>{}).finally(()=>clearTimeout(independentTimeout));
     render('A verificar o radar…', 'A consultar os dados técnicos publicados.', '', false);
     try {
       const controller = new AbortController();
@@ -716,36 +756,8 @@
              (row.stage === 'pré-breakout' && row.volumeDry === true &&
               row.distancePct >= 0 && row.distancePct <= 4))) : null;
       const pick = hasCanonicalFocus ? canonicalPick : qualified[0];
-      const transitionRows = (publication,independent=false) => {
-        const transition=publication?.heartbeat_sma150_transition;
-        if(transition?.policy!=='heartbeat_sma150_transition_v1'||
-            transition.captured_at!==publication.generated_at||
-            transition.probability_calibrated!==false||!Array.isArray(transition.rows))return [];
-        return transition.rows.filter(row=>(independent
-          ? row?.source==='yahoo:smallcap_daily_ohlcv'&&row.currencyVerified==='USD'&&
-            row.marketCapUSD>=100000000&&row.marketCapUSD<300000000
-          : row?.source==='yahoo:daily_ohlcv'&&['small_caps','mid_large_caps'].includes(row.cap_group))&&
-          heartbeatTransitionObservation(row,publication.generated_at,row.cap_group==='small_caps'?1000000:5000000));
-      };
-      const mainTransitions=transitionRows(feed);
-      const showTransitions=(rows)=>{
-        const count=new Map();
-        for (const row of rows) count.set(row.ticker,(count.get(row.ticker)||0)+1);
-        renderOpeningRadar(rows.filter(row=>count.get(row.ticker)===1).sort((a,b)=>
-          Number(b.stage==='first_close_above_sma150')-Number(a.stage==='first_close_above_sma150')||
-          Math.abs(a.ma150_distance_pct)-Math.abs(b.ma150_distance_pct)||a.ticker.localeCompare(b.ticker)).slice(0,4));
-      };
-      showTransitions(mainTransitions);
-      // The summary is a bounded first-party Pages artifact, not a quote lookup
-      // or a full independent OHLCV history; never block the first screen on it.
-      const independentController=new AbortController();
-      const independentTimeout=setTimeout(()=>independentController.abort(),4000);
-      fetch('./data/smallcap-research-summary.json',{cache:'no-store',signal:independentController.signal})
-        .then(response=>response.ok?response.json():null).then(summary=>{
-          if(summary?.schema==='vestra_smallcap_research_summary_v1'){
-            showTransitions([...mainTransitions,...transitionRows(summary,true)]);
-          }
-        }).catch(()=>{}).finally(()=>clearTimeout(independentTimeout));
+      mainTransitions=transitionRows(feed);
+      showTransitions();
       // Research watchlist is independent of the canonical daily pick. A risk
       // embargo still prohibits a featured candidate; it must not erase real
       // observed setups from a clearly labelled investigation-only list.

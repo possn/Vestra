@@ -1180,8 +1180,8 @@
     const supplementalHeartbeat=isBreakout&&smallcapFeedStatus==='ready'
       ?smallcapHeartbeatWatch.filter(demandFor):[];
     const heartbeatSource=generalHeartbeat!==null||supplementalHeartbeat.length
-      ? [...new Map([...(generalHeartbeat||[]),...supplementalHeartbeat].map(r=>[r.ticker,r])).values()]
-        .sort((a,b)=>Number(b.stage==='first_close_above_sma150')-Number(a.stage==='first_close_above_sma150')||Math.abs(a.ma150_distance_pct)-Math.abs(b.ma150_distance_pct)||a.ticker.localeCompare(b.ticker))
+      ? (globalThis.VestraHeartbeatTransition?.rank(
+          [...(generalHeartbeat||[]).filter(demandFor),...supplementalHeartbeat])||[])
       : null;
     const displayedHeartbeat=heartbeatSource===null?[]:
       heartbeatSource.filter(x=>demandFor(x)&&(sec==='all'||universe.some(s=>t(s.ticker).toUpperCase()===x.ticker&&t(s.sector)===sec))).slice(0,25);

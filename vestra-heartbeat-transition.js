@@ -6,7 +6,7 @@
     const confirmed=row?.stage==='first_close_above_sma150';
     if(!row||row.policy!=='heartbeat_sma150_transition_v1'||row.verified_at!==generatedAt||
        !(Date.parse(row.verified_at)<=now&&now-Date.parse(row.verified_at)<36*3600000)||
-       !(/^[A-Z0-9.^-]{1,18}$/.test(row.ticker))||
+       !(/^[A-Z0-9.-]{1,16}$/.test(row.ticker))||
        row.probability!==null||row.breakout_already_observed!==false||!(age>=-1&&age<=7)||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(row.last_session)||
        ![row.close,row.resistance,row.ma150,row.ma50,row.ma50_5_sessions_ago,row.usd_turnover20].every(Number.isFinite)||
        !(row.close>0&&row.resistance>0&&row.ma150>0&&row.ma50>row.ma50_5_sessions_ago&&row.usd_turnover20>=minimumUsd)||
@@ -31,5 +31,22 @@
       100*(row.resistance/row.close-1)<=8&&p.stage==='watch_before_breakout';
   }
 
-  globalThis.VestraHeartbeatTransition = Object.freeze({verified});
+  function rank(rows){
+    const byTicker=new Map();
+      const fingerprint=row=>JSON.stringify([row.last_session,row.stage,row.close,row.ma150,row.resistance,
+        row.ma50,row.ma50_turn_session,row.ma50_turn_levels,row.same_close_price_resistance_break,
+        row.pre_pivot_demand?.adjusted_close,row.pre_pivot_demand?.adjusted_pivot,
+        row.pre_pivot_demand?.verified_recent_range_break_count]);
+
+    // Primary source wins only on identical overlapping anchors.
+    for(const row of rows){
+      if(!byTicker.has(row.ticker))byTicker.set(row.ticker,row);
+      else if(byTicker.get(row.ticker)&&fingerprint(byTicker.get(row.ticker))!==fingerprint(row))
+        byTicker.set(row.ticker,null);
+    }
+    return [...byTicker.values()].filter(Boolean).sort((a,b)=>
+      Number(b.stage==='first_close_above_sma150')-Number(a.stage==='first_close_above_sma150')||
+      Math.abs(a.ma150_distance_pct)-Math.abs(b.ma150_distance_pct)||a.ticker.localeCompare(b.ticker));
+  }
+  globalThis.VestraHeartbeatTransition = Object.freeze({verified,rank});
 })();
