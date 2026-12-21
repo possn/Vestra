@@ -112,7 +112,7 @@
         loadHelper('VestraMarketRowUI', 'market-row-ui.js?v=1.0'),
         // Dossier data has no load-time dependency on navigation. Fetch it in
         // parallel so it does not add another round trip before the core.
-        loadHelper('VestraMarketData', 'market-data-loader.js?v=2.6'),
+        loadHelper('VestraMarketData', 'market-data-loader.js?v=2.7-heartbeat-chart'),
         ensurePortfolioHelpers(),
       ]).catch(err => {
         helpersPromise = null;

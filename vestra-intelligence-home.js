@@ -527,11 +527,12 @@
       const links=element('div');
       for (const candidate of candidates) {
         const action=element('button','vi-pb-action',candidate.ticker+
-          (candidate.stage==='first_close_above_sma150'?' · Primeiro fecho':' · A aproximar-se')+' →');
+          (candidate.stage==='first_close_above_sma150'?' · Primeiro fecho':' · A aproximar-se')+' · Ver gráfico →');
         action.type='button';
         action.dataset.vestraGo='market';
         action.dataset.vestraTicker=candidate.ticker;
-        action.setAttribute('aria-label','Abrir dossier pré-breakout de '+candidate.ticker);
+        action.dataset.vestraHeartbeatSession=candidate.last_session;
+        action.setAttribute('aria-label','Abrir dossier pré-breakout de '+candidate.ticker+', no gráfico');
         const price=x=>x.toLocaleString('pt-PT',{maximumFractionDigits:4});
         action.append(element('small','','Fecho '+price(candidate.close)+' · MM150 '+price(candidate.ma150)+
             ' · Resistência '+price(candidate.resistance)+' · '+candidate.last_session+
@@ -1348,7 +1349,11 @@
           const market = window.VestraMarket;
           if (typeof market?.ensureLoaded === 'function') await market.ensureLoaded();
           await window.VestraNavigation?.openCompany?.(ticker,{origin:'market',sourceNode:button});
-          if (document.getElementById('marketSheet')?.dataset.ticker === ticker) return;
+          if (document.getElementById('marketSheet')?.dataset.ticker === ticker) {
+            if(button.dataset.vestraHeartbeatSession)
+              window.VestraMarketData?.focusHeartbeatPriceChart?.(ticker,button.dataset.vestraHeartbeatSession);
+            return;
+          }
           // If the published ticker has no dossier in the current universe,
           // keep the user's research intent by offering the prefilled Market search.
           const search = document.getElementById('marketSearch');

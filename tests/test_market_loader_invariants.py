@@ -23,7 +23,7 @@ class MarketLoaderInvariantTests(unittest.TestCase):
         index = read("index.html")
         self.assertEqual(index.count('src="app-utils.js'), 1)
         runtime_loader = read("market-runtime-loader.js")
-        self.assertIn('market-data-loader.js?v=2.6', runtime_loader)
+        self.assertIn('market-data-loader.js?v=2.7-heartbeat-chart', runtime_loader)
         self.assertNotIn('src="portfolio-sheet-navigation.js', index)
         self.assertIn('portfolio-sheet-navigation.js?v=1.8', runtime_loader)
 
@@ -66,12 +66,12 @@ class MarketLoaderInvariantTests(unittest.TestCase):
         self.assertNotIn('src="market-opportunities.js', index)
         self.assertNotIn('src="market-opportunity-lenses.js', index)
         self.assertIn("market-metals.js?v=1.2", universe)
-        self.assertIn("market-opportunities.js?v=1.19", universe)
+        self.assertIn("market-opportunities.js?v=1.20-heartbeat-chart", universe)
         self.assertIn("market-opportunity-lenses.js?v=3.3", universe)
         self.assertIn("const etfReady = ensureMarketCompanions();", universe)
         self.assertNotIn("await etfReady;", universe)
         self.assertIn("Promise.resolve(etfReady).then(() =>", universe)
-        self.assertIn("market-static-universe.js?v=1.33", index)
+        self.assertIn("market-static-universe.js?v=1.34-heartbeat-chart", index)
 
     def test_dossier_hydration_requires_exact_ticker_identity(self):
         loader = read("market-data-loader.js")

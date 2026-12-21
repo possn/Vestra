@@ -166,7 +166,7 @@ test('iPhone/WebKit: premium Home reads existing patrimonial KPI with privacy co
   await expect(page.locator('#viewDashboard .v2-home-stage')).toBeVisible();
 });
 
-for (const mode of ['exact dossier','independent with General unavailable','mixed stages fail closed','identical cross-lane overlap']) {
+for (const mode of ['exact dossier','independent with General unavailable','mixed stages fail closed','identical cross-lane overlap','existing historical chart']) {
 test('iPhone/WebKit: first-screen Heartbeat · '+mode, async ({page}) => {
   const stamp=new Date().toISOString();
   const day=new Date(Date.now()-86400000).toISOString().slice(0,10);
@@ -179,6 +179,17 @@ test('iPhone/WebKit: first-screen Heartbeat · '+mode, async ({page}) => {
     ma150_distance_pct:-.5,atr14_pct:1.4,recent_below_ma150_sessions:19,ma50:98,ma50_5_sessions_ago:97,
     ma50_turn_levels:[97,96,98],ma50_turn_age_sessions:1,ma50_turn_session:day,
     last_session:day,usd_turnover20:10000000,same_close_price_resistance_break:true,pre_pivot_demand:proof};
+  let marketHistoryRequests=0;
+  if(mode==='existing historical chart'){
+    await page.route(url=>url.pathname==='/market'&&url.searchParams.get('ticker')==='AAPL',route=>{
+      marketHistoryRequests++;
+      return route.fulfill({json:{ticker:'AAPL',provider_symbol:'AAPL',exchange:'NMS',currency:'USD',
+        quote_type:'EQUITY',price_history_1y:[
+          {date:new Date(Date.now()-2*86400000).toISOString().slice(0,10),close:98},
+          {date:day,close:101}
+        ]}});
+    });
+  }
   const independent={...row,source:'yahoo:smallcap_daily_ohlcv',cap_group:'small_caps',
     currencyVerified:'USD',marketCapUSD:200000000};
   const below={...independent,stage:'watch_before_sma150_cross',close:99,ma150_distance_pct:1,
@@ -187,7 +198,7 @@ test('iPhone/WebKit: first-screen Heartbeat · '+mode, async ({page}) => {
   await page.route('**/data/smallcap-research-summary.json*',route=>route.fulfill({json:{
     schema:'vestra_smallcap_research_summary_v1',generated_at:stamp,heartbeat_sma150_transition:{
       policy:'heartbeat_sma150_transition_v1',captured_at:stamp,probability_calibrated:false,
-      rows:mode==='exact dossier'?[]:[mode==='mixed stages fail closed'?below:independent]}}}));
+      rows:['exact dossier','existing historical chart'].includes(mode)?[]:[mode==='mixed stages fail closed'?below:independent]}}}));
   let releaseGeneral;
   const generalBarrier=new Promise(resolve=>{releaseGeneral=resolve;});
   await page.route('**/data/prebreakout-signals.json*',async route=>{
@@ -215,6 +226,20 @@ test('iPhone/WebKit: first-screen Heartbeat · '+mode, async ({page}) => {
   await expect(action).toContainText('Primeiro fecho');
   await expect(action).toContainText('rutura no mesmo fecho');
   await expect(rail.getByRole('button')).toHaveCount(1);
+  if(mode==='existing historical chart'){
+    expect(marketHistoryRequests).toBe(0);
+    await action.click();
+    const sheet=page.locator('#marketSheet');
+    await expect(sheet).toHaveAttribute('data-ticker','AAPL');
+    const chart=sheet.getByRole('figure',{name:'Gráfico histórico de AAPL'});
+    await expect(chart).toBeInViewport();
+    await expect(chart).toContainText('Sessão do sinal Heartbeat: '+day);
+    await expect(chart).toContainText('sem médias móveis validadas pelo scanner');
+    await expect(chart.locator('.market-spark')).toBeVisible();
+    await expect(sheet.locator('.market-spark')).toHaveCount(1);
+    expect(marketHistoryRequests).toBe(1);
+    return;
+  }
   await page.evaluate(()=>{
     window.__homeRadarTicker=null;
     const nav=window.VestraNavigation;
