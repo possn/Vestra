@@ -193,6 +193,58 @@
     return `<svg class="market-spark" viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="Preço 1 ano"><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" style="color:var(--vio)"/></svg>`;
   }
 
+  function focusHeartbeatPriceChart(ticker, signalSession){
+    const key=tickerKey(ticker), sh=dossierSheetFor(key);
+    const stamp=Date.parse(String(signalSession||'')+'T00:00:00Z');
+    if(!sh||!/^\d{4}-\d{2}-\d{2}$/.test(signalSession)||!Number.isFinite(stamp)||
+       new Date(stamp).toISOString().slice(0,10)!==signalSession||
+       signalSession>=new Date().toISOString().slice(0,10))return false;
+    const content=sh.querySelector('#marketSheetContent');
+    const head=content?.querySelector('.market-detail-head');
+    if(!head)return false;
+    let card=content.querySelector('[data-heartbeat-price-chart]');
+    if(!card){
+      card=document.createElement('figure');
+      card.dataset.heartbeatPriceChart='';
+      card.className='market-detail-card';
+      card.style.marginInline='0';
+      card.tabIndex=-1;
+      card.setAttribute('aria-label','Gráfico histórico de '+key);
+      const heading=document.createElement('h4');
+      heading.textContent='Gráfico de preço';
+      const caption=document.createElement('figcaption');
+      caption.dataset.heartbeatPriceCaption='';
+      const status=document.createElement('p');
+      status.dataset.heartbeatPriceStatus='';
+      status.setAttribute('aria-live','polite');
+      status.textContent='A carregar o gráfico histórico…';
+      const existing=content.querySelector('.market-spark');
+      head.after(card);
+      card.append(heading,caption,status);
+      if(existing){card.append(existing);status.hidden=true;}
+      else setTimeout(()=>{
+        if(card.isConnected&&!card.querySelector('.market-spark'))
+          status.textContent='Gráfico histórico indisponível neste dossier.';
+      },6000);
+    }
+    const caption=card.querySelector('[data-heartbeat-price-caption]');
+    if(caption)caption.textContent='Sessão do sinal Heartbeat: '+signalSession+
+      '. O gráfico é histórico de contexto, sem médias móveis validadas pelo scanner.';
+    try{card.focus({preventScroll:true});}catch(_){card.focus();}
+    const intent=Symbol();
+    card.heartbeatPriceFocusIntent=intent;
+    // The existing dossier owner resets scroll at 35 ms on first open.
+    // After that reset, reveal only the still-current, offscreen chart heading.
+    setTimeout(()=>{
+      if(dossierSheetFor(key)!==sh||!card.isConnected||card.heartbeatPriceFocusIntent!==intent)return;
+      const title=card.querySelector('h4')||card;
+      const target=title.getBoundingClientRect(), panel=sh.getBoundingClientRect();
+      if(target.top<Math.max(0,panel.top)||target.bottom>Math.min(window.innerHeight,panel.bottom))
+        title.scrollIntoView({block:'nearest'});
+    },36);
+    return true;
+  }
+
   function refreshOpenDossier(ticker,stock){
     const sh=dossierSheetFor(ticker); if(!sh || !stock) return;
     const scrollTop=sh.scrollTop;
@@ -200,8 +252,12 @@
     const spark=dossierSparkSvg(stock.price_history_1y);
     if(spark && content){
       const existing=content.querySelector('.market-spark');
+      const chart=content.querySelector('[data-heartbeat-price-chart]');
       if(existing) existing.outerHTML=spark;
+      else if(chart)chart.insertAdjacentHTML('beforeend',spark);
       else content.querySelector('.market-detail-head')?.insertAdjacentHTML('afterend',spark);
+      const chartStatus=chart?.querySelector('[data-heartbeat-price-status]');
+      if(chartStatus&&chart.querySelector('.market-spark'))chartStatus.hidden=true;
     }
     const active=sh.querySelector('.market-tab.is-active');
     if(active) active.click();
@@ -321,7 +377,12 @@
     const nav=window.VestraNavigation;
     if(!nav?.openCompany) return Promise.resolve(false);
     markDossierOpen(tk);
-    try{ return Promise.resolve(nav.openCompany(tk,options)); }
+    try{
+      return Promise.resolve(nav.openCompany(tk,options)).then(opened=>{
+        if(opened&&options.heartbeatSession)focusHeartbeatPriceChart(tk,options.heartbeatSession);
+        return opened;
+      });
+    }
     catch(_){ return Promise.resolve(false); }
   }
 
@@ -333,7 +394,9 @@
       const ticker=tickerKey(row.dataset.marketTicker);
       if(!ticker) return;
       e.preventDefault(); e.stopImmediatePropagation();
-      openDossier(ticker,{sourceNode:row});
+      if(row.dataset.marketHeartbeatSession){
+        openDossier(ticker,{sourceNode:row,heartbeatSession:row.dataset.marketHeartbeatSession});
+      }else openDossier(ticker,{sourceNode:row});
       return;
     }
 
@@ -367,7 +430,7 @@
 
   ensureApiWrapper();
   window.VestraMarketData={
-    hydrateTicker,hydratePortfolio,loadManifest,openDossier,refreshOpenDossier,hydrateOpenDossier,
+    hydrateTicker,hydratePortfolio,loadManifest,openDossier,refreshOpenDossier,hydrateOpenDossier,focusHeartbeatPriceChart,
     performance:()=>dossierPerf.map(x=>({...x})),
     version:'2.6'
   };

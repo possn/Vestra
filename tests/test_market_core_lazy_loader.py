@@ -15,11 +15,11 @@ class LazyMarketCoreTests(unittest.TestCase):
 
     def test_market_core_is_not_in_initial_html(self):
         self.assertNotIn('src="market.js?v=20260831v2"', self.index)
-        self.assertIn('src="market-runtime-loader.js?v=2.3"', self.index)
+        self.assertIn('src="market-runtime-loader.js?v=2.4-heartbeat-chart"', self.index)
         self.assertNotIn('src="portfolio-sheet-navigation.js', self.index)
         self.assertIn('portfolio-sheet-navigation.js?v=1.8', self.loader)
         self.assertNotIn('src="market-data-loader.js', self.index)
-        self.assertIn('market-data-loader.js?v=2.6', self.loader)
+        self.assertIn('market-data-loader.js?v=2.7-heartbeat-chart', self.loader)
 
     def test_loader_is_single_flight_bounded_and_does_not_fake_market_api(self):
         self.assertIn("if (!loadPromise)", self.loader)
@@ -47,7 +47,7 @@ class LazyMarketCoreTests(unittest.TestCase):
 
     def test_portfolio_helpers_load_in_dependency_order_before_core(self):
         navigation = self.loader.index("portfolio-sheet-navigation.js?v=1.8")
-        dossier_data = self.loader.index("market-data-loader.js?v=2.6", navigation)
+        dossier_data = self.loader.index("market-data-loader.js?v=2.7-heartbeat-chart", navigation)
         collapsibles = self.loader.index("portfolio-collapsibles.js?v=1.7", navigation)
         classifier = self.loader.index("portfolio-card-classifier.js?v=1.9", collapsibles)
         core = self.loader.index("script.src = 'market.js?v=20261123insider-partial';", classifier)
@@ -69,6 +69,12 @@ class LazyMarketCoreTests(unittest.TestCase):
     def test_portfolio_dossier_waits_for_lazy_core(self):
         self.assertIn("api=await window.VestraMarketLoader?.ensure?.()", self.navigation)
         self.assertIn("const result=api.openTicker(tk);", self.navigation)
+        self.assertIn("portfolio-sheet-navigation.js?v=1.8&heartbeat-chart=1", self.loader)
+        load = self.navigation.index("api=await window.VestraMarketLoader?.ensure?.({loadData:true})")
+        cancel = self.navigation.index("if(request!==navigationSequence||sourceDashboard?.hidden)return false;", load)
+        opened = self.navigation.index("const result=api.openTicker(tk);", cancel)
+        self.assertLess(load, cancel)
+        self.assertLess(cancel, opened)
 
     def test_dossier_hydration_wrapper_reinstalls_when_core_arrives_late(self):
         self.assertIn("vestra:market-core-ready", self.loader)

@@ -48,9 +48,18 @@
       return false;
     }
     const request=++navigationSequence;
+    const sourceDashboard=options.ensureMarketData===true
+      ? options.sourceNode?.closest?.('#viewDashboard') : null;
 
     try{
       let api=window.VestraMarket;
+      if(options.ensureMarketData===true){
+        // Keep the cold chart's existing index load inside the navigation
+        // sequence so a newer dossier intent cancels this one before it opens.
+        if(typeof api?.ensureLoaded==='function')await api.ensureLoaded();
+        else api=await window.VestraMarketLoader?.ensure?.({loadData:true});
+        if(request!==navigationSequence||sourceDashboard?.hidden)return false;
+      }
       if(!api?.openTicker){
         try{ api=await window.VestraMarketLoader?.ensure?.(); }catch(_){}
       }

@@ -527,11 +527,12 @@
       const links=element('div');
       for (const candidate of candidates) {
         const action=element('button','vi-pb-action',candidate.ticker+
-          (candidate.stage==='first_close_above_sma150'?' · Primeiro fecho':' · A aproximar-se')+' →');
+          (candidate.stage==='first_close_above_sma150'?' · Primeiro fecho':' · A aproximar-se')+' · Ver gráfico →');
         action.type='button';
         action.dataset.vestraGo='market';
         action.dataset.vestraTicker=candidate.ticker;
-        action.setAttribute('aria-label','Abrir dossier pré-breakout de '+candidate.ticker);
+        action.dataset.vestraHeartbeatSession=candidate.last_session;
+        action.setAttribute('aria-label','Abrir dossier pré-breakout de '+candidate.ticker+', no gráfico');
         const price=x=>x.toLocaleString('pt-PT',{maximumFractionDigits:4});
         action.append(element('small','','Fecho '+price(candidate.close)+' · MM150 '+price(candidate.ma150)+
             ' · Resistência '+price(candidate.resistance)+' · '+candidate.last_session+
@@ -1293,6 +1294,7 @@
     showProspectiveValidation(host);
     host.dataset.vestraIntelligence = '1';
     host.setAttribute('data-theme', document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
+    let heartbeatNavigationIntent=0;
     host.addEventListener('click', event => {
       if (event.target.closest('button[data-vi-privacy]')) {
         // Use the canonical controller directly: the classic Dashboard button
@@ -1330,6 +1332,8 @@
       if (!button || !host.contains(button)) return;
       const target = button.dataset.vestraGo;
       if (!['market', 'portfolio', 'dashboard'].includes(target)) return;
+      if(target==='market'&&button.dataset.vestraTicker&&button.disabled)return;
+      const navigationIntent=++heartbeatNavigationIntent;
       if (target === 'dashboard') {
         if (typeof window.setView === 'function') window.setView('dashboard');
         host.dataset.legacyOpen = 'true';
@@ -1344,11 +1348,43 @@
         if (button.disabled) return;
         button.disabled = true;
         // Open the exact published ticker's canonical dossier, not the generic Market tab.
+        const chartRequested=Boolean(button.dataset.vestraHeartbeatSession);
+        const home=button.closest('#viewDashboard');
+        const sheet=document.getElementById('marketSheet');
+        const content=sheet?.querySelector('#marketSheetContent');
+        const priorDrawer=content?.firstElementChild, priorHidden=sheet?.hidden;
+        const ownsChartIntent=()=>navigationIntent===heartbeatNavigationIntent&&
+          !home?.hidden&&priorDrawer===content?.firstElementChild&&priorHidden===sheet?.hidden;
+        const chartUnavailable=()=>{
+          if(!ownsChartIntent()||!button.isConnected)return;
+          let status=button.querySelector('[data-heartbeat-chart-unavailable]');
+          if(!status){
+            status=document.createElement('small');
+            status.dataset.heartbeatChartUnavailable='';
+            status.setAttribute('role','status');
+            button.append(status);
+          }
+          status.textContent='Gráfico indisponível. Tenta novamente.';
+        };
+        button.querySelector('[data-heartbeat-chart-unavailable]')?.remove();
         Promise.resolve().then(async () => {
           const market = window.VestraMarket;
-          if (typeof market?.ensureLoaded === 'function') await market.ensureLoaded();
-          await window.VestraNavigation?.openCompany?.(ticker,{origin:'market',sourceNode:button});
-          if (document.getElementById('marketSheet')?.dataset.ticker === ticker) return;
+          if(chartRequested&&!window.VestraNavigation?.openCompany){
+            await window.VestraMarketLoader?.ensurePortfolioHelpers?.();
+            if(!ownsChartIntent())return;
+            if(!window.VestraNavigation?.openCompany){chartUnavailable();return;}
+          }else if(!chartRequested&&typeof market?.ensureLoaded==='function')await market.ensureLoaded();
+          const opened=chartRequested
+            ? await window.VestraNavigation?.openCompany?.(ticker,{origin:'market',sourceNode:button,ensureMarketData:true})
+            : await window.VestraNavigation?.openCompany?.(ticker,{origin:'market',sourceNode:button});
+          if(opened===false){if(chartRequested)chartUnavailable();return;}
+          if(chartRequested&&navigationIntent!==heartbeatNavigationIntent)return;
+          if (document.getElementById('marketSheet')?.dataset.ticker === ticker) {
+            if(button.dataset.vestraHeartbeatSession)
+              window.VestraMarketData?.focusHeartbeatPriceChart?.(ticker,button.dataset.vestraHeartbeatSession);
+            return;
+          }
+          if(chartRequested){chartUnavailable();return;}
           // If the published ticker has no dossier in the current universe,
           // keep the user's research intent by offering the prefilled Market search.
           const search = document.getElementById('marketSearch');
@@ -1358,6 +1394,7 @@
             search.focus();
           }
         }).catch(() => {
+          if(chartRequested){chartUnavailable();return;}
           const search = document.getElementById('marketSearch');
           if (search) {
             search.value = ticker;

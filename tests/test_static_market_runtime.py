@@ -41,7 +41,7 @@ class StaticMarketRuntimeTests(unittest.TestCase):
             'portfolio-sheet-navigation.js?v=1.8',
             'portfolio-collapsibles.js?v=1.7',
             'portfolio-card-classifier.js?v=1.9',
-            'market-data-loader.js?v=2.6',
+            'market-data-loader.js?v=2.7-heartbeat-chart',
         ):
             self.assertIn(lazy, loader)
             self.assertNotIn(f'src="{lazy.split("?")[0]}', index)
@@ -50,7 +50,7 @@ class StaticMarketRuntimeTests(unittest.TestCase):
         self.assertIn("politicians.js?v=2.1", universe)
         self.assertNotIn('src="politicians.js', index)
         self.assertIn("market-metals.js?v=1.2", universe)
-        self.assertIn("market-opportunities.js?v=1.19", universe)
+        self.assertIn("market-opportunities.js?v=1.20-heartbeat-chart", universe)
         self.assertIn("market-opportunity-lenses.js?v=3.3", universe)
         for module in (
             "vestra-swap-lab.js?v=1.2",

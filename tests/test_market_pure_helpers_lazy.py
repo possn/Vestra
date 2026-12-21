@@ -44,7 +44,7 @@ class LazyMarketPureHelpersTests(unittest.TestCase):
             self.assertIn(f'"./{path}"', SW)
 
     def test_loader_rollout_is_versioned(self):
-        self.assertIn('market-runtime-loader.js?v=2.3', INDEX)
+        self.assertIn('market-runtime-loader.js?v=2.4-heartbeat-chart', INDEX)
         self.assertIn("version: '2.3'", LOADER)
 
 
