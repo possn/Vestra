@@ -2344,9 +2344,24 @@ def anticipatory_base(bars, technical, relative):
             "relative_strength_pct":rs if type(rs) in (int,float) and math.isfinite(rs) else None,
             "last_session":str(bars[-1]["date"]),"unbroken_recent_pivot":True}
 
+def heartbeat_transition_quote_identity(ticker, canonical, currency, observations):
+    """Distinguish never queried from an explicit conflicting chart observation."""
+    if (not isinstance(canonical, dict) or canonical.get("ticker") != ticker
+            or canonical.get("quote_type") != "EQUITY" or canonical.get("currency") != currency
+            or not isinstance(currency, str) or not currency):
+        return False
+    if ticker not in observations:
+        return True
+    chart = observations[ticker]
+    return (isinstance(chart, dict)
+            and (chart.get("symbol"), chart.get("currency"), chart.get("instrumentType"))
+                == (ticker, currency, "EQUITY"))
+
+
 def main():
     from prebreakout_recovery_setup import (freeze_heartbeat_slot, recovery_setup,
-        verified_pre_pivot_demand, heartbeat_us_session_evidence)
+        verified_pre_pivot_demand, heartbeat_us_session_evidence,
+        heartbeat_pre_cross_setup, HEARTBEAT_PRE_CROSS_POLICY)
     from equity_fund_identity import exclude_verified_funds
     import yfinance as yf
     now=datetime.now(timezone.utc)
@@ -2365,6 +2380,8 @@ def main():
     caps={str(s.get("ticker") or "").strip().upper():s.get("market_cap") for s in stocks}
     quote_currencies={str(s.get("ticker") or "").strip().upper():s.get("currency") for s in stocks}
     recovery_rankings={"small_caps":[],"mid_large_caps":[]}
+    heartbeat_transition_rows=[]
+    transition_rejections={}
     recovery_funnel={k:{"observed":0,"accepted":0,"first_rejection_counts":{},"window_rejection_counts":{}} for k in ("small_caps","mid_large_caps","unknown_cap")}
     def count_recovery(bucket,field,key,n=1):
         counts=bucket[field]
@@ -2590,6 +2607,36 @@ def main():
                                      "pre_pivot_demand":demand,
                                      "verified_at":now.isoformat(),"risk_gate":"unknown"})
                                 recovery_reason=None
+                if evaluable and validated and cap_known:
+                    transition_audit={}
+                    technical=trace.get("technical_evidence_shadow") or {}
+                    identity=benchmark_identity_rows.get(ticker)
+                    currency=quote_currencies.get(ticker)
+                    # Use exact unambiguous canonical quote identity and existing OHLCV;
+                    # this watch path must not initiate an extra provider lookup.
+                    if not heartbeat_transition_quote_identity(ticker,identity,currency,chart_observations):
+                        stage_reason="unknown_or_conflicting_quote_identity"
+                    else:
+                        transition=heartbeat_pre_cross_setup(validated,technical,closed_range_breakouts,
+                            cutoff=now.date(),small=small,audit=transition_audit,
+                            session_evidence=heartbeat_us_session_evidence(
+                                ticker,currency,chart_observations.get(ticker),listing_directory,now))
+                        stage_reason=transition_audit.get("reason","unknown")
+                        if transition is not None:
+                            volumes=[b.get("volume") for b in validated[-20:]]
+                            if all(type(v) in (float,int) and math.isfinite(v) and v>0 for v in volumes):
+                                turnover=sum(v*b["close"] for v,b in zip(volumes,validated[-20:]))/20
+                                usd=verified_usd_liquidity(turnover,currency,fx,now.date())
+                            else:
+                                usd=None
+                            if usd is None or usd<(1_000_000 if small else 5_000_000):
+                                stage_reason="unverified_or_below_usd_turnover"
+                            else:
+                                heartbeat_transition_rows.append({**transition,"ticker":ticker,
+                                  "verified_at":now.isoformat(),"usd_turnover20":round(usd,2),
+                                  "market_cap_index":cap,"cap_group":group,"source":"yahoo:daily_ohlcv",
+                                  "quote_currency_basis":"exact_canonical_index_row","risk_gate":"unknown"})
+                    transition_rejections[stage_reason]=transition_rejections.get(stage_reason,0)+1
                 if recovery_reason is None:
                     bucket["accepted"]+=1
                 else:
@@ -2896,6 +2943,11 @@ def main():
              "capitalization_currency_shadow":capitalization_currency_shadow(stocks,fx,now.date()),
              "recovery_gate_funnel":{"scope":"current_observed_slot_only","method":"first_rejection_per_ticker_window_counts_not_unique_tickers","not_predictive_validation":True,"by_cap_group":recovery_funnel},
              "heartbeat_same_slot_capture":heartbeat_slot,
+             "heartbeat_sma150_transition":{"policy":HEARTBEAT_PRE_CROSS_POLICY,
+                 "captured_at":now.isoformat(),"probability_calibrated":False,
+                 "first_adjudication_counts":transition_rejections,
+                 "rows":sorted(heartbeat_transition_rows,key=lambda row:(
+                     row["stage"]!="first_close_above_sma150",abs(row["ma150_distance_pct"]),row["ticker"]))},
              "recovery_setup_rankings":{"scope":"rolling_36h_last_observation","capitalization_boundary_index_units":2_000_000_000,
                  "minimum_universe_cap_index_units":300_000_000,"probability_calibrated":False,
                  **{k:sorted(v,key=lambda x:(

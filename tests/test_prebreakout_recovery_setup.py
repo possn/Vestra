@@ -166,5 +166,69 @@ class RecoveryTests(unittest.TestCase):
         self.assertEqual(check(bars)["reason"],"prior_closed_range_break")
 
 
+class HeartbeatSma150TransitionTests(unittest.TestCase):
+    cutoff=date(2026,12,19)
+
+    def evaluate(self, high, tailbase, tailend, phase, changes=(), cutoff=None):
+        from scripts.refresh_prebreakout_scanner import closed_range_breakouts
+        last=date(2026,12,18)
+        days=sorted(last-timedelta(days=i) for i in range(310)
+                    if (last-timedelta(days=i)).weekday()<5)[-220:]
+        c=[high]*100+[92,93,96,98,99,97,94,92,91,92]*10
+        c += [tailbase+i*.06+(i%2)*.2 for i in range(10)]
+        c += [tailbase+(tailend-tailbase)*(i+1)/10-((i+phase)%3==1)*.8 for i in range(9)]+[tailend]
+        for i,value in changes:c[i]=value
+        bars=[dict(date=str(day),close=v,high=v+1,low=v-.5,
+                   volume=(200 if i>=210 and v>c[i-1] else 170 if i>=210 else 100))
+              for i,(day,v) in enumerate(zip(days,c))]
+        audit={}
+        result=module.heartbeat_pre_cross_setup(bars,{"atr14_to_prior46":.8,"atr14_pct":2},
+                  closed_range_breakouts,cutoff=cutoff or self.cutoff,audit=audit)
+        return result,audit["reason"]
+
+    def test_explicit_chart_identity_conflict_cannot_use_index_fallback(self):
+        from scripts.refresh_prebreakout_scanner import heartbeat_transition_quote_identity
+        canonical=dict(ticker="EXACT",quote_type="EQUITY",currency="USD")
+        verify=lambda observations: heartbeat_transition_quote_identity("EXACT",canonical,"USD",observations)
+        self.assertTrue(verify({}))
+        self.assertTrue(verify({"EXACT":dict(symbol="EXACT",currency="USD",instrumentType="EQUITY")}))
+        self.assertFalse(verify({"EXACT":None}))
+        self.assertFalse(verify({"EXACT":dict(symbol="EXACT",currency="EUR",instrumentType="EQUITY")}))
+        self.assertFalse(verify({"EXACT":dict(symbol="EXACT.L",currency="USD",instrumentType="EQUITY")}))
+
+    def test_below_and_first_confirmed_cross_are_distinct(self):
+        below,_=self.evaluate(107,90,96.5,0)
+        above,_=self.evaluate(107,91,97.5,2)
+        both,_=self.evaluate(116,93,100.1,2)
+        self.assertEqual(below["stage"],"watch_before_sma150_cross")
+        self.assertLess(below["close"],below["ma150"])
+        self.assertEqual(above["stage"],"first_close_above_sma150")
+        self.assertLess(above["ma150"],above["close"])
+        self.assertLess(above["close"],above["resistance"])
+        self.assertFalse(above["same_close_price_resistance_break"])
+        self.assertEqual(both["stage"],"first_close_above_sma150")
+        self.assertTrue(both["same_close_price_resistance_break"])
+        self.assertEqual(both["pre_pivot_demand"]["stage"],"first_closed_price_resistance_break")
+        self.assertEqual(both["pre_pivot_demand"]["verified_recent_range_break_count"],0)
+        self.assertIsNone(both["probability"])
+
+    def test_history_and_first_transition_contradictions_fail_closed(self):
+        for changes,cutoff,reason in (
+            ([(150,101)],None,"prior_closed_range_break"),
+            ([(-2,99)],None,"recent_sma150_touch_or_cross"),
+            ([(-1,103)],None,"extended_sma150_cross"),
+            ([],date(2026,12,18),"unclosed_or_unordered_history"),
+            ([],date(2026,12,22),"latest_completed_weekday_unverified"),
+        ):
+            with self.subTest(reason=reason):
+                self.assertEqual(self.evaluate(107,91,97.5,2,changes,cutoff),(None,reason))
+        from scripts.refresh_prebreakout_scanner import closed_range_breakouts
+        bars=[{"date":str(date(2026,1,1)+timedelta(days=i)),"close":100.0} for i in range(220)]
+        a={}
+        self.assertIsNone(module.heartbeat_pre_cross_setup(bars,{},closed_range_breakouts,
+                          cutoff=self.cutoff,audit=a))
+        self.assertEqual(a["reason"],"sma150_touch_not_cross")
+
+
 if __name__=="__main__":
     unittest.main()

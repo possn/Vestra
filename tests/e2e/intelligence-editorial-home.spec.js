@@ -166,26 +166,54 @@ test('iPhone/WebKit: premium Home reads existing patrimonial KPI with privacy co
   await expect(page.locator('#viewDashboard .v2-home-stage')).toBeVisible();
 });
 
-test('iPhone/WebKit: first-screen pre-breakout capture opens the exact research dossier', async ({page}) => {
+for (const mode of ['exact dossier','independent with General unavailable','mixed stages fail closed','identical cross-lane overlap']) {
+test('iPhone/WebKit: first-screen Heartbeat · '+mode, async ({page}) => {
   const stamp=new Date().toISOString();
   const day=new Date(Date.now()-86400000).toISOString().slice(0,10);
-  const proof={policy:'heartbeat_pre_pivot_demand_v2',stage:'watch_before_breakout',probability:null,
-    verified_recent_range_break_count:0,last_session:day,adjusted_close:96,adjusted_pivot:100};
-  const row={ticker:'AAPL',verified_at:stamp,breakout_already_observed:false,probability:null,close:96,
-    resistance:100,last_session:day,usd_turnover20:10000000,pre_pivot_demand:proof};
-  await page.route('**/data/prebreakout-signals.json*',route=>route.fulfill({json:{
+  const proof={policy:'heartbeat_pre_pivot_demand_v2',stage:'first_closed_price_resistance_break',
+    probability:null,verified_recent_range_break_count:0,last_session:day,adjusted_close:100.5,adjusted_pivot:100,
+    volume_ratio_10_to_30:1.2,up_session_volume_ratio_10_to_30:1.3,up_session_volume_share_10:.65};
+  const row={policy:'heartbeat_sma150_transition_v1',stage:'first_close_above_sma150',ticker:'AAPL',
+    verified_at:stamp,breakout_already_observed:false,probability:null,close:100.5,resistance:100,
+    source:'yahoo:daily_ohlcv',cap_group:'mid_large_caps',ma150:100,
+    ma150_distance_pct:-.5,atr14_pct:1.4,recent_below_ma150_sessions:19,ma50:98,ma50_5_sessions_ago:97,
+    ma50_turn_levels:[97,96,98],ma50_turn_age_sessions:1,ma50_turn_session:day,
+    last_session:day,usd_turnover20:10000000,same_close_price_resistance_break:true,pre_pivot_demand:proof};
+  const independent={...row,source:'yahoo:smallcap_daily_ohlcv',cap_group:'small_caps',
+    currencyVerified:'USD',marketCapUSD:200000000};
+  const below={...independent,stage:'watch_before_sma150_cross',close:99,ma150_distance_pct:1,
+    ma150_distance_10_sessions_ago_pct:2,recent_below_ma150_sessions:20,same_close_price_resistance_break:false,
+    pre_pivot_demand:{...proof,stage:'watch_before_breakout',adjusted_close:99}};
+  await page.route('**/data/smallcap-research-summary.json*',route=>route.fulfill({json:{
+    schema:'vestra_smallcap_research_summary_v1',generated_at:stamp,heartbeat_sma150_transition:{
+      policy:'heartbeat_sma150_transition_v1',captured_at:stamp,probability_calibrated:false,
+      rows:mode==='exact dossier'?[]:[mode==='mixed stages fail closed'?below:independent]}}}));
+  let releaseGeneral;
+  const generalBarrier=new Promise(resolve=>{releaseGeneral=resolve;});
+  await page.route('**/data/prebreakout-signals.json*',async route=>{
+    if(mode==='mixed stages fail closed')await generalBarrier;
+    return mode==='independent with General unavailable'
+    ? route.fulfill({status:503,body:'Unavailable'}) : route.fulfill({json:{
     schema:'vestra_prebreakout_v1',generated_at:stamp,attempted:100,with_ohlcv:100,
     early_setup_policy_version:'initial_base_lineage_v2',signals:[],daily_focus:{status:'none'},
-    heartbeat_same_slot_capture:{policy:'fresh_heartbeat_before_display_cap_v1',
-      captured_at:stamp,probability_calibrated:false,by_cap_group:{small_caps:[
-        {...row,ticker:'ABCD',pre_pivot_demand:{...proof,verified_recent_range_break_count:1}},
-        {...row,ticker:'WXYZ',pre_pivot_demand:{...proof,stage:'recovery_only'}}],mid_large_caps:[row]}}
-  }}));
+    heartbeat_sma150_transition:{policy:'heartbeat_sma150_transition_v1',
+      captured_at:stamp,probability_calibrated:false,rows:[
+        row,{...row,ticker:'ABCD',pre_pivot_demand:{...proof,verified_recent_range_break_count:1}},
+        {...row,ticker:'WXYZ',recent_below_ma150_sessions:3}]}
+  }});});
   await page.goto('/index.html');
   await page.waitForFunction(()=>document.getElementById('viewDashboard')?.hidden===false);
   const rail=page.getByRole('complementary',{name:'Radar pré-breakout'});
   const action=rail.getByRole('button',{name:'Abrir dossier pré-breakout de AAPL'});
+  if(mode==='mixed stages fail closed'){
+    await expect(action).toContainText('A aproximar-se');
+    releaseGeneral();
+    await expect(action).toHaveCount(0);
+    return;
+  }
   await expect(action).toBeInViewport();
+  await expect(action).toContainText('Primeiro fecho');
+  await expect(action).toContainText('rutura no mesmo fecho');
   await expect(rail.getByRole('button')).toHaveCount(1);
   await page.evaluate(()=>{
     window.__homeRadarTicker=null;
@@ -195,6 +223,7 @@ test('iPhone/WebKit: first-screen pre-breakout capture opens the exact research 
   await action.click();
   await expect.poll(()=>page.evaluate(()=>window.__homeRadarTicker)).toBe('AAPL');
 });
+}
 
 test('iPhone/WebKit: Home calendar excludes past earnings and reserves space for official macro', async ({page}) => {
   const relative = n => new Date(Date.now()+n*86400000).toISOString().slice(0,10);

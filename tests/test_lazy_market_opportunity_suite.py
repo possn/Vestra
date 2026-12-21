@@ -19,7 +19,7 @@ class LazyMarketOpportunitySuiteTests(unittest.TestCase):
         start = LOADER.index("function ensureOpportunitySuite()")
         end = LOADER.index("\n  function ensureMarketCompanions()", start)
         block = LOADER[start:end]
-        base = block.index("'market-opportunities.js?v=1.18'")
+        base = block.index("'market-opportunities.js?v=1.19'")
         lenses = block.index("'market-opportunity-lenses.js?v=3.3'")
         self.assertLess(base, lenses)
         self.assertIn("if (!base) return null;", block)
@@ -37,7 +37,11 @@ class LazyMarketOpportunitySuiteTests(unittest.TestCase):
         self.assertNotIn("ensureOpportunitySuite();", eager)
 
     def test_loader_version_is_bumped_for_clean_pwa_rollout(self):
-        self.assertIn("market-static-universe.js?v=1.32", INDEX)
+        self.assertIn("market-static-universe.js?v=1.33", INDEX)
+        self.assertNotIn("market-static-universe.js?v=1.32", INDEX)
+        proof = INDEX.index("vestra-heartbeat-transition.js?v=1")
+        self.assertLess(proof, INDEX.index("market-static-universe.js?v=1.33"))
+        self.assertLess(proof, INDEX.index("vestra-intelligence-home.js?v="))
         self.assertIn("version: '1.30'", LOADER)
 
 
