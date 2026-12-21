@@ -2344,6 +2344,20 @@ def anticipatory_base(bars, technical, relative):
             "relative_strength_pct":rs if type(rs) in (int,float) and math.isfinite(rs) else None,
             "last_session":str(bars[-1]["date"]),"unbroken_recent_pivot":True}
 
+def heartbeat_transition_quote_identity(ticker, canonical, currency, observations):
+    """Distinguish never queried from an explicit conflicting chart observation."""
+    if (not isinstance(canonical, dict) or canonical.get("ticker") != ticker
+            or canonical.get("quote_type") != "EQUITY" or canonical.get("currency") != currency
+            or not isinstance(currency, str) or not currency):
+        return False
+    if ticker not in observations:
+        return True
+    chart = observations[ticker]
+    return (isinstance(chart, dict)
+            and (chart.get("symbol"), chart.get("currency"), chart.get("instrumentType"))
+                == (ticker, currency, "EQUITY"))
+
+
 def main():
     from prebreakout_recovery_setup import (freeze_heartbeat_slot, recovery_setup,
         verified_pre_pivot_demand, heartbeat_us_session_evidence,
@@ -2595,17 +2609,12 @@ def main():
                                 recovery_reason=None
                 if evaluable and validated and cap_known:
                     transition_audit={}
-                    technical=trace.get("technical_evidence_shadow",{})
+                    technical=trace.get("technical_evidence_shadow") or {}
                     identity=benchmark_identity_rows.get(ticker)
                     currency=quote_currencies.get(ticker)
-                    chart_identity=chart_observations.get(ticker)
                     # Use exact unambiguous canonical quote identity and existing OHLCV;
                     # this watch path must not initiate an extra provider lookup.
-                    if (not isinstance(identity,dict) or identity.get("quote_type")!="EQUITY"
-                            or not isinstance(currency,str) or not currency
-                            or (isinstance(chart_identity,dict) and
-                                (chart_identity.get("symbol"),chart_identity.get("currency"),
-                                 chart_identity.get("instrumentType"))!=(ticker,currency,"EQUITY"))):
+                    if not heartbeat_transition_quote_identity(ticker,identity,currency,chart_observations):
                         stage_reason="unknown_or_conflicting_quote_identity"
                     else:
                         transition=heartbeat_pre_cross_setup(validated,technical,closed_range_breakouts,

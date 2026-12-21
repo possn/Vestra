@@ -186,6 +186,16 @@ class HeartbeatSma150TransitionTests(unittest.TestCase):
                   closed_range_breakouts,cutoff=cutoff or self.cutoff,audit=audit)
         return result,audit["reason"]
 
+    def test_explicit_chart_identity_conflict_cannot_use_index_fallback(self):
+        from scripts.refresh_prebreakout_scanner import heartbeat_transition_quote_identity
+        canonical=dict(ticker="EXACT",quote_type="EQUITY",currency="USD")
+        verify=lambda observations: heartbeat_transition_quote_identity("EXACT",canonical,"USD",observations)
+        self.assertTrue(verify({}))
+        self.assertTrue(verify({"EXACT":dict(symbol="EXACT",currency="USD",instrumentType="EQUITY")}))
+        self.assertFalse(verify({"EXACT":None}))
+        self.assertFalse(verify({"EXACT":dict(symbol="EXACT",currency="EUR",instrumentType="EQUITY")}))
+        self.assertFalse(verify({"EXACT":dict(symbol="EXACT.L",currency="USD",instrumentType="EQUITY")}))
+
     def test_below_and_first_confirmed_cross_are_distinct(self):
         below,_=self.evaluate(107,90,96.5,0)
         above,_=self.evaluate(107,91,97.5,2)
