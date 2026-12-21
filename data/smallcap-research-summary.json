@@ -1,17 +1,17 @@
 {
   "schema": "vestra_smallcap_research_summary_v1",
-  "generated_at": "2026-12-21T05:55:58.231887+00:00",
-  "universe": 1424,
+  "generated_at": "2026-12-21T15:52:12.647283+00:00",
+  "universe": 1480,
   "fresh_attempts": 96,
   "fresh_attempt_status_counts": {
-    "evaluable_ohlcv": 27,
-    "insufficient_ohlcv": 1,
-    "invalid_ohlcv": 12,
-    "zero_volume_interrupted_history": 56
+    "evaluable_ohlcv": 59,
+    "insufficient_ohlcv": 5,
+    "invalid_ohlcv": 1,
+    "zero_volume_interrupted_history": 31
   },
   "quote_unit_allocation_audit": {
-    "nominal_cap_roster": 1424,
-    "eligible_for_provider_attempt": 1405,
+    "nominal_cap_roster": 1480,
+    "eligible_for_provider_attempt": 1461,
     "known_incompatible_quote_units": 19,
     "by_incompatible_quote_unit": {
       "CAD": 3,
@@ -23,13 +23,13 @@
     "fresh_attempts": 96,
     "provider_usd_quote_gate_unchanged": true
   },
-  "rolling_evaluable": 547,
-  "rolling_coverage_pct": 38.41,
+  "rolling_evaluable": 570,
+  "rolling_coverage_pct": 38.51,
   "verified_prebreakout_setups": 0,
   "technical_first_rejection_counts": {
-    "base_width": 31,
-    "below_1m_usd_turnover": 110,
-    "moving_average_structure": 404,
+    "base_width": 33,
+    "below_1m_usd_turnover": 115,
+    "moving_average_structure": 420,
     "prior_impulse_continuation": 1,
     "sequential_vcp_contractions": 1
   },
@@ -40,17 +40,13 @@
     "distance_band_experiment": {
       "counts": {
         "near_0_8": 0,
-        "early_8_15": 1,
-        "emerging_15_25": 1
+        "early_8_15": 0,
+        "emerging_15_25": 0
       },
       "example_tickers": {
         "near_0_8": [],
-        "early_8_15": [
-          "PKE"
-        ],
-        "emerging_15_25": [
-          "AGRO"
-        ]
+        "early_8_15": [],
+        "emerging_15_25": []
       },
       "fresh_rows": 96,
       "distance_only_hypothesis": true,
@@ -169,9 +165,7 @@
             }
           }
         },
-        "anchor_dispositions": {
-          "existing_episode": 2
-        },
+        "anchor_dispositions": {},
         "research_only_not_signal": true,
         "no_predictive_validation": true,
         "no_control_group_or_executable_entry_or_calendar_verification": true
@@ -180,19 +174,27 @@
         "counts_by_limit": {
           "0.8": {
             "near_0_8": 0,
-            "early_8_15": 1,
-            "emerging_15_25": 1
+            "early_8_15": 0,
+            "emerging_15_25": 0
           },
           "1.0": {
             "near_0_8": 0,
-            "early_8_15": 1,
+            "early_8_15": 0,
             "emerging_15_25": 1
           }
         },
         "same_fresh_rows": 96,
         "strict_less_than": true,
         "research_only_not_signal": true,
-        "incremental_examples": [],
+        "incremental_examples": [
+          {
+            "ticker": "IMTX",
+            "last_session": "2026-12-18",
+            "band": "emerging_15_25",
+            "atr_ratio": 0.807,
+            "distance_pct": 21.924
+          }
+        ],
         "incremental_prospective": {
           "policy": "accumulation_atr_incremental_v1",
           "by_band": {
@@ -278,15 +280,15 @@
                   "median_excess_return_pct_points": null,
                   "median_max_drawdown_pct": -8.3721,
                   "positive_excess_count": null,
-                  "reference_close_observed": 3,
+                  "reference_close_observed": 5,
                   "reference_close_not_executable": true
                 },
                 "10": {
                   "observed": 0,
                   "median_excess_return_pct_points": null,
-                  "median_max_drawdown_pct": -4.6707,
+                  "median_max_drawdown_pct": -7.4265,
                   "positive_excess_count": null,
-                  "reference_close_observed": 1,
+                  "reference_close_observed": 3,
                   "reference_close_not_executable": true
                 },
                 "20": {
@@ -308,7 +310,9 @@
               }
             }
           },
-          "anchor_dispositions": {},
+          "anchor_dispositions": {
+            "existing_episode": 1
+          },
           "research_only_not_signal": true,
           "no_predictive_validation": true,
           "no_control_group_or_executable_entry_or_calendar_verification": true
@@ -317,7 +321,7 @@
           "policy": "accumulation_atr_comparator_v1",
           "by_band": {
             "near_0_8": {
-              "episodes": 13,
+              "episodes": 14,
               "horizons": {
                 "5": {
                   "observed": 0,
@@ -391,7 +395,7 @@
               }
             },
             "emerging_15_25": {
-              "episodes": 3,
+              "episodes": 4,
               "horizons": {
                 "5": {
                   "observed": 0,
@@ -429,7 +433,7 @@
             }
           },
           "anchor_dispositions": {
-            "existing_episode": 1
+            "new_episode": 2
           },
           "research_only_not_signal": true,
           "no_predictive_validation": true,
@@ -439,22 +443,21 @@
         "not_matched_or_causal": true
       },
       "extended_distance_first_rejections": {
-        "atr_compression": 5,
-        "prior_breakout_before_base": 7,
-        "obv_accumulation": 1,
-        "prebase_impulse": 1,
-        "passed": 2
+        "atr_compression": 14,
+        "prior_breakout_before_base": 16,
+        "relative_strength": 1,
+        "prebase_impulse": 3
       },
       "research_only_not_signal": true,
       "no_forward_validation": true
     },
     "first_rejection_counts": {
-      "below_pivot_but_too_distant": 16,
-      "close_at_or_above_pivot": 1,
-      "liquidity_below_floor": 5,
-      "ohlcv_not_evaluable": 69,
-      "prior_breakout_before_base": 2,
-      "prior_breakout_in_base": 3
+      "atr_compression": 1,
+      "below_pivot_but_too_distant": 34,
+      "liquidity_below_floor": 15,
+      "ohlcv_not_evaluable": 37,
+      "prior_breakout_before_base": 3,
+      "prior_breakout_in_base": 6
     },
     "anchor_disposition_counts": {},
     "funnel_scope": "fresh_observations_only_first_exclusion_not_independent_gate_rates",
@@ -540,10 +543,10 @@
       "observed": 0,
       "median_excess_return_pct_points": null,
       "positive_excess_count": null,
-      "reference_close_observed": 1,
-      "median_reference_close_return_pct": 1.9471,
+      "reference_close_observed": 2,
+      "median_reference_close_return_pct": 3.13405,
       "capture_timing_counts": {
-        "at_or_after_first_observed_us_cash_open": 1
+        "at_or_after_first_observed_us_cash_open": 2
       },
       "reference_close_not_executable": true
     },
@@ -562,11 +565,11 @@
       "observed": 0,
       "median_excess_return_pct_points": null,
       "positive_excess_count": null,
-      "reference_close_observed": 9,
-      "median_reference_close_return_pct": -0.2725,
+      "reference_close_observed": 11,
+      "median_reference_close_return_pct": -0.7536,
       "capture_timing_counts": {
         "at_or_after_first_observed_us_cash_open": 2,
-        "before_first_observed_us_cash_open": 6,
+        "before_first_observed_us_cash_open": 8,
         "legacy_timing_not_verified": 1
       },
       "reference_close_not_executable": true
@@ -575,11 +578,11 @@
       "observed": 0,
       "median_excess_return_pct_points": null,
       "positive_excess_count": null,
-      "reference_close_observed": 2,
-      "median_reference_close_return_pct": 3.3261999999999996,
+      "reference_close_observed": 4,
+      "median_reference_close_return_pct": -1.0911,
       "capture_timing_counts": {
         "at_or_after_first_observed_us_cash_open": 1,
-        "before_first_observed_us_cash_open": 1
+        "before_first_observed_us_cash_open": 3
       },
       "reference_close_not_executable": true
     },
@@ -644,5 +647,5 @@
   },
   "no_predictive_validation": true,
   "no_control_group_or_executable_entry": true,
-  "source_sha256": "19681f4a153cd44e056ef8d88e6659eeb9a3eb2d590c97a02f2fb74d24f5baf0"
+  "source_sha256": "a3c067e419798136d087993e5cab2f387c50421ad96e86ab3bed7aa87efcc1d8"
 }
