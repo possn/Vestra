@@ -1,38 +1,38 @@
 {
   "schema": "vestra_prebreakout_paired_gate_audit_v1",
-  "observed_at": "2026-12-21T08:59:47.714083+00:00",
+  "observed_at": "2026-12-21T15:51:30.190394+00:00",
   "scope": "same_slot_same_ticker_as_observed_not_out_of_sample",
-  "eligible_universe": 1898,
-  "attempted": 500,
+  "eligible_universe": 1892,
+  "attempted": 498,
   "counts": {
-    "base_width_pass": 66,
-    "both_geometry_below_unbroken_pivot": 2,
-    "both_geometry_pass": 5,
-    "evaluable": 463,
-    "geometry_both_rejected_ma": 5,
-    "geometry_both_unbroken_rejected_ma": 2,
-    "ma_first_rejection": 392,
-    "not_evaluable": 37,
-    "paired_evaluable": 463,
-    "sequential_contractions_pass": 36,
+    "base_width_pass": 79,
+    "both_geometry_below_unbroken_pivot": 8,
+    "both_geometry_pass": 12,
+    "evaluable": 491,
+    "geometry_both_rejected_ma": 9,
+    "geometry_both_unbroken_rejected_ma": 6,
+    "ma_first_rejection": 394,
+    "not_evaluable": 7,
+    "paired_evaluable": 491,
+    "sequential_contractions_pass": 46,
     "strict_structural_pass": 0
   },
   "overlapping_ma_failed_checks": {
-    "ma150_above_ma200": 174,
-    "ma150_rising_10": 247,
-    "ma200_rising_10": 222,
-    "ma50_above_ma150": 269,
-    "ma50_rising_10": 299,
-    "price_above_ma50": 291
+    "ma150_above_ma200": 166,
+    "ma150_rising_10": 205,
+    "ma200_rising_10": 224,
+    "ma50_above_ma150": 227,
+    "ma50_rising_10": 199,
+    "price_above_ma50": 272
   },
   "independent_ma_geometry_matrix": {
     "counts": {
-      "geometry_fail_ma_fail": 390,
-      "geometry_fail_ma_pass": 71,
-      "geometry_pass_ma_fail": 2,
-      "geometry_pass_ma_pass": 0,
+      "geometry_fail_ma_fail": 388,
+      "geometry_fail_ma_pass": 95,
+      "geometry_pass_ma_fail": 6,
+      "geometry_pass_ma_pass": 2,
       "missing_or_conflicting_ma_capture": 0,
-      "paired_rows": 463
+      "paired_rows": 491
     },
     "paired_coverage_of_evaluable": 1.0,
     "scope": "same_ticker_same_slot_completed_bars_only",
@@ -44,16 +44,16 @@
     "method": "same_ticker_same_slot_complete_case_only",
     "counts": {
       "alternate_phase_only": 15,
-      "both_fixed_and_swing_pass": 0,
-      "fixed_pass_on_phase_sample": 5,
-      "fixed_pass_on_swing_sample": 2,
-      "fixed_pass_phase_robust": 4,
-      "phase_any_pass": 20,
-      "phase_comparable": 463,
-      "phase_two_or_more_pass": 14,
-      "swing_comparable": 463,
-      "swing_only_pass": 7,
-      "swing_pass": 7
+      "both_fixed_and_swing_pass": 1,
+      "fixed_pass_on_phase_sample": 12,
+      "fixed_pass_on_swing_sample": 8,
+      "fixed_pass_phase_robust": 8,
+      "phase_any_pass": 27,
+      "phase_comparable": 491,
+      "phase_two_or_more_pass": 19,
+      "swing_comparable": 491,
+      "swing_only_pass": 1,
+      "swing_pass": 2
     },
     "missing_or_unverifiable": {},
     "swing_geometry_is_independent_not_a_live_signal": true,
@@ -65,25 +65,72 @@
   "calibrated_probability": null,
   "sample_not_recommendations": [
     {
-      "ticker": "KMBIF",
+      "ticker": "AMX",
       "first_rejection": "moving_average_structure",
       "ma_failed_checks": [
-        "ma50_above_ma150",
-        "ma50_rising_10"
+        "ma150_above_ma200",
+        "ma150_rising_10"
       ],
-      "close_position20": 0.0,
+      "close_position20": 0.549,
       "relative_strength_observed": false,
       "research_only": true
     },
     {
-      "ticker": "SCHW",
+      "ticker": "EIX",
+      "first_rejection": "moving_average_structure",
+      "ma_failed_checks": [
+        "ma150_above_ma200",
+        "ma150_rising_10",
+        "ma200_rising_10",
+        "ma50_above_ma150"
+      ],
+      "close_position20": 0.661,
+      "relative_strength_observed": false,
+      "research_only": true
+    },
+    {
+      "ticker": "GEBN.SW",
       "first_rejection": "moving_average_structure",
       "ma_failed_checks": [
         "ma200_rising_10",
-        "ma50_above_ma150",
-        "ma50_rising_10"
+        "price_above_ma50"
       ],
-      "close_position20": 0.641,
+      "close_position20": 0.263,
+      "relative_strength_observed": false,
+      "research_only": true
+    },
+    {
+      "ticker": "NG.L",
+      "first_rejection": "moving_average_structure",
+      "ma_failed_checks": [
+        "ma150_above_ma200",
+        "ma150_rising_10",
+        "ma200_rising_10"
+      ],
+      "close_position20": 0.327,
+      "relative_strength_observed": false,
+      "research_only": true
+    },
+    {
+      "ticker": "PCG",
+      "first_rejection": "moving_average_structure",
+      "ma_failed_checks": [
+        "ma150_above_ma200",
+        "ma150_rising_10",
+        "ma200_rising_10",
+        "ma50_above_ma150"
+      ],
+      "close_position20": 0.814,
+      "relative_strength_observed": false,
+      "research_only": true
+    },
+    {
+      "ticker": "TSCO.L",
+      "first_rejection": "moving_average_structure",
+      "ma_failed_checks": [
+        "price_above_ma50"
+      ],
+      "close_position20": 0.159,
       "relative_strength_observed": false,
       "research_only": true
     }
