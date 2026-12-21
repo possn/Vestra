@@ -1187,9 +1187,9 @@
       heartbeatSource.filter(x=>demandFor(x)&&(sec==='all'||universe.some(s=>t(s.ticker).toUpperCase()===x.ticker&&t(s.sector)===sec))).slice(0,25);
     const demandTickers=new Set(displayedHeartbeat.filter(demandFor).map(r=>r.ticker));
     const qualifiedRows=rankLens(universe,activeLens,{limit:12,sector:sec});
-    const rows=qualifiedRows;
+    // Render every verified transition once, in the primary Heartbeat panel.
+    const rows=isBreakout?qualifiedRows.filter(s=>!demandTickers.has(t(s.ticker).toUpperCase())):qualifiedRows;
     const early=isBreakout&&prebreakoutFeedStatus==='ready'?anticipatoryRows.filter(r=>!demandTickers.has(r.ticker)&&!qualifiedRows.some(s=>t(s.ticker).toUpperCase()===r.ticker)&&(activeLens!=='smallcap_breakout'||r.anticipatory_base.cap_group_index_units==='small_caps')&&(sec==='all'||universe.some(s=>t(s.ticker).toUpperCase()===r.ticker&&t(s.sector)===sec))).slice(0,12):[];
-    const visibleEarlyTickers=new Set(early.map(r=>r.ticker));
     const sig=(rows.map(s=>rowEvidenceSignature(s,activeLens)).join('|')||'empty')+`:${sec}:${activeLens}`;
     if(list.dataset.ux453!==sig){
       list.innerHTML=rows.map(s=>row(s,activeLens)).join('');

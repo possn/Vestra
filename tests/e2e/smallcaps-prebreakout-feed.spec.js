@@ -256,11 +256,21 @@ test('Market keeps a prior price-only break out of unbroken VCP research',async(
 test('Heartbeat separates first above close and approaching watch; rejects broken or aged recovery',async({page})=>{
   const now=new Date('2026-12-18T02:25:00Z'), stamp=now.toISOString(), day='2026-12-17';
   await page.clock.install({time:now});
+  const index=JSON.parse(fs.readFileSync(path.join(__dirname,'../../data/stocks-index.json'),'utf8'));
+  const [overlap,distinct]=index.stocks.filter(s=>Number(s.market_cap)>=100000000&&Number(s.market_cap)<500000000&&
+    /^[A-Z0-9.-]{1,16}$/.test(s.ticker)&&!['ETF','FUND','MUTUALFUND','CRYPTO'].includes(String(s.quote_type||'').toUpperCase()))
+    .filter((stock,i,rows)=>rows.findIndex(s=>s.ticker===stock.ticker)===i);
+  expect(overlap).toBeTruthy();
+  expect(distinct).toBeTruthy();
+  const strict=stock=>({ticker:stock.ticker,date:day,stage:'pré-breakout',score:73,widthPct:9.5,
+    priorWidthPct:21.2,distancePct:2.1,resistance:12.5,volumeConfirmed:false,
+    volumeDry:true,vcpConfirmed:true,goldenCrossRecent:false,source:'yahoo:smallcap_daily_ohlcv',
+    currencyVerified:'USD',marketCapUSD:stock.market_cap,spreadVerified:false,earningsRiskGate:'unknown'});
   const proof={stage:'watch_before_breakout',policy:'heartbeat_pre_pivot_demand_v2',probability:null,
     last_session:day,adjusted_close:100,adjusted_pivot:104,verified_recent_range_break_count:0,
     volume_ratio_10_to_30:1.2,up_session_volume_ratio_10_to_30:1.4,up_session_volume_share_10:.65,
     recent_up_sessions:6,baseline_up_sessions:14};
-  const item={ticker:'RISING',breakout_already_observed:false,probability:null,
+  const item={ticker:overlap.ticker,breakout_already_observed:false,probability:null,
     policy:'heartbeat_sma150_transition_v1',stage:'first_close_above_sma150',
     source:'yahoo:daily_ohlcv',cap_group:'small_caps',close:100,ma150:99,resistance:104,
     ma150_distance_pct:-1,atr14_pct:2,ma50:96,ma50_5_sessions_ago:95,
@@ -276,7 +286,7 @@ test('Heartbeat separates first above close and approaching watch; rejects broke
       {...item,ticker:'BROKEN',pre_pivot_demand:{...proof,verified_recent_range_break_count:1}}
     ])}}));
   await page.route('**/data/breakout-lab-smallcap-ohlcv-research.json',route=>route.fulfill({json:{
-    schema:'vestra_breakout_lab_smallcap_ohlcv_research_v1',generated_at:stamp,signals:[],
+    schema:'vestra_breakout_lab_smallcap_ohlcv_research_v1',generated_at:stamp,signals:[strict(overlap),strict(distinct)],
     heartbeat_sma150_transition:transition([{...item,ticker:'MICRO',marketCapUSD:250_000_000,
       stage:'watch_before_sma150_cross',ma150:102,ma150_distance_pct:2,
       ma150_distance_10_sessions_ago_pct:4,recent_below_ma150_sessions:20,
@@ -286,10 +296,13 @@ test('Heartbeat separates first above close and approaching watch; rejects broke
   await page.evaluate(()=>window.setView('market'));
   await page.locator('#viewMarket [data-vestra-lens="smallcap_breakout"]').click();
   const panel=page.locator('#marketPrimary .vestra-heartbeat-research');
-  await expect(panel.locator('[data-market-ticker="RISING"]')).toContainText('Primeiro fecho acima da MM150');
-  await expect(panel.locator('[data-market-ticker="RISING"]')).toContainText('Volume nas subidas');
+  await expect(panel.locator(`[data-market-ticker="${overlap.ticker}"]`)).toContainText('Primeiro fecho acima da MM150');
+  await expect(panel.locator(`[data-market-ticker="${overlap.ticker}"]`)).toContainText('Volume nas subidas');
   await expect(panel.locator('[data-market-ticker="MICRO"]')).toContainText('A aproximar-se da MM150');
   await expect(panel.locator('[data-market-ticker="OLD"]')).toHaveCount(0);
   await expect(panel.locator('[data-market-ticker="BROKEN"]')).toHaveCount(0);
-  await expect(panel.locator('[data-market-ticker]').first()).toContainText('RISING');
+  await expect(panel.locator('[data-market-ticker]').first()).toContainText(overlap.ticker);
+  const primary=page.locator('#marketPrimary');
+  await expect(primary.locator(`.market-section [data-market-ticker="${overlap.ticker}"]`)).toHaveCount(1);
+  await expect(primary.locator(`.market-list [data-market-ticker="${distinct.ticker}"]`)).toBeVisible();
 });
