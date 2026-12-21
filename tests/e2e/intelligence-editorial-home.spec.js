@@ -228,7 +228,9 @@ test('iPhone/WebKit: first-screen Heartbeat · '+mode, async ({page}) => {
   await expect(rail.getByRole('button')).toHaveCount(1);
   if(mode==='existing historical chart'){
     expect(marketHistoryRequests).toBe(0);
+    expect(await page.evaluate(()=>typeof window.VestraNavigation)).toBe('undefined');
     await action.click();
+    await expect.poll(()=>page.evaluate(()=>typeof window.VestraNavigation?.openCompany)).toBe('function');
     const sheet=page.locator('#marketSheet');
     await expect(sheet).toHaveAttribute('data-ticker','AAPL');
     const chart=sheet.getByRole('figure',{name:'Gráfico histórico de AAPL'});

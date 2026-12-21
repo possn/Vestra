@@ -10,7 +10,7 @@ class PortfolioSheetNavigationTests(unittest.TestCase):
         index=read("index.html")
         loader=read("market-runtime-loader.js")
         self.assertNotIn('src="portfolio-sheet-navigation.js',index)
-        self.assertIn("loadHelper('VestraNavigation', 'portfolio-sheet-navigation.js?v=1.8')",loader)
+        self.assertIn("loadHelper('VestraNavigation', 'portfolio-sheet-navigation.js?v=1.8&heartbeat-chart=1')",loader)
         self.assertNotIn('portfolio-navigation-fix.js',index)
         self.assertNotIn('market-close-controller.js',index)
 
