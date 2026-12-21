@@ -213,8 +213,7 @@
       const heading=document.createElement('h4');
       heading.textContent='Gráfico de preço';
       const caption=document.createElement('figcaption');
-      caption.textContent='Sessão do sinal Heartbeat: '+signalSession+
-        '. O gráfico é histórico de contexto, sem médias móveis validadas pelo scanner.';
+      caption.dataset.heartbeatPriceCaption='';
       const status=document.createElement('p');
       status.dataset.heartbeatPriceStatus='';
       status.setAttribute('aria-live','polite');
@@ -228,12 +227,21 @@
           status.textContent='Gráfico histórico indisponível neste dossier.';
       },6000);
     }
+    const caption=card.querySelector('[data-heartbeat-price-caption]');
+    if(caption)caption.textContent='Sessão do sinal Heartbeat: '+signalSession+
+      '. O gráfico é histórico de contexto, sem médias móveis validadas pelo scanner.';
     try{card.focus({preventScroll:true});}catch(_){card.focus();}
+    const intent=Symbol();
+    card.heartbeatPriceFocusIntent=intent;
     // The existing dossier owner resets scroll at 35 ms on first open.
-    // Focus this explicit action once, after that reset, without touching other dossiers.
+    // After that reset, reveal only the still-current, offscreen chart heading.
     setTimeout(()=>{
-      if(dossierSheetFor(key)===sh&&card.isConnected)card.scrollIntoView({block:'nearest'});
-    },60);
+      if(dossierSheetFor(key)!==sh||!card.isConnected||card.heartbeatPriceFocusIntent!==intent)return;
+      const title=card.querySelector('h4')||card;
+      const target=title.getBoundingClientRect(), panel=sh.getBoundingClientRect();
+      if(target.top<Math.max(0,panel.top)||target.bottom>Math.min(window.innerHeight,panel.bottom))
+        title.scrollIntoView({block:'nearest'});
+    },36);
     return true;
   }
 

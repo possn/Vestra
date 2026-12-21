@@ -238,6 +238,12 @@ test('iPhone/WebKit: first-screen Heartbeat · '+mode, async ({page}) => {
     await expect(chart.locator('.market-spark')).toBeVisible();
     await expect(sheet.locator('.market-spark')).toHaveCount(1);
     expect(marketHistoryRequests).toBe(1);
+    const earlier=new Date(Date.now()-2*86400000).toISOString().slice(0,10);
+    await page.evaluate(session=>window.VestraMarketData.focusHeartbeatPriceChart('AAPL',session),earlier);
+    await expect(chart).toContainText('Sessão do sinal Heartbeat: '+earlier);
+    await expect(chart).not.toContainText('Sessão do sinal Heartbeat: '+day);
+    await expect(sheet.locator('.market-spark')).toHaveCount(1);
+    expect(marketHistoryRequests).toBe(1);
     return;
   }
   await page.evaluate(()=>{
