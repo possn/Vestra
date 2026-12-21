@@ -1347,8 +1347,12 @@
         // Open the exact published ticker's canonical dossier, not the generic Market tab.
         Promise.resolve().then(async () => {
           const market = window.VestraMarket;
-          if (typeof market?.ensureLoaded === 'function') await market.ensureLoaded();
-          await window.VestraNavigation?.openCompany?.(ticker,{origin:'market',sourceNode:button});
+          const chartRequested=Boolean(button.dataset.vestraHeartbeatSession);
+          if (!chartRequested&&typeof market?.ensureLoaded === 'function') await market.ensureLoaded();
+          const opened=await window.VestraNavigation?.openCompany?.(ticker,{
+            origin:'market',sourceNode:button,ensureMarketData:chartRequested
+          });
+          if(opened===false)return;
           if (document.getElementById('marketSheet')?.dataset.ticker === ticker) {
             if(button.dataset.vestraHeartbeatSession)
               window.VestraMarketData?.focusHeartbeatPriceChart?.(ticker,button.dataset.vestraHeartbeatSession);

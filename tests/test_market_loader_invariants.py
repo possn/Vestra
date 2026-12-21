@@ -120,6 +120,7 @@ class MarketLoaderInvariantTests(unittest.TestCase):
         self.assertNotIn("VestraMarket?.openTicker", block)
         self.assertNotIn("hydrateOpenDossier(tk)", block)
         self.assertIn("openDossier(ticker,{sourceNode:row})", loader)
+        self.assertIn("openDossier(ticker,{sourceNode:row,heartbeatSession:row.dataset.marketHeartbeatSession})", loader)
         self.assertIn("openDossier(ticker,{origin:'market',sourceNode:jump})", loader)
 
     def test_dossier_hydration_never_downloads_full_market_payload(self):

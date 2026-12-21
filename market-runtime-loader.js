@@ -75,7 +75,7 @@
     if (!portfolioHelpersPromise) {
       // Navigation must exist before portfolio rows can open dossiers. The
       // classifier consumes the attributes installed by collapsibles.
-      portfolioHelpersPromise = loadHelper('VestraNavigation', 'portfolio-sheet-navigation.js?v=1.8')
+      portfolioHelpersPromise = loadHelper('VestraNavigation', 'portfolio-sheet-navigation.js?v=1.8&heartbeat-chart=1')
         .then(() => loadHelper('VestraPortfolioCollapsibles', 'portfolio-collapsibles.js?v=1.7'))
         .then(() => loadHelper('VestraPortfolioCardClassifier', 'portfolio-card-classifier.js?v=1.9'))
         .catch(err => {

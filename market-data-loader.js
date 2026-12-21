@@ -394,7 +394,9 @@
       const ticker=tickerKey(row.dataset.marketTicker);
       if(!ticker) return;
       e.preventDefault(); e.stopImmediatePropagation();
-      openDossier(ticker,{sourceNode:row,heartbeatSession:row.dataset.marketHeartbeatSession});
+      if(row.dataset.marketHeartbeatSession){
+        openDossier(ticker,{sourceNode:row,heartbeatSession:row.dataset.marketHeartbeatSession});
+      }else openDossier(ticker,{sourceNode:row});
       return;
     }
 

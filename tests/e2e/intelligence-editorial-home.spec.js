@@ -183,7 +183,7 @@ test('iPhone/WebKit: first-screen Heartbeat · '+mode, async ({page}) => {
   if(mode==='existing historical chart'){
     await page.route(url=>url.pathname==='/market'&&url.searchParams.get('ticker')==='AAPL',route=>{
       marketHistoryRequests++;
-      return route.fulfill({json:{ticker:'AAPL',provider_symbol:'AAPL',exchange:'NMS',currency:'USD',
+      return route.fulfill({headers:{'access-control-allow-origin':'*'},json:{ticker:'AAPL',provider_symbol:'AAPL',exchange:'NMS',currency:'USD',
         quote_type:'EQUITY',price_history_1y:[
           {date:new Date(Date.now()-2*86400000).toISOString().slice(0,10),close:98},
           {date:day,close:101}
@@ -243,6 +243,11 @@ test('iPhone/WebKit: first-screen Heartbeat · '+mode, async ({page}) => {
     await expect(chart).toContainText('Sessão do sinal Heartbeat: '+earlier);
     await expect(chart).not.toContainText('Sessão do sinal Heartbeat: '+day);
     await expect(sheet.locator('.market-spark')).toHaveCount(1);
+    expect(marketHistoryRequests).toBe(1);
+    await page.route(url=>url.pathname==='/market'&&url.searchParams.get('ticker')==='MSFT',route=>route.fulfill({headers:{'access-control-allow-origin':'*'},json:{ticker:'MSFT',provider_symbol:'MSFT',currency:'USD',quote_type:'EQUITY'}}));
+    await page.evaluate(()=>window.VestraNavigation.openCompany('MSFT',{origin:'market'}));
+    await expect(sheet).toHaveAttribute('data-ticker','MSFT');
+    await expect(sheet.locator('[data-heartbeat-price-chart]')).toHaveCount(0);
     expect(marketHistoryRequests).toBe(1);
     return;
   }
