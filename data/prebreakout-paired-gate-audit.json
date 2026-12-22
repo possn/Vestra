@@ -1,38 +1,38 @@
 {
   "schema": "vestra_prebreakout_paired_gate_audit_v1",
-  "observed_at": "2026-12-21T20:23:01.482905+00:00",
+  "observed_at": "2026-12-22T02:11:31.820672+00:00",
   "scope": "same_slot_same_ticker_as_observed_not_out_of_sample",
   "eligible_universe": 1928,
   "attempted": 500,
   "counts": {
-    "base_width_pass": 67,
-    "both_geometry_below_unbroken_pivot": 7,
-    "both_geometry_pass": 11,
-    "evaluable": 429,
-    "geometry_both_rejected_ma": 7,
-    "geometry_both_unbroken_rejected_ma": 4,
-    "ma_first_rejection": 365,
-    "not_evaluable": 71,
-    "paired_evaluable": 429,
-    "sequential_contractions_pass": 23,
+    "base_width_pass": 60,
+    "both_geometry_below_unbroken_pivot": 0,
+    "both_geometry_pass": 2,
+    "evaluable": 210,
+    "geometry_both_rejected_ma": 2,
+    "geometry_both_unbroken_rejected_ma": 0,
+    "ma_first_rejection": 186,
+    "not_evaluable": 290,
+    "paired_evaluable": 210,
+    "sequential_contractions_pass": 6,
     "strict_structural_pass": 0
   },
   "overlapping_ma_failed_checks": {
-    "ma150_above_ma200": 189,
-    "ma150_rising_10": 240,
-    "ma200_rising_10": 244,
-    "ma50_above_ma150": 262,
-    "ma50_rising_10": 231,
-    "price_above_ma50": 251
+    "ma150_above_ma200": 111,
+    "ma150_rising_10": 131,
+    "ma200_rising_10": 119,
+    "ma50_above_ma150": 127,
+    "ma50_rising_10": 155,
+    "price_above_ma50": 160
   },
   "independent_ma_geometry_matrix": {
     "counts": {
-      "geometry_fail_ma_fail": 361,
-      "geometry_fail_ma_pass": 61,
-      "geometry_pass_ma_fail": 4,
-      "geometry_pass_ma_pass": 3,
+      "geometry_fail_ma_fail": 186,
+      "geometry_fail_ma_pass": 24,
+      "geometry_pass_ma_fail": 0,
+      "geometry_pass_ma_pass": 0,
       "missing_or_conflicting_ma_capture": 0,
-      "paired_rows": 429
+      "paired_rows": 210
     },
     "paired_coverage_of_evaluable": 1.0,
     "scope": "same_ticker_same_slot_completed_bars_only",
@@ -43,17 +43,17 @@
   "alternative_geometry_comparison": {
     "method": "same_ticker_same_slot_complete_case_only",
     "counts": {
-      "alternate_phase_only": 12,
+      "alternate_phase_only": 4,
       "both_fixed_and_swing_pass": 0,
-      "fixed_pass_on_phase_sample": 11,
-      "fixed_pass_on_swing_sample": 7,
-      "fixed_pass_phase_robust": 8,
-      "phase_any_pass": 23,
-      "phase_comparable": 429,
-      "phase_two_or_more_pass": 13,
-      "swing_comparable": 429,
-      "swing_only_pass": 5,
-      "swing_pass": 5
+      "fixed_pass_on_phase_sample": 2,
+      "fixed_pass_on_swing_sample": 0,
+      "fixed_pass_phase_robust": 2,
+      "phase_any_pass": 6,
+      "phase_comparable": 210,
+      "phase_two_or_more_pass": 5,
+      "swing_comparable": 210,
+      "swing_only_pass": 0,
+      "swing_pass": 0
     },
     "missing_or_unverifiable": {},
     "swing_geometry_is_independent_not_a_live_signal": true,
@@ -63,54 +63,6 @@
   "research_only_not_signal": true,
   "forecast_performance_validated": false,
   "calibrated_probability": null,
-  "sample_not_recommendations": [
-    {
-      "ticker": "FIRRY",
-      "first_rejection": "moving_average_structure",
-      "ma_failed_checks": [
-        "ma50_rising_10",
-        "price_above_ma50"
-      ],
-      "close_position20": 1.0,
-      "relative_strength_observed": false,
-      "research_only": true
-    },
-    {
-      "ticker": "IG.MI",
-      "first_rejection": "moving_average_structure",
-      "ma_failed_checks": [
-        "ma150_above_ma200",
-        "ma150_rising_10",
-        "ma200_rising_10",
-        "ma50_above_ma150"
-      ],
-      "close_position20": 0.465,
-      "relative_strength_observed": false,
-      "research_only": true
-    },
-    {
-      "ticker": "PSON.L",
-      "first_rejection": "moving_average_structure",
-      "ma_failed_checks": [
-        "price_above_ma50"
-      ],
-      "close_position20": 0.557,
-      "relative_strength_observed": false,
-      "research_only": true
-    },
-    {
-      "ticker": "RTO.L",
-      "first_rejection": "moving_average_structure",
-      "ma_failed_checks": [
-        "ma150_above_ma200",
-        "ma150_rising_10",
-        "ma200_rising_10",
-        "ma50_above_ma150"
-      ],
-      "close_position20": 0.366,
-      "relative_strength_observed": false,
-      "research_only": true
-    }
-  ],
+  "sample_not_recommendations": [],
   "interpretation": "Structural comparison only; no forward returns, no changed gates or rank."
 }
