@@ -337,6 +337,7 @@ def select_published_geometry_watch(archive, limit=PUBLISHED_GEOMETRY_WATCH_LIMI
                     or watch.get("geometry_pass") is not True
                     or watch.get("alternative_pass") is not True
                     or watch.get("unbroken_recent_pivot") is not True
+                        or (watch.get("same_session_pivot_evidence") or {}).get("state")=="pivot_touched_or_breached"
                     or shadow.get("policy")!="geometry_first_v1"):
                     continue
                 if not _watch_matches_frozen_geometry(watch,shadow):continue

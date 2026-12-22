@@ -54,6 +54,22 @@ class DailyChartReviewTests(unittest.TestCase):
         self.bars[-1].update(close=106.,high=107.,low=105.)
         self.assertIsNone(self.evaluate())
 
+    def test_same_session_touch_veto_uses_matching_adjusted_anchors(self):
+        row=self.evaluate()
+        last=self.bars[-1]
+        pivot=row["pivot"]
+        current={"date":self.cutoff.isoformat(),"high":pivot,"close":pivot-.1,"low":pivot-.5}
+        audit={}
+        self.assertIsNone(mod.daily_chart_setup(self.bars,self.features,{},self.cutoff,
+            audit=audit,session_bars=[last,current]))
+        self.assertEqual(audit["reason"],"current_session_pivot_touched_or_breached")
+        below={**current,"high":pivot-.05}
+        self.assertEqual(mod.daily_chart_setup(self.bars,self.features,{},self.cutoff,
+            session_bars=[last,below])["same_session_pivot_evidence"]["state"],"observed_below_pivot")
+        wrong={**last,"high":last["high"]+1}
+        self.assertEqual(mod.daily_chart_setup(self.bars,self.features,{},self.cutoff,
+            session_bars=[wrong,current])["same_session_pivot_evidence"]["state"],"unverified")
+
     def test_missing_and_distributive_data_not_promoted(self):
         self.features["normalized_obv_change20"]=None
         self.assertIsNone(self.evaluate())
