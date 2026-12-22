@@ -1,9 +1,11 @@
 import importlib.util
 import math
+import sys
 import unittest
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 spec=importlib.util.spec_from_file_location("prebreakout",Path(__file__).resolve().parents[1]/"scripts/refresh_prebreakout_scanner.py")
 mod=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
@@ -136,6 +138,48 @@ class DailyChartReviewTests(unittest.TestCase):
         self.assertIsNone(self.evaluate())
         self.features["normalized_obv_change20"]=-.2
         self.assertIsNone(self.evaluate())
+
+    def _below_intact_base(self):
+        for i,b in enumerate(self.bars):
+            c=100+3*math.sin(i*math.pi/10) if i<240 else 92+3*(i-240)/19
+            amp=.7 if i<240 else .2
+            b.update(close=c,high=c+amp,low=c-amp)
+        return self.bars
+
+    def test_geometry_first_retains_intact_base_before_sma150_and_farther_than_major_pivot(self):
+        bars=self._below_intact_base()
+        audit={}
+        self.assertIsNone(mod.daily_chart_setup(bars,self.features,{},self.cutoff,audit=audit))
+        self.assertEqual(audit["reason"],"price_below_sma150")
+        row=mod.heartbeat_geometry_first(bars,self.features,self.cutoff)
+        self.assertEqual(row["stage"],"approaching_sma150")
+        self.assertGreater(row["distance_pct"],8)
+        self.assertLess(row["ma150_distance_pct"],0)
+        self.assertTrue(row["maturity"]["fresh_transition"])
+        self.assertFalse(row["maturity"]["ma50_rising"])
+        self.assertFalse(row["maturity"]["ma150_rising"])
+        self.assertIsNone(row["probability"])
+        self.assertTrue(row["research_only"])
+        self.assertEqual(row["watch_base_evidence"]["confirmed_breakout_sessions"],[])
+
+    def test_geometry_first_does_not_override_same_session_break_or_old_lineage(self):
+        bars=self._below_intact_base()
+        x=mod.heartbeat_geometry_first(bars,self.features,self.cutoff)
+        last=bars[-1]; pivot=x["pivot"]
+        current={"date":self.cutoff.isoformat(),"high":pivot,"close":pivot-.1,"low":pivot-.5}
+        audit={}
+        self.assertIsNone(mod.heartbeat_geometry_first(bars,self.features,self.cutoff,
+            audit=audit,session_bars=[last,current]))
+        self.assertEqual(audit["reason"],"current_session_pivot_touched_or_breached")
+        # A local material close in the last 60 sessions, even below an older
+        # fixed high, is still rejected by the unchanged lineage proof.
+        bars[215].update(close=104.9,high=105.1,low=102,volume=200000.)
+        self.assertIsNone(mod.heartbeat_geometry_first(bars,self.features,self.cutoff))
+
+    def test_geometry_first_unknown_indicators_are_unknown_not_positive(self):
+        row=mod.heartbeat_geometry_first(self._below_intact_base(),{},self.cutoff)
+        for key in ("volatility_contracting","accumulation","volume_drying_or_seller_asymmetry"):
+            self.assertIsNone(row["maturity"][key])
 
     def test_cross_slot_carry_dedupe_expiry_and_attempt_failure(self):
         now=datetime(2026,12,22,12,tzinfo=timezone.utc)

@@ -2493,6 +2493,132 @@ def daily_chart_geometry_valid(row):
             and abs(row["recent_width_pct"]-w20)<=.001)
 
 
+def heartbeat_turns_for_geometry(base):
+    if __package__:
+        from .prebreakout_recovery_setup import heartbeat_turns
+    else:
+        from prebreakout_recovery_setup import heartbeat_turns
+    return heartbeat_turns(base, .045)
+
+
+def daily_chart_structure(bars, cutoff, *, audit=None, session_bars=None, geometry_first=False):
+    """Select the fixed geometry before maturity evaluation; no fallback after lineage veto.
+
+    In research-only geometry-first mode, major pivot distance is measured,
+    not equated to proximity to the SMA150 transition. The major pivot and
+    past-breakout veto are identical to the existing daily chart review.
+    """
+    def reject(reason):
+        if audit is not None:audit["reason"]=reason
+        return None
+    if len(bars)<DAILY_CHART_MIN_HISTORY:return reject("insufficient_history")
+    bars=bars[-300:]
+    if not 0<(cutoff-date.fromisoformat(str(bars[-1]["date"]))).days<=4:
+        return reject("stale_or_unclosed_session")
+    c=[b["close"] for b in bars]
+    choices=[]
+    broad_choices=[]
+    window_reasons={}
+    def window_reject(reason):
+        window_reasons[reason]=window_reasons.get(reason,0)+1
+    for span in (80,100,120,150,180,220,240):
+        if len(bars) < span+41:
+            window_reject("insufficient_span_history")
+            continue
+        base=bars[-span:]
+        pivot=max(b["high"] for b in base[:-20])
+        floor=min(b["low"] for b in base)
+        if not 0<floor<pivot:
+            window_reject("base_width")
+            continue
+        broad=None
+        if pivot/floor-1>.35:
+            broad=broad_heartbeat_geometry(base,pivot)
+            if broad is None:
+                window_reject("base_width_or_broad_cap_geometry")
+                continue
+        distance=100*(pivot/c[-1]-1)
+        if not (0 < distance and (geometry_first or (distance <= 8 and (c[-1]-floor)/(pivot-floor) >= .70))):
+            window_reject("distance_or_position")
+            continue
+        if any(b["high"] >= pivot for b in base[-20:]):
+            window_reject("recent_pivot_touch")
+            continue
+        recent=base[-20:]
+        previous=base[-60:-20]
+        width=lambda part: max(b["high"] for b in part)/min(b["low"] for b in part)-1
+        if not 0 < width(recent) <= min(.15,.95*width(previous)):
+            window_reject("recent_range_contraction")
+            continue
+        if geometry_first and heartbeat_turns_for_geometry(base)<3:
+            window_reject('heartbeat_oscillations_unverified')
+            continue
+        entry=(span,pivot,distance,100*(pivot/floor-1),100*width(recent),broad)
+        (choices if broad is None else broad_choices).append(entry)
+    if audit is not None: audit["window_rejections"]=window_reasons
+    if not choices and not broad_choices:
+        return reject("no_intact_contracting_geometry")
+    # Preserve the original narrow-base selection. The wider mode is used
+    # only if no narrow geometry exists, never after a failed lineage check.
+    span,pivot,distance,width,recent_width,broad=(choices or broad_choices)[-1]
+    intraday=observed_session_pivot(session_bars,bars[-1],pivot,cutoff)
+    if intraday["state"]=="pivot_touched_or_breached":
+        return reject("current_session_pivot_touched_or_breached")
+    row={"same_session_pivot_evidence":intraday,"history_scope":"complete_160_219" if len(bars)<220 else "canonical_220_plus",
+         "history_sessions_available":len(bars),"geometry_mode":"narrow_base" if broad is None else "broad_heartbeat_base",
+         "base_sessions":span,"pivot":pivot,"close":c[-1],"distance_pct":round(distance,3),
+         "base_width_pct":round(width,3),"recent_width_pct":round(recent_width,3),
+         "last_session":str(bars[-1]["date"]),"unbroken_recent_pivot":True}
+    if broad is not None:row["broad_geometry_evidence"]=broad
+    if not daily_chart_geometry_valid(row):return reject("geometry_evidence_invalid")
+    proof=watch_base_evidence(bars,row,cutoff)
+    if (proof["state"]!="verified_pre_pivot" or proof.get("prior_breakout_history_complete") is not True
+            or proof.get("confirmed_breakout_sessions") != [] or proof.get("initial_watch_price_breakouts") != []):
+        return reject("prior_breakout_or_incomplete_lineage")
+    if audit is not None:audit["reason"]="geometry_pass"
+    return {**row,"watch_base_evidence":proof}
+
+
+def heartbeat_geometry_first(bars, technical, cutoff, *, audit=None, session_bars=None):
+    """Research-only geometry-first transition watch, not a probability/ranking."""
+    geometry=daily_chart_structure(bars,cutoff,audit=audit,session_bars=session_bars,geometry_first=True)
+    if geometry is None:return None
+    c=[b["close"] for b in bars[-300:]]
+    def ma(span, offset=0):
+        end=len(c)-offset
+        return sum(c[end-span:end])/span
+    m150=ma(150); old150=ma(150,10); m50=ma(50); old50=ma(50,5)
+    distance=100*(c[-1]/m150-1); old_distance=100*(c[-11]/old150-1)
+    cross_age=next((o for o in range(10)
+        if c[-1-o]>ma(150,o) and c[-2-o]<=ma(150,o+1)),None)
+    if -5<=distance<0 and distance>old_distance:
+        stage="approaching_sma150"
+    elif 0<distance<=5 and cross_age is not None and all(c[-1-o]>ma(150,o) for o in range(cross_age+1)):
+        stage="fresh_sma150_reclaim"
+    else:
+        stage="not_near_fresh_transition"
+    atr,rv,vr,obv,cmf=(technical.get(k) for k in ("atr14_to_prior46","realized_vol10_to_vol40",
+        "volume9_to_prior40","normalized_obv_change20","chaikin_money_flow20"))
+    finite=lambda *values:all(type(v) in (float,int) and math.isfinite(v) for v in values)
+    compression=(0<atr<=1.10 and 0<rv<=1.10 and min(atr,rv)<=.80) if finite(atr,rv) else None
+    accumulation=(max(obv,cmf)>=.05 and min(obv,cmf)>=-.05) if finite(obv,cmf) else None
+    directional=directional_volume_evidence(bars)
+    volume=daily_chart_volume_valid({"volume_ratio":vr,"obv":obv,"cmf":cmf,
+                                     "directional_volume_evidence":directional}) if finite(vr,obv,cmf) else None
+    gates={"fresh_transition":stage!="not_near_fresh_transition","ma50_rising":m50>old50,
+           "ma150_rising":m150>old150,"volatility_contracting":compression,
+           "accumulation":accumulation,"volume_drying_or_seller_asymmetry":volume}
+    # These are separately observed attributes, not weights or probability.
+    # No automatic readiness criterion is introduced without real validation.
+    row={**geometry,"policy":"heartbeat_geometry_first_research_v1","research_only":True,
+         "probability":None,"stage":stage,"readiness_not_calibrated":True,"maturity":gates,
+         "ma150":m150,"ma150_distance_pct":round(distance,4),"prior_ma150_distance_pct":round(old_distance,4),
+         "ma150_slope10_pct":round(100*(m150/old150-1),4),"ma50_slope5_pct":round(100*(m50/old50-1),4),
+         "sma150_cross_age_sessions":cross_age,"heartbeat_turns":heartbeat_turns_for_geometry(bars[-geometry["base_sessions"]:]),
+         "atr_ratio":atr,"realized_vol_ratio":rv,"volume_ratio":vr,"obv":obv,"cmf":cmf}
+    return row
+
+
 def daily_chart_setup(bars, technical, relative, cutoff, *, audit=None, session_bars=None):
     """Early-stage chart review, independent of the late SMA stack and fixed VCP.
 
@@ -2532,74 +2658,17 @@ def daily_chart_setup(bars, technical, relative, cutoff, *, audit=None, session_
     if not daily_chart_volume_valid({"volume_ratio":vr,"obv":obv,"cmf":cmf,
                                      "directional_volume_evidence":directional}):
         return reject("volume_contraction_or_asymmetry_not_verified")
-    choices=[]
-    broad_choices=[]
-    window_reasons={}
-    def window_reject(reason):
-        window_reasons[reason]=window_reasons.get(reason,0)+1
-    for span in (80,100,120,150,180,220,240):
-        if len(bars) < span+41:
-            window_reject("insufficient_span_history")
-            continue
-        base=bars[-span:]
-        pivot=max(b["high"] for b in base[:-20])
-        floor=min(b["low"] for b in base)
-        if not 0<floor<pivot:
-            window_reject("base_width")
-            continue
-        broad=None
-        if pivot/floor-1>.35:
-            broad=broad_heartbeat_geometry(base,pivot)
-            if broad is None:
-                window_reject("base_width_or_broad_cap_geometry")
-                continue
-        distance=100*(pivot/c[-1]-1)
-        if not (0 < distance <= 8 and (c[-1]-floor)/(pivot-floor) >= .70):
-            window_reject("distance_or_position")
-            continue
-        if any(b["high"] >= pivot for b in base[-20:]):
-            window_reject("recent_pivot_touch")
-            continue
-        recent=base[-20:]
-        previous=base[-60:-20]
-        width=lambda part: max(b["high"] for b in part)/min(b["low"] for b in part)-1
-        if not 0 < width(recent) <= min(.15,.95*width(previous)):
-            window_reject("recent_range_contraction")
-            continue
-        entry=(span,pivot,distance,100*(pivot/floor-1),100*width(recent),broad)
-        (choices if broad is None else broad_choices).append(entry)
-    if audit is not None: audit["window_rejections"]=window_reasons
-    if not choices and not broad_choices:
-        return reject("no_intact_contracting_geometry")
-    # Preserve the original narrow-base selection. The wider mode is used
-    # only if no narrow geometry exists, never after a failed lineage check.
-    span,pivot,distance,width,recent_width,broad=(choices or broad_choices)[-1]
-    intraday=observed_session_pivot(session_bars,bars[-1],pivot,cutoff)
-    if intraday["state"]=="pivot_touched_or_breached":
-        return reject("current_session_pivot_touched_or_breached")
+    structure=daily_chart_structure(bars,cutoff,audit=audit,session_bars=session_bars)
+    if structure is None:return None
     strength=relative.get("return20_relative_pct")
-    row={"same_session_pivot_evidence":intraday,"policy":DAILY_CHART_POLICY,"status":"observed","research_only":True,
-         "history_scope":"complete_160_219" if len(bars)<220 else "canonical_220_plus",
-         "history_sessions_available":len(bars),
-         "geometry_mode":"narrow_base" if broad is None else "broad_heartbeat_base",
-         "probability":None,"base_sessions":span,"pivot":pivot,"close":c[-1],
-         "distance_pct":round(distance,3),"base_width_pct":round(width,3),
-         "recent_width_pct":round(recent_width,3),"atr_ratio":atr,
-         "realized_vol_ratio":rv,"volume_ratio":vr,"obv":obv,"cmf":cmf,
+    if audit is not None:audit["reason"]="technical_pass"
+    return {**structure,"policy":DAILY_CHART_POLICY,"status":"observed","research_only":True,
+         "probability":None,"atr_ratio":atr,"realized_vol_ratio":rv,"volume_ratio":vr,"obv":obv,"cmf":cmf,
          "volume_evidence_mode":"total_volume_drying" if vr<=.9 else "seller_volume_contracting",
          "directional_volume_evidence":directional,
          "ma150_slope10_pct":round(100*(ma150/previous_ma150-1),4),
-         "relative_strength_pct":strength if type(strength) in (float,int) and math.isfinite(strength) else None,
-         "last_session":str(bars[-1]["date"]),"unbroken_recent_pivot":True,
+         "relative_strength_pct":strength if type(strength) in (int,float) and math.isfinite(strength) else None,
          "risk_gate":"unknown"}
-    if broad is not None:row["broad_geometry_evidence"]=broad
-    if not daily_chart_geometry_valid(row):return reject("geometry_evidence_invalid")
-    proof=watch_base_evidence(bars,row,cutoff)
-    if (proof["state"]!="verified_pre_pivot" or proof.get("prior_breakout_history_complete") is not True
-            or proof.get("confirmed_breakout_sessions") != [] or proof.get("initial_watch_price_breakouts") != []):
-        return reject("prior_breakout_or_incomplete_lineage")
-    if audit is not None: audit["reason"]="technical_pass"
-    return {**row,"watch_base_evidence":proof}
 
 
 def daily_chart_review(previous, fresh, attempted, eligible, now):
@@ -2669,6 +2738,8 @@ def main():
     chart_review_rows=[]
     chart_review_rejections={}
     chart_review_window_rejections={}
+    geometry_first_rejections={}
+    geometry_first_stages={}
     transition_rejections={}
     recovery_funnel={k:{"observed":0,"accepted":0,"first_rejection_counts":{},"window_rejection_counts":{}} for k in ("small_caps","mid_large_caps","unknown_cap")}
     def count_recovery(bucket,field,key,n=1):
@@ -3006,6 +3077,27 @@ def main():
                 chart_review_rejections[chart_reason]=chart_review_rejections.get(chart_reason,0)+1
                 for reason,count in chart_audit.get("window_rejections",{}).items():
                     chart_review_window_rejections[reason]=chart_review_window_rejections.get(reason,0)+count
+                geometry_first_case=None
+                geometry_audit={"reason":chart_scope if not chart_bars else "unknown_cap"}
+                if chart_bars and cap_known:
+                    geometry_first_case=heartbeat_geometry_first(chart_bars,chart_features,now.date(),
+                        audit=geometry_audit,session_bars=session_bars.get(ticker))
+                    if geometry_first_case is not None:
+                        # Reuse only already cached exact provider identity. Never initiate
+                        # a new quote/FX request or imply missing liquidity is zero.
+                        currency=quote_currencies.get(ticker)
+                        cached_identity=(ticker in chart_observations and heartbeat_transition_quote_identity(
+                            ticker,benchmark_identity_rows.get(ticker),currency,chart_observations))
+                        turnover=sum(b["close"]*b["volume"] for b in chart_bars[-20:])/20
+                        usd=verified_usd_liquidity(turnover,currency,fx,now.date()) if cached_identity else None
+                        geometry_first_case.update(ticker=ticker,verified_at=now.isoformat(),
+                            cap_group_index_units=group,usd_turnover20=round(usd,2) if usd is not None else None,
+                            liquidity_floor_met=usd>=(1_000_000 if small else 5_000_000) if usd is not None else None,
+                            quote_identity_verified=bool(cached_identity),source="yahoo:daily_ohlcv")
+                        stage=geometry_first_case["stage"]
+                        geometry_first_stages[stage]=geometry_first_stages.get(stage,0)+1
+                geometry_reason=geometry_audit["reason"]
+                geometry_first_rejections[geometry_reason]=geometry_first_rejections.get(geometry_reason,0)+1
                 watch_base_audit={}
                 if early.get("status")=="observed" and observed_session_pivot(
                         session_bars.get(ticker),validated[-1] if validated else None,early.get("pivot"),now.date())["state"]=="pivot_touched_or_breached":
@@ -3031,6 +3123,8 @@ def main():
                     "watch_base_audit":watch_base_audit or None,
                     "geometry_watch":geometry_watch,
                     "daily_chart_setup":chart_review,
+                    "heartbeat_geometry_first_research":geometry_first_case,
+                    "heartbeat_geometry_first_adjudication":geometry_reason,
                     "daily_chart_evaluable":bool(chart_bars),
                     "daily_chart_history_scope":chart_scope,
                     "daily_chart_history_sessions":min(len(chart_bars),300) if chart_bars else None,
@@ -3199,6 +3293,10 @@ def main():
                  "benchmark_listing_identity_policy":listing_identity_policy,
                  "point_in_time_capture_not_historical_reconstruction":True,
                  "no_future_labels_or_success_probabilities":True},
+             "heartbeat_geometry_first_research":{"policy":"heartbeat_geometry_first_research_v1",
+                 "captured_at":now.isoformat(),"scope":"current_observed_slot_only",
+                 "first_adjudication_counts":geometry_first_rejections,"stage_counts":geometry_first_stages,
+                 "research_only":True,"probability_calibrated":False,"no_display_or_eligibility_effect":True},
              "daily_chart_review":{**daily_chart_review(previous,chart_review_rows,set(tickers),eligible_universe_tickers(stocks),now),
                  "slot_adjudication":{"scope":"current_slot_processed_tickers_only",
                    "processed":sum(chart_review_rejections.values()),
