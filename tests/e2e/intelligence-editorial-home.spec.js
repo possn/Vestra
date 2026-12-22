@@ -168,6 +168,9 @@ test('iPhone/WebKit: premium Home reads existing patrimonial KPI with privacy co
 
 for (const mode of ['exact dossier','independent with General unavailable','mixed stages fail closed','identical cross-lane overlap','existing historical chart']) {
 test('iPhone/WebKit: first-screen Heartbeat · '+mode, async ({page}) => {
+  // This journey supplies only legacy/slot fixtures; the independent daily feed
+  // has its own integration cases and must not leak real production rows here.
+  await page.route('**/data/heartbeat-geometry-watch.json*',route=>route.fulfill({status:404}));
   const stamp=new Date().toISOString();
   const day=new Date(Date.now()-86400000).toISOString().slice(0,10);
   const proof={policy:'heartbeat_pre_pivot_demand_v2',stage:'watch_before_breakout',
