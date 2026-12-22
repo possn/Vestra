@@ -1,0 +1,149 @@
+name: Pre-breakout live research preview
+
+on:
+  workflow_dispatch:
+    inputs:
+      full_universe:
+        description: Four disjoint bounded partitions rather than current rotation slot
+        type: boolean
+        default: true
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+    paths:
+      - '.github/workflows/prebreakout-live-preview.yml'
+      - 'scripts/refresh_prebreakout_scanner.py'
+      - 'scripts/prebreakout_recovery_setup.py'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prebreakout-live-preview-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    # Explicit opt-in; no live provider calls for ordinary PRs.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+       (startsWith(github.head_ref, 'research/prebreakout-live-preview-') ||
+        contains(github.event.pull_request.labels.*.name, 'prebreakout-live-preview')))
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        partition: ${{ fromJSON((github.event_name == 'workflow_dispatch' && inputs.full_universe || startsWith(github.head_ref, 'research/prebreakout-live-preview-')) && '[0,1,2,3]' || '[-1]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Install same dependencies as production
+        run: pip install 'yfinance>=0.2.65' pandas
+      - name: Research scan (no publication, no archive)
+        env:
+          PREVIEW_PARTITION: ${{ matrix.partition }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/prebreakout-preview"
+          PYTHONPATH=scripts python - <<'PY'
+          import contextlib
+          import json
+          import hashlib
+          import os
+          import shutil
+          import subprocess
+          from pathlib import Path
+          import refresh_prebreakout_scanner as scanner
+
+          output = Path(os.environ["RUNNER_TEMP"]) / "prebreakout-preview"
+          # Preserve the production rotation inputs while isolating all scanner output.
+          original = scanner.OUTPUT
+          shutil.copyfile(original, output / "scan.json")
+          scanner.OUTPUT = output / "scan.json"
+          partition = int(os.environ["PREVIEW_PARTITION"])
+          chosen = []
+          selection_universe = []
+          original_candidates = scanner.candidates
+
+          def preview_candidates(stocks, *args, **kwargs):
+              # Leave the production rotation audit intact. Intercept only the
+              # actual scan selection, not the four hypothetical plan calls.
+              if partition < 0 or "recently_verified" not in kwargs:
+                  return original_candidates(stocks, *args, **kwargs)
+              universe = sorted(scanner.eligible_universe_tickers(stocks))
+              selection_universe[:] = universe
+              chosen[:] = universe[partition::4]
+              assert len(chosen) <= scanner.MAX_ADAPTIVE_SCAN_BUDGET_PER_SLOT, "Partition exceeds bounded capacity"
+              return list(chosen)
+
+          scanner.candidates = preview_candidates
+          with (output / "scanner.log").open("w") as log, contextlib.redirect_stdout(log):
+              scanner.main()
+          scan = json.loads(scanner.OUTPUT.read_text())
+          chart = scan["daily_chart_review"]
+          fresh = [row for row in chart["rows"]
+                   if row.get("verified_at") == scan["generated_at"]]
+          summary = {
+              "purpose": "independent_live_research_not_production_or_backtest",
+              "commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+              "generated_at": scan["generated_at"],
+              "eligible_universe": scan["eligible_universe"],
+              "partition": partition,
+              "selection_mode": "disjoint_4_way_alphabetical" if partition >= 0 else "production_rotation",
+              "universe_sha256": scan["universe_provenance_audit"]["source_index_sha256"],
+              "partition_tickers": chosen if partition >= 0 else None,
+              "eligible_ticker_set_sha256": hashlib.sha256('\n'.join(selection_universe).encode()).hexdigest() if partition >= 0 else None,
+              "attempted": scan["attempted"],
+              "with_ohlcv": scan["with_ohlcv"],
+              "legacy_evaluable": scan["evaluable_ohlcv"],
+              "slot_adjudication": chart.get("slot_adjudication"),
+              "fresh_count_before_display_cap": chart["fresh_count"],
+              "fresh_rows_with_evidence": fresh,
+              "carried_rows_excluded_from_preview": len(chart["rows"]) - len(fresh),
+              "provider_telemetry": scan.get("scan_slot_telemetry"),
+              "heartbeat_geometry_first_research": scan.get("heartbeat_geometry_first_research"),
+              "heartbeat_geometry_first_watch": {
+                  **scan.get("heartbeat_geometry_first_watch", {}),
+                  "rows": [r for r in scan.get("heartbeat_geometry_first_watch", {}).get("rows", [])
+                           if r.get("verified_at") == scan["generated_at"]]
+              },
+              "heartbeat_geometry_first_cases": [
+                  {k: case.get(k) for k in ("ticker", "last_session", "stage", "distance_pct",
+                      "ma150_distance_pct", "ma150_slope10_pct", "ma50_slope5_pct",
+                      "heartbeat_turns", "maturity", "quote_identity_verified", "liquidity_floor_met",
+                      "usd_turnover20", "same_session_pivot_evidence")}
+                  for observation in scan["research_observations"]["rows"]
+                  if (case := observation.get("heartbeat_geometry_first_research")) is not None
+              ],
+              "probability_calibrated": False,
+          }
+          (output / "summary.json").write_text(json.dumps(summary, indent=2))
+          print(json.dumps(summary, indent=2))
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+              print("### Live pre-breakout research (not published)", file=out)
+              print(f"Observed {scan['attempted']} / {scan['eligible_universe']} eligible tickers; "
+                    f"{chart['fresh_count']} fresh technical candidates.", file=out)
+              print("Fresh candidate tickers: " + (", ".join(row["ticker"] for row in fresh) or "none"), file=out)
+              print("No probabilities inferred and no historical archive modified.", file=out)
+          if partition >= 0:
+              observed = {row['ticker'] for row in scan['research_observations']['rows']}
+              assert len(selection_universe) == scan['eligible_universe']
+              assert scan['attempted'] == len(chosen) and observed == set(chosen), 'Partition execution mismatch'
+          # An unchanged result or missing provider data is not a successful live scan.
+          assert scan["with_ohlcv"] > 0, "No live histories obtained"
+          assert subprocess.check_output(["git", "status", "--porcelain", "--untracked-files=no"], text=True) == "", "Tracked files changed"
+          PY
+      - name: Retain isolated evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: prebreakout-live-preview-${{ matrix.partition }}
+          path: ${{ runner.temp }}/prebreakout-preview/
+          retention-days: 7
+          if-no-files-found: warn

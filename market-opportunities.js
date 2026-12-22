@@ -192,7 +192,9 @@
     const rowExpiries=Object.values(recoveryRankings||{}).flat()
       .filter(row=>currentHeartbeatObservation(row,now)).map(row=>Date.parse(row.verified_at)+PREBREAKOUT_MAX_AGE_MS);
     const chartExpiries=anticipatoryRows.filter(r=>r.anticipatory_base?.policy==='daily_chart_review_v1').map(r=>Date.parse(r.anticipatory_base.verified_at)+18*3600000).filter(ts=>ts>now);
-    const next=Math.min(reportExpiry,...rowExpiries,...chartExpiries);
+    const geometryExpiries=anticipatoryRows.filter(r=>r.anticipatory_base?.policy==='heartbeat_geometry_first_research_v1')
+      .map(r=>globalThis.VestraHeartbeatGeometryWatch?.expiry(r.anticipatory_base)).filter(ts=>Number.isFinite(ts)&&ts>now);
+    const next=Math.min(reportExpiry,...rowExpiries,...chartExpiries,...geometryExpiries);
     prebreakoutExpiryTimer=setTimeout(()=>{
       expirePrebreakoutSnapshot();
       // Expiration only invalidates local UI; fetch on user lens/foreground.
@@ -428,7 +430,11 @@
       });
       const daily=dailyChartReviewRows(payload);
       const dailyNames=new Set(daily.map(r=>r.ticker));
-      anticipatoryRows=[...daily,...anticipatoryRows.filter(r=>!dailyNames.has(r.ticker))];
+      const geometry=(globalThis.VestraHeartbeatGeometryWatch?.rows(payload)||[])
+        .filter(a=>!dailyNames.has(a.ticker))
+        .map(a=>({ticker:a.ticker,evaluable:true,last_session:a.last_session,anticipatory_base:a}));
+      const known=new Set([...daily,...geometry].map(r=>r.ticker));
+      anticipatoryRows=[...daily,...geometry,...anticipatoryRows.filter(r=>!known.has(r.ticker))];
       prebreakoutFeed=rows;
       prebreakoutResearchWatch=researchWatchRows(payload).filter(r=>!rows.has(t(r.ticker).toUpperCase()));
       prebreakoutContinuationWatch=continuationWatchRows(payload).filter(r=>!rows.has(t(r.ticker).toUpperCase()));
@@ -1196,7 +1202,7 @@
     const qualifiedRows=rankLens(universe,activeLens,{limit:12,sector:sec});
     // Render every verified transition once, in the primary Heartbeat panel.
     const rows=isBreakout?qualifiedRows.filter(s=>!demandTickers.has(t(s.ticker).toUpperCase())):qualifiedRows;
-    const early=isBreakout&&prebreakoutFeedStatus==='ready'?anticipatoryRows.filter(r=>!demandTickers.has(r.ticker)&&!qualifiedRows.some(s=>t(s.ticker).toUpperCase()===r.ticker)&&(r.anticipatory_base.policy!=='daily_chart_review_v1'||Date.now()-Date.parse(r.anticipatory_base.verified_at)<18*3600000)&&(activeLens!=='smallcap_breakout'||r.anticipatory_base.cap_group_index_units==='small_caps')&&(sec==='all'||universe.some(s=>t(s.ticker).toUpperCase()===r.ticker&&t(s.sector)===sec))).slice(0,12):[];
+    const early=isBreakout&&prebreakoutFeedStatus==='ready'?anticipatoryRows.filter(r=>!demandTickers.has(r.ticker)&&!qualifiedRows.some(s=>t(s.ticker).toUpperCase()===r.ticker)&&(r.anticipatory_base.policy!=='daily_chart_review_v1'||Date.now()-Date.parse(r.anticipatory_base.verified_at)<18*3600000)&&(r.anticipatory_base.policy!=='heartbeat_geometry_first_research_v1'||Date.now()<globalThis.VestraHeartbeatGeometryWatch?.expiry(r.anticipatory_base))&&(activeLens!=='smallcap_breakout'||r.anticipatory_base.cap_group_index_units==='small_caps')&&(sec==='all'||universe.some(s=>t(s.ticker).toUpperCase()===r.ticker&&t(s.sector)===sec))).slice(0,12):[];
     const sig=(rows.map(s=>rowEvidenceSignature(s,activeLens)).join('|')||'empty')+`:${sec}:${activeLens}`;
     if(list.dataset.ux453!==sig){
       list.innerHTML=rows.map(s=>row(s,activeLens)).join('');
@@ -1238,7 +1244,12 @@
     if(isBreakout&&prebreakoutFeedStatus==='ready'){
       const panel=document.createElement('div');
       panel.className='vestra-anticipatory-base';
-      panel.innerHTML='<h4>Radar pré-breakout · Analisar gráfico</h4><div class="market-empty">Observações para investigação, não sinais de entrada. Resistência intacta nos dados de fecho; sem probabilidade calibrada.</div>'+ (early.length?early.map(r=>{const a=r.anticipatory_base;return '<div class="market-row ux453-opp" data-market-ticker="'+esc(r.ticker)+'" tabindex="0"><div class="ux453-opp-body"><div class="market-row__title">'+esc(r.ticker)+'</div><div class="market-row__description">Base '+esc(a.base_sessions)+' sessões · '+esc(a.distance_pct)+'% da resistência · ATR ' +esc(a.atr_ratio)+'</div><div class="ux453-opportunity-type">'+'Pré-pivot observado · Resistência ajustada '+esc(a.pivot.toLocaleString('pt-PT',{maximumFractionDigits:4}))+' · Um fecho nessa resistência ou acima exige reavaliação.'+'</div><div class="ux453-opportunity-type">Dados '+esc(a.last_session)+' · '+(a.policy==='daily_chart_review_v1'?(a.geometry_mode==='broad_heartbeat_base'?'Heartbeat amplo · ':'')+(a.history_scope==='complete_160_219'?'Histórico curto completo · ':'')+'MM150 ascendente · '+(a.volume_ratio>.9?'Volume vendedor '+esc(a.directional_volume_evidence.down_ratio)+'× · ':'Volume '+esc(a.volume_ratio)+'× · ')+'Vol. realizada '+esc(a.realized_vol_ratio)+' · ':a.policy==='geometry_watch_v1'?'Geometry First · Acumulação '+esc(({concordant:'concordante',one_sided:'unilateral',marginal:'marginal'})[a.accumulation_strength])+' · Vol. realizada '+esc(a.realized_vol_ratio)+' · ':'V1 · ')+'Investigação, sem probabilidade calibrada</div>'+experimentalWatchEvidence(r,a)+'</div></div>';}).join(''):'<div class="market-empty">Sem observações elegíveis neste ciclo.</div>');
+      panel.innerHTML='<h4>Radar pré-breakout · Analisar gráfico</h4><div class="market-empty">Observações para investigação, não sinais de entrada. Resistência intacta nos dados de fecho; sem probabilidade calibrada.</div>'+ (early.length?early.map(r=>{const a=r.anticipatory_base;
+        if(a.policy==='heartbeat_geometry_first_research_v1'){
+          const watch=globalThis.VestraHeartbeatGeometryWatch;
+          return '<div class="market-row ux453-opp" data-market-ticker="'+esc(r.ticker)+'" data-market-heartbeat-session="'+esc(a.last_session)+'" tabindex="0"><div class="ux453-opp-body"><div class="market-row__title">'+esc(r.ticker)+' · Vigilância técnica</div><div class="market-row__description">'+esc(watch.label(a))+' · MM50 a subir · Base '+esc(a.base_sessions)+' sessões</div><div class="ux453-opportunity-type">'+esc(watch.condition(a))+' · '+esc(a.distance_pct)+'% da resistência · Dados '+esc(a.last_session)+'</div><div class="ux453-opportunity-type">'+(a.same_session_pivot_evidence?.state==='observed_below_pivot'?'Abaixo da resistência na observação':'Intradiário por verificar')+' · Abrir gráfico · Sem probabilidade calibrada</div></div></div>';
+        }
+        return '<div class="market-row ux453-opp" data-market-ticker="'+esc(r.ticker)+'" tabindex="0"><div class="ux453-opp-body"><div class="market-row__title">'+esc(r.ticker)+'</div><div class="market-row__description">Base '+esc(a.base_sessions)+' sessões · '+esc(a.distance_pct)+'% da resistência · ATR ' +esc(a.atr_ratio)+'</div><div class="ux453-opportunity-type">'+'Pré-pivot observado · Resistência ajustada '+esc(a.pivot.toLocaleString('pt-PT',{maximumFractionDigits:4}))+' · Um fecho nessa resistência ou acima exige reavaliação.'+'</div><div class="ux453-opportunity-type">Dados '+esc(a.last_session)+' · '+(a.policy==='daily_chart_review_v1'?(a.geometry_mode==='broad_heartbeat_base'?'Heartbeat amplo · ':'')+(a.history_scope==='complete_160_219'?'Histórico curto completo · ':'')+'MM150 ascendente · '+(a.volume_ratio>.9?'Volume vendedor '+esc(a.directional_volume_evidence.down_ratio)+'× · ':'Volume '+esc(a.volume_ratio)+'× · ')+'Vol. realizada '+esc(a.realized_vol_ratio)+' · ':a.policy==='geometry_watch_v1'?'Geometry First · Acumulação '+esc(({concordant:'concordante',one_sided:'unilateral',marginal:'marginal'})[a.accumulation_strength])+' · Vol. realizada '+esc(a.realized_vol_ratio)+' · ':'V1 · ')+'Investigação, sem probabilidade calibrada</div>'+experimentalWatchEvidence(r,a)+'</div></div>';}).join(''):'<div class="market-empty">Sem observações elegíveis neste ciclo.</div>');
       list.insertAdjacentElement('beforebegin',panel);
     }
     if(activeLens==='smallcap_breakout'&&!qualifiedRows.length){

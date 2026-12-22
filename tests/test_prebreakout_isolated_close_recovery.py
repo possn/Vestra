@@ -1,5 +1,6 @@
 """Recover a single absent close only from a separately observed candle."""
 import unittest
+from collections import UserDict
 from datetime import date
 from unittest.mock import Mock, patch
 
@@ -44,6 +45,15 @@ class IsolatedCloseRecoveryTests(unittest.TestCase):
         self.assertEqual(self.instrument.history.call_count, 2)
         self.instrument.history.assert_called_with(
             period="18mo",interval="1d",auto_adjust=True,repair=False,timeout=10)
+
+    def test_mapping_metadata_preserves_exact_close_recovery_and_identity_veto(self):
+        meta=UserDict(self.instrument.get_history_metadata.return_value)
+        self.instrument.get_history_metadata.return_value=meta
+        recovered,_=self.recheck()
+        self.assertIsNotNone(recovered)
+        self.assertTrue(scanner.evaluable_recheck(recovered,self.today))
+        meta["symbol"]="OTHER"
+        self.assertIsNone(self.recheck()[0])
 
     def test_adjusted_pence_not_interchangeable_with_pounds(self):
         self.instrument.get_history_metadata.return_value["currency"] = "GBP"
