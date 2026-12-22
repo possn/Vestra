@@ -310,7 +310,7 @@ test('iPhone/WebKit: geometry-first research watch visible on Home and Market ·
     watch_kind:'compression_and_accumulation',base_sessions:120,history_scope:'canonical_220_plus',history_sessions_available:252,
     geometry_mode:'narrow_base',base_width_pct:22,heartbeat_turns:5,
     close:100,pivot:108,distance_pct:8,ma150:101,ma150_distance_pct:-.9901,prior_ma150_distance_pct:-2,
-    ma150_slope10_pct:-.2,prior_ma150_slope10_pct:-.5,ma50_slope5_pct:.4,
+    ma150_slope10_pct:-.2,prior_ma150_slope10_pct:-.5,ma50_slope5_pct:.4,prior_ma50_slope5_pct:watchSource==='slot'?-.2:.1,
     cap_group_index_units:'mid_large_caps',usd_turnover20:10000000,quote_identity_verified:true,liquidity_floor_met:true,
     canonical_identity:{ticker,name:'Apple Inc.',currency:'USD',quote_type:'EQUITY'},
     maturity:{fresh_transition:true,ma50_rising:true,ma150_rising:false,ma150_improving:true,volatility_contracting:true,accumulation:true,volume_drying_or_seller_asymmetry:false},
@@ -349,6 +349,8 @@ test('iPhone/WebKit: geometry-first research watch visible on Home and Market ·
   await expect(action).toBeInViewport();
   await expect(action).toContainText('Vigilância');
   await expect(action).toContainText('A aproximar-se da MM150');
+  const turnLabel=fullDaily?'ascendente nos dois períodos':'Inflexão recente da MM50';
+  await expect(action).toContainText(turnLabel);
   await expect(rail).toContainText('não é uma previsão');
   await expect(rail.getByRole('button',{name:'Abrir dossier pré-breakout de BROKE'})).toHaveCount(0);
   await page.route(url=>url.pathname==='/market'&&url.searchParams.get('ticker')===ticker,route=>
@@ -365,6 +367,7 @@ test('iPhone/WebKit: geometry-first research watch visible on Home and Market ·
   const market=panel.locator('[data-market-ticker="AAPL"]');
   await expect(market).toBeVisible();
   await expect(market).toContainText('Vigilância técnica');
+  await expect(market).toContainText(turnLabel);
   await expect(market).toContainText('Sem probabilidade calibrada');
   await expect(panel.locator('[data-market-ticker="BROKE"]')).toHaveCount(0);
   if(fullDaily){

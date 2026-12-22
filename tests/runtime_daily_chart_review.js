@@ -53,6 +53,20 @@ same_session_pivot_evidence:{state:'observed_below_pivot',session:'2026-12-22',a
 const geom=rows=>({generated_at:stamp,heartbeat_geometry_first_watch:{policy:'heartbeat_geometry_first_watch_v1',captured_at:stamp,
 scope:'observed_recent_same_day_research_only',probability_calibrated:false,rows}});
 assert.equal(watch.rows(geom([research,research]),now).length,1);
+assert.match(watch.condition(research),/Inflexão da MM50 por verificar/);
+for(const prior of [-.3,0,-1e-10]){
+  const row={...research,prior_ma50_slope5_pct:prior};
+  assert.match(watch.condition(row),/Inflexão recente da MM50/);
+  assert.equal(watch.rows(geom([row]),now).length,1);
+}
+for(const prior of [.1,1e-10,.5]){
+  const row={...research,prior_ma50_slope5_pct:prior};
+  assert.match(watch.condition(row),/ascendente nos dois períodos/);
+  assert.equal(watch.rows(geom([row]),now).length,1);
+}
+for(const prior of [null,NaN,'-.3',undefined])
+  assert.match(watch.condition({...research,prior_ma50_slope5_pct:prior}),/por verificar/);
+
 for(const patch of [{ma50_slope5_pct:-.1},{prior_ma150_slope10_pct:-.1},{quote_identity_verified:false},
   {liquidity_floor_met:null},{probability:.9},{heartbeat_turns:2},{usd_turnover20:10},
   {same_session_pivot_evidence:{...research.same_session_pivot_evidence,adjusted_high:104}},
