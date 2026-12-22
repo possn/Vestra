@@ -851,7 +851,7 @@
           button.dataset.vestraTicker=row.ticker;
           button.setAttribute('aria-label','Investigar '+row.ticker+' no Mercado');
           button.append(element('strong','',row.ticker+' · Antes da resistência'),
-            element('small','',a.distance_pct.toFixed(2).replace('.',',')+'% da resistência · base '+a.base_sessions+
+            element('small','',a.distance_pct.toFixed(2).replace('.',',')+'% da resistência · '+(a.geometry_mode==='broad_heartbeat_base'?'Heartbeat amplo':'base')+' '+a.base_sessions+
               ' sessões · MM150 ascendente · '+a.last_session));
           list.append(button);
         }
