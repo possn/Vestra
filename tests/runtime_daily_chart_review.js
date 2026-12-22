@@ -64,3 +64,21 @@ sma150_cross_age_sessions:3,directional_volume_evidence:e,maturity:{...research.
 assert.equal(watch.rows(geom([re]),now).length,1);
 assert.equal(watch.rows(geom([{...re,directional_volume_evidence:{...e,down_ratio:.9}}]),now).length,0);
 console.log('Geometry-first watch: exact evidence, both stages, identity, expiry and pivot veto enforced');
+
+const dailyStamps=['2026-12-22T09:00:00Z','2026-12-22T09:01:00Z','2026-12-22T09:02:00Z','2026-12-22T09:03:00Z'];
+const dailyPub=dailyStamps[3];
+const daily={...geom([{...research,daily_partition:0}]),schema:'vestra_heartbeat_geometry_watch_daily_v1',
+  generated_at:dailyPub,source_commit:'b'.repeat(40),source_index_sha256:'c'.repeat(64),eligible_ticker_set_sha256:'d'.repeat(64),
+  publication_membership_reverified:true,publication_index_sha256:'e'.repeat(64),
+  coverage:{all_partitions_verified:true,eligible:1928,attempted:1928,distinct:1928,with_ohlcv:1926,daily_chart_evaluable:1790},
+  partition_captured_at:dailyStamps};
+daily.heartbeat_geometry_first_watch.captured_at=dailyPub;
+assert.equal(watch.combine({generated_at:'2026-12-22T08:30:00Z'},daily,now).length,1);
+assert.equal(watch.combine({generated_at:'2026-12-22T10:00:00Z',research_observations:{rows:[{ticker:'OTHER'}]}},daily,now).length,1);
+assert.equal(watch.combine({generated_at:'2026-12-22T10:00:00Z',research_observations:{rows:[{ticker:'TEST',evaluable:false}]}},daily,now).length,0);
+assert.equal(watch.combine(null,{...daily,coverage:{...daily.coverage,distinct:1927}},now).length,0);
+assert.equal(watch.rows({...daily,heartbeat_geometry_first_watch:{...daily.heartbeat_geometry_first_watch,rows:[{...research,daily_partition:2}]}},now).length,0);
+const beforeOpen={...research,daily_partition:0,same_session_pivot_evidence:{state:'unverified',session:'2026-12-22'}};
+assert.equal(watch.rows({...daily,heartbeat_geometry_first_watch:{...daily.heartbeat_geometry_first_watch,rows:[beforeOpen]}},now).length,1);
+assert.equal(watch.combine(null,daily,Date.parse('2026-12-22T15:00:00Z')).length,0);
+console.log('Full daily coverage preserved; later rotating veto and expiry cannot resurrect a daily watch');

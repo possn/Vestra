@@ -7,6 +7,17 @@ on:
         description: Four disjoint bounded partitions rather than current rotation slot
         type: boolean
         default: true
+      publish_watch:
+        description: Run independent daily production watch on main and publish only verified fresh watch rows
+        type: boolean
+        default: false
+  schedule:
+    - cron: '12 9 * * 1-5'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/prebreakout-live-preview.yml'
+      - 'scripts/publish_daily_geometry_watch.py'
   pull_request:
     types: [opened, synchronize, reopened, labeled]
     paths:
@@ -19,13 +30,14 @@ permissions:
 
 concurrency:
   group: prebreakout-live-preview-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   preview:
     # Explicit opt-in; no live provider calls for ordinary PRs.
     if: >-
       github.event_name == 'workflow_dispatch' ||
+      (github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'push')) ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
        (startsWith(github.head_ref, 'research/prebreakout-live-preview-') ||
         contains(github.event.pull_request.labels.*.name, 'prebreakout-live-preview')))
@@ -33,7 +45,7 @@ jobs:
       fail-fast: false
       max-parallel: 2
       matrix:
-        partition: ${{ fromJSON((github.event_name == 'workflow_dispatch' && inputs.full_universe || startsWith(github.head_ref, 'research/prebreakout-live-preview-')) && '[0,1,2,3]' || '[-1]') }}
+        partition: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && (inputs.full_universe || inputs.publish_watch)) || startsWith(github.head_ref, 'research/prebreakout-live-preview-')) && '[0,1,2,3]' || '[-1]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 16
     steps:
@@ -49,6 +61,7 @@ jobs:
       - name: Research scan (no publication, no archive)
         env:
           PREVIEW_PARTITION: ${{ matrix.partition }}
+          PRODUCTION_WATCH: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish_watch)) }}
         run: |
           mkdir -p "$RUNNER_TEMP/prebreakout-preview"
           PYTHONPATH=scripts python - <<'PY'
@@ -66,6 +79,11 @@ jobs:
           original = scanner.OUTPUT
           shutil.copyfile(original, output / "scan.json")
           scanner.OUTPUT = output / "scan.json"
+          if os.environ.get("PRODUCTION_WATCH") == "true":
+              # Never admit a carried or preview observation into this fresh daily feed.
+              previous = json.loads(scanner.OUTPUT.read_text())
+              previous.pop("heartbeat_geometry_first_watch", None)
+              scanner.OUTPUT.write_text(json.dumps(previous))
           partition = int(os.environ["PREVIEW_PARTITION"])
           chosen = []
           selection_universe = []
@@ -90,7 +108,7 @@ jobs:
           fresh = [row for row in chart["rows"]
                    if row.get("verified_at") == scan["generated_at"]]
           summary = {
-              "purpose": "independent_live_research_not_production_or_backtest",
+              "purpose": ("production_daily_geometry_watch_capture" if os.environ.get("PRODUCTION_WATCH") == "true" else "independent_live_research_not_production_or_backtest"),
               "commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
               "generated_at": scan["generated_at"],
               "eligible_universe": scan["eligible_universe"],
@@ -147,3 +165,74 @@ jobs:
           path: ${{ runner.temp }}/prebreakout-preview/
           retention-days: 7
           if-no-files-found: warn
+
+
+  publish_daily_watch:
+    # Production writes are never available to PR or non-main preview events.
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' || github.event_name == 'push' ||
+       (github.event_name == 'workflow_dispatch' && inputs.publish_watch))
+    needs: preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
+      pull-requests: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: prebreakout-live-preview-*
+          path: ${{ runner.temp }}/geometry-watch-partitions
+          merge-multiple: false
+      - name: Validate complete production run
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git checkout -B main origin/main
+          # Never publish observations from a changed model or universe.
+          git diff --exit-code "$GITHUB_SHA" HEAD -- scripts/refresh_prebreakout_scanner.py scripts/prebreakout_recovery_setup.py scripts/equity_fund_identity.py scripts/publish_daily_geometry_watch.py vestra-heartbeat-transition.js .github/workflows/prebreakout-live-preview.yml
+          python scripts/publish_daily_geometry_watch.py --input-dir "$RUNNER_TEMP/geometry-watch-partitions" --output "$RUNNER_TEMP/heartbeat-geometry-watch.json"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          p=Path(os.environ["RUNNER_TEMP"])/"heartbeat-geometry-watch.json"
+          assert json.loads(p.read_text())["source_commit"]==os.environ["GITHUB_SHA"], "unexpected source SHA"
+          PY
+      - name: Check automated main publish window
+        id: publish_window
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python scripts/defer_main_publish_if_code_pr.py
+      - name: Publish independent daily research watch
+        if: steps.publish_window.outputs.defer != 'true'
+        run: |
+          set -euo pipefail
+          git show "$GITHUB_SHA:data/stocks-index.json" > "$RUNNER_TEMP/geometry-source-index.json"
+          git config user.name "vestra-data-bot"
+          git config user.email "actions@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git checkout -B main origin/main
+            base=$(git rev-parse HEAD)
+            git diff --exit-code "$GITHUB_SHA" HEAD -- scripts/refresh_prebreakout_scanner.py scripts/prebreakout_recovery_setup.py scripts/equity_fund_identity.py scripts/publish_daily_geometry_watch.py vestra-heartbeat-transition.js .github/workflows/prebreakout-live-preview.yml
+            # Recheck the exact eligible set and every watch identity against
+            # the latest index. Unrelated earnings updates need not lose a run.
+            python scripts/publish_daily_geometry_watch.py --aggregate "$RUNNER_TEMP/heartbeat-geometry-watch.json" --source-index "$RUNNER_TEMP/geometry-source-index.json" --current-index data/stocks-index.json --output data/heartbeat-geometry-watch.json
+            git add data/heartbeat-geometry-watch.json
+            if git diff --cached --quiet; then exit 0; fi
+            git commit -m "Actualização diária da vigilância Heartbeat"
+            if git push origin HEAD:main; then exit 0; fi
+            git fetch origin main
+            # Only a genuine competing writer merits another verification.
+            if [ "$(git rev-parse origin/main)" = "$base" ]; then exit 1; fi
+          done
+          exit 1

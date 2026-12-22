@@ -330,6 +330,10 @@
     try{
       const options={cache:'no-store'};
       if(typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function')options.signal=AbortSignal.timeout(10000);
+      const dailyOptions={cache:'no-store'};
+      if(typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function')dailyOptions.signal=AbortSignal.timeout(4000);
+      const dailyPromise=fetch('data/heartbeat-geometry-watch.json',dailyOptions)
+        .then(response=>response.ok?response.json():null).catch(()=>null);
       const response=await fetch('data/prebreakout-signals.json',options);
       if(!response.ok)throw new Error(`prebreakout feed HTTP ${response.status}`);
       const payload=await response.json();
@@ -430,7 +434,7 @@
       });
       const daily=dailyChartReviewRows(payload);
       const dailyNames=new Set(daily.map(r=>r.ticker));
-      const geometry=(globalThis.VestraHeartbeatGeometryWatch?.rows(payload)||[])
+      const geometry=(globalThis.VestraHeartbeatGeometryWatch?.combine(payload,await dailyPromise)||[])
         .filter(a=>!dailyNames.has(a.ticker))
         .map(a=>({ticker:a.ticker,evaluable:true,last_session:a.last_session,anticipatory_base:a}));
       const known=new Set([...daily,...geometry].map(r=>r.ticker));
@@ -1247,7 +1251,7 @@
       panel.innerHTML='<h4>Radar pré-breakout · Analisar gráfico</h4><div class="market-empty">Observações para investigação, não sinais de entrada. Resistência intacta nos dados de fecho; sem probabilidade calibrada.</div>'+ (early.length?early.map(r=>{const a=r.anticipatory_base;
         if(a.policy==='heartbeat_geometry_first_research_v1'){
           const watch=globalThis.VestraHeartbeatGeometryWatch;
-          return '<div class="market-row ux453-opp" data-market-ticker="'+esc(r.ticker)+'" data-market-heartbeat-session="'+esc(a.last_session)+'" tabindex="0"><div class="ux453-opp-body"><div class="market-row__title">'+esc(r.ticker)+' · Vigilância técnica</div><div class="market-row__description">'+esc(watch.label(a))+' · MM50 a subir · Base '+esc(a.base_sessions)+' sessões</div><div class="ux453-opportunity-type">'+esc(watch.condition(a))+' · '+esc(a.distance_pct)+'% da resistência · Dados '+esc(a.last_session)+'</div><div class="ux453-opportunity-type">'+(a.same_session_pivot_evidence?.state==='observed_below_pivot'?'Abaixo da resistência na observação':'Intradiário por verificar')+' · Abrir gráfico · Sem probabilidade calibrada</div></div></div>';
+          return '<div class="market-row ux453-opp" data-market-ticker="'+esc(r.ticker)+'" data-market-heartbeat-session="'+esc(a.last_session)+'" tabindex="0"><div class="ux453-opp-body"><div class="market-row__title">'+esc(r.ticker)+' · Vigilância técnica</div><div class="market-row__description">'+esc(watch.label(a))+' · MM50 a subir · Base '+esc(a.base_sessions)+' sessões</div><div class="ux453-opportunity-type">'+esc(watch.condition(a))+' · '+esc(a.distance_pct)+'% da resistência · Dados '+esc(a.last_session)+'</div><div class="ux453-opportunity-type">'+(a.same_session_pivot_evidence?.state==='observed_below_pivot'?'Abaixo da resistência na observação':'Intradiário por verificar')+(Number.isInteger(a.daily_partition)?' · Pesquisa diária integral':'')+' · Abrir gráfico · Sem probabilidade calibrada</div></div></div>';
         }
         return '<div class="market-row ux453-opp" data-market-ticker="'+esc(r.ticker)+'" tabindex="0"><div class="ux453-opp-body"><div class="market-row__title">'+esc(r.ticker)+'</div><div class="market-row__description">Base '+esc(a.base_sessions)+' sessões · '+esc(a.distance_pct)+'% da resistência · ATR ' +esc(a.atr_ratio)+'</div><div class="ux453-opportunity-type">'+'Pré-pivot observado · Resistência ajustada '+esc(a.pivot.toLocaleString('pt-PT',{maximumFractionDigits:4}))+' · Um fecho nessa resistência ou acima exige reavaliação.'+'</div><div class="ux453-opportunity-type">Dados '+esc(a.last_session)+' · '+(a.policy==='daily_chart_review_v1'?(a.geometry_mode==='broad_heartbeat_base'?'Heartbeat amplo · ':'')+(a.history_scope==='complete_160_219'?'Histórico curto completo · ':'')+'MM150 ascendente · '+(a.volume_ratio>.9?'Volume vendedor '+esc(a.directional_volume_evidence.down_ratio)+'× · ':'Volume '+esc(a.volume_ratio)+'× · ')+'Vol. realizada '+esc(a.realized_vol_ratio)+' · ':a.policy==='geometry_watch_v1'?'Geometry First · Acumulação '+esc(({concordant:'concordante',one_sided:'unilateral',marginal:'marginal'})[a.accumulation_strength])+' · Vol. realizada '+esc(a.realized_vol_ratio)+' · ':'V1 · ')+'Investigação, sem probabilidade calibrada</div>'+experimentalWatchEvidence(r,a)+'</div></div>';}).join(''):'<div class="market-empty">Sem observações elegíveis neste ciclo.</div>');
       list.insertAdjacentElement('beforebegin',panel);
