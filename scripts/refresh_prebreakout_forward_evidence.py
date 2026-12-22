@@ -270,15 +270,22 @@ def gather(archive:Path, downloader, now=None, *, require_core_calendar=False):
     verified_watch,verified_watch_total=select_published_geometry_watch(
         archive,as_of=today,verified_on_existing_tickers={c["ticker"] for c in watch})
     geometry_downloads={}
-    def geometry_history(cases):
+    def geometry_history(cases, *, full_selection=False):
         output={}; failed={}
         for case in cases:
             ticker=case["ticker"]
             anchor_date=date.fromisoformat(case["initial"]["last_session"])
-            key=ticker,anchor_date
+            # New daily captures freeze up to 300 sessions, including competing
+            # longer bases. Use their exact first captured date instead of the
+            # legacy 430-day approximation (which can omit required bars).
+            # Do not change any legacy research request window.
+            start_date=(case["selection_input"]["first_session"]
+                        if full_selection and case.get("selection_input")
+                        else (anchor_date-timedelta(days=430)).isoformat())
+            key=ticker,anchor_date,start_date
             if key not in geometry_downloads:
                 try:
-                    frame=downloader(ticker,start=(anchor_date-timedelta(days=430)).isoformat(),end=end,
+                    frame=downloader(ticker,start=start_date,end=end,
                         auto_adjust=True,progress=False,threads=False,multi_level_index=False)
                     ohlcv=completed_ohlcv(frame,today)
                     geometry_downloads[key]=(ohlcv,None if ohlcv is not None else "incomplete_adjusted_ohlcv")
@@ -296,9 +303,9 @@ def gather(archive:Path, downloader, now=None, *, require_core_calendar=False):
     from daily_geometry_transition_research import select as select_daily_transition, report as report_daily_transition
     daily_transition,daily_pairs,daily_counts=select_daily_transition(
         archive.parent/"heartbeat-daily-research",today)
-    # Reuse an exact-anchor request if another lane already fetched one.
-    # Otherwise this separate cohort has a hard eight-ticker per-run ceiling.
-    daily_prices,daily_failures=geometry_history(daily_transition)
+    # Reuse a request only for the same anchor and query window.
+    # This separate cohort retains its hard eight-ticker per-run ceiling.
+    daily_prices,daily_failures=geometry_history(daily_transition,full_selection=True)
 
     # Joint research uses the same bounded at-risk capture set as v2.
     # Do not let its scoped recovery alter the classic breakout results.
