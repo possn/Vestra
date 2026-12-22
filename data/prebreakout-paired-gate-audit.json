@@ -1,38 +1,38 @@
 {
   "schema": "vestra_prebreakout_paired_gate_audit_v1",
-  "observed_at": "2026-12-22T02:11:31.820672+00:00",
+  "observed_at": "2026-12-22T08:57:57.766919+00:00",
   "scope": "same_slot_same_ticker_as_observed_not_out_of_sample",
   "eligible_universe": 1928,
   "attempted": 500,
   "counts": {
-    "base_width_pass": 60,
-    "both_geometry_below_unbroken_pivot": 0,
-    "both_geometry_pass": 2,
-    "evaluable": 210,
-    "geometry_both_rejected_ma": 2,
-    "geometry_both_unbroken_rejected_ma": 0,
-    "ma_first_rejection": 186,
-    "not_evaluable": 290,
-    "paired_evaluable": 210,
-    "sequential_contractions_pass": 6,
+    "base_width_pass": 46,
+    "both_geometry_below_unbroken_pivot": 6,
+    "both_geometry_pass": 6,
+    "evaluable": 359,
+    "geometry_both_rejected_ma": 5,
+    "geometry_both_unbroken_rejected_ma": 5,
+    "ma_first_rejection": 309,
+    "not_evaluable": 141,
+    "paired_evaluable": 359,
+    "sequential_contractions_pass": 18,
     "strict_structural_pass": 0
   },
   "overlapping_ma_failed_checks": {
-    "ma150_above_ma200": 111,
-    "ma150_rising_10": 131,
-    "ma200_rising_10": 119,
-    "ma50_above_ma150": 127,
-    "ma50_rising_10": 155,
-    "price_above_ma50": 160
+    "ma150_above_ma200": 165,
+    "ma150_rising_10": 227,
+    "ma200_rising_10": 204,
+    "ma50_above_ma150": 247,
+    "ma50_rising_10": 261,
+    "price_above_ma50": 241
   },
   "independent_ma_geometry_matrix": {
     "counts": {
-      "geometry_fail_ma_fail": 186,
-      "geometry_fail_ma_pass": 24,
-      "geometry_pass_ma_fail": 0,
-      "geometry_pass_ma_pass": 0,
+      "geometry_fail_ma_fail": 304,
+      "geometry_fail_ma_pass": 49,
+      "geometry_pass_ma_fail": 5,
+      "geometry_pass_ma_pass": 1,
       "missing_or_conflicting_ma_capture": 0,
-      "paired_rows": 210
+      "paired_rows": 359
     },
     "paired_coverage_of_evaluable": 1.0,
     "scope": "same_ticker_same_slot_completed_bars_only",
@@ -45,15 +45,15 @@
     "counts": {
       "alternate_phase_only": 4,
       "both_fixed_and_swing_pass": 0,
-      "fixed_pass_on_phase_sample": 2,
-      "fixed_pass_on_swing_sample": 0,
-      "fixed_pass_phase_robust": 2,
-      "phase_any_pass": 6,
-      "phase_comparable": 210,
-      "phase_two_or_more_pass": 5,
-      "swing_comparable": 210,
-      "swing_only_pass": 0,
-      "swing_pass": 0
+      "fixed_pass_on_phase_sample": 6,
+      "fixed_pass_on_swing_sample": 6,
+      "fixed_pass_phase_robust": 6,
+      "phase_any_pass": 10,
+      "phase_comparable": 359,
+      "phase_two_or_more_pass": 9,
+      "swing_comparable": 359,
+      "swing_only_pass": 1,
+      "swing_pass": 1
     },
     "missing_or_unverifiable": {},
     "swing_geometry_is_independent_not_a_live_signal": true,
@@ -63,6 +63,67 @@
   "research_only_not_signal": true,
   "forecast_performance_validated": false,
   "calibrated_probability": null,
-  "sample_not_recommendations": [],
+  "sample_not_recommendations": [
+    {
+      "ticker": "AEXA",
+      "first_rejection": "moving_average_structure",
+      "ma_failed_checks": [
+        "ma150_rising_10",
+        "ma200_rising_10",
+        "ma50_above_ma150",
+        "ma50_rising_10",
+        "price_above_ma50"
+      ],
+      "close_position20": 0.547,
+      "relative_strength_observed": false,
+      "research_only": true
+    },
+    {
+      "ticker": "FMCB",
+      "first_rejection": "moving_average_structure",
+      "ma_failed_checks": [
+        "ma50_rising_10",
+        "price_above_ma50"
+      ],
+      "close_position20": 0.236,
+      "relative_strength_observed": false,
+      "research_only": true
+    },
+    {
+      "ticker": "FUGRF",
+      "first_rejection": "moving_average_structure",
+      "ma_failed_checks": [
+        "ma150_above_ma200",
+        "ma150_rising_10",
+        "ma200_rising_10",
+        "ma50_above_ma150"
+      ],
+      "close_position20": 0.84,
+      "relative_strength_observed": false,
+      "research_only": true
+    },
+    {
+      "ticker": "KMBIF",
+      "first_rejection": "moving_average_structure",
+      "ma_failed_checks": [
+        "ma50_above_ma150",
+        "ma50_rising_10"
+      ],
+      "close_position20": 0.0,
+      "relative_strength_observed": false,
+      "research_only": true
+    },
+    {
+      "ticker": "MCEM",
+      "first_rejection": "moving_average_structure",
+      "ma_failed_checks": [
+        "ma150_rising_10",
+        "ma50_above_ma150"
+      ],
+      "close_position20": 0.771,
+      "relative_strength_observed": false,
+      "research_only": true
+    }
+  ],
   "interpretation": "Structural comparison only; no forward returns, no changed gates or rank."
 }
