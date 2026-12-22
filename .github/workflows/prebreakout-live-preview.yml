@@ -1,0 +1,96 @@
+name: Pre-breakout live research preview
+
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+    paths:
+      - '.github/workflows/prebreakout-live-preview.yml'
+      - 'scripts/refresh_prebreakout_scanner.py'
+      - 'scripts/prebreakout_recovery_setup.py'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prebreakout-live-preview-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    # Explicit opt-in; no live provider calls for ordinary PRs.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+       (startsWith(github.head_ref, 'research/prebreakout-live-preview-') ||
+        contains(github.event.pull_request.labels.*.name, 'prebreakout-live-preview')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Install same dependencies as production
+        run: pip install 'yfinance>=0.2.65' pandas
+      - name: Research scan (no publication, no archive)
+        run: |
+          mkdir -p "$RUNNER_TEMP/prebreakout-preview"
+          PYTHONPATH=scripts python - <<'PY'
+          import contextlib
+          import json
+          import os
+          import shutil
+          import subprocess
+          from pathlib import Path
+          import refresh_prebreakout_scanner as scanner
+
+          output = Path(os.environ["RUNNER_TEMP"]) / "prebreakout-preview"
+          # Preserve the production rotation inputs while isolating all scanner output.
+          original = scanner.OUTPUT
+          shutil.copyfile(original, output / "scan.json")
+          scanner.OUTPUT = output / "scan.json"
+          with (output / "scanner.log").open("w") as log, contextlib.redirect_stdout(log):
+              scanner.main()
+          scan = json.loads(scanner.OUTPUT.read_text())
+          chart = scan["daily_chart_review"]
+          fresh = [row for row in chart["rows"]
+                   if row.get("verified_at") == scan["generated_at"]]
+          summary = {
+              "purpose": "independent_live_research_not_production_or_backtest",
+              "commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+              "generated_at": scan["generated_at"],
+              "eligible_universe": scan["eligible_universe"],
+              "attempted": scan["attempted"],
+              "with_ohlcv": scan["with_ohlcv"],
+              "legacy_evaluable": scan["evaluable_ohlcv"],
+              "slot_adjudication": chart.get("slot_adjudication"),
+              "fresh_count_before_display_cap": chart["fresh_count"],
+              "fresh_rows_with_evidence": fresh,
+              "carried_rows_excluded_from_preview": len(chart["rows"]) - len(fresh),
+              "provider_telemetry": scan.get("scan_slot_telemetry"),
+              "probability_calibrated": False,
+          }
+          (output / "summary.json").write_text(json.dumps(summary, indent=2))
+          print(json.dumps(summary, indent=2))
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+              print("### Live pre-breakout research (not published)", file=out)
+              print(f"Observed {scan['attempted']} / {scan['eligible_universe']} eligible tickers; "
+                    f"{chart['fresh_count']} fresh technical candidates.", file=out)
+              print("Fresh candidate tickers: " + (", ".join(row["ticker"] for row in fresh) or "none"), file=out)
+              print("No probabilities inferred and no historical archive modified.", file=out)
+          # An unchanged result or missing provider data is not a successful live scan.
+          assert scan["with_ohlcv"] > 0, "No live histories obtained"
+          assert subprocess.check_output(["git", "status", "--porcelain", "--untracked-files=no"], text=True) == "", "Tracked files changed"
+          PY
+      - name: Retain isolated evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prebreakout-live-preview
+          path: ${{ runner.temp }}/prebreakout-preview/
+          retention-days: 7
+          if-no-files-found: warn
