@@ -198,7 +198,13 @@
   }
   function geometryWatchCondition(a){
     const trend=a.ma150_slope10_pct>0?'MM150 ascendente':'MM150 ainda descendente, a melhorar';
-    return trend+' · '+(a.watch_kind==='compression_and_accumulation'?'Compressão e acumulação observadas · '+(a.maturity?.volume_drying_or_seller_asymmetry===true?'volume favorável':'volume por confirmar'):'Pressão vendedora em redução · acumulação/compressão por confirmar');
+    const prior=a.prior_ma50_slope5_pct,current=a.ma50_slope5_pct;
+    // The historical feed did not capture the prior five-session slope.
+    // Unknown must never be shown as an observed negative-to-positive turn.
+    const turn=Number.isFinite(prior)&&Number.isFinite(current)&&current>0
+      ?prior<=0?'Inflexão recente da MM50':'MM50 ascendente nos dois períodos'
+      :'Inflexão da MM50 por verificar';
+    return turn+' · '+trend+' · '+(a.watch_kind==='compression_and_accumulation'?'Compressão e acumulação observadas · '+(a.maturity?.volume_drying_or_seller_asymmetry===true?'volume favorável':'volume por confirmar'):'Pressão vendedora em redução · acumulação/compressão por confirmar');
   }
   function combineGeometryWatch(slot,daily,now=Date.now()){
     const ordinary=geometryWatchRows(slot,now);

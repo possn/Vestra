@@ -2595,6 +2595,10 @@ def heartbeat_geometry_first(bars, technical, cutoff, *, audit=None, session_bar
         end=len(c)-offset
         return sum(c[end-span:end])/span
     m150=ma(150); old150=ma(150,10); m50=ma(50); old50=ma(50,5)
+    # Adjacent, non-overlapping five-session slope intervals on the same
+    # adjusted close series. Keep the prior slope's sign at full precision:
+    # rounding a tiny positive slope to zero would fabricate a turn.
+    prior_slope50=100*(old50/ma(50,10)-1)
     distance=100*(c[-1]/m150-1); old_distance=100*(c[-11]/old150-1)
     cross_age=next((o for o in range(10)
         if c[-1-o]>ma(150,o) and c[-2-o]<=ma(150,o+1)),None)
@@ -2624,6 +2628,7 @@ def heartbeat_geometry_first(bars, technical, cutoff, *, audit=None, session_bar
          "ma150":m150,"ma150_distance_pct":round(distance,4),"prior_ma150_distance_pct":round(old_distance,4),
          "ma150_slope10_pct":round(slope150,4),"prior_ma150_slope10_pct":round(prior_slope150,4) if prior_slope150 is not None else None,
          "ma50_slope5_pct":round(100*(m50/old50-1),4),
+         "prior_ma50_slope5_pct":prior_slope50,
          "sma150_cross_age_sessions":cross_age,"heartbeat_turns":heartbeat_turns_for_geometry(bars[-geometry["base_sessions"]:]),
          "atr_ratio":atr,"realized_vol_ratio":rv,"volume_ratio":vr,"obv":obv,"cmf":cmf,
          "directional_volume_evidence":directional}

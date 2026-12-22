@@ -157,6 +157,12 @@ class DailyChartReviewTests(unittest.TestCase):
         self.assertLess(row["ma150_distance_pct"],0)
         self.assertTrue(row["maturity"]["fresh_transition"])
         self.assertFalse(row["maturity"]["ma50_rising"])
+        closes=[b["close"] for b in bars]
+        recent=sum(closes[-50:])/50
+        prior=sum(closes[-55:-5])/50
+        earlier=sum(closes[-60:-10])/50
+        self.assertEqual(row["ma50_slope5_pct"],round(100*(recent/prior-1),4))
+        self.assertAlmostEqual(row["prior_ma50_slope5_pct"],100*(prior/earlier-1))
         self.assertFalse(row["maturity"]["ma150_rising"])
         self.assertIsNone(row["probability"])
         self.assertTrue(row["research_only"])
