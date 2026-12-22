@@ -2348,56 +2348,68 @@ DAILY_CHART_POLICY = "daily_chart_review_v1"
 DAILY_CHART_MAX_AGE_HOURS = 18
 
 
-def daily_chart_setup(bars, technical, relative, cutoff):
+def daily_chart_setup(bars, technical, relative, cutoff, *, audit=None):
     """Early-stage chart review, independent of the late SMA stack and fixed VCP.
 
     Fixed long-base pivot, complete breakout lineage, upward SMA150, measured
     volatility contraction, dry volume and positive buying pressure. The score
     is ordinal technical evidence, not a probability or confirmed VCP.
     """
-    if len(bars) < 220:
+    def reject(reason):
+        if audit is not None: audit["reason"]=reason
         return None
+    if len(bars) < 220:
+        return reject("insufficient_history")
     bars = bars[-300:]
     if not 0 < (cutoff-date.fromisoformat(str(bars[-1]["date"]))).days <= 4:
-        return None
+        return reject("stale_or_unclosed_session")
     c = [b["close"] for b in bars]
     ma150 = sum(c[-150:])/150
     previous_ma150 = sum(c[-160:-10])/150
     if not (c[-1] > ma150 > previous_ma150 and c[-1]/c[-21] <= 1.15):
-        return None
+        return reject("trend_or_recent_extension")
     atr, rv, vr, obv, cmf = (technical.get(k) for k in (
         "atr14_to_prior46", "realized_vol10_to_vol40", "volume9_to_prior40",
         "normalized_obv_change20", "chaikin_money_flow20"))
     if not all(type(v) in (int,float) and math.isfinite(v) for v in (atr,rv,vr,obv,cmf)):
-        return None
+        return reject("unknown_technical_evidence")
     # ATR and close-to-close volatility measure different forms of compression.
     # Require real contraction in one, no substantial expansion in the other,
     # and independent volume and demand evidence rather than counting them twice.
     if not (0 < atr <= 1.10 and 0 < rv <= 1.10 and min(atr,rv) <= .80
             and 0 < vr <= .90 and max(obv,cmf) >= .05 and min(obv,cmf) >= -.05):
-        return None
+        return reject("compression_volume_or_demand")
     choices=[]
+    window_reasons={}
+    def window_reject(reason):
+        window_reasons[reason]=window_reasons.get(reason,0)+1
     for span in (80,100,120,150,180,220,240):
         if len(bars) < span+41:
+            window_reject("insufficient_span_history")
             continue
         base=bars[-span:]
         pivot=max(b["high"] for b in base[:-20])
         floor=min(b["low"] for b in base)
         if not (0 < floor < pivot and pivot/floor-1 <= .35):
+            window_reject("base_width")
             continue
         distance=100*(pivot/c[-1]-1)
         if not (0 < distance <= 8 and (c[-1]-floor)/(pivot-floor) >= .70):
+            window_reject("distance_or_position")
             continue
         if any(b["high"] >= pivot for b in base[-20:]):
+            window_reject("recent_pivot_touch")
             continue
         recent=base[-20:]
         previous=base[-60:-20]
         width=lambda part: max(b["high"] for b in part)/min(b["low"] for b in part)-1
         if not 0 < width(recent) <= min(.15,.95*width(previous)):
+            window_reject("recent_range_contraction")
             continue
         choices.append((span,pivot,distance,100*(pivot/floor-1),100*width(recent)))
+    if audit is not None: audit["window_rejections"]=window_reasons
     if not choices:
-        return None
+        return reject("no_intact_contracting_geometry")
     # Never choose a shorter window to hide a breakout in the longer base.
     span,pivot,distance,width,recent_width=choices[-1]
     strength=relative.get("return20_relative_pct")
@@ -2413,7 +2425,8 @@ def daily_chart_setup(bars, technical, relative, cutoff):
     proof=watch_base_evidence(bars,row,cutoff)
     if (proof["state"]!="verified_pre_pivot" or proof.get("prior_breakout_history_complete") is not True
             or proof.get("confirmed_breakout_sessions") != [] or proof.get("initial_watch_price_breakouts") != []):
-        return None
+        return reject("prior_breakout_or_incomplete_lineage")
+    if audit is not None: audit["reason"]="technical_pass"
     return {**row,"watch_base_evidence":proof}
 
 
@@ -2482,6 +2495,8 @@ def main():
     recovery_rankings={"small_caps":[],"mid_large_caps":[]}
     heartbeat_transition_rows=[]
     chart_review_rows=[]
+    chart_review_rejections={}
+    chart_review_window_rejections={}
     transition_rejections={}
     recovery_funnel={k:{"observed":0,"accepted":0,"first_rejection_counts":{},"window_rejection_counts":{}} for k in ("small_caps","mid_large_caps","unknown_cap")}
     def count_recovery(bucket,field,key,n=1):
@@ -2788,20 +2803,27 @@ def main():
                         if identity is not None:
                             geometry_watch["benchmark_identity"]=identity
                 chart_review=None
+                chart_audit={"reason":"ohlcv_not_evaluable" if not evaluable or not validated else "unknown_cap"}
                 if evaluable and validated and cap_known:
                     chart_review=daily_chart_setup(validated,trace.get("technical_evidence_shadow",{}),
-                        relative_strength_shadow(bars,benchmark_bars),now.date())
+                        relative_strength_shadow(bars,benchmark_bars),now.date(),audit=chart_audit)
                     if chart_review:
                         turnover=sum(b["close"]*b["volume"] for b in validated[-20:])/20
                         usd=verified_usd_liquidity(turnover,safe_quote_currency(yf,ticker,
                             chart_observations=chart_observations),fx,now.date())
                         if usd is None or usd<(1_000_000 if small else 5_000_000):
+                            chart_audit["reason"]="usd_liquidity_unverified_or_below_floor"
                             chart_review=None
                         else:
                             chart_review.update(ticker=ticker,verified_at=now.isoformat(),
                                 usd_turnover20=round(usd,2),cap_group_index_units=group,
                                 source="yahoo:daily_ohlcv",first_rejection=first)
                             chart_review_rows.append(chart_review)
+                            chart_audit["reason"]="fresh_candidate"
+                chart_reason=chart_audit["reason"]
+                chart_review_rejections[chart_reason]=chart_review_rejections.get(chart_reason,0)+1
+                for reason,count in chart_audit.get("window_rejections",{}).items():
+                    chart_review_window_rejections[reason]=chart_review_window_rejections.get(reason,0)+count
                 watch_base_audit={}
                 if early.get("status")=="observed":
                     proof=watch_base_evidence(validated,early,now.date())
@@ -2821,6 +2843,7 @@ def main():
                     "watch_base_audit":watch_base_audit or None,
                     "geometry_watch":geometry_watch,
                     "daily_chart_setup":chart_review,
+                    "daily_chart_first_adjudication":chart_reason,
                     "anticipatory_base":early,
                     "anticipatory_geometry_shadow":geometry_early,
                     "last_session":last["date"] if last else None,
@@ -2980,7 +3003,12 @@ def main():
                  "benchmark_listing_identity_policy":listing_identity_policy,
                  "point_in_time_capture_not_historical_reconstruction":True,
                  "no_future_labels_or_success_probabilities":True},
-             "daily_chart_review":daily_chart_review(previous,chart_review_rows,set(tickers),eligible_universe_tickers(stocks),now),
+             "daily_chart_review":{**daily_chart_review(previous,chart_review_rows,set(tickers),eligible_universe_tickers(stocks),now),
+                 "slot_adjudication":{"scope":"current_slot_processed_tickers_only",
+                   "processed":sum(chart_review_rejections.values()),
+                   "first_adjudication_counts":chart_review_rejections,
+                   "geometry_window_rejection_counts":chart_review_window_rejections,
+                   "not_probability_or_performance":True}},
              "errors":failures[:8],"gate_funnel":{"scope":"current_observed_slot_only","method":"first_failing_gate_in_order_not_independent_gate_intersections",
                  "observed_rows":sum(gate_exclusions.values()),"first_rejection_counts":dict(sorted(gate_exclusions.items())),
                  "structurally_passed":gate_exclusions.get("passed_structural_gates",0),

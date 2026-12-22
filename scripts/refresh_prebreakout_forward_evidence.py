@@ -263,6 +263,7 @@ def gather(archive:Path, downloader, now=None, *, require_core_calendar=False):
     from prebreakout_anticipatory_forward import (
         select_geometry_comparison,report_geometry_comparison,
         select_published_geometry_watch,report_published_geometry_watch,
+        select_daily_chart_review,report_daily_chart_review,
     )
     geometry_groups,geometry_totals=select_geometry_comparison(archive)
     watch,watch_total=select_published_geometry_watch(archive,as_of=today)
@@ -290,6 +291,8 @@ def gather(archive:Path, downloader, now=None, *, require_core_calendar=False):
     geometry_prices,geometry_failures=geometry_history(
         c for group in geometry_groups.values() for c in group)
     watch_prices,watch_failures=geometry_history(watch)
+    chart_review,chart_review_total=select_daily_chart_review(archive,as_of=today)
+    chart_prices,chart_failures=geometry_history(chart_review)
     # Joint research uses the same bounded at-risk capture set as v2.
     # Do not let its scoped recovery alter the classic breakout results.
     # Only the fixed historical builder receives clipped observations;
@@ -331,6 +334,8 @@ def gather(archive:Path, downloader, now=None, *, require_core_calendar=False):
         download_failures={c["ticker"]:watch_failures[c["ticker"]] for c in verified_watch
                            if c["ticker"] in watch_failures})
     results["geometry_watch_forward"]["verified_pre_pivot_cohort"]=verified_results
+    results["daily_chart_review_forward"]=report_daily_chart_review(chart_review,chart_review_total,chart_prices)
+    results["daily_chart_review_forward"]["download_failures"]=chart_failures
     results["anticipatory_forward"]=report_early(early,early_total,early_prices)
     results["anticipatory_forward"]["download_failures"]=early_failures
     results["heartbeat_forward"]=report_heartbeat(heartbeat,heartbeat_prices)
