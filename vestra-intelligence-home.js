@@ -538,7 +538,7 @@
         const price=x=>x.toLocaleString('pt-PT',{maximumFractionDigits:4});
         action.append(element('small','','Fecho '+price(candidate.close)+' · MM150 '+price(candidate.ma150)+
             ' · Resistência '+price(research?candidate.pivot:candidate.resistance)+' · '+candidate.last_session+
-            (research?' · MM50 a subir · '+watch.condition(candidate)+' · '+
+            (research?' · MM50 a subir · '+watch.condition(candidate)+' · '+(Number.isInteger(candidate.daily_partition)?'pesquisa diária integral · ':'')+
               (candidate.same_session_pivot_evidence?.state==='observed_below_pivot'?'abaixo da resistência na observação':'intradiário por verificar'):
               ' · MM50 virou '+candidate.ma50_turn_session+(candidate.same_close_price_resistance_break?' · rutura no mesmo fecho':''))));
         links.append(action);
@@ -616,7 +616,7 @@
         row.same_close_price_resistance_break===false&&
         heartbeatTransitionObservation(row,publication.generated_at,row.cap_group==='small_caps'?1000000:5000000));
     };
-    let mainTransitions=[], independentTransitions=[], geometryPublication=null;
+    let mainTransitions=[], independentTransitions=[], geometryPublication=null,dailyGeometryPublication=null,geometrySlotSettled=false;
     const generation=Symbol();
     panel.heartbeatTransitionGeneration=generation;
     clearTimeout(panel.heartbeatTransitionExpiry);
@@ -635,7 +635,7 @@
       const strict=globalThis.VestraHeartbeatTransition?.rank(fresh)||[];
       const seen=new Set(strict.map(row=>row.ticker));
       const watch=globalThis.VestraHeartbeatGeometryWatch;
-      const geometry=(watch?.rows(geometryPublication,now)||[]).filter(row=>!seen.has(row.ticker));
+      const geometry=(watch?.combine(geometryPublication,geometrySlotSettled?dailyGeometryPublication:null,now)||[]).filter(row=>!seen.has(row.ticker));
       for(const row of geometry)nextExpiry=Math.min(nextExpiry,watch.expiry(row));
       renderOpeningRadar([...strict,...geometry].slice(0,4));
       if(Number.isFinite(nextExpiry))panel.heartbeatTransitionExpiry=setTimeout(showTransitions,Math.max(1,nextExpiry-now));
@@ -651,6 +651,15 @@
           showTransitions();
         }
       }).catch(()=>{}).finally(()=>clearTimeout(independentTimeout));
+    const dailyController=new AbortController();
+    const dailyTimeout=setTimeout(()=>dailyController.abort(),4000);
+    fetch('./data/heartbeat-geometry-watch.json',{cache:'no-store',signal:dailyController.signal})
+      .then(response=>response.ok?response.json():null).then(daily=>{
+        if(panel.heartbeatTransitionGeneration===generation&&daily?.schema==='vestra_heartbeat_geometry_watch_daily_v1'){
+          dailyGeometryPublication=daily;
+          showTransitions();
+        }
+      }).catch(()=>{}).finally(()=>clearTimeout(dailyTimeout));
     render('A verificar o radar…', 'A consultar os dados técnicos publicados.', '', false);
     try {
       const controller = new AbortController();
@@ -769,6 +778,7 @@
       const pick = hasCanonicalFocus ? canonicalPick : qualified[0];
       mainTransitions=transitionRows(feed);
       geometryPublication=feed;
+      geometrySlotSettled=true;
       showTransitions();
       // Research watchlist is independent of the canonical daily pick. A risk
       // embargo still prohibits a featured candidate; it must not erase real
@@ -873,6 +883,8 @@
       };
       showDailyChartReview();
     } catch (_) {
+      geometrySlotSettled=true;
+      showTransitions();
       render('Radar indisponível ou desatualizado',
         'Sem dados recentes e verificáveis, não é possível selecionar uma ação do dia.',
         'Sem sinais fabricados · consultar o módulo Mercado.',true);

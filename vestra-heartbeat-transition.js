@@ -124,7 +124,22 @@
     const day=new Date(stamp).toISOString().slice(0,10);
     return Math.min(stamp+6*3600000,Date.parse(day+'T00:00:00Z')+86400000);
   }
+  function validDailyGeometry(payload){
+    const c=payload?.coverage,stamps=payload?.partition_captured_at;
+    return payload?.schema==='vestra_heartbeat_geometry_watch_daily_v1'&&typeof payload.generated_at==='string'&&payload.publication_membership_reverified===true&&/^[a-f0-9]{64}$/.test(payload.publication_index_sha256??'')&&
+      /^[a-f0-9]{40}$/.test(payload.source_commit??'')&&/^[a-f0-9]{64}$/.test(payload.source_index_sha256??'')&&
+      /^[a-f0-9]{64}$/.test(payload.eligible_ticker_set_sha256??'')&&c?.all_partitions_verified===true&&
+      [c.eligible,c.attempted,c.distinct,c.with_ohlcv,c.daily_chart_evaluable].every(Number.isInteger)&&
+      c.eligible>0&&c.eligible===c.attempted&&c.eligible===c.distinct&&
+      c.daily_chart_evaluable>=.75*c.eligible&&c.daily_chart_evaluable<=c.with_ohlcv&&c.with_ohlcv<=c.eligible&&
+      Array.isArray(stamps)&&stamps.length===4&&stamps.every(t=>typeof t==='string'&&Number.isFinite(Date.parse(t)))&&
+      Math.max(...stamps.map(Date.parse))===Date.parse(payload.generated_at)&&
+      Math.max(...stamps.map(Date.parse))-Math.min(...stamps.map(Date.parse))<=15*60000&&
+      stamps.every(t=>t.slice(0,10)===payload.generated_at.slice(0,10));
+  }
   function geometryWatchRows(payload,now=Date.now()){
+    const daily=payload?.schema==='vestra_heartbeat_geometry_watch_daily_v1';
+    if(daily&&!validDailyGeometry(payload))return [];
     const block=payload?.heartbeat_geometry_first_watch;
     if(block?.policy!=='heartbeat_geometry_first_watch_v1'||block.captured_at!==payload.generated_at||
        block.probability_calibrated!==false||block.scope!=='observed_recent_same_day_research_only'||!Array.isArray(block.rows))return [];
@@ -151,11 +166,13 @@
            a.ma150_slope10_pct>a.prior_ma150_slope10_pct&&m?.ma150_improving===true))||
          m?.fresh_transition!==true||m?.ma50_rising!==true)return false;
       const day=new Date(stamp).toISOString().slice(0,10);
+      if(daily&&(!Number.isInteger(a.daily_partition)||a.daily_partition<0||a.daily_partition>3||
+         a.verified_at!==payload.partition_captured_at[a.daily_partition]))return false;
       if(i?.session!==day)return false;
       if(i.state==='observed_below_pivot'){
         if(!Number.isFinite(i.adjusted_high)||!Number.isFinite(i.adjusted_close)||
            !(i.adjusted_high>=i.adjusted_close&&i.adjusted_close>0&&i.adjusted_high<a.pivot))return false;
-      }else if(i.state!=='unverified'||stamp!==publication)return false;
+      }else if(i.state!=='unverified'||(!daily&&stamp!==publication))return false;
       const distance=a.ma150_distance_pct;
       if(a.stage==='approaching_sma150'){
         if(!(distance>=-5&&distance<0&&Number.isFinite(a.prior_ma150_distance_pct)&&distance>a.prior_ma150_distance_pct))return false;
@@ -183,7 +200,27 @@
     const trend=a.ma150_slope10_pct>0?'MM150 ascendente':'MM150 ainda descendente, a melhorar';
     return trend+' · '+(a.watch_kind==='compression_and_accumulation'?'Compressão e acumulação observadas · '+(a.maturity?.volume_drying_or_seller_asymmetry===true?'volume favorável':'volume por confirmar'):'Pressão vendedora em redução · acumulação/compressão por confirmar');
   }
-  globalThis.VestraHeartbeatGeometryWatch=Object.freeze({rows:geometryWatchRows,expiry:geometryWatchExpiry,label:geometryWatchLabel,condition:geometryWatchCondition});
+  function combineGeometryWatch(slot,daily,now=Date.now()){
+    const ordinary=geometryWatchRows(slot,now);
+    if(!validDailyGeometry(daily))return ordinary;
+    const complete=Date.parse(daily.generated_at),slotTime=Date.parse(slot?.generated_at);
+    if(!Number.isFinite(complete)||complete>now)return ordinary;
+    const attempted=new Set(Array.isArray(slot?.research_observations?.rows)?
+      slot.research_observations.rows.map(r=>r?.ticker):[]);
+    // A complete daily scan supersedes older rotating observations. A later
+    // slot re-observation (also a rejection/unavailable read) vetoes its old row.
+    const rows=new Map();
+    for(const row of geometryWatchRows(daily,now)){
+      if(!(slotTime>Date.parse(row.verified_at)&&attempted.has(row.ticker)))rows.set(row.ticker,row);
+    }
+    for(const row of ordinary){
+      if(Date.parse(row.verified_at)>complete)rows.set(row.ticker,row);
+    }
+    const rank=a=>a.watch_kind==='compression_and_accumulation'?0:1;
+    return [...rows.values()].sort((a,b)=>rank(a)-rank(b)||Math.abs(a.ma150_distance_pct)-Math.abs(b.ma150_distance_pct)||
+      a.distance_pct-b.distance_pct||a.ticker.localeCompare(b.ticker));
+  }
+  globalThis.VestraHeartbeatGeometryWatch=Object.freeze({rows:geometryWatchRows,combine:combineGeometryWatch,expiry:geometryWatchExpiry,label:geometryWatchLabel,condition:geometryWatchCondition});
   globalThis.VestraDailyChartReview = Object.freeze({rows:dailyChartReviewRows});
   globalThis.VestraHeartbeatTransition = Object.freeze({verified,rank});
 })();

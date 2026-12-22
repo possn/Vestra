@@ -295,7 +295,8 @@ test('iPhone/WebKit: Home calendar excludes past earnings and reserves space for
   await expect(rail).toContainText('Cobertura macro parcial');
 });
 
-test('iPhone/WebKit: geometry-first research watch visible on Home and Market, never a qualified or broken signal', async ({page})=>{
+for(const watchSource of ['slot','full daily']){
+test('iPhone/WebKit: geometry-first research watch visible on Home and Market · '+watchSource, async ({page})=>{
   const stamp='2026-12-22T12:00:00Z',day='2026-12-21',ticker='AAPL';
   const proof={schema:'vestra_watch_pre_pivot_evidence_v1',research_only:true,basis:'yahoo_auto_adjusted_daily_ohlcv_at_capture',
     adjusted_close:100,adjusted_pivot:108,observed_session:day,base_sessions:120,closed_bar_sha256:'a'.repeat(64),
@@ -314,12 +315,28 @@ test('iPhone/WebKit: geometry-first research watch visible on Home and Market, n
     same_session_pivot_evidence:{state:'observed_below_pivot',session:'2026-12-22',adjusted_high:102,adjusted_close:101},
     watch_base_evidence:proof};
   const invalid={...item,ticker:'BROKE',canonical_identity:{...item.canonical_identity,ticker:'BROKE'},same_session_pivot_evidence:{...item.same_session_pivot_evidence,adjusted_high:108}};
-  await page.clock.install({time:new Date('2026-12-22T12:01:00Z')});
-  await page.route('**/data/prebreakout-signals.json*',route=>route.fulfill({json:{
-    schema:'vestra_prebreakout_v1',early_setup_policy_version:'initial_base_lineage_v2',generated_at:stamp,
-    attempted:500,with_ohlcv:450,signals:[],daily_focus:{status:'none'},
-    heartbeat_geometry_first_watch:{policy:'heartbeat_geometry_first_watch_v1',captured_at:stamp,
-      scope:'observed_recent_same_day_research_only',probability_calibrated:false,rows:[item,invalid]}}}));
+  const fullDaily=watchSource==='full daily';
+  const fullStamp='2026-12-22T12:03:00Z';
+  let reobserved=false;
+  await page.clock.install({time:new Date(fullDaily?'2026-12-22T12:05:00Z':'2026-12-22T12:01:00Z')});
+  const watchBlock=(captured_at,rows)=>({policy:'heartbeat_geometry_first_watch_v1',captured_at,
+      scope:'observed_recent_same_day_research_only',probability_calibrated:false,rows});
+  await page.route('**/data/prebreakout-signals.json*',route=>{
+    const scanStamp=fullDaily?'2026-12-22T12:04:00Z':stamp;
+    return route.fulfill({json:{
+      schema:'vestra_prebreakout_v1',early_setup_policy_version:'initial_base_lineage_v2',generated_at:scanStamp,
+      attempted:500,with_ohlcv:450,signals:[],daily_focus:{status:'none'},
+      research_observations:{rows:[{ticker:reobserved?'AAPL':'OTHER',evaluable:false}]},
+      heartbeat_geometry_first_watch:watchBlock(scanStamp,fullDaily?[]:[item,invalid])}});
+  });
+  await page.route('**/data/heartbeat-geometry-watch.json*',route=>fullDaily?route.fulfill({json:{
+    schema:'vestra_heartbeat_geometry_watch_daily_v1',generated_at:fullStamp,
+    source_commit:'a'.repeat(40),source_index_sha256:'b'.repeat(64),eligible_ticker_set_sha256:'c'.repeat(64),
+    publication_membership_reverified:true,publication_index_sha256:'d'.repeat(64),
+    coverage:{eligible:1928,attempted:1928,distinct:1928,with_ohlcv:1926,daily_chart_evaluable:1796,all_partitions_verified:true},
+    partition_captured_at:[stamp,'2026-12-22T12:01:00Z','2026-12-22T12:02:00Z',fullStamp],
+    heartbeat_geometry_first_watch:watchBlock(fullStamp,[{...item,daily_partition:0},{...invalid,daily_partition:0}])
+  }}):route.fulfill({status:404}));
   await page.route('**/data/smallcap-research-summary.json*',route=>route.fulfill({json:{
     schema:'vestra_smallcap_research_summary_v1',generated_at:stamp,heartbeat_sma150_transition:{
       policy:'heartbeat_sma150_transition_v1',captured_at:stamp,probability_calibrated:false,rows:[]}}}));
@@ -347,8 +364,15 @@ test('iPhone/WebKit: geometry-first research watch visible on Home and Market, n
   await expect(market).toContainText('Vigilância técnica');
   await expect(market).toContainText('Sem probabilidade calibrada');
   await expect(panel.locator('[data-market-ticker="BROKE"]')).toHaveCount(0);
+  if(fullDaily){
+    reobserved=true;
+    await page.goto('/index.html');
+    await expect(action).toHaveCount(0);
+    return;
+  }
   await page.clock.fastForward(6*3600000);
   await expect(market).toHaveCount(0);
   await page.goto('/index.html');
   await expect(action).toHaveCount(0);
 });
+}

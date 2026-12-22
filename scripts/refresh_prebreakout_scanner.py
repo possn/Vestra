@@ -2734,6 +2734,34 @@ def build_geometry_first_watch(cases,previous,attempted,eligible,canonical,chart
             "rows":sorted(observed.values(),key=geometry_first_watch_rank)[:12]}
 
 
+def daily_geometry_watch_rechecks(now,previous,eligible,path=ROOT/"data/heartbeat-geometry-watch.json"):
+    """Reserve four current daily watch names for normal budgeted re-observation."""
+    try:
+        feed=json.loads(path.read_text(encoding="utf-8"))
+        cov=feed["coverage"]; block=feed["heartbeat_geometry_first_watch"]
+        stamp=datetime.fromisoformat(feed["generated_at"])
+        if (feed["schema"]!="vestra_heartbeat_geometry_watch_daily_v1" or stamp.tzinfo is None
+                or feed.get("publication_membership_reverified") is not True
+                or stamp.date()!=now.date() or stamp>now or cov["all_partitions_verified"] is not True
+                or cov["attempted"]!=cov["eligible"] or cov["distinct"]!=cov["eligible"]
+                or block["policy"]!=GEOMETRY_FIRST_WATCH_POLICY or block["probability_calibrated"] is not False
+                or block["captured_at"]!=feed["generated_at"]):return []
+        current_stamp=datetime.fromisoformat(previous.get("generated_at","1970-01-01T00:00:00+00:00"))
+        reobserved={r["ticker"] for r in previous.get("research_observations",{}).get("rows",[]) if isinstance(r,dict) and isinstance(r.get("ticker"),str)}
+        still_watched={r["ticker"] for r in previous.get("heartbeat_geometry_first_watch",{}).get("rows",[]) if isinstance(r,dict) and isinstance(r.get("ticker"),str)}
+        result=[]
+        for row in block["rows"]:
+            t=row.get("ticker");verified=datetime.fromisoformat(row["verified_at"])
+            if (t in eligible and t not in result and verified.date()==now.date() and verified<=stamp
+                    and geometry_first_watch_kind(row) is not None and row.get("liquidity_floor_met") is True
+                    and row.get("quote_identity_verified") is True and
+                    not (current_stamp>=verified and t in reobserved and t not in still_watched)):
+                result.append(t)
+                if len(result)==4:break
+        return result
+    except (OSError,ValueError,TypeError,KeyError,AttributeError):return []
+
+
 def observe_geometry_watch_quote(provider,ticker,observations):
     """One bounded lookup through the provider's actual chart metadata."""
     try:
@@ -2874,6 +2902,7 @@ def main():
         previous=json.loads(OUTPUT.read_text(encoding="utf-8"))
     except (OSError,ValueError):
         previous={}
+    watch=list(dict.fromkeys(daily_geometry_watch_rechecks(now,previous,eligible_universe_tickers(stocks))+watch))[:MAX_WATCH_RECHECKS]
     prior_verified={}
     if previous.get("schema")=="vestra_prebreakout_v1":
         for record in previous.get("coverage_observations_24h",[]):

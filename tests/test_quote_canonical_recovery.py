@@ -163,7 +163,7 @@ class CanonicalQuoteRecoveryTests(unittest.TestCase):
         html = INDEX.read_text(encoding="utf-8")
         app_pos = html.index('app.js?v=20260930v3')
         guard_pos = html.index('quote-canonical-repair.js?v=2.6')
-        market_pos = html.index('market-static-universe.js?v=1.35-geometry-watch')
+        market_pos = html.index('market-static-universe.js?v=1.36-daily-geometry')
         self.assertLess(app_pos, guard_pos)
         self.assertLess(guard_pos, market_pos)
 
