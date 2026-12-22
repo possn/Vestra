@@ -23,3 +23,9 @@ for(const patch of [{close:105},{same_session_pivot_evidence:{state:'pivot_touch
 console.log('Daily chart review: fresh, unbroken, evidenced rows only');
 
 assert.equal(context.VestraDailyChartReview.rows(feed([a]),now)[0].ticker,'TEST');
+
+const e={policy:'directional_volume_9_40_v1',recent_up_count:5,recent_down_count:4,prior_up_count:21,prior_down_count:19,up_ratio:1.2,down_ratio:.7};
+const alternate={...a,volume_ratio:.97,directional_volume_evidence:e};
+assert.equal(get(feed([alternate]),now).length,1);
+for(const patch of [{directional_volume_evidence:null},{directional_volume_evidence:{...e,down_ratio:1}},{directional_volume_evidence:{...e,recent_down_count:2}},{volume_ratio:1.01},{cmf:-.01}])
+  assert.equal(get(feed([{...alternate,...patch}]),now).length,0);

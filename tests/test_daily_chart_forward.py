@@ -63,6 +63,17 @@ class DailyChartForwardTests(unittest.TestCase):
             with self.subTest(rows=len(rows)):
                 self.assertEqual(self.select(self.snapshot(rows,raw)),([],0))
 
+    def test_directional_volume_proof_and_intraday_veto_are_enforced(self):
+        e={"policy":"directional_volume_9_40_v1","recent_up_count":5,"recent_down_count":4,
+           "prior_up_count":21,"prior_down_count":19,"up_ratio":1.2,"down_ratio":.7}
+        valid={**self.row,"volume_ratio":.97,"directional_volume_evidence":e}
+        self.assertEqual(self.select(self.snapshot([valid]))[1],1)
+        for patch in ({"directional_volume_evidence":None},
+                      {"directional_volume_evidence":{**e,"down_ratio":1.0}},
+                      {"directional_volume_evidence":{**e,"recent_down_count":2}},
+                      {"same_session_pivot_evidence":{"state":"pivot_touched_or_breached"}}):
+            self.assertEqual(self.select(self.snapshot([{**valid,**patch}])),([],0))
+
     def test_pending_not_counted_as_failure_and_confirmed_not_calibrated(self):
         cases,total=self.select(self.snapshot([self.row]))
         pending=report_daily_chart_review(cases,total,{"TEST":self.bars})

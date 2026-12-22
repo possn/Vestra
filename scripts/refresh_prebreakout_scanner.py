@@ -160,6 +160,49 @@ def swing_contraction_shadow(bars: list[dict], *, lookback: int=120, radius: int
             "not_a_signal_no_volume_liquidity_lineage_or_forward_validation":True}
 
 
+def directional_volume_evidence(bars):
+    """Compare mean volume on down/up closes in disjoint 9/40-session windows.
+
+    Exclude the last session just as the total-volume ratio does. Flat closes
+    contribute to total volume but are not classified as buying or selling.
+    """
+    if len(bars)<51:return None
+    sample=bars[-51:]
+    if not all(type(b.get("close")) in (int,float) and math.isfinite(b["close"]) and b["close"]>0
+               and type(b.get("volume")) in (int,float) and math.isfinite(b["volume"]) and b["volume"]>0
+               for b in sample):return None
+    def directions(part):
+        up,down=[],[]
+        for i in part:
+            c,prior=sample[i]["close"],sample[i-1]["close"]
+            if c>prior:up.append(sample[i]["volume"])
+            elif c<prior:down.append(sample[i]["volume"])
+        return up,down
+    u,d=directions(range(41,50))
+    pu,pd=directions(range(1,41))
+    if min(len(u),len(d))<3 or min(len(pu),len(pd))<8:return None
+    mean=lambda seq:sum(seq)/len(seq)
+    return {"policy":"directional_volume_9_40_v1","recent_up_count":len(u),"recent_down_count":len(d),
+            "prior_up_count":len(pu),"prior_down_count":len(pd),
+            "up_ratio":round(mean(u)/mean(pu),4),"down_ratio":round(mean(d)/mean(pd),4)}
+
+
+def daily_chart_volume_valid(row):
+    """Traditional drying or measured seller contraction without total expansion."""
+    vr,obv,cmf=(row.get(k) for k in ("volume_ratio","obv","cmf"))
+    if not all(type(v) in (float,int) and math.isfinite(v) for v in (vr,obv,cmf)):return False
+    if 0<vr<=.9:return True
+    e=row.get("directional_volume_evidence")
+    if not isinstance(e,dict) or e.get("policy")!="directional_volume_9_40_v1" or not .9<vr<=1 or min(obv,cmf)<0:return False
+    counts=[e.get(k) for k in ("recent_up_count","recent_down_count","prior_up_count","prior_down_count")]
+    if not all(type(v) is int for v in counts):return False
+    u,d,pu,pd=counts
+    if min(u,d)<3 or u+d>9 or min(pu,pd)<8 or pu+pd>40:return False
+    up,down=e.get("up_ratio"),e.get("down_ratio")
+    return (all(type(v) in (float,int) and math.isfinite(v) for v in (up,down))
+            and up>=1 and 0<down<=.8)
+
+
 def technical_evidence_shadow(bars: list[dict])->dict:
     """Point-in-time technical features even for a rejected price pattern.
 
@@ -212,6 +255,7 @@ def technical_evidence_shadow(bars: list[dict])->dict:
             "atr14_to_atr60":round(atr14/atr60,3) if atr60>0 else None,
             "realized_vol10_to_vol40":round(vol10/vol40,3) if vol40>0 else None,
             "volume9_to_prior40":round(volume_ratio,3) if volume_ratio is not None else None,
+            "directional_volume_evidence":directional_volume_evidence(bars),
             "return20_pct":round(100*(closes[-1]/closes[-21]-1),3),
             "return60_pct":round(100*(closes[-1]/closes[-61]-1),3),
             "efficiency20":round(efficiency,3) if efficiency is not None else None,
@@ -2388,8 +2432,9 @@ def daily_chart_setup(bars, technical, relative, cutoff, *, audit=None, session_
     c = [b["close"] for b in bars]
     ma150 = sum(c[-150:])/150
     previous_ma150 = sum(c[-160:-10])/150
-    if not (c[-1] > ma150 > previous_ma150 and c[-1]/c[-21] <= 1.15):
-        return reject("trend_or_recent_extension")
+    if not c[-1]>ma150:return reject("price_below_sma150")
+    if not ma150>previous_ma150:return reject("sma150_not_rising")
+    if c[-1]/c[-21]>1.15:return reject("recent_price_extension")
     atr, rv, vr, obv, cmf = (technical.get(k) for k in (
         "atr14_to_prior46", "realized_vol10_to_vol40", "volume9_to_prior40",
         "normalized_obv_change20", "chaikin_money_flow20"))
@@ -2398,9 +2443,16 @@ def daily_chart_setup(bars, technical, relative, cutoff, *, audit=None, session_
     # ATR and close-to-close volatility measure different forms of compression.
     # Require real contraction in one, no substantial expansion in the other,
     # and independent volume and demand evidence rather than counting them twice.
-    if not (0 < atr <= 1.10 and 0 < rv <= 1.10 and min(atr,rv) <= .80
-            and 0 < vr <= .90 and max(obv,cmf) >= .05 and min(obv,cmf) >= -.05):
-        return reject("compression_volume_or_demand")
+    if not (0<atr<=1.10 and 0<rv<=1.10 and min(atr,rv)<=.80):
+        return reject("volatility_not_contracting")
+    if not (max(obv,cmf)>=.05 and min(obv,cmf)>=-.05):
+        return reject("accumulation_not_verified")
+    # Overall volume may remain flat if up-session demand persists and down-
+    # session volume falls. Do not waive any price, pivot or lineage gate.
+    directional=directional_volume_evidence(bars)
+    if not daily_chart_volume_valid({"volume_ratio":vr,"obv":obv,"cmf":cmf,
+                                     "directional_volume_evidence":directional}):
+        return reject("volume_contraction_or_asymmetry_not_verified")
     choices=[]
     window_reasons={}
     def window_reject(reason):
@@ -2443,6 +2495,8 @@ def daily_chart_setup(bars, technical, relative, cutoff, *, audit=None, session_
          "distance_pct":round(distance,3),"base_width_pct":round(width,3),
          "recent_width_pct":round(recent_width,3),"atr_ratio":atr,
          "realized_vol_ratio":rv,"volume_ratio":vr,"obv":obv,"cmf":cmf,
+         "volume_evidence_mode":"total_volume_drying" if vr<=.9 else "seller_volume_contracting",
+         "directional_volume_evidence":directional,
          "ma150_slope10_pct":round(100*(ma150/previous_ma150-1),4),
          "relative_strength_pct":strength if type(strength) in (float,int) and math.isfinite(strength) else None,
          "last_session":str(bars[-1]["date"]),"unbroken_recent_pivot":True,

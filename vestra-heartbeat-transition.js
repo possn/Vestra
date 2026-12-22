@@ -64,6 +64,16 @@
        evidence.history_sessions===watch.base_sessions+41)return 'verified';
     return 'blocked';
   }
+  function dailyChartVolumeValid(a){
+    if(a.volume_ratio>0&&a.volume_ratio<=.9)return true;
+    const e=a.directional_volume_evidence;
+    if(!(a.volume_ratio>.9&&a.volume_ratio<=1&&Math.min(a.obv,a.cmf)>=0)||
+       e?.policy!=='directional_volume_9_40_v1')return false;
+    const [u,d,pu,pd]=[e.recent_up_count,e.recent_down_count,e.prior_up_count,e.prior_down_count];
+    return [u,d,pu,pd].every(Number.isInteger)&&Math.min(u,d)>=3&&u+d<=9&&
+      Math.min(pu,pd)>=8&&pu+pd<=40&&Number.isFinite(e.up_ratio)&&e.up_ratio>=1&&
+      Number.isFinite(e.down_ratio)&&e.down_ratio>0&&e.down_ratio<=.8;
+  }
   function dailyChartReviewRows(payload,now=Date.now()){
     const block=payload?.daily_chart_review;
     if(block?.policy!=='daily_chart_review_v1'||block.captured_at!==payload.generated_at||
@@ -83,7 +93,7 @@
            100*(a.pivot/a.close-1)<=8&&Math.abs(100*(a.pivot/a.close-1)-a.distance_pct)<=.001)||
          ![80,100,120,150,180,220,240].includes(a.base_sessions)||
          !(a.ma150_slope10_pct>0&&a.atr_ratio>0&&a.atr_ratio<=1.1&&a.realized_vol_ratio>0&&a.realized_vol_ratio<=1.1&&Math.min(a.atr_ratio,a.realized_vol_ratio)<=.8)||
-         !(a.volume_ratio>0&&a.volume_ratio<=.9&&Math.max(a.obv,a.cmf)>=.05&&Math.min(a.obv,a.cmf)>=-.05)||
+         !(dailyChartVolumeValid(a)&&Math.max(a.obv,a.cmf)>=.05&&Math.min(a.obv,a.cmf)>=-.05)||
          a.usd_turnover20<(a.cap_group_index_units==='small_caps'?1000000:5000000))return false;
       seen.add(a.ticker);return true;
     }).map(a=>({ticker:a.ticker,evaluable:true,last_session:a.last_session,first_rejection:a.first_rejection,anticipatory_base:a}));
