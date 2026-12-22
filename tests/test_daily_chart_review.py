@@ -54,6 +54,43 @@ class DailyChartReviewTests(unittest.TestCase):
         self.bars[-1].update(close=106.,high=107.,low=105.)
         self.assertIsNone(self.evaluate())
 
+    def test_same_session_touch_veto_uses_matching_adjusted_anchors(self):
+        row=self.evaluate()
+        last=self.bars[-1]
+        pivot=row["pivot"]
+        current={"date":self.cutoff.isoformat(),"high":pivot,"close":pivot-.1,"low":pivot-.5}
+        audit={}
+        self.assertIsNone(mod.daily_chart_setup(self.bars,self.features,{},self.cutoff,
+            audit=audit,session_bars=[last,current]))
+        self.assertEqual(audit["reason"],"current_session_pivot_touched_or_breached")
+        below={**current,"high":pivot-.05}
+        self.assertEqual(mod.daily_chart_setup(self.bars,self.features,{},self.cutoff,
+            session_bars=[last,below])["same_session_pivot_evidence"]["state"],"observed_below_pivot")
+        wrong={**last,"high":last["high"]+1}
+        self.assertEqual(mod.daily_chart_setup(self.bars,self.features,{},self.cutoff,
+            session_bars=[wrong,current])["same_session_pivot_evidence"]["state"],"unverified")
+
+    def test_directional_volume_allows_flat_total_only_with_drying_sellers(self):
+        indices=range(len(self.bars)-10,len(self.bars)-1)
+        ups=[i for i in indices if self.bars[i]["close"]>self.bars[i-1]["close"]]
+        downs=[i for i in indices if self.bars[i]["close"]<self.bars[i-1]["close"]]
+        self.assertGreaterEqual(min(len(ups),len(downs)),3)
+        flat=9-len(ups)-len(downs)
+        up=(.97*9-.65*len(downs)-flat)/len(ups)
+        for i in ups:self.bars[i]["volume"]=up*100000
+        for i in downs:self.bars[i]["volume"]=65000
+        measured=mod.technical_evidence_shadow(self.bars)
+        self.features["volume9_to_prior40"]=measured["volume9_to_prior40"]
+        self.assertAlmostEqual(self.features["volume9_to_prior40"],.97,places=3)
+        row=self.evaluate()
+        self.assertIsNotNone(row)
+        self.assertEqual(row["volume_evidence_mode"],"seller_volume_contracting")
+        self.assertAlmostEqual(row["directional_volume_evidence"]["down_ratio"],.65)
+        for i in downs:self.bars[i]["volume"]=100000
+        self.assertIsNone(self.evaluate())
+        self.bars[-3]["volume"]=None
+        self.assertIsNone(self.evaluate())
+
     def test_missing_and_distributive_data_not_promoted(self):
         self.features["normalized_obv_change20"]=None
         self.assertIsNone(self.evaluate())

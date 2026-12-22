@@ -337,6 +337,7 @@ def select_published_geometry_watch(archive, limit=PUBLISHED_GEOMETRY_WATCH_LIMI
                     or watch.get("geometry_pass") is not True
                     or watch.get("alternative_pass") is not True
                     or watch.get("unbroken_recent_pivot") is not True
+                        or (watch.get("same_session_pivot_evidence") or {}).get("state")=="pivot_touched_or_breached"
                     or shadow.get("policy")!="geometry_first_v1"):
                     continue
                 if not _watch_matches_frozen_geometry(watch,shadow):continue
@@ -457,6 +458,7 @@ def select_daily_chart_review(archive, *, as_of, limit=DAILY_CHART_FORWARD_BUDGE
     """
     if type(limit) is not int or limit<1:
         raise ValueError("positive daily chart sample budget required")
+    from refresh_prebreakout_scanner import daily_chart_volume_valid
     selected={}
     floors={"small_caps":1_000_000,"mid_large_caps":5_000_000}
     for path in sorted(archive.glob("*/slots/*-slot*.json")):
@@ -498,6 +500,7 @@ def select_daily_chart_review(archive, *, as_of, limit=DAILY_CHART_FORWARD_BUDGE
                         or watch.get("status")!="observed" or watch.get("research_only") is not True
                         or "probability" not in watch or watch["probability"] is not None
                         or watch.get("unbroken_recent_pivot") is not True
+                        or (watch.get("same_session_pivot_evidence") or {}).get("state")=="pivot_touched_or_breached"
                         or watch.get("last_session")!=raw.get("last_session")
                         or watch.get("new_base_after_confirmed_breakout") is not None):continue
                 session=date.fromisoformat(watch["last_session"])
@@ -511,7 +514,7 @@ def select_daily_chart_review(archive, *, as_of, limit=DAILY_CHART_FORWARD_BUDGE
                         or watch["usd_turnover20"]<floors[watch["cap_group_index_units"]]
                         or not (watch["ma150_slope10_pct"]>0 and 0<watch["atr_ratio"]<=1.1 and 0<watch["realized_vol_ratio"]<=1.1
                                 and min(watch["atr_ratio"],watch["realized_vol_ratio"])<=.8
-                                and 0<watch["volume_ratio"]<=.9 and max(watch["obv"],watch["cmf"])>=.05
+                                and daily_chart_volume_valid(watch) and max(watch["obv"],watch["cmf"])>=.05
                                 and min(watch["obv"],watch["cmf"])>=-.05)):continue
                 if (not _verified_watch_base(watch)
                         or watch["watch_base_evidence"].get("initial_watch_lineage_policy")!="no_recent_closed_range_break_v1"
@@ -544,7 +547,21 @@ def report_daily_chart_review(cases,total,prices, *, limit=DAILY_CHART_FORWARD_B
                 elif d.get("held_pivot") is False:failed+=1
         summary.update(five_session_pivot_hold=durable,five_session_pivot_failure=failed,
                        five_session_durability_observed=durable+failed)
-    return {**observed,"schema":"vestra_daily_chart_review_forward_v1",
+    volume_modes={}
+    for mode in ("total_volume_drying","seller_volume_contracting"):
+        records=[r for r in observed["records"] if
+                 ("total_volume_drying" if r["initial"]["volume_ratio"]<=.9 else "seller_volume_contracting")==mode]
+        per_horizon={}
+        for h in observed["horizons"]:
+            events=[r["outcomes"].get(h,{}).get("event",{}) for r in records]
+            matured=[e for e in events if e.get("horizon_matured") is True and e.get("status") in ("confirmed","not_confirmed")]
+            confirmed=sum(e["status"]=="confirmed" for e in matured)
+            excluded=sum(r.get("pre_pivot_reconstruction",{}).get("not_eligible_for_pre_pivot_outcomes") is True for r in records)
+            per_horizon[h]={"matured":len(matured),"confirmed":confirmed,
+                            "excluded_prior_breakout":excluded,
+                            "unknown_or_pending":len(records)-len(matured)-excluded}
+        volume_modes[mode]={"selected":len(records),"horizons":per_horizon}
+    return {**observed,"volume_mode_observed_outcomes":volume_modes,"schema":"vestra_daily_chart_review_forward_v1",
             "cohort_policy":"first_fresh_top12_feed_publication_per_ticker",
             "capture_not_ui_card_display":True,"max_cases_per_run":limit,
             "not_selected_due_to_budget":max(0,total-len(cases)),

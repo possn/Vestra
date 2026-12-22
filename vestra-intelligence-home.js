@@ -610,12 +610,14 @@
         ? row?.source==='yahoo:smallcap_daily_ohlcv'&&row.currencyVerified==='USD'&&
           row.marketCapUSD>=100000000&&row.marketCapUSD<300000000
         : row?.source==='yahoo:daily_ohlcv'&&['small_caps','mid_large_caps'].includes(row.cap_group))&&
+        row.same_close_price_resistance_break===false&&
         heartbeatTransitionObservation(row,publication.generated_at,row.cap_group==='small_caps'?1000000:5000000));
     };
     let mainTransitions=[], independentTransitions=[];
     const generation=Symbol();
     panel.heartbeatTransitionGeneration=generation;
     clearTimeout(panel.heartbeatTransitionExpiry);
+    clearTimeout(panel.dailyChartReviewExpiry);
     const showTransitions=()=>{
       if(panel.heartbeatTransitionGeneration!==generation||!panel.isConnected)return;
       clearTimeout(panel.heartbeatTransitionExpiry);
@@ -826,6 +828,41 @@
           source+' · Não inferir ausência de oportunidades no mercado inteiro.',true);
       }
       showWatchOptions();
+      // The scanner's evidence-ranked daily list is a separate research lane;
+      // never turn a canonical abstention into a recommended or scored pick.
+      const showDailyChartReview = () => {
+        if(panel.heartbeatTransitionGeneration!==generation||!panel.isConnected)return;
+        panel.querySelector('[data-vi-daily-chart-review]')?.remove();
+        clearTimeout(panel.dailyChartReviewExpiry);
+        const candidates=(globalThis.VestraDailyChartReview?.rows(feed)||[])
+          .filter(row=>!watchOptions.some(w=>w.ticker===row.ticker)&&row.ticker!==pick?.ticker)
+          .slice(0,4);
+        if(!candidates.length)return;
+        const section=element('div','vi-pb-watch-options');
+        section.dataset.viDailyChartReview='1';
+        section.append(element('h4','vi-pb-watch-heading','Radar diário · Analisar gráfico'),
+          element('p','vi-pb-watch-disclaimer','Observações até ao último fecho publicado. Sem probabilidade calibrada; verificar preço atual e resultados antes de decidir.'));
+        const list=element('div','vi-pb-watch-list');
+        for(const row of candidates){
+          const a=row.anticipatory_base;
+          const button=element('button','vi-pb-watch-option');
+          button.type='button';
+          button.dataset.vestraGo='market';
+          button.dataset.vestraTicker=row.ticker;
+          button.setAttribute('aria-label','Investigar '+row.ticker+' no Mercado');
+          button.append(element('strong','',row.ticker+' · Antes da resistência'),
+            element('small','',a.distance_pct.toFixed(2).replace('.',',')+'% da resistência · base '+a.base_sessions+
+              ' sessões · MM150 ascendente · '+a.last_session));
+          list.append(button);
+        }
+        section.append(list);
+        panel.append(section);
+        const expiry=Math.min(...candidates.map(row=>Math.min(
+          Date.parse(row.anticipatory_base.verified_at)+18*3600000,
+          Date.parse(row.anticipatory_base.last_session+'T23:59:59Z')+4*86400000)));
+        if(Number.isFinite(expiry))panel.dailyChartReviewExpiry=setTimeout(showDailyChartReview,Math.max(1,expiry-Date.now()));
+      };
+      showDailyChartReview();
     } catch (_) {
       render('Radar indisponível ou desatualizado',
         'Sem dados recentes e verificáveis, não é possível selecionar uma ação do dia.',

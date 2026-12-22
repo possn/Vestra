@@ -48,5 +48,56 @@
       Number(b.stage==='first_close_above_sma150')-Number(a.stage==='first_close_above_sma150')||
       Math.abs(a.ma150_distance_pct)-Math.abs(b.ma150_distance_pct)||a.ticker.localeCompare(b.ticker));
   }
+  function watchBaseState(watch){
+    const evidence=watch?.watch_base_evidence;
+    if(evidence==null||watch.new_base_after_confirmed_breakout!=null)return 'blocked';
+    if(evidence.schema!=='vestra_watch_pre_pivot_evidence_v1'||evidence.research_only!==true||
+       evidence.basis!=='yahoo_auto_adjusted_daily_ohlcv_at_capture'||
+       evidence.adjusted_close!==watch.close||evidence.adjusted_pivot!==watch.pivot||
+       evidence.observed_session!==watch.last_session||evidence.base_sessions!==watch.base_sessions||
+       !/^[a-f0-9]{64}$/.test(evidence.closed_bar_sha256??'')||
+       !Array.isArray(evidence.confirmed_breakout_sessions)||evidence.confirmed_breakout_sessions.length||
+       evidence.initial_watch_lineage_policy!=='no_recent_closed_range_break_v1'||
+       !Array.isArray(evidence.initial_watch_price_breakouts)||evidence.initial_watch_price_breakouts.length)return 'blocked';
+    if(evidence.state==='verified_pre_pivot'&&evidence.prior_breakout_history_complete===true&&
+       evidence.reference_lookback_sessions===40&&Number.isInteger(evidence.history_sessions)&&
+       evidence.history_sessions===watch.base_sessions+41)return 'verified';
+    return 'blocked';
+  }
+  function dailyChartVolumeValid(a){
+    if(a.volume_ratio>0&&a.volume_ratio<=.9)return true;
+    const e=a.directional_volume_evidence;
+    if(!(a.volume_ratio>.9&&a.volume_ratio<=1&&Math.min(a.obv,a.cmf)>=0)||
+       e?.policy!=='directional_volume_9_40_v1')return false;
+    const [u,d,pu,pd]=[e.recent_up_count,e.recent_down_count,e.prior_up_count,e.prior_down_count];
+    return [u,d,pu,pd].every(Number.isInteger)&&Math.min(u,d)>=3&&u+d<=9&&
+      Math.min(pu,pd)>=8&&pu+pd<=40&&Number.isFinite(e.up_ratio)&&e.up_ratio>=1&&
+      Number.isFinite(e.down_ratio)&&e.down_ratio>0&&e.down_ratio<=.8;
+  }
+  function dailyChartReviewRows(payload,now=Date.now()){
+    const block=payload?.daily_chart_review;
+    if(block?.policy!=='daily_chart_review_v1'||block.captured_at!==payload.generated_at||
+       block.probability_calibrated!==false||block.scope!=='rolling_18h_observed_cross_slot'||!Array.isArray(block.rows))return [];
+    const seen=new Set();
+    return block.rows.filter(a=>{
+      const verified=Date.parse(a?.verified_at), session=Date.parse(String(a?.last_session||'')+'T23:59:59Z');
+      const finite=['close','pivot','distance_pct','atr_ratio','realized_vol_ratio','volume_ratio','obv','cmf','ma150_slope10_pct','usd_turnover20'].every(k=>Number.isFinite(a?.[k]));
+      if(!finite||!/^[A-Z0-9.^-]{1,18}$/.test(String(a.ticker??''))||seen.has(a.ticker)||
+         a.policy!=='daily_chart_review_v1'||a.status!=='observed'||a.source!=='yahoo:daily_ohlcv'||
+         a.research_only!==true||a.probability!==null||a.unbroken_recent_pivot!==true||
+         a.same_session_pivot_evidence?.state==='pivot_touched_or_breached'||
+         !['small_caps','mid_large_caps'].includes(a.cap_group_index_units)||
+         !(verified<=now&&now-verified<18*3600000&&verified<=Date.parse(payload.generated_at))||
+         !(session<verified&&now-session<4*86400000)||watchBaseState(a)!=='verified'||
+         !(a.close>0&&a.pivot>a.close&&a.distance_pct>0&&a.distance_pct<=8&&
+           100*(a.pivot/a.close-1)<=8&&Math.abs(100*(a.pivot/a.close-1)-a.distance_pct)<=.001)||
+         ![80,100,120,150,180,220,240].includes(a.base_sessions)||
+         !(a.ma150_slope10_pct>0&&a.atr_ratio>0&&a.atr_ratio<=1.1&&a.realized_vol_ratio>0&&a.realized_vol_ratio<=1.1&&Math.min(a.atr_ratio,a.realized_vol_ratio)<=.8)||
+         !(dailyChartVolumeValid(a)&&Math.max(a.obv,a.cmf)>=.05&&Math.min(a.obv,a.cmf)>=-.05)||
+         a.usd_turnover20<(a.cap_group_index_units==='small_caps'?1000000:5000000))return false;
+      seen.add(a.ticker);return true;
+    }).map(a=>({ticker:a.ticker,evaluable:true,last_session:a.last_session,first_rejection:a.first_rejection,anticipatory_base:a}));
+  }
+  globalThis.VestraDailyChartReview = Object.freeze({rows:dailyChartReviewRows});
   globalThis.VestraHeartbeatTransition = Object.freeze({verified,rank});
 })();

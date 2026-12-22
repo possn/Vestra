@@ -160,6 +160,49 @@ def swing_contraction_shadow(bars: list[dict], *, lookback: int=120, radius: int
             "not_a_signal_no_volume_liquidity_lineage_or_forward_validation":True}
 
 
+def directional_volume_evidence(bars):
+    """Compare mean volume on down/up closes in disjoint 9/40-session windows.
+
+    Exclude the last session just as the total-volume ratio does. Flat closes
+    contribute to total volume but are not classified as buying or selling.
+    """
+    if len(bars)<51:return None
+    sample=bars[-51:]
+    if not all(type(b.get("close")) in (int,float) and math.isfinite(b["close"]) and b["close"]>0
+               and type(b.get("volume")) in (int,float) and math.isfinite(b["volume"]) and b["volume"]>0
+               for b in sample):return None
+    def directions(part):
+        up,down=[],[]
+        for i in part:
+            c,prior=sample[i]["close"],sample[i-1]["close"]
+            if c>prior:up.append(sample[i]["volume"])
+            elif c<prior:down.append(sample[i]["volume"])
+        return up,down
+    u,d=directions(range(41,50))
+    pu,pd=directions(range(1,41))
+    if min(len(u),len(d))<3 or min(len(pu),len(pd))<8:return None
+    mean=lambda seq:sum(seq)/len(seq)
+    return {"policy":"directional_volume_9_40_v1","recent_up_count":len(u),"recent_down_count":len(d),
+            "prior_up_count":len(pu),"prior_down_count":len(pd),
+            "up_ratio":round(mean(u)/mean(pu),4),"down_ratio":round(mean(d)/mean(pd),4)}
+
+
+def daily_chart_volume_valid(row):
+    """Traditional drying or measured seller contraction without total expansion."""
+    vr,obv,cmf=(row.get(k) for k in ("volume_ratio","obv","cmf"))
+    if not all(type(v) in (float,int) and math.isfinite(v) for v in (vr,obv,cmf)):return False
+    if 0<vr<=.9:return True
+    e=row.get("directional_volume_evidence")
+    if not isinstance(e,dict) or e.get("policy")!="directional_volume_9_40_v1" or not .9<vr<=1 or min(obv,cmf)<0:return False
+    counts=[e.get(k) for k in ("recent_up_count","recent_down_count","prior_up_count","prior_down_count")]
+    if not all(type(v) is int for v in counts):return False
+    u,d,pu,pd=counts
+    if min(u,d)<3 or u+d>9 or min(pu,pd)<8 or pu+pd>40:return False
+    up,down=e.get("up_ratio"),e.get("down_ratio")
+    return (all(type(v) in (float,int) and math.isfinite(v) for v in (up,down))
+            and up>=1 and 0<down<=.8)
+
+
 def technical_evidence_shadow(bars: list[dict])->dict:
     """Point-in-time technical features even for a rejected price pattern.
 
@@ -212,6 +255,7 @@ def technical_evidence_shadow(bars: list[dict])->dict:
             "atr14_to_atr60":round(atr14/atr60,3) if atr60>0 else None,
             "realized_vol10_to_vol40":round(vol10/vol40,3) if vol40>0 else None,
             "volume9_to_prior40":round(volume_ratio,3) if volume_ratio is not None else None,
+            "directional_volume_evidence":directional_volume_evidence(bars),
             "return20_pct":round(100*(closes[-1]/closes[-21]-1),3),
             "return60_pct":round(100*(closes[-1]/closes[-61]-1),3),
             "efficiency20":round(efficiency,3) if efficiency is not None else None,
@@ -2348,7 +2392,29 @@ DAILY_CHART_POLICY = "daily_chart_review_v1"
 DAILY_CHART_MAX_AGE_HOURS = 18
 
 
-def daily_chart_setup(bars, technical, relative, cutoff, *, audit=None):
+def observed_session_pivot(raw_bars, last_closed, pivot, cutoff):
+    """Same adjusted feed only; absent or ambiguous current bars remain unknown."""
+    unknown={"state":"unverified","session":cutoff.isoformat()}
+    if not raw_bars or not last_closed or not isinstance(pivot,(int,float)) or not math.isfinite(pivot) or pivot<=0:
+        return unknown
+    anchors=[r for r in raw_bars if r.get("date")==last_closed.get("date")]
+    current=[r for r in raw_bars if r.get("date")==cutoff.isoformat()]
+    if len(anchors)!=1 or len(current)!=1:
+        return unknown
+    a,b=anchors[0],current[0]
+    if not all(type(a.get(k)) in (int,float) and math.isfinite(a[k]) and
+               type(last_closed.get(k)) in (int,float) and math.isfinite(last_closed[k]) and
+               math.isclose(a[k],last_closed[k],rel_tol=1e-8,abs_tol=1e-8)
+               for k in ("close","high","low")):
+        return unknown
+    if not all(type(b.get(k)) in (int,float) and math.isfinite(b[k]) for k in ("close","high","low")) or not 0<b["low"]<=b["close"]<=b["high"]:
+        return unknown
+    return {"state":"pivot_touched_or_breached" if b["high"]>=pivot else "observed_below_pivot",
+            "session":cutoff.isoformat(),"adjusted_high":b["high"],"adjusted_close":b["close"],
+            "basis":"same_yahoo_auto_adjusted_daily_download","not_real_time_quote":True}
+
+
+def daily_chart_setup(bars, technical, relative, cutoff, *, audit=None, session_bars=None):
     """Early-stage chart review, independent of the late SMA stack and fixed VCP.
 
     Fixed long-base pivot, complete breakout lineage, upward SMA150, measured
@@ -2366,8 +2432,9 @@ def daily_chart_setup(bars, technical, relative, cutoff, *, audit=None):
     c = [b["close"] for b in bars]
     ma150 = sum(c[-150:])/150
     previous_ma150 = sum(c[-160:-10])/150
-    if not (c[-1] > ma150 > previous_ma150 and c[-1]/c[-21] <= 1.15):
-        return reject("trend_or_recent_extension")
+    if not c[-1]>ma150:return reject("price_below_sma150")
+    if not ma150>previous_ma150:return reject("sma150_not_rising")
+    if c[-1]/c[-21]>1.15:return reject("recent_price_extension")
     atr, rv, vr, obv, cmf = (technical.get(k) for k in (
         "atr14_to_prior46", "realized_vol10_to_vol40", "volume9_to_prior40",
         "normalized_obv_change20", "chaikin_money_flow20"))
@@ -2376,9 +2443,16 @@ def daily_chart_setup(bars, technical, relative, cutoff, *, audit=None):
     # ATR and close-to-close volatility measure different forms of compression.
     # Require real contraction in one, no substantial expansion in the other,
     # and independent volume and demand evidence rather than counting them twice.
-    if not (0 < atr <= 1.10 and 0 < rv <= 1.10 and min(atr,rv) <= .80
-            and 0 < vr <= .90 and max(obv,cmf) >= .05 and min(obv,cmf) >= -.05):
-        return reject("compression_volume_or_demand")
+    if not (0<atr<=1.10 and 0<rv<=1.10 and min(atr,rv)<=.80):
+        return reject("volatility_not_contracting")
+    if not (max(obv,cmf)>=.05 and min(obv,cmf)>=-.05):
+        return reject("accumulation_not_verified")
+    # Overall volume may remain flat if up-session demand persists and down-
+    # session volume falls. Do not waive any price, pivot or lineage gate.
+    directional=directional_volume_evidence(bars)
+    if not daily_chart_volume_valid({"volume_ratio":vr,"obv":obv,"cmf":cmf,
+                                     "directional_volume_evidence":directional}):
+        return reject("volume_contraction_or_asymmetry_not_verified")
     choices=[]
     window_reasons={}
     def window_reject(reason):
@@ -2412,12 +2486,17 @@ def daily_chart_setup(bars, technical, relative, cutoff, *, audit=None):
         return reject("no_intact_contracting_geometry")
     # Never choose a shorter window to hide a breakout in the longer base.
     span,pivot,distance,width,recent_width=choices[-1]
+    intraday=observed_session_pivot(session_bars,bars[-1],pivot,cutoff)
+    if intraday["state"]=="pivot_touched_or_breached":
+        return reject("current_session_pivot_touched_or_breached")
     strength=relative.get("return20_relative_pct")
-    row={"policy":DAILY_CHART_POLICY,"status":"observed","research_only":True,
+    row={"same_session_pivot_evidence":intraday,"policy":DAILY_CHART_POLICY,"status":"observed","research_only":True,
          "probability":None,"base_sessions":span,"pivot":pivot,"close":c[-1],
          "distance_pct":round(distance,3),"base_width_pct":round(width,3),
          "recent_width_pct":round(recent_width,3),"atr_ratio":atr,
          "realized_vol_ratio":rv,"volume_ratio":vr,"obv":obv,"cmf":cmf,
+         "volume_evidence_mode":"total_volume_drying" if vr<=.9 else "seller_volume_contracting",
+         "directional_volume_evidence":directional,
          "ma150_slope10_pct":round(100*(ma150/previous_ma150-1),4),
          "relative_strength_pct":strength if type(strength) in (float,int) and math.isfinite(strength) else None,
          "last_session":str(bars[-1]["date"]),"unbroken_recent_pivot":True,
@@ -2584,6 +2663,7 @@ def main():
     # Stage only normalized bars, not provider frames: count gap demand
     # before spending the shared bounded retries on exact roundoff proof.
     prepared=[]
+    session_bars={}  # No current bar enters completed OHLCV history.
     for group in batches:
         batch_attempted+=1
         try:
@@ -2597,7 +2677,9 @@ def main():
         for ticker in group:
             try:
                 frame=single_ticker_ohlcv_frame(data,ticker)
-                bars=completed_sessions(dataframe_bars(frame,include_open=True),now.date())
+                raw_bars=dataframe_bars(frame,include_open=True)
+                session_bars[ticker]=raw_bars[-8:]
+                bars=completed_sessions(raw_bars,now.date())
                 # Only batch-alignment padding before the first observed bar
                 # can be removed. Gaps inside actual trading history remain fatal.
                 bars,trimmed=trim_leading_provider_padding(bars)
@@ -2748,6 +2830,9 @@ def main():
                                 usd=None
                             if usd is None or usd<(1_000_000 if small else 5_000_000):
                                 stage_reason="unverified_or_below_usd_turnover"
+                            elif observed_session_pivot(session_bars.get(ticker),validated[-1],
+                                    transition.get("resistance"),now.date())["state"]=="pivot_touched_or_breached":
+                                stage_reason="current_session_pivot_touched_or_breached"
                             else:
                                 heartbeat_transition_rows.append({**transition,"ticker":ticker,
                                   "verified_at":now.isoformat(),"usd_turnover20":round(usd,2),
@@ -2806,7 +2891,8 @@ def main():
                 chart_audit={"reason":"ohlcv_not_evaluable" if not evaluable or not validated else "unknown_cap"}
                 if evaluable and validated and cap_known:
                     chart_review=daily_chart_setup(validated,trace.get("technical_evidence_shadow",{}),
-                        relative_strength_shadow(bars,benchmark_bars),now.date(),audit=chart_audit)
+                        relative_strength_shadow(bars,benchmark_bars),now.date(),audit=chart_audit,
+                        session_bars=session_bars.get(ticker))
                     if chart_review:
                         turnover=sum(b["close"]*b["volume"] for b in validated[-20:])/20
                         usd=verified_usd_liquidity(turnover,safe_quote_currency(yf,ticker,
@@ -2825,6 +2911,12 @@ def main():
                 for reason,count in chart_audit.get("window_rejections",{}).items():
                     chart_review_window_rejections[reason]=chart_review_window_rejections.get(reason,0)+count
                 watch_base_audit={}
+                if early.get("status")=="observed" and observed_session_pivot(
+                        session_bars.get(ticker),validated[-1] if validated else None,early.get("pivot"),now.date())["state"]=="pivot_touched_or_breached":
+                    early={"status":"rejected","reason":"current_session_pivot_touched_or_breached"}
+                if geometry_watch is not None and observed_session_pivot(
+                        session_bars.get(ticker),validated[-1] if validated else None,geometry_watch.get("pivot"),now.date())["state"]=="pivot_touched_or_breached":
+                    geometry_watch=None
                 if early.get("status")=="observed":
                     proof=watch_base_evidence(validated,early,now.date())
                     watch_base_audit["anticipatory_base_v1"]=proof
@@ -2907,6 +2999,9 @@ def main():
                 shadow["neither"]+=int(legacy is None and signal is None)
                 if legacy is not None:
                     shadow_cases.append(quality_shadow_record(legacy,signal))
+                if signal and observed_session_pivot(session_bars.get(ticker),
+                        validated[-1] if validated else None,signal.get("resistance"),now.date())["state"]=="pivot_touched_or_breached":
+                    continue
                 if signal:
                     # Only after structural screening: avoid per-ticker metadata calls
                     # for the entire rotating universe. Quote currency must come from

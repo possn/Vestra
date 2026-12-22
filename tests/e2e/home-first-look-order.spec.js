@@ -165,3 +165,32 @@ for (const [label, reportPolicy, rowPolicy, candidateVisible] of [
   await expect(radar.locator('.vi-pb-action')).toHaveCount(0);
  });
 }
+
+test('Home shows fresh scanner chart-review candidates without promoting a rejected breakout',async({page})=>{
+ const generated='2026-12-22T09:00:00Z', session='2026-12-21';
+ await page.clock.setFixedTime(new Date('2026-12-22T12:00:00Z'));
+ const candidate={ticker:'FRESH',policy:'daily_chart_review_v1',status:'observed',source:'yahoo:daily_ohlcv',
+  research_only:true,probability:null,unbroken_recent_pivot:true,cap_group_index_units:'small_caps',
+  verified_at:generated,last_session:session,close:100,pivot:104,distance_pct:4,base_sessions:100,
+  atr_ratio:.75,realized_vol_ratio:.8,volume_ratio:.7,obv:.15,cmf:.08,ma150_slope10_pct:.5,usd_turnover20:2e6,
+  watch_base_evidence:{schema:'vestra_watch_pre_pivot_evidence_v1',research_only:true,
+   basis:'yahoo_auto_adjusted_daily_ohlcv_at_capture',adjusted_close:100,adjusted_pivot:104,
+   observed_session:session,base_sessions:100,closed_bar_sha256:'a'.repeat(64),confirmed_breakout_sessions:[],
+   initial_watch_lineage_policy:'no_recent_closed_range_break_v1',initial_watch_price_breakouts:[],
+   state:'verified_pre_pivot',prior_breakout_history_complete:true,reference_lookback_sessions:40,history_sessions:141}};
+ await page.route('**/data/prebreakout-signals.json',route=>route.fulfill({json:{
+  schema:'vestra_prebreakout_v1',early_setup_policy_version:'initial_base_lineage_v2',generated_at:generated,
+  attempted:500,with_ohlcv:499,signals:[],daily_focus:{status:'no_qualified_setup',ticker:null},
+  daily_chart_review:{policy:'daily_chart_review_v1',captured_at:generated,scope:'rolling_18h_observed_cross_slot',
+   probability_calibrated:false,rows:[candidate,{...candidate,ticker:'STALE',verified_at:'2026-12-21T12:00:00Z'},
+    {...candidate,ticker:'BROKE',watch_base_evidence:{...candidate.watch_base_evidence,initial_watch_price_breakouts:[{session}]}}]}
+ }}));
+ await page.goto('/index.html');
+ const radar=page.locator('#vestraIntelligenceHome [data-vi-prebreakout-spotlight]');
+ const list=radar.locator('[data-vi-daily-chart-review]');
+ await expect(list.getByRole('button',{name:'Investigar FRESH no Mercado'})).toBeVisible();
+ await expect(list.locator('button')).toHaveCount(1);
+ await expect(list).toContainText('Sem probabilidade calibrada');
+ await expect(radar.locator('.vi-pb-heading')).toHaveText('Sem candidato canónico validado');
+ await expect(radar.locator('.vi-pb-action')).toHaveCount(0);
+});

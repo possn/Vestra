@@ -170,15 +170,17 @@ for (const mode of ['exact dossier','independent with General unavailable','mixe
 test('iPhone/WebKit: first-screen Heartbeat · '+mode, async ({page}) => {
   const stamp=new Date().toISOString();
   const day=new Date(Date.now()-86400000).toISOString().slice(0,10);
-  const proof={policy:'heartbeat_pre_pivot_demand_v2',stage:'first_closed_price_resistance_break',
-    probability:null,verified_recent_range_break_count:0,last_session:day,adjusted_close:100.5,adjusted_pivot:100,
+  const proof={policy:'heartbeat_pre_pivot_demand_v2',stage:'watch_before_breakout',
+    probability:null,verified_recent_range_break_count:0,last_session:day,adjusted_close:100.5,adjusted_pivot:104,
     volume_ratio_10_to_30:1.2,up_session_volume_ratio_10_to_30:1.3,up_session_volume_share_10:.65};
   const row={policy:'heartbeat_sma150_transition_v1',stage:'first_close_above_sma150',ticker:'AAPL',
-    verified_at:stamp,breakout_already_observed:false,probability:null,close:100.5,resistance:100,
+    verified_at:stamp,breakout_already_observed:false,probability:null,close:100.5,resistance:104,
     source:'yahoo:daily_ohlcv',cap_group:'mid_large_caps',ma150:100,
     ma150_distance_pct:-.5,atr14_pct:1.4,recent_below_ma150_sessions:19,ma50:98,ma50_5_sessions_ago:97,
     ma50_turn_levels:[97,96,98],ma50_turn_age_sessions:1,ma50_turn_session:day,
-    last_session:day,usd_turnover20:10000000,same_close_price_resistance_break:true,pre_pivot_demand:proof};
+    last_session:day,usd_turnover20:10000000,same_close_price_resistance_break:false,pre_pivot_demand:proof};
+  const broken={...row,ticker:'BROKE',resistance:100,same_close_price_resistance_break:true,
+    pre_pivot_demand:{...proof,stage:'first_closed_price_resistance_break',adjusted_pivot:100}};
   let marketHistoryRequests=0;
   if(mode==='existing historical chart'){
     await page.route(url=>url.pathname==='/market'&&url.searchParams.get('ticker')==='AAPL',route=>{
@@ -198,7 +200,7 @@ test('iPhone/WebKit: first-screen Heartbeat · '+mode, async ({page}) => {
   await page.route('**/data/smallcap-research-summary.json*',route=>route.fulfill({json:{
     schema:'vestra_smallcap_research_summary_v1',generated_at:stamp,heartbeat_sma150_transition:{
       policy:'heartbeat_sma150_transition_v1',captured_at:stamp,probability_calibrated:false,
-      rows:['exact dossier','existing historical chart'].includes(mode)?[]:[mode==='mixed stages fail closed'?below:independent]}}}));
+      rows:['exact dossier','existing historical chart'].includes(mode)?[]:[mode==='mixed stages fail closed'?below:independent,{...broken,source:'yahoo:smallcap_daily_ohlcv',cap_group:'small_caps',currencyVerified:'USD',marketCapUSD:200000000}]}}}));
   let releaseGeneral;
   const generalBarrier=new Promise(resolve=>{releaseGeneral=resolve;});
   await page.route('**/data/prebreakout-signals.json*',async route=>{
@@ -209,7 +211,7 @@ test('iPhone/WebKit: first-screen Heartbeat · '+mode, async ({page}) => {
     early_setup_policy_version:'initial_base_lineage_v2',signals:[],daily_focus:{status:'none'},
     heartbeat_sma150_transition:{policy:'heartbeat_sma150_transition_v1',
       captured_at:stamp,probability_calibrated:false,rows:[
-        row,{...row,ticker:'ABCD',pre_pivot_demand:{...proof,verified_recent_range_break_count:1}},
+        row,broken,{...row,ticker:'ABCD',pre_pivot_demand:{...proof,verified_recent_range_break_count:1}},
         {...row,ticker:'WXYZ',recent_below_ma150_sessions:3}]}
   }});});
   await page.goto('/index.html');
@@ -220,11 +222,13 @@ test('iPhone/WebKit: first-screen Heartbeat · '+mode, async ({page}) => {
     await expect(action).toContainText('A aproximar-se');
     releaseGeneral();
     await expect(action).toHaveCount(0);
+    await expect(rail.getByRole('button',{name:'Abrir dossier pré-breakout de BROKE'})).toHaveCount(0);
     return;
   }
   await expect(action).toBeInViewport();
   await expect(action).toContainText('Primeiro fecho');
-  await expect(action).toContainText('rutura no mesmo fecho');
+  await expect(action).toContainText('Resistência');
+  await expect(rail.getByRole('button',{name:'Abrir dossier pré-breakout de BROKE'})).toHaveCount(0);
   await expect(rail.getByRole('button')).toHaveCount(1);
   if(mode==='existing historical chart'){
     expect(marketHistoryRequests).toBe(0);
