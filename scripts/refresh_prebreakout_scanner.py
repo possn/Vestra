@@ -2864,7 +2864,7 @@ def heartbeat_transition_quote_identity(ticker, canonical, currency, observation
                 == (ticker, currency, "EQUITY"))
 
 
-def main():
+def main(*, capture_daily_transition_research=False):
     from prebreakout_recovery_setup import (freeze_heartbeat_slot, recovery_setup,
         verified_pre_pivot_demand, heartbeat_us_session_evidence,
         heartbeat_pre_cross_setup, HEARTBEAT_PRE_CROSS_POLICY)
@@ -2891,6 +2891,7 @@ def main():
     chart_review_rejections={}
     chart_review_window_rejections={}
     geometry_first_rejections={}
+    daily_transition_anchor_fields={}
     geometry_first_stages={}
     transition_rejections={}
     recovery_funnel={k:{"observed":0,"accepted":0,"first_rejection_counts":{},"window_rejection_counts":{}} for k in ("small_caps","mid_large_caps","unknown_cap")}
@@ -3248,6 +3249,9 @@ def main():
                             liquidity_floor_met=usd>=(1_000_000 if small else 5_000_000) if usd is not None else None,
                             quote_identity_verified=bool(cached_identity),source="yahoo:daily_ohlcv")
                         stage=geometry_first_case["stage"]
+                        if capture_daily_transition_research and stage in ("approaching_sma150","fresh_sma150_reclaim"):
+                            from daily_geometry_transition_research import field_digests
+                            daily_transition_anchor_fields[ticker]=field_digests(chart_bars,geometry_first_case["base_sessions"])
                         geometry_first_stages[stage]=geometry_first_stages.get(stage,0)+1
                 geometry_reason=geometry_audit["reason"]
                 geometry_first_rejections[geometry_reason]=geometry_first_rejections.get(geometry_reason,0)+1
@@ -3441,6 +3445,14 @@ def main():
         [r["heartbeat_geometry_first_research"] for r in research_rows if r.get("heartbeat_geometry_first_research")],
         previous,set(tickers),eligible_universe_tickers(stocks),benchmark_identity_rows,chart_observations,fx,now,
         lambda ticker:observe_geometry_watch_quote(yf,ticker,chart_observations))
+    transition_research=None
+    if capture_daily_transition_research:
+        from daily_geometry_transition_research import capture
+        transition_research=capture(
+            [r["heartbeat_geometry_first_research"] for r in research_rows if r.get("heartbeat_geometry_first_research")],
+            geometry_watch,benchmark_identity_rows,chart_observations,fx,now,
+            lambda ticker:observe_geometry_watch_quote(yf,ticker,chart_observations),
+            anchor_fields=daily_transition_anchor_fields,directory_rows=listing_directory._rows)
     payload={"schema":"vestra_prebreakout_v1","generated_at":now.isoformat(),
              "early_setup_policy_version":EARLY_SETUP_POLICY_VERSION,
              "attempted":len(tickers),"with_ohlcv":checked,"evaluable_ohlcv":len(set(successful)),"eligible_universe":eligible,"universe_provenance_audit":universe_provenance,"coverage_this_slot":round(checked/eligible,4) if eligible else None,"coverage_scope":"rotating_single_scan_slot_not_full_universe","daily_capacity_ceiling":daily_coverage_capacity(eligible),"rotation_plan_audit":rotation_plan,"slot_selection_audit":slot_selection_audit,"scan_unique_tickers":len(set(tickers)),"download_batches_planned":len(batches),"download_batch_size":15,"provider_batch_grouping":"quoted_suffix_calendar_proxy_not_verified_exchange","scan_slot_telemetry":slot_telemetry,"scan_quality_audit":scan_quality,"scan_anchor_duplicates":0,"new_signals":len(found),"retained_verified_signals":len(retained),"ranked_scope":"verified_recent_cross_slot_not_full_universe","coverage_audit_24h":{k:v for k,v in audit.items() if k!="observations"},"coverage_observations_24h":audit["observations"],"liquidity_currency_checked":currency_checked,"liquidity_currency_rejected":currency_rejected,"quality_model":"vcp_before_pivot_v3","scan_slot_utc":now.hour//6,
@@ -3455,6 +3467,7 @@ def main():
                  "first_adjudication_counts":geometry_first_rejections,"stage_counts":geometry_first_stages,
                  "research_only":True,"probability_calibrated":False,"no_canonical_eligibility_effect":True},
              "heartbeat_geometry_first_watch":geometry_watch,
+             **({"daily_geometry_transition_capture":transition_research} if transition_research is not None else {}),
              "daily_chart_review":{**daily_chart_review(previous,chart_review_rows,set(tickers),eligible_universe_tickers(stocks),now),
                  "slot_adjudication":{"scope":"current_slot_processed_tickers_only",
                    "processed":sum(chart_review_rejections.values()),

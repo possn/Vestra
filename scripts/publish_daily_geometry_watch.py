@@ -16,6 +16,7 @@ from refresh_prebreakout_scanner import (
 SCHEMA="vestra_heartbeat_geometry_watch_daily_v1"
 PURPOSE="production_daily_geometry_watch_capture"
 PARTITIONS=4
+from daily_geometry_transition_research import validate_rows,make_archive
 
 
 def timestamp(value):
@@ -24,7 +25,7 @@ def timestamp(value):
     return dt.astimezone(timezone.utc)
 
 
-def aggregate(parts, now=None):
+def aggregate(parts, now=None, *, require_research=False):
     now=now or datetime.now(timezone.utc)
     if len(parts)!=PARTITIONS or {x.get("partition") for x in parts}!=set(range(PARTITIONS)):
         raise ValueError("four unique partitions required")
@@ -38,7 +39,7 @@ def aggregate(parts, now=None):
     n=first.get("eligible_universe")
     if type(n) is not int or n<=0:raise ValueError("invalid eligible denominator")
     memberships=[];stamps=[];fresh=[];fresh_names=set();seen=set()
-    ohlcv=0;evals=0;checks=0;fresh_total=0
+    ohlcv=0;evals=0;checks=0;fresh_total=0;research_rows=[]
     for p in parts:
         if (p.get("purpose")!=PURPOSE or p.get("commit")!=commit or p.get("universe_sha256")!=index_hash
                 or p.get("eligible_ticker_set_sha256")!=set_hash or p.get("eligible_universe")!=n
@@ -83,6 +84,15 @@ def aggregate(parts, now=None):
             if identity.get("ticker")!=t or identity.get("quote_type")!="EQUITY" or not identity.get("currency") or not identity.get("name"):
                 raise ValueError("incomplete exact listing identity")
             fresh.append({**row,"daily_partition":p["partition"]});fresh_names.add(t)
+        if require_research:
+            block=p.get("daily_geometry_transition_capture") or {}
+            captured=validate_rows(block,roster,p["generated_at"],watch)
+            # Counts are independent of candidate display or identity checks.
+            stages=p.get("heartbeat_geometry_first_research",{}).get("stage_counts",{})
+            if any(sum(r["initial"]["stage"]==stage for r in captured)!=stages.get(stage,0)
+                   for stage in ("approaching_sma150","fresh_sma150_reclaim")):
+                raise ValueError("incomplete near-transition research capture")
+            research_rows.extend({**r,"daily_partition":p["partition"]} for r in captured)
     universe=sorted(seen)
     if len(universe)!=n or hashlib.sha256("\n".join(universe).encode()).hexdigest()!=set_hash:
         raise ValueError("incomplete eligible union")
@@ -93,7 +103,7 @@ def aggregate(parts, now=None):
     # empty list after a provider outage is worse than retaining dated evidence.
     if evals/n<.75:raise ValueError("daily chart coverage below 75%")
     publication=max(stamps).isoformat()
-    return {"schema":SCHEMA,"generated_at":publication,
+    result={"schema":SCHEMA,"generated_at":publication,
             "source_commit":commit,"source_index_sha256":index_hash,
             "eligible_ticker_set_sha256":set_hash,
             "coverage":{"eligible":n,"attempted":len(universe),"distinct":len(universe),
@@ -103,6 +113,9 @@ def aggregate(parts, now=None):
                 "captured_at":publication,"scope":"observed_recent_same_day_research_only",
                 "probability_calibrated":False,"identity_checks":checks,"identity_check_budget":16,
                 "fresh_verified_count":fresh_total,"rows":sorted(fresh,key=geometry_first_watch_rank)[:12]}}
+    if require_research:
+        result["daily_transition_archive"]=make_archive(result,research_rows)
+    return result
 
 
 def validate_current_index(feed, source_bytes, current_bytes, now=None):
@@ -138,6 +151,25 @@ def validate_current_index(feed, source_bytes, current_bytes, now=None):
             if type(cap) not in (int,float) or not math.isfinite(cap) or (
                 "small_caps" if cap<2e9 else "mid_large_caps")!=row["cap_group_index_units"]:
                 raise ValueError("watch cap/turnover lane changed")
+    research=feed.get("daily_transition_archive")
+    if research is not None:
+        for row in research["rows"]:
+            identity=row.get("canonical_identity")
+            # Preserve unavailable observations, but never silently turn a changed
+            # listing into a control or treatment.
+            if identity is None:
+                if row["arm"] in ("watch","control"):raise ValueError("missing research identity")
+                continue
+            for by in snapshots:
+                record=by.get(row["ticker"])
+                if not isinstance(record,dict) or {k:record.get(k) for k in ("ticker","name","currency","quote_type")}!=identity:
+                    raise ValueError("research identity changed since capture")
+                cap=record.get("market_cap")
+                if type(cap) not in (int,float) or not math.isfinite(cap) or (
+                    "small_caps" if cap<2e9 else "mid_large_caps")!=row["initial"]["cap_group_index_units"]:
+                    raise ValueError("research cap lane changed")
+        research["publication_index_sha256"]=hashlib.sha256(current_bytes).hexdigest()
+        research["publication_membership_reverified"]=True
     return {**feed,"publication_index_sha256":hashlib.sha256(current_bytes).hexdigest(),
             "publication_membership_reverified":True}
 
@@ -149,6 +181,7 @@ def main():
     parser.add_argument("--source-index",type=Path)
     parser.add_argument("--current-index",type=Path)
     parser.add_argument("--output",type=Path,required=True)
+    parser.add_argument("--research-output",type=Path)
     args=parser.parse_args()
     if args.aggregate:
         if not args.source_index or not args.current_index:parser.error("both indexes are required")
@@ -156,7 +189,12 @@ def main():
     else:
         if not args.input_dir:parser.error("input directory required")
         files=sorted(args.input_dir.glob("*/summary.json"))
-        result=aggregate([json.loads(p.read_text()) for p in files])
+        result=aggregate([json.loads(p.read_text()) for p in files],require_research=True)
+    if args.research_output:
+        research=result.pop("daily_transition_archive",None)
+        if research is None or research.get("publication_membership_reverified") is not True:
+            raise ValueError("missing verified daily research archive")
+        args.research_output.write_text(json.dumps(research,ensure_ascii=False,separators=(",",":"),allow_nan=False)+"\n")
     args.output.write_text(json.dumps(result,ensure_ascii=False,separators=(",",":"))+"\n")
     print("Validated daily geometry watch:",result["coverage"],"fresh:",result["heartbeat_geometry_first_watch"]["fresh_verified_count"])
 
