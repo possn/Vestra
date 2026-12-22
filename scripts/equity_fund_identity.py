@@ -134,7 +134,30 @@ _DEC21_KNOWN_VENUES={
     "XASE": {"XASE", "ASE", "NYSE AMERICAN", "A"},
 }
 
+# Six LSE-listed closed-end funds reported as EQUITY in the exact Dec22
+# canonical index (SHA-256 f059e2dad7676a183a2a356ecf473a6ff94a3680329aed0f7bc757faea8c1e0a).
+# The provider's region is a market label, not a certificate of domicile
+# (PSH is Guernsey-incorporated). Check the GBp quotation, not PSHD's USD
+# quotation or other venues. Never infer fund class from "trust" in a name.
+_DEC22_LSE_FUND_REVIEWED=date(2026,12,22)
+_DEC22_LSE_FUND_IDENTITIES={
+    "ALW.L": ("ALLIANCE WITAN PLC ORD 2.5P", None, "GB00B11V7W98",
+              "https://www.alliancewitan.com/legal-regulatory-information"),
+    "FCIT.L": ("F&C INVESTMENT TRUST PLC ORD 6.", None, "GB00BS88V647",
+               "https://www.londonstockexchange.com/en/quote/equity/FCIT/f-c-investment-trust-plc"),
+    "JMGI.L": ("JPMORGAN EMERGING MARKETS GROWT", None, "GB00BMXWN182",
+               "https://data.fca.org.uk/artefacts/NSM/DirectUpload/NI-000152223/NI-000152223_5493001VPQDYH1SSSR77-2026-06-30.html"),
+    "PCT.L": ("POLAR CAPITAL TECHNOLOGY TRUST ", None, "GB00BR3YV268",
+              "https://www.londonstockexchange.com/en/quote/equity/PCT/polar-capital-technology-trust-plc"),
+    "PSH.L": ("PERSHING SQUARE HOLDINGS LTD OR", "Pershing Square Holdings, Ltd.", "GG00BPFJTF46",
+              "https://pershingsquareholdings.com/https-pershingsquareholdings-com-pershing-square-holdings-ltd-psh-announces-the-approval-of-the-delisting-of-psh-shares-from-euronext-amsterdam/"),
+    "SMT.L": ("SCOTTISH MORTGAGE INVESTMENT TR", None, "GB00BLDYK618",
+              "https://www.londonstockexchange.com/en/quote/equity/SMT/scottish-mortgage-investment-trust-plc"),
+}
+_LSE_VENUES={"XLON","LSE","LONDON STOCK EXCHANGE"}
+
 CONFIRMED_FUND_IDENTITIES={
+    **{symbol:(name,source) for symbol,(name,_,_,source) in _DEC22_LSE_FUND_IDENTITIES.items()},
     **{symbol:(name,source) for symbol,(name,_,_,source) in _DEC21_CEF_IDENTITIES.items()},
     **_DEC17_FUND_IDENTITIES,
     **_DEC14_FUND_IDENTITIES,
@@ -239,6 +262,24 @@ def _fund_identity_source(symbol,row,as_of):
         return None
     reviewed=(ABERDEEN_LISTING_VERIFIED if evidence[1]==ABERDEEN_LISTING_SOURCE or symbol in WATCH_FUND_REVIEWED
               else FUND_IDENTITY_VERIFIED)
+    if symbol in _DEC22_LSE_FUND_IDENTITIES:
+        expected, summary, isin, source=_DEC22_LSE_FUND_IDENTITIES[symbol]
+        if ((row.get("region"),row.get("currency"),row.get("quote_type"))
+                !=("United Kingdom","GBp","EQUITY")
+                or row.get("business_summary")!=summary
+                or name.strip().casefold()!=expected.strip().casefold()):
+            return None
+        for field in ("exchange","venue","mic"):
+            reported=row.get(field)
+            if reported is not None and (not isinstance(reported,str)
+                    or reported.strip().upper() not in _LSE_VENUES):
+                return None
+        for field in ("isin","ISIN"):
+            reported=row.get(field)
+            if reported is not None and (not isinstance(reported,str)
+                    or reported.strip().upper()!=isin):
+                return None
+        return source if _DEC22_LSE_FUND_REVIEWED<=as_of<FUND_IDENTITY_REVIEW_BY else None
     if symbol in _DEC21_CEF_IDENTITIES:
         _, summary, venue, _=_DEC21_CEF_IDENTITIES[symbol]
         if ((row.get("region"),row.get("currency"),row.get("quote_type"))

@@ -191,6 +191,40 @@ class EquityFundIdentityTests(unittest.TestCase):
                 self.assertFalse(verified_fund_identity(ticker,other,now))
                 self.assertEqual(exclude_verified_funds([row,other],now)[1],{})
 
+    def test_dec22_lse_funds_exact_pence_listing_not_reit_or_other_share_class(self):
+        names=[
+            ("ALW.L","ALLIANCE WITAN PLC ORD 2.5P",None,"GB00B11V7W98"),
+            ("FCIT.L","F&C INVESTMENT TRUST PLC ORD 6.",None,"GB00BS88V647"),
+            ("JMGI.L","JPMORGAN EMERGING MARKETS GROWT",None,"GB00BMXWN182"),
+            ("PCT.L","POLAR CAPITAL TECHNOLOGY TRUST ",None,"GB00BR3YV268"),
+            ("PSH.L","PERSHING SQUARE HOLDINGS LTD OR","Pershing Square Holdings, Ltd.","GG00BPFJTF46"),
+            ("SMT.L","SCOTTISH MORTGAGE INVESTMENT TR",None,"GB00BLDYK618"),
+        ]
+        now=date(2026,12,22)
+        rows=[dict(ticker=t,name=n,business_summary=s,region="United Kingdom",
+                   currency="GBp",quote_type="EQUITY",market_cap=500e6)
+              for t,n,s,_ in names]
+        controls=[{**rows[0],"ticker":t,"name":n} for t,n in (
+            ("BBOX.L","TRITAX BIG BOX REIT PLC ORD 1P"),
+            ("III.L","3I GROUP PLC ORD 73 19/22P"),
+            ("ICG.L","ICG PLC ORD 26 1/4P"),
+            ("PSHD.L","PERSHING SQUARE HOLDINGS LTD OR"))]
+        filtered,removed=exclude_verified_funds([*rows,*controls],now)
+        self.assertEqual(set(removed),{x["ticker"] for x in rows})
+        self.assertEqual(eligible_universe_tickers(filtered),{x["ticker"] for x in controls})
+        self.assertEqual(set(cohort([*rows,*controls],as_of=now)),{x["ticker"] for x in controls})
+        self.assertEqual(set(cohort(rows,as_of=date(2026,12,21))),{x["ticker"] for x in rows})
+        self.assertEqual(exclude_verified_funds(rows,date(2027,3,10))[1],{})
+        for row,(_,_,_,isin) in zip(rows,names):
+            ticker=row["ticker"]
+            self.assertTrue(verified_fund_identity(ticker,{**row,"venue":"XLON","isin":isin},now))
+            for variant in ({"name":"Different issuer"},{"business_summary":"Different issuer"},
+                            {"currency":"GBP"},{"currency":"USD"},{"quote_type":"PREFERRED"},
+                            {"region":"United States"},{"venue":"XNYS"},{"isin":"GB0000000000"}):
+                other={**row,**variant}
+                self.assertFalse(verified_fund_identity(ticker,other,now))
+                self.assertEqual(exclude_verified_funds([row,other],now)[1],{})
+
     def test_name_conflict_and_registry_expiry_cannot_exclude_operating_company(self):
         different={"ticker":"IFN","name":"Other Issuer","quote_type":"EQUITY","market_cap":500e6}
         filtered,removed=exclude_verified_funds([self.rows[0],different],self.as_of)
