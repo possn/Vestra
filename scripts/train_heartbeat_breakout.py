@@ -361,7 +361,8 @@ def report(payload, raw, *, previous=None):
                 "same_slot_demand_pairs":demand.get("recorded_pairs"),
                 "coverage_is_not_model_training_or_predictive_validity":True},
             "historical_intact_replay":payload.get("heartbeat_historical_training"),
-            "prospective_intact_cohort":payload.get("heartbeat_prospective_training")}
+            "prospective_intact_cohort":payload.get("heartbeat_prospective_training"),
+            "sma150_transition_cohort":payload.get("heartbeat_sma150_transition_research")}
     # Coverage or write timestamps outside the trainer's inputs cannot trigger
     # another fit. The observed cohort's dated features and labels can.
     inputs={"context":result,"rows":[

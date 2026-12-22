@@ -351,6 +351,10 @@ def gather(archive:Path, downloader, now=None, *, require_core_calendar=False):
     from prebreakout_heartbeat_forward import select_demand_pairs, report_demand_pairs
     results["heartbeat_forward"]["pre_pivot_demand_validation"]=report_demand_pairs(
         select_demand_pairs(archive), heartbeat_prices)
+    from prebreakout_transition_research import report as report_transition, existing_series
+    results["heartbeat_sma150_transition_research"]=report_transition(
+        archive,existing_series(event_prices,v2_event_prices,early_prices,heartbeat_prices),today,
+        calendar_verified=require_core_calendar)
     results["negative_controls_forward"]=compare_negative_controls(archive,event_prices,per_group=16)
     results["independent_ma_geometry_forward"]=compare_ma_geometry(ma_geometry,event_prices)
     results["independent_ma_geometry_at_risk_forward"]=compare_ma_geometry(at_risk,v2_event_prices)

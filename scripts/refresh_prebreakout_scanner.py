@@ -2381,6 +2381,8 @@ def main():
     quote_currencies={str(s.get("ticker") or "").strip().upper():s.get("currency") for s in stocks}
     recovery_rankings={"small_caps":[],"mid_large_caps":[]}
     heartbeat_transition_rows=[]
+    from prebreakout_transition_research import POLICY as transition_research_policy, DIAGNOSTIC_FIELDS, capture_case, diagnostic
+    transition_research_rows=[];transition_diagnostics=[]
     transition_rejections={}
     recovery_funnel={k:{"observed":0,"accepted":0,"first_rejection_counts":{},"window_rejection_counts":{}} for k in ("small_caps","mid_large_caps","unknown_cap")}
     def count_recovery(bucket,field,key,n=1):
@@ -2636,6 +2638,19 @@ def main():
                                   "verified_at":now.isoformat(),"usd_turnover20":round(usd,2),
                                   "market_cap_index":cap,"cap_group":group,"source":"yahoo:daily_ohlcv",
                                   "quote_currency_basis":"exact_canonical_index_row","risk_gate":"unknown"})
+                    transition_diagnostics.append(diagnostic(ticker,stage_reason,transition_audit))
+                    structural=transition_audit.get("structural_case")
+                    if structural is not None:
+                        # Same already validated candles and exact existing currency basis.
+                        volumes=[b.get("volume") for b in validated[-20:]]
+                        research_usd=None
+                        if all(type(v) in (float,int) and math.isfinite(v) and v>0 for v in volumes):
+                            research_turnover=sum(v*b["close"] for v,b in zip(volumes,validated[-20:]))/20
+                            research_usd=verified_usd_liquidity(research_turnover,currency,fx,now.date())
+                        research_case=capture_case(structural,validated,ticker=ticker,group=group,
+                            usd=research_usd,stamp=now.isoformat(),identity=None,
+                            index_digest=universe_provenance["source_index_sha256"])
+                        if research_case is not None:transition_research_rows.append(research_case)
                     transition_rejections[stage_reason]=transition_rejections.get(stage_reason,0)+1
                 if recovery_reason is None:
                     bucket["accepted"]+=1
@@ -2853,6 +2868,25 @@ def main():
     joint_identity_capture=freeze_joint_outcome_benchmark_identities(
         research_rows,benchmark_identity_rows,chart_observations,universe_provenance["source_index_sha256"],
         now,directory=listing_directory)
+    # Bind only the chart and dated listing directory loaded in this same
+    # acquisition. No new request for either research arm.
+    if getattr(listing_directory,"_rows",None):
+        for row in transition_research_rows:
+            ticker=row["ticker"]
+            if ticker not in chart_observations:continue
+            identity,_=prospective_spy_identity(ticker,benchmark_identity_rows.get(ticker),
+                quote_currencies.get(ticker),universe_provenance["source_index_sha256"],
+                chart_observations.get(ticker),listing_directory,now)
+            row["benchmark_identity"]=identity
+    from heartbeat_same_session_carry import certify as carry_certify, retained as carry_retained
+    for row in heartbeat_transition_rows:
+        ticker=row["ticker"]
+        listing=carry_certify(row,chart_observations.get(ticker),listing_directory,
+                             now,benchmark_identity_rows.get(ticker))
+        if listing is not None:
+            row["same_session_listing"]=listing
+    transition_carry=carry_retained(now.isoformat(),previous,tickers,eligible_universe_tickers(stocks),
+                                    now,benchmark_identity_rows,chart_observations,listing_directory)
     payload={"schema":"vestra_prebreakout_v1","generated_at":now.isoformat(),
              "early_setup_policy_version":EARLY_SETUP_POLICY_VERSION,
              "attempted":len(tickers),"with_ohlcv":checked,"evaluable_ohlcv":len(set(successful)),"eligible_universe":eligible,"universe_provenance_audit":universe_provenance,"coverage_this_slot":round(checked/eligible,4) if eligible else None,"coverage_scope":"rotating_single_scan_slot_not_full_universe","daily_capacity_ceiling":daily_coverage_capacity(eligible),"rotation_plan_audit":rotation_plan,"slot_selection_audit":slot_selection_audit,"scan_unique_tickers":len(set(tickers)),"download_batches_planned":len(batches),"download_batch_size":15,"provider_batch_grouping":"quoted_suffix_calendar_proxy_not_verified_exchange","scan_slot_telemetry":slot_telemetry,"scan_quality_audit":scan_quality,"scan_anchor_duplicates":0,"new_signals":len(found),"retained_verified_signals":len(retained),"ranked_scope":"verified_recent_cross_slot_not_full_universe","coverage_audit_24h":{k:v for k,v in audit.items() if k!="observations"},"coverage_observations_24h":audit["observations"],"liquidity_currency_checked":currency_checked,"liquidity_currency_rejected":currency_rejected,"quality_model":"vcp_before_pivot_v3","scan_slot_utc":now.hour//6,
@@ -2948,6 +2982,11 @@ def main():
                  "first_adjudication_counts":transition_rejections,
                  "rows":sorted(heartbeat_transition_rows,key=lambda row:(
                      row["stage"]!="first_close_above_sma150",abs(row["ma150_distance_pct"]),row["ticker"]))},
+             "heartbeat_sma150_transition_research":{"policy":transition_research_policy,
+                 "captured_at":now.isoformat(),"probability_calibrated":False,"research_only":True,
+                 "diagnostic_fields":list(DIAGNOSTIC_FIELDS),"diagnostics":transition_diagnostics,
+                 "rows":transition_research_rows},
+             "heartbeat_sma150_same_session_carry":transition_carry,
              "recovery_setup_rankings":{"scope":"rolling_36h_last_observation","capitalization_boundary_index_units":2_000_000_000,
                  "minimum_universe_cap_index_units":300_000_000,"probability_calibrated":False,
                  **{k:sorted(v,key=lambda x:(

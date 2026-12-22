@@ -42,6 +42,14 @@ def compact_heartbeat_transition(report):
     return {**lane,"rows":lane["rows"][:12]}
 
 
+def compact_heartbeat_carry(report):
+    lane=report.get("heartbeat_sma150_same_session_carry")
+    if (not isinstance(lane,dict) or lane.get("policy")!="heartbeat_same_session_carry_v1"
+            or lane.get("as_of")!=report.get("generated_at") or not isinstance(lane.get("rows"),list)):
+        return None
+    return {**lane,"rows":lane["rows"][:12]}
+
+
 def summarize(report):
     audit=report.get("accumulation_audit")
     outcomes=describe_reference_outcomes(report.get("accumulation_episodes")) if isinstance(audit,dict) else None
@@ -56,6 +64,7 @@ def summarize(report):
             "verified_prebreakout_setups":report.get("validated_prebreakout_setups"),
             # Same atomic small-cap publisher, compact Home read. No prices fetched.
             "heartbeat_sma150_transition":compact_heartbeat_transition(report),
+            "heartbeat_sma150_same_session_carry":compact_heartbeat_carry(report),
             "technical_first_rejection_counts":report.get("technical_first_rejection_counts"),
             "accumulation_audit":audit,
             "accumulation_forward_descriptive":outcomes,

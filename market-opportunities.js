@@ -116,6 +116,7 @@
         .filter(row=>row.source==='yahoo:smallcap_daily_ohlcv'&&row.currencyVerified==='USD'&&
           Number.isFinite(row.marketCapUSD)&&row.marketCapUSD>=100000000&&row.marketCapUSD<300000000).slice(0,12);
       smallcapFeedStatus='ready';
+      schedulePrebreakoutExpiry();
       if(isBreakoutLens())opportunities();
     }catch(error){
       smallcapFeedGeneratedAt=null;
@@ -165,10 +166,7 @@
   }
   const heartbeatTransitionObservation = (...args) => globalThis.VestraHeartbeatTransition?.verified(...args) === true;
   function heartbeatTransitionRows(payload,minimumUsd){
-    const block=payload.heartbeat_sma150_transition;
-    if(block?.policy!=='heartbeat_sma150_transition_v1'||block.captured_at!==payload.generated_at||
-       block.probability_calibrated!==false||!Array.isArray(block.rows))return [];
-    return block.rows.filter(row=>heartbeatTransitionObservation(row,payload.generated_at,minimumUsd(row)));
+    return globalThis.VestraHeartbeatTransition?.rows(payload,minimumUsd)||[];
   }
   function expirePrebreakoutSnapshot(now=Date.now()){
     if(prebreakoutFeedStatus!=='ready'||now<Date.parse(prebreakoutFeedGeneratedAt)+PREBREAKOUT_MAX_AGE_MS)return false;
@@ -187,11 +185,15 @@
   }
   function schedulePrebreakoutExpiry(){
     clearTimeout(prebreakoutExpiryTimer);
-    if(prebreakoutFeedStatus!=='ready')return;
-    const now=Date.now(),reportExpiry=Date.parse(prebreakoutFeedGeneratedAt)+PREBREAKOUT_MAX_AGE_MS;
-    const rowExpiries=Object.values(recoveryRankings||{}).flat()
-      .filter(row=>currentHeartbeatObservation(row,now)).map(row=>Date.parse(row.verified_at)+PREBREAKOUT_MAX_AGE_MS);
+    const now=Date.now();
+    const reportExpiry=prebreakoutFeedStatus==='ready'?Date.parse(prebreakoutFeedGeneratedAt)+PREBREAKOUT_MAX_AGE_MS:Infinity;
+    const rowExpiries=[...Object.values(recoveryRankings||{}).flat(),...smallcapHeartbeatWatch]
+      .filter(row=>currentHeartbeatObservation(row,now)).map(row=>Math.min(
+        Date.parse(row.verified_at)+PREBREAKOUT_MAX_AGE_MS,
+        row.carry_expires_at?Date.parse(row.carry_expires_at):Infinity))
+      .filter(expiry=>expiry>now);
     const next=Math.min(reportExpiry,...rowExpiries);
+    if(!Number.isFinite(next))return;
     prebreakoutExpiryTimer=setTimeout(()=>{
       expirePrebreakoutSnapshot();
       // Expiration only invalidates local UI; fetch on user lens/foreground.
@@ -1174,9 +1176,14 @@
     const generalHeartbeat=isBreakout&&prebreakoutFeedStatus==='ready'&&recoveryRankings
       ? (activeLens==='smallcap_breakout'?recoveryRankings.small_caps:
         [...recoveryRankings.small_caps,...recoveryRankings.mid_large_caps]) : null;
-    const demandFor=row=>row.source==='yahoo:smallcap_daily_ohlcv'
-      ?heartbeatTransitionObservation(row,smallcapFeedGeneratedAt,1000000)
-      :heartbeatTransitionObservation(row,prebreakoutFeedGeneratedAt,row?.cap_group==='small_caps'?1000000:5000000);
+    const demandFor=row=>{
+      const small=row.source==='yahoo:smallcap_daily_ohlcv';
+      const generatedAt=small?smallcapFeedGeneratedAt:prebreakoutFeedGeneratedAt;
+      const minimum=small||row.cap_group==='small_caps'?1000000:5000000;
+      return row.carry_expires_at
+        ?globalThis.VestraHeartbeatTransition?.validCarry(row,generatedAt,minimum)===true
+        :heartbeatTransitionObservation(row,generatedAt,minimum);
+    };
     const supplementalHeartbeat=isBreakout&&smallcapFeedStatus==='ready'
       ?smallcapHeartbeatWatch.filter(demandFor):[];
     const heartbeatSource=generalHeartbeat!==null||supplementalHeartbeat.length

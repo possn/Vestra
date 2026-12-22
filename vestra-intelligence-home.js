@@ -602,15 +602,11 @@
       }
     };
     const transitionRows = (publication,independent=false) => {
-      const transition=publication?.heartbeat_sma150_transition;
-      if(transition?.policy!=='heartbeat_sma150_transition_v1'||
-          transition.captured_at!==publication.generated_at||
-          transition.probability_calibrated!==false||!Array.isArray(transition.rows))return [];
-      return transition.rows.filter(row=>(independent
+      return (globalThis.VestraHeartbeatTransition?.rows(publication,
+        row=>independent||row?.cap_group==='small_caps'?1000000:5000000)||[]).filter(row=>independent
         ? row?.source==='yahoo:smallcap_daily_ohlcv'&&row.currencyVerified==='USD'&&
           row.marketCapUSD>=100000000&&row.marketCapUSD<300000000
-        : row?.source==='yahoo:daily_ohlcv'&&['small_caps','mid_large_caps'].includes(row.cap_group))&&
-        heartbeatTransitionObservation(row,publication.generated_at,row.cap_group==='small_caps'?1000000:5000000));
+        : row?.source==='yahoo:daily_ohlcv'&&['small_caps','mid_large_caps'].includes(row.cap_group));
     };
     let mainTransitions=[], independentTransitions=[];
     const generation=Symbol();
@@ -622,7 +618,8 @@
       const now=Date.now();
       let nextExpiry=Infinity;
       const fresh=[...mainTransitions,...independentTransitions].filter(row=>{
-        const expiry=Date.parse(row.verified_at)+36*3600000;
+        const expiry=Math.min(Date.parse(row.verified_at)+36*3600000,
+          row.carry_expires_at?Date.parse(row.carry_expires_at):Infinity);
         if(!Number.isFinite(expiry)||now>=expiry)return false;
         nextExpiry=Math.min(nextExpiry,expiry);
         return true;

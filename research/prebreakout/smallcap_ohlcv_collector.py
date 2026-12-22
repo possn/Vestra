@@ -409,13 +409,13 @@ def heartbeat_pre_pivot_watch(ticker,bars,technical,cap,turnover,checked_at,sess
             "source":"yahoo:smallcap_daily_ohlcv","currencyVerified":"USD","marketCapUSD":cap}
 
 
-def heartbeat_transition_watch(ticker,bars,technical,cap,turnover,checked_at,session_evidence=None):
+def heartbeat_transition_watch(ticker,bars,technical,cap,turnover,checked_at,session_evidence=None,*,audit=None):
     if (type(cap) not in (int,float) or not math.isfinite(cap)
             or not 100_000_000<=cap<300_000_000 or turnover<1_000_000):
         return None,"outside_independent_heartbeat_lane"
     from scripts.prebreakout_recovery_setup import heartbeat_pre_cross_setup
     from scripts.refresh_prebreakout_scanner import closed_range_breakouts
-    audit={}
+    audit={} if audit is None else audit
     watch=heartbeat_pre_cross_setup(bars,technical,closed_range_breakouts,
         cutoff=checked_at.date(),small=True,session_evidence=session_evidence,audit=audit)
     if watch is None:
@@ -547,11 +547,14 @@ def inspect(ticker,frame,currency,checked_at,*,spy_closes=None,listing_start=Non
     if (type(heartbeat_cap) in (int,float) and 100_000_000<=heartbeat_cap<300_000_000
             and turnover>=1_000_000):
         heartbeat_bars=smallcap_heartbeat_history(frame,full_bars,checked_at,listing_start)
+    transition_audit={}
     transition=heartbeat_transition_watch(ticker,heartbeat_bars,
         technical_audit.get("technical_evidence_shadow") or {},heartbeat_cap,turnover,
-        checked_at,heartbeat_session_evidence)
+        checked_at,heartbeat_session_evidence,audit=transition_audit)
+    from scripts.prebreakout_transition_research import diagnostic
     return {"ticker":ticker,"status":"evaluable_ohlcv","bars":len(clean),
             "__heartbeat_sma150_transition":transition,
+            "__heartbeat_sma150_diagnostic":diagnostic(ticker,transition[1],transition_audit),
             "__heartbeat_pre_pivot_watch":heartbeat_pre_pivot_watch(
                 ticker,heartbeat_bars,technical_audit.get("technical_evidence_shadow") or {},
                 heartbeat_cap,turnover,checked_at,heartbeat_session_evidence),
@@ -1038,8 +1041,23 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
     from scripts.prebreakout_recovery_setup import HEARTBEAT_PRE_CROSS_POLICY
     transition=[item for row in observed
                 if (item:=row.pop("__heartbeat_sma150_transition",None)) is not None]
+    transition_diagnostics=[item for row in observed
+        if (item:=row.pop("__heartbeat_sma150_diagnostic",None)) is not None]
+    from scripts.prebreakout_transition_research import DIAGNOSTIC_FIELDS, POLICY as TRANSITION_RESEARCH_POLICY
     transition_rows=sorted((row for row,_ in transition if row is not None),
         key=lambda row:(row["stage"]!="first_close_above_sma150",abs(row["ma150_distance_pct"]),row["ticker"]))
+    from scripts.heartbeat_same_session_carry import canonical_rows, certify, retained
+    canonical=canonical_rows(rows)
+    for row in transition_rows:
+        ticker=row["ticker"]
+        listing=certify(row,holiday_charts.get(ticker),holiday_directory,checked_at,canonical.get(ticker))
+        if listing is not None:
+            row["same_session_listing"]=listing
+    carry_eligible={ticker for ticker in names
+                    if type(heartbeat_cap_by_ticker.get(ticker)) in (int,float)
+                    and 100_000_000<=heartbeat_cap_by_ticker[ticker]<300_000_000}
+    transition_carry=retained(checked_at.isoformat(),previous,
+        [row["ticker"] for row in observed],carry_eligible,checked_at,canonical,holiday_charts,holiday_directory)
     return {"schema":"vestra_breakout_lab_smallcap_ohlcv_research_v1",
             "__fresh_histories":fresh_histories,
             "__spy_closes":spy_closes or {},
@@ -1089,6 +1107,11 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
                  "captured_at":checked_at.isoformat(),"probability_calibrated":False,
                  "first_adjudication_counts":dict(sorted(Counter(reason for _,reason in transition).items())),
                  "rows":transition_rows},
+            "heartbeat_sma150_transition_research":{"policy":TRANSITION_RESEARCH_POLICY,
+                "captured_at":checked_at.isoformat(),"probability_calibrated":False,"research_only":True,
+                "diagnostic_fields":list(DIAGNOSTIC_FIELDS),"diagnostics":transition_diagnostics,
+                "scope":"current_slot_diagnostics_only_no_immutable_pair_cohort"},
+            "heartbeat_sma150_same_session_carry":transition_carry,
             "geometry_watch_observations":geometry_watch_observations(observed,checked_at),
             "swing_watch_observations":swing_watch_observations(observed),
             "observations":observed}

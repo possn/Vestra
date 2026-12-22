@@ -304,6 +304,18 @@ def heartbeat_pre_cross_setup(bars, technical, closed_range_breakouts, *, cutoff
         end=len(c)-offset
         return sum(c[end-n:end])/n
     m150=sma(150)
+    if audit is not None:
+        # Shadow values are observed at capture, never part of eligibility.
+        prior_positions=[c[-o-1]-sma(150,o) for o in range(1,20)]
+        audit["shadow"]={
+            "last_session":dates[-1].isoformat(),
+            "ma150_distance_pct":round(100*(m150/c[-1]-1),6),
+            "ma150_distance_10_sessions_ago_pct":round(100*(sma(150,10)/c[-11]-1),6),
+            "prior_touch_count":sum(v==0 for v in prior_positions),
+            "prior_above_count":sum(v>0 for v in prior_positions),
+            "ma50_turn_age_sessions":next((o for o in range(20)
+                if sma(50,o)>sma(50,o+5) and sma(50,o+5)<=sma(50,o+10)),None),
+            "ma50_rising":sma(50)>sma(50,5)}
     if c[-1]==m150:
         return reject("sma150_touch_not_cross")
     if any(c[-offset-1]>=sma(150,offset) for offset in range(1,20)):
@@ -376,6 +388,10 @@ def heartbeat_pre_cross_setup(bars, technical, closed_range_breakouts, *, cutoff
                                       session_evidence=session_evidence,latest_trigger=latest_trigger)
     except (ValueError,KeyError,TypeError,ZeroDivisionError):
         return reject("unverified_price_lineage")
+    if audit is not None:
+        audit["structural_case"]={**setup,
+            "stage":"first_close_above_sma150" if above else "watch_before_sma150_cross",
+            "pre_pivot_demand":proof}
     if proof.get("stage")!=("first_closed_price_resistance_break" if latest_trigger else "watch_before_breakout"):
         return reject(proof.get("reason","unverified_pre_pivot_demand"))
     if audit is not None:

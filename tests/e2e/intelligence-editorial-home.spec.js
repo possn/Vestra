@@ -290,3 +290,54 @@ test('iPhone/WebKit: Home calendar excludes past earnings and reserves space for
   await expect(rail.locator('.vi-editorial-tile .vi-editorial-title')).toHaveText([/Fed$/, /ACME$/, /BETA$/, /BCE$/]);
   await expect(rail).toContainText('Cobertura macro parcial');
 });
+
+test('iPhone/WebKit: carried Heartbeat remains visible on disjoint publication, never after veto or expiry', async ({page})=>{
+  const first='2026-12-22T02:11:00.000Z', second='2026-12-22T08:57:00.000Z';
+  const day='2026-12-21', ticker='AAPL';
+  const row={policy:'heartbeat_sma150_transition_v1',stage:'first_close_above_sma150',ticker,
+    verified_at:first,breakout_already_observed:false,probability:null,close:100.5,resistance:100,
+    source:'yahoo:daily_ohlcv',cap_group:'mid_large_caps',ma150:100,
+    ma150_distance_pct:-.5,atr14_pct:1.4,recent_below_ma150_sessions:19,ma50:98,ma50_5_sessions_ago:97,
+    ma50_turn_levels:[97,96,98],ma50_turn_age_sessions:1,ma50_turn_session:day,
+    last_session:day,usd_turnover20:10000000,same_close_price_resistance_break:true,
+    pre_pivot_demand:{policy:'heartbeat_pre_pivot_demand_v2',stage:'first_closed_price_resistance_break',
+      probability:null,verified_recent_range_break_count:0,last_session:day,adjusted_close:100.5,adjusted_pivot:100,
+      volume_ratio_10_to_30:1.2,up_session_volume_ratio_10_to_30:1.3,up_session_volume_share_10:.65},
+    same_session_listing:{ticker,exchange:'NMS',currency:'USD',
+      canonical:{ticker,name:'Apple Inc.',currency:'USD',quote_type:'EQUITY'},
+      listing:{policy:'nasdaq_trader_exact_common_stock_at_capture_v1',ticker,exchange:'NMS',
+        security_class:'directory_declares_common_stock',security_name:'Apple Inc. - Common Stock',
+        source:'nasdaqlisted.txt',source_sha256:'a'.repeat(64),source_created_at:'2026-12-21T23:01:00Z'}}};
+  const carried={...row,carry_expires_at:'2026-12-22T17:00:00Z'};
+  const publication=(stamp,rows,carry)=>({schema:'vestra_prebreakout_v1',generated_at:stamp,attempted:500,with_ohlcv:359,
+    early_setup_policy_version:'initial_base_lineage_v2',signals:[],daily_focus:{status:'none'},
+    heartbeat_sma150_transition:{policy:'heartbeat_sma150_transition_v1',captured_at:stamp,probability_calibrated:false,rows},
+    heartbeat_sma150_same_session_carry:{policy:'heartbeat_same_session_carry_v1',as_of:stamp,rows:carry}});
+  let report=publication(first,[row],[]);
+  await page.clock.install({time:new Date('2026-12-22T02:12:00Z')});
+  await page.route('**/data/prebreakout-signals.json*',route=>route.fulfill({json:report}));
+  await page.route('**/data/smallcap-research-summary.json*',route=>route.fulfill({json:{
+    schema:'vestra_smallcap_research_summary_v1',generated_at:second,heartbeat_sma150_transition:{
+      policy:'heartbeat_sma150_transition_v1',captured_at:second,probability_calibrated:false,rows:[]}}}));
+  await page.goto('/index.html');
+  const action=page.getByRole('complementary',{name:'Radar pré-breakout'}).getByRole('button',{name:'Abrir dossier pré-breakout de AAPL'});
+  await expect(action).toBeVisible();
+  report=publication(second,[],[carried]);
+  await page.clock.setSystemTime(new Date('2026-12-22T08:58:00Z'));
+  await page.reload();
+  await expect(action).toBeVisible();
+  await page.locator('#navMarket').click();
+  await page.locator('#viewMarket [data-vestra-lens="breakout"]').click();
+  const market=page.locator('#marketPrimary .vestra-heartbeat-research [data-market-ticker="AAPL"]');
+  await expect(market).toBeVisible();
+  // Same-name actual veto produces no carry in the publisher.
+  report=publication('2026-12-22T09:10:00Z',[],[]);
+  await page.clock.setSystemTime(new Date('2026-12-22T09:11:00Z'));
+  await page.goto('/index.html');
+  await expect(action).toHaveCount(0);
+  // A stale certificate cannot be revived after the conservative venue cutoff.
+  report=publication(second,[],[carried]);
+  await page.clock.setSystemTime(new Date('2026-12-22T17:01:00Z'));
+  await page.reload();
+  await expect(action).toHaveCount(0);
+});

@@ -31,6 +31,52 @@
       100*(row.resistance/row.close-1)<=8&&p.stage==='watch_before_breakout';
   }
 
+  function validCarry(row,generatedAt,minimumUsd,now=Date.now()){
+    const stamp=Date.parse(row?.verified_at),publication=Date.parse(generatedAt);
+    const expiry=Date.parse(row?.carry_expires_at), proof=row?.same_session_listing;
+    if(![stamp,publication,expiry].every(Number.isFinite)||stamp>publication||publication>now||
+       now>=expiry||!verified(row,row.verified_at,minimumUsd,now))return false;
+    const day=new Date(stamp).toISOString().slice(0,10);
+    if(day!==new Date(publication).toISOString().slice(0,10)||
+       expiry!==Date.parse(day+'T17:00:00Z'))return false;
+    let session=new Date(day+'T00:00:00Z');
+    do{session.setUTCDate(session.getUTCDate()-1);}while(session.getUTCDay()===0||session.getUTCDay()===6);
+    let expected=session.toISOString().slice(0,10);
+    if(expected==='2026-12-25'){
+      const calendar=row.pre_pivot_demand?.session_calendar_evidence;
+      if(calendar?.ticker!==row.ticker||calendar.exchange!==proof?.exchange||
+        calendar.scheduled_closure!==expected||calendar.expected_completed_session!=='2026-12-24')return false;
+      expected='2026-12-24';
+    }
+    if(row.last_session!==expected)return false;
+    const listing=proof?.listing,canonical=proof?.canonical,sourceTime=Date.parse(listing?.source_created_at);
+    const venues={nasdaqlisted:['NMS','NGM','NCM'],otherlisted:['NYQ','ASE','PCX']};
+    const allowed=venues[String(listing?.source||'').replace(/\.txt$/,'')];
+    return proof?.ticker===row.ticker&&proof.currency==='USD'&&
+      canonical?.ticker===row.ticker&&canonical.currency==='USD'&&canonical.quote_type==='EQUITY'&&
+      typeof canonical.name==='string'&&canonical.name.trim()!==''&&
+      listing?.ticker===row.ticker&&listing.exchange===proof.exchange&&allowed?.includes(proof.exchange)===true&&
+      listing.policy==='nasdaq_trader_exact_common_stock_at_capture_v1'&&
+      listing.security_class==='directory_declares_common_stock'&&
+      typeof listing.security_name==='string'&&listing.security_name.trim()!==''&&
+      /^[a-f0-9]{64}$/.test(listing.source_sha256)&&Number.isFinite(sourceTime)&&sourceTime<=stamp&&
+      stamp-sourceTime<=72*3600000;
+  }
+  function rows(publication,minimumUsd,now=Date.now()){
+    const block=publication?.heartbeat_sma150_transition;
+    if(block?.policy!=='heartbeat_sma150_transition_v1'||block.captured_at!==publication.generated_at||
+       block.probability_calibrated!==false||!Array.isArray(block.rows))return [];
+    const current=block.rows.filter(row=>row?.carry_expires_at==null&&
+      verified(row,publication.generated_at,minimumUsd(row),now));
+    const carry=publication.heartbeat_sma150_same_session_carry;
+    if(carry?.policy!=='heartbeat_same_session_carry_v1'||carry.as_of!==publication.generated_at||
+       !Array.isArray(carry.rows))return current;
+    // A ticker present in the new slot is not "un-reobserved".
+    const observed=new Set(block.rows.map(row=>row?.ticker));
+    return [...current,...carry.rows.filter(row=>!observed.has(row?.ticker)&&
+      validCarry(row,publication.generated_at,minimumUsd(row),now))];
+  }
+
   function rank(rows){
     const byTicker=new Map();
       const fingerprint=row=>JSON.stringify([row.last_session,row.stage,row.close,row.ma150,row.resistance,
@@ -48,5 +94,5 @@
       Number(b.stage==='first_close_above_sma150')-Number(a.stage==='first_close_above_sma150')||
       Math.abs(a.ma150_distance_pct)-Math.abs(b.ma150_distance_pct)||a.ticker.localeCompare(b.ticker));
   }
-  globalThis.VestraHeartbeatTransition = Object.freeze({verified,rank});
+  globalThis.VestraHeartbeatTransition = Object.freeze({verified,validCarry,rows,rank});
 })();
