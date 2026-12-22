@@ -29,3 +29,15 @@ const alternate={...a,volume_ratio:.97,directional_volume_evidence:e};
 assert.equal(get(feed([alternate]),now).length,1);
 for(const patch of [{directional_volume_evidence:null},{directional_volume_evidence:{...e,down_ratio:1}},{directional_volume_evidence:{...e,recent_down_count:2}},{volume_ratio:1.01},{cmf:-.01}])
   assert.equal(get(feed([{...alternate,...patch}]),now).length,0);
+
+const short={...a,history_scope:'complete_160_219',history_sessions_available:180};
+assert.equal(get(feed([short]),now).length,1);
+for(const patch of [{history_sessions_available:159},{history_sessions_available:220},{base_sessions:150},{history_scope:'canonical_220_plus'}])
+  assert.equal(get(feed([{...short,...patch}]),now).length,0);
+
+const g={policy:'broad_heartbeat_cap_v1',base_width_pct:48,recent60_width_pct:20,prior40_width_pct:18,recent20_width_pct:8,
+ first_contact_offset:2,last_contact_offset:25,contact_count:3,min_contact_ratio:.97,between_contact_min_low_ratio:.90};
+const wide={...a,geometry_mode:'broad_heartbeat_base',base_width_pct:48,recent_width_pct:8,broad_geometry_evidence:g};
+assert.equal(get(feed([wide]),now).length,1);
+for(const patch of [{broad_geometry_evidence:null},{broad_geometry_evidence:{...g,last_contact_offset:10}},{broad_geometry_evidence:{...g,between_contact_min_low_ratio:.99}},{base_width_pct:50}])
+  assert.equal(get(feed([{...wide,...patch}]),now).length,0);

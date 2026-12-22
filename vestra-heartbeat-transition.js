@@ -74,6 +74,26 @@
       Math.min(pu,pd)>=8&&pu+pd<=40&&Number.isFinite(e.up_ratio)&&e.up_ratio>=1&&
       Number.isFinite(e.down_ratio)&&e.down_ratio>0&&e.down_ratio<=.8;
   }
+  function dailyChartHistoryValid(a){
+    if(a.history_scope===undefined)return a.history_sessions_available===undefined;
+    const n=a.history_sessions_available;
+    return Number.isInteger(n)&&n>=a.base_sessions+41&&
+      ((a.history_scope==='complete_160_219'&&n>=160&&n<220)||
+       (a.history_scope==='canonical_220_plus'&&n>=220&&n<=300));
+  }
+  function dailyChartGeometryValid(a){
+    if(a.geometry_mode===undefined)return a.broad_geometry_evidence===undefined;
+    if(a.geometry_mode==='narrow_base')return Number.isFinite(a.base_width_pct)&&a.base_width_pct>0&&a.base_width_pct<=35;
+    const e=a.broad_geometry_evidence;
+    if(a.geometry_mode!=='broad_heartbeat_base'||e?.policy!=='broad_heartbeat_cap_v1')return false;
+    const {base_width_pct:whole,recent60_width_pct:w60,prior40_width_pct:p40,recent20_width_pct:w20,
+      first_contact_offset:first,last_contact_offset:last,contact_count:count}=e;
+    return [whole,w60,p40,w20].every(Number.isFinite)&&[first,last,count].every(Number.isInteger)&&
+      whole>35&&whole<=60&&w60>0&&w60<=25&&w20>0&&w20<=12&&w20<=.70*p40&&
+      first>=0&&last>first&&last<a.base_sessions-20&&last-first>=15&&count>=2&&count<=last-first+1&&
+      e.min_contact_ratio===.97&&Number.isFinite(e.between_contact_min_low_ratio)&&e.between_contact_min_low_ratio>0&&e.between_contact_min_low_ratio<=.93&&Number.isFinite(a.base_width_pct)&&Math.abs(a.base_width_pct-whole)<=.001&&
+      Number.isFinite(a.recent_width_pct)&&Math.abs(a.recent_width_pct-w20)<=.001;
+  }
   function dailyChartReviewRows(payload,now=Date.now()){
     const block=payload?.daily_chart_review;
     if(block?.policy!=='daily_chart_review_v1'||block.captured_at!==payload.generated_at||
@@ -82,7 +102,7 @@
     return block.rows.filter(a=>{
       const verified=Date.parse(a?.verified_at), session=Date.parse(String(a?.last_session||'')+'T23:59:59Z');
       const finite=['close','pivot','distance_pct','atr_ratio','realized_vol_ratio','volume_ratio','obv','cmf','ma150_slope10_pct','usd_turnover20'].every(k=>Number.isFinite(a?.[k]));
-      if(!finite||!/^[A-Z0-9.^-]{1,18}$/.test(String(a.ticker??''))||seen.has(a.ticker)||
+      if(!finite||!dailyChartHistoryValid(a)||!dailyChartGeometryValid(a)||!/^[A-Z0-9.^-]{1,18}$/.test(String(a.ticker??''))||seen.has(a.ticker)||
          a.policy!=='daily_chart_review_v1'||a.status!=='observed'||a.source!=='yahoo:daily_ohlcv'||
          a.research_only!==true||a.probability!==null||a.unbroken_recent_pivot!==true||
          a.same_session_pivot_evidence?.state==='pivot_touched_or_breached'||

@@ -117,6 +117,15 @@ def evaluate(case,bars, *, include_sessions=False):
                     return out
         pivot=max(b["high"] for b in base[:-20])
         if abs(pivot-a["pivot"])>0.00002 or abs(bars[i]["close"]-a["close"])>0.00002 or any(b["high"]>=min(pivot,a["pivot"]) for b in base[-20:]):return out
+        if case.get("capture_type")=="daily_chart_review_v1" and a.get("geometry_mode")=="broad_heartbeat_base":
+            from refresh_prebreakout_scanner import broad_heartbeat_geometry
+            replay=broad_heartbeat_geometry(base,pivot)
+            original=a.get("broad_geometry_evidence") or {}
+            if not replay or any(replay[k]!=original.get(k) for k in
+                ("first_contact_offset","last_contact_offset","contact_count","policy")) or any(
+                not math.isclose(replay[k],original.get(k,float("nan")),rel_tol=0,abs_tol=.001)
+                for k in ("base_width_pct","recent60_width_pct","prior40_width_pct","recent20_width_pct","between_contact_min_low_ratio")):
+                return out
         out["anchor_status"]="reconciled"
         if not verified_watch:
             prior=_observed_prior_breakouts(bars,dates,i+1-span,i)
@@ -458,7 +467,7 @@ def select_daily_chart_review(archive, *, as_of, limit=DAILY_CHART_FORWARD_BUDGE
     """
     if type(limit) is not int or limit<1:
         raise ValueError("positive daily chart sample budget required")
-    from refresh_prebreakout_scanner import daily_chart_volume_valid
+    from refresh_prebreakout_scanner import daily_chart_volume_valid,daily_chart_history_valid,daily_chart_geometry_valid
     selected={}
     floors={"small_caps":1_000_000,"mid_large_caps":5_000_000}
     for path in sorted(archive.glob("*/slots/*-slot*.json")):
@@ -493,7 +502,15 @@ def select_daily_chart_review(archive, *, as_of, limit=DAILY_CHART_FORWARD_BUDGE
                 matches=by_ticker.get(ticker,[])
                 if len(matches)!=1:continue
                 raw=matches[0]
-                if (raw.get("evaluable") is not True or raw.get("daily_chart_setup")!=watch
+                dedicated="daily_chart_evaluable" in raw
+                if dedicated:
+                    if (raw.get("daily_chart_evaluable") is not True
+                        or raw.get("daily_chart_history_scope")!=watch.get("history_scope")
+                        or raw.get("daily_chart_history_sessions")!=watch.get("history_sessions_available")
+                        or raw.get("daily_chart_last_session")!=watch.get("last_session")):continue
+                elif raw.get("evaluable") is not True or watch.get("history_scope")=="complete_160_219":
+                    continue
+                if (not daily_chart_history_valid(watch) or not daily_chart_geometry_valid(watch) or raw.get("daily_chart_setup")!=watch
                         or watch.get("verified_at")!=snap["generated_at"]
                         or watch.get("policy")!="daily_chart_review_v1"
                         or watch.get("source")!="yahoo:daily_ohlcv"
@@ -501,7 +518,7 @@ def select_daily_chart_review(archive, *, as_of, limit=DAILY_CHART_FORWARD_BUDGE
                         or "probability" not in watch or watch["probability"] is not None
                         or watch.get("unbroken_recent_pivot") is not True
                         or (watch.get("same_session_pivot_evidence") or {}).get("state")=="pivot_touched_or_breached"
-                        or watch.get("last_session")!=raw.get("last_session")
+                        or (not dedicated and watch.get("last_session")!=raw.get("last_session"))
                         or watch.get("new_base_after_confirmed_breakout") is not None):continue
                 session=date.fromisoformat(watch["last_session"])
                 if not 0<(stamp.date()-session).days<=4:continue
@@ -547,21 +564,29 @@ def report_daily_chart_review(cases,total,prices, *, limit=DAILY_CHART_FORWARD_B
                 elif d.get("held_pivot") is False:failed+=1
         summary.update(five_session_pivot_hold=durable,five_session_pivot_failure=failed,
                        five_session_durability_observed=durable+failed)
-    volume_modes={}
-    for mode in ("total_volume_drying","seller_volume_contracting"):
-        records=[r for r in observed["records"] if
-                 ("total_volume_drying" if r["initial"]["volume_ratio"]<=.9 else "seller_volume_contracting")==mode]
-        per_horizon={}
-        for h in observed["horizons"]:
-            events=[r["outcomes"].get(h,{}).get("event",{}) for r in records]
-            matured=[e for e in events if e.get("horizon_matured") is True and e.get("status") in ("confirmed","not_confirmed")]
-            confirmed=sum(e["status"]=="confirmed" for e in matured)
-            excluded=sum(r.get("pre_pivot_reconstruction",{}).get("not_eligible_for_pre_pivot_outcomes") is True for r in records)
-            per_horizon[h]={"matured":len(matured),"confirmed":confirmed,
-                            "excluded_prior_breakout":excluded,
-                            "unknown_or_pending":len(records)-len(matured)-excluded}
-        volume_modes[mode]={"selected":len(records),"horizons":per_horizon}
-    return {**observed,"volume_mode_observed_outcomes":volume_modes,"schema":"vestra_daily_chart_review_forward_v1",
+    def slices(modes, key):
+        results={}
+        for mode in modes:
+            records=[r for r in observed["records"] if key(r["initial"])==mode]
+            per_horizon={}
+            for h in observed["horizons"]:
+                events=[r["outcomes"].get(h,{}).get("event",{}) for r in records]
+                matured=[e for e in events if e.get("horizon_matured") is True and e.get("status") in ("confirmed","not_confirmed")]
+                confirmed=sum(e["status"]=="confirmed" for e in matured)
+                excluded=sum(r.get("pre_pivot_reconstruction",{}).get("not_eligible_for_pre_pivot_outcomes") is True for r in records)
+                per_horizon[h]={"matured":len(matured),"confirmed":confirmed,
+                     "excluded_prior_breakout":excluded,"unknown_or_pending":len(records)-len(matured)-excluded}
+            results[mode]={"selected":len(records),"horizons":per_horizon}
+        return results
+    volume_modes=slices(("total_volume_drying","seller_volume_contracting"),
+        lambda a:"total_volume_drying" if a["volume_ratio"]<=.9 else "seller_volume_contracting")
+    geometry_modes=slices(("legacy_unspecified","narrow_base","broad_heartbeat_base"),
+        lambda a:a.get("geometry_mode","legacy_unspecified"))
+    history_modes=slices(("legacy_unspecified","canonical_220_plus","complete_160_219"),
+        lambda a:a.get("history_scope","legacy_unspecified"))
+    return {**observed,"volume_mode_observed_outcomes":volume_modes,
+            "geometry_mode_observed_outcomes":geometry_modes,"history_mode_observed_outcomes":history_modes,
+            "schema":"vestra_daily_chart_review_forward_v1",
             "cohort_policy":"first_fresh_top12_feed_publication_per_ticker",
             "capture_not_ui_card_display":True,"max_cases_per_run":limit,
             "not_selected_due_to_budget":max(0,total-len(cases)),

@@ -74,6 +74,37 @@ class DailyChartForwardTests(unittest.TestCase):
                       {"same_session_pivot_evidence":{"state":"pivot_touched_or_breached"}}):
             self.assertEqual(self.select(self.snapshot([{**valid,**patch}])),([],0))
 
+    def test_short_history_requires_dedicated_capture_not_legacy_evaluable_flag(self):
+        raw_bars=self.bars[-180:]
+        features={"atr14_to_prior46":.78,"realized_vol10_to_vol40":.65,"volume9_to_prior40":.72,
+                  "normalized_obv_change20":.15,"chaikin_money_flow20":.10}
+        setup=daily_chart_setup(raw_bars,features,{},date(2026,12,22))
+        self.assertIsNotNone(setup)
+        valid={**self.row,**setup}
+        snap=self.snapshot([valid])
+        raw=snap["research_observations"]["rows"][0]
+        self.assertEqual(self.select(snap),([],0))
+        raw.update(evaluable=False,last_session=None,daily_chart_evaluable=True,
+                   daily_chart_history_scope=setup["history_scope"],
+                   daily_chart_history_sessions=setup["history_sessions_available"],
+                   daily_chart_last_session=setup["last_session"])
+        self.assertEqual(self.select(snap)[1],1)
+        raw["daily_chart_history_sessions"]=159
+        self.assertEqual(self.select(snap),([],0))
+
+    def test_broad_geometry_proof_is_required(self):
+        e={"policy":"broad_heartbeat_cap_v1","base_width_pct":48.0,"recent60_width_pct":20.0,
+           "prior40_width_pct":18.0,"recent20_width_pct":8.0,"first_contact_offset":2,
+           "last_contact_offset":25,"contact_count":3,"min_contact_ratio":.97,
+           "between_contact_min_low_ratio":.90}
+        valid={**self.row,"geometry_mode":"broad_heartbeat_base","base_width_pct":48.,
+               "recent_width_pct":8.,"broad_geometry_evidence":e}
+        self.assertEqual(self.select(self.snapshot([valid]))[1],1)
+        for patch in ({"broad_geometry_evidence":None},
+                      {"broad_geometry_evidence":{**e,"last_contact_offset":10}},
+                      {"broad_geometry_evidence":{**e,"between_contact_min_low_ratio":.99}}):
+            self.assertEqual(self.select(self.snapshot([{**valid,**patch}])),([],0))
+
     def test_pending_not_counted_as_failure_and_confirmed_not_calibrated(self):
         cases,total=self.select(self.snapshot([self.row]))
         pending=report_daily_chart_review(cases,total,{"TEST":self.bars})

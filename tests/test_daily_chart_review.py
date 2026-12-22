@@ -91,6 +91,46 @@ class DailyChartReviewTests(unittest.TestCase):
         self.bars[-3]["volume"]=None
         self.assertIsNone(self.evaluate())
 
+    def test_short_complete_history_is_independent_of_legacy_220_gate(self):
+        bars=self.bars[-180:]
+        self.assertFalse(mod.evaluable_recheck(bars,self.cutoff))
+        normalized,scope=mod.daily_chart_input(bars,None,self.cutoff)
+        self.assertEqual(scope,"complete_160_219")
+        setup=mod.daily_chart_setup(normalized,self.features,{},self.cutoff)
+        self.assertIsNotNone(setup)
+        self.assertEqual(setup["history_sessions_available"],180)
+        self.assertEqual(setup["history_scope"],scope)
+        self.assertLessEqual(setup["base_sessions"]+41,180)
+        self.assertTrue(mod.daily_chart_history_valid(setup))
+        self.assertIsNone(mod.daily_chart_input(bars[-159:],None,self.cutoff)[0])
+        corrupt=[dict(b) for b in bars]
+        corrupt[0]["close"]=None
+        self.assertIsNone(mod.daily_chart_input(corrupt,None,self.cutoff)[0])
+        corrupt=[dict(b) for b in bars]
+        corrupt[25]["volume"]=0
+        self.assertIsNone(mod.daily_chart_input(corrupt,None,self.cutoff)[0])
+        self.assertIsNone(mod.daily_chart_input(self.bars,None,self.cutoff)[0])
+
+    def test_broad_heartbeat_is_distinct_and_cannot_hide_prior_breakout(self):
+        for i in range(180,240):
+            c=102.5+1.3*math.sin((i-180)*math.pi/10)
+            if i==190:c=70
+            self.bars[i].update(close=c,high=c+.8,low=c-.8)
+        row=self.evaluate()
+        self.assertIsNotNone(row)
+        self.assertEqual(row["geometry_mode"],"broad_heartbeat_base")
+        self.assertGreater(row["base_width_pct"],35)
+        self.assertTrue(mod.daily_chart_geometry_valid(row))
+        self.assertEqual(row["watch_base_evidence"]["confirmed_breakout_sessions"],[])
+        self.assertFalse(mod.daily_chart_geometry_valid({**row,"broad_geometry_evidence":{
+            **row["broad_geometry_evidence"],"between_contact_min_low_ratio":.99}}))
+        # An earlier local volume-confirmed breakout remains fatal even
+        # though it is below the major resistance of this wider base.
+        self.bars[110].update(close=100.,high=100.8,low=96.,volume=200000.)
+        audit={}
+        self.assertIsNone(mod.daily_chart_setup(self.bars,self.features,{},self.cutoff,audit=audit))
+        self.assertEqual(audit["reason"],"prior_breakout_or_incomplete_lineage")
+
     def test_missing_and_distributive_data_not_promoted(self):
         self.features["normalized_obv_change20"]=None
         self.assertIsNone(self.evaluate())
