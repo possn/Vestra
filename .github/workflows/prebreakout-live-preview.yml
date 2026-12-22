@@ -18,6 +18,7 @@ on:
     paths:
       - '.github/workflows/prebreakout-live-preview.yml'
       - 'scripts/publish_daily_geometry_watch.py'
+      - 'scripts/daily_geometry_transition_research.py'
   pull_request:
     types: [opened, synchronize, reopened, labeled]
     paths:
@@ -102,7 +103,7 @@ jobs:
 
           scanner.candidates = preview_candidates
           with (output / "scanner.log").open("w") as log, contextlib.redirect_stdout(log):
-              scanner.main()
+              scanner.main(capture_daily_transition_research=os.environ.get("PRODUCTION_WATCH") == "true")
           scan = json.loads(scanner.OUTPUT.read_text())
           chart = scan["daily_chart_review"]
           fresh = [row for row in chart["rows"]
@@ -139,6 +140,7 @@ jobs:
                   for observation in scan["research_observations"]["rows"]
                   if (case := observation.get("heartbeat_geometry_first_research")) is not None
               ],
+              "daily_geometry_transition_capture": scan.get("daily_geometry_transition_capture"),
               "probability_calibrated": False,
           }
           (output / "summary.json").write_text(json.dumps(summary, indent=2))
@@ -199,7 +201,7 @@ jobs:
           git fetch origin main
           git checkout -B main origin/main
           # Never publish observations from a changed model or universe.
-          git diff --exit-code "$GITHUB_SHA" HEAD -- scripts/refresh_prebreakout_scanner.py scripts/prebreakout_recovery_setup.py scripts/equity_fund_identity.py scripts/publish_daily_geometry_watch.py vestra-heartbeat-transition.js .github/workflows/prebreakout-live-preview.yml
+          git diff --exit-code "$GITHUB_SHA" HEAD -- scripts/refresh_prebreakout_scanner.py scripts/prebreakout_recovery_setup.py scripts/equity_fund_identity.py scripts/publish_daily_geometry_watch.py scripts/daily_geometry_transition_research.py vestra-heartbeat-transition.js .github/workflows/prebreakout-live-preview.yml
           python scripts/publish_daily_geometry_watch.py --input-dir "$RUNNER_TEMP/geometry-watch-partitions" --output "$RUNNER_TEMP/heartbeat-geometry-watch.json"
           python - <<'PY'
           import json, os
@@ -223,11 +225,19 @@ jobs:
             git fetch origin main
             git checkout -B main origin/main
             base=$(git rev-parse HEAD)
-            git diff --exit-code "$GITHUB_SHA" HEAD -- scripts/refresh_prebreakout_scanner.py scripts/prebreakout_recovery_setup.py scripts/equity_fund_identity.py scripts/publish_daily_geometry_watch.py vestra-heartbeat-transition.js .github/workflows/prebreakout-live-preview.yml
+            git diff --exit-code "$GITHUB_SHA" HEAD -- scripts/refresh_prebreakout_scanner.py scripts/prebreakout_recovery_setup.py scripts/equity_fund_identity.py scripts/publish_daily_geometry_watch.py scripts/daily_geometry_transition_research.py vestra-heartbeat-transition.js .github/workflows/prebreakout-live-preview.yml
             # Recheck the exact eligible set and every watch identity against
             # the latest index. Unrelated earnings updates need not lose a run.
-            python scripts/publish_daily_geometry_watch.py --aggregate "$RUNNER_TEMP/heartbeat-geometry-watch.json" --source-index "$RUNNER_TEMP/geometry-source-index.json" --current-index data/stocks-index.json --output data/heartbeat-geometry-watch.json
-            git add data/heartbeat-geometry-watch.json
+            python scripts/publish_daily_geometry_watch.py --aggregate "$RUNNER_TEMP/heartbeat-geometry-watch.json" --source-index "$RUNNER_TEMP/geometry-source-index.json" --current-index data/stocks-index.json --output data/heartbeat-geometry-watch.json --research-output "$RUNNER_TEMP/daily-geometry-research.json"
+            capture_day=$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["generated_at"][:10])' "$RUNNER_TEMP/daily-geometry-research.json")
+            archive="data/heartbeat-daily-research/${capture_day}.json"
+            # First actual capture for a day is immutable. A rerun may refresh
+            # the display but cannot rewrite its pre-outcome cohort.
+            mkdir -p "$(dirname "$archive")"
+            if [ ! -e "$archive" ]; then
+              cp "$RUNNER_TEMP/daily-geometry-research.json" "$archive"
+            fi
+            git add data/heartbeat-geometry-watch.json "$archive"
             if git diff --cached --quiet; then exit 0; fi
             git commit -m "Actualização diária da vigilância Heartbeat"
             if git push origin HEAD:main; then exit 0; fi

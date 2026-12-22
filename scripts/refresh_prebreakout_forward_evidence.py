@@ -293,6 +293,13 @@ def gather(archive:Path, downloader, now=None, *, require_core_calendar=False):
     watch_prices,watch_failures=geometry_history(watch)
     chart_review,chart_review_total=select_daily_chart_review(archive,as_of=today)
     chart_prices,chart_failures=geometry_history(chart_review)
+    from daily_geometry_transition_research import select as select_daily_transition, report as report_daily_transition
+    daily_transition,daily_pairs,daily_counts=select_daily_transition(
+        archive.parent/"heartbeat-daily-research",today)
+    # Reuse an exact-anchor request if another lane already fetched one.
+    # Otherwise this separate cohort has a hard eight-ticker per-run ceiling.
+    daily_prices,daily_failures=geometry_history(daily_transition)
+
     # Joint research uses the same bounded at-risk capture set as v2.
     # Do not let its scoped recovery alter the classic breakout results.
     # Only the fixed historical builder receives clipped observations;
@@ -336,6 +343,10 @@ def gather(archive:Path, downloader, now=None, *, require_core_calendar=False):
     results["geometry_watch_forward"]["verified_pre_pivot_cohort"]=verified_results
     results["daily_chart_review_forward"]=report_daily_chart_review(chart_review,chart_review_total,chart_prices)
     results["daily_chart_review_forward"]["download_failures"]=chart_failures
+    results["daily_geometry_transition_forward"]=report_daily_transition(
+        daily_transition,daily_pairs,daily_counts,daily_prices)
+    results["daily_geometry_transition_forward"]["download_failures"]=daily_failures
+
     results["anticipatory_forward"]=report_early(early,early_total,early_prices)
     results["anticipatory_forward"]["download_failures"]=early_failures
     results["heartbeat_forward"]=report_heartbeat(heartbeat,heartbeat_prices)

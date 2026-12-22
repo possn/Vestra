@@ -3,6 +3,9 @@ const fs=require('fs');
 const path=require('path');
 
 test('iPhone: verified independent small-cap setup appears in the existing opportunity card',async({page})=>{
+  // This journey supplies only legacy/slot fixtures; the independent daily feed
+  // has its own integration cases and must not leak real production rows here.
+  await page.route('**/data/heartbeat-geometry-watch.json*',route=>route.fulfill({status:404}));
   const index=JSON.parse(fs.readFileSync(path.join(__dirname,'../../data/stocks-index.json'),'utf8'));
   const stock=index.stocks.find(s=>Number(s.market_cap)>=100000000&&Number(s.market_cap)<500000000&&
     !['ETF','FUND','MUTUALFUND','CRYPTO'].includes(String(s.quote_type||'').toUpperCase()));
@@ -219,6 +222,9 @@ test('iPhone Market distinguishes impaired general and Small Caps scans from no 
 });
 
 test('Market keeps a prior price-only break out of unbroken VCP research',async({page})=>{
+  // This journey supplies only legacy/slot fixtures; the independent daily feed
+  // has its own integration cases and must not leak real production rows here.
+  await page.route('**/data/heartbeat-geometry-watch.json*',route=>route.fulfill({status:404}));
   const stamp=new Date().toISOString(),date=stamp.slice(0,10);
   const proof={research_only_no_eligibility_or_score_effect:true,
     unbroken_prebreakout_position:true,initial_base_closed_range_policy:'closed_range_break_v2',

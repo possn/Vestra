@@ -59,6 +59,9 @@ class MainPublishWindowTests(unittest.TestCase):
         self.assertNotIn("github.event_name == 'pull_request'", publisher)
         self.assertIn("steps.publish_window.outputs.defer != 'true'", publisher)
         self.assertIn("git add data/heartbeat-geometry-watch.json", publisher)
+        self.assertIn('if [ ! -e "$archive" ]; then', publisher)
+        self.assertIn('git add data/heartbeat-geometry-watch.json "$archive"', publisher)
+        self.assertIn('--research-output "$RUNNER_TEMP/daily-geometry-research.json"', publisher)
         self.assertIn("git push origin HEAD:main", publisher)
 
     def test_no_unprotected_main_writer_remains(self):
