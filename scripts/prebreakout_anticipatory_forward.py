@@ -71,8 +71,10 @@ def evaluate(case,bars, *, include_sessions=False):
     out={**case,"anchor_status":"unverified","outcomes":{}}
     a=case["initial"]
     is_watch = case.get("capture_type") in (
-        "usd_liquidity_gated_geometry_watch", "usd_liquidity_gated_verified_pre_pivot_geometry_watch")
-    verified_watch = case.get("capture_type") == "usd_liquidity_gated_verified_pre_pivot_geometry_watch"
+        "usd_liquidity_gated_geometry_watch", "usd_liquidity_gated_verified_pre_pivot_geometry_watch",
+        "daily_chart_review_v1")
+    verified_watch = case.get("capture_type") in ("usd_liquidity_gated_verified_pre_pivot_geometry_watch",
+                                                  "daily_chart_review_v1")
     reset = a.get("new_base_after_confirmed_breakout") if is_watch else None
     proof = a.get("watch_base_evidence") if is_watch else None
     frozen_dates = set()
@@ -443,3 +445,110 @@ def report_published_geometry_watch(cases,total,prices, *, limit=PUBLISHED_GEOME
             "horizons_describe_current_selected_slice_not_cumulative":True,
             "legacy_structural_comparison_is_separate":True,
             "not_a_trading_signal_or_predictive_validation":True}
+
+
+DAILY_CHART_FORWARD_BUDGET=16
+
+def select_daily_chart_review(archive, *, as_of, limit=DAILY_CHART_FORWARD_BUDGET):
+    """Freeze first fresh top-12 published radar entries, before outcomes.
+    
+    No carried, unranked, reconstructed or ambiguous records qualify.
+    Membership is separate from classical VCP and existing Geometry Watch.
+    """
+    if type(limit) is not int or limit<1:
+        raise ValueError("positive daily chart sample budget required")
+    selected={}
+    floors={"small_caps":1_000_000,"mid_large_caps":5_000_000}
+    for path in sorted(archive.glob("*/slots/*-slot*.json")):
+        try:
+            snap=json.loads(path.read_text(encoding="utf-8"))
+            stamp=datetime.fromisoformat(snap["generated_at"].replace("Z","+00:00"))
+            if stamp.tzinfo is None:continue
+            stamp=stamp.astimezone(timezone.utc)
+            if (stamp.date()>as_of or snap.get("schema")!="vestra_prebreakout_v1"
+                    or path.name!=f"{stamp.date()}-slot{stamp.hour//6}.json"
+                    or snap.get("scan_slot_utc")!=stamp.hour//6):continue
+            block=snap["daily_chart_review"]
+            research=snap["research_observations"]
+            if (block.get("policy")!="daily_chart_review_v1"
+                    or block.get("scope")!="rolling_18h_observed_cross_slot"
+                    or block.get("captured_at")!=snap["generated_at"]
+                    or block.get("probability_calibrated") is not False
+                    or research.get("point_in_time_capture_not_historical_reconstruction") is not True):continue
+            ranked=block["rows"]
+            rows=research["rows"]
+            if not isinstance(ranked,list) or not isinstance(rows,list):continue
+        except (OSError,ValueError,TypeError,KeyError,AttributeError):continue
+        by_ticker={}
+        for row in rows:
+            if isinstance(row,dict) and isinstance(row.get("ticker"),str):
+                by_ticker.setdefault(row["ticker"],[]).append(row)
+        names=Counter(row.get("ticker") for row in ranked if isinstance(row,dict) and isinstance(row.get("ticker"),str))
+        for rank,watch in enumerate(ranked[:12],1):
+            try:
+                ticker=watch["ticker"]
+                if not isinstance(ticker,str) or not ticker or ticker in selected or names[ticker]!=1:continue
+                matches=by_ticker.get(ticker,[])
+                if len(matches)!=1:continue
+                raw=matches[0]
+                if (raw.get("evaluable") is not True or raw.get("daily_chart_setup")!=watch
+                        or watch.get("verified_at")!=snap["generated_at"]
+                        or watch.get("policy")!="daily_chart_review_v1"
+                        or watch.get("source")!="yahoo:daily_ohlcv"
+                        or watch.get("status")!="observed" or watch.get("research_only") is not True
+                        or "probability" not in watch or watch["probability"] is not None
+                        or watch.get("unbroken_recent_pivot") is not True
+                        or watch.get("last_session")!=raw.get("last_session")
+                        or watch.get("new_base_after_confirmed_breakout") is not None):continue
+                session=date.fromisoformat(watch["last_session"])
+                if not 0<(stamp.date()-session).days<=4:continue
+                close,pivot,span=watch["close"],watch["pivot"],watch["base_sessions"]
+                fields=("close","pivot","distance_pct","atr_ratio","realized_vol_ratio","volume_ratio","obv","cmf","ma150_slope10_pct","usd_turnover20")
+                if not all(type(watch.get(k)) in (int,float) and math.isfinite(watch[k]) for k in fields):continue
+                if (not 0<close<pivot or not 0<100*(pivot/close-1)<=8
+                        or not 0<watch["distance_pct"]<=8
+                        or span not in (80,100,120,150,180,220,240)
+                        or watch["usd_turnover20"]<floors[watch["cap_group_index_units"]]
+                        or not (watch["ma150_slope10_pct"]>0 and 0<watch["atr_ratio"]<=1.1 and 0<watch["realized_vol_ratio"]<=1.1
+                                and min(watch["atr_ratio"],watch["realized_vol_ratio"])<=.8
+                                and 0<watch["volume_ratio"]<=.9 and max(watch["obv"],watch["cmf"])>=.05
+                                and min(watch["obv"],watch["cmf"])>=-.05)):continue
+                if (not _verified_watch_base(watch)
+                        or watch["watch_base_evidence"].get("initial_watch_lineage_policy")!="no_recent_closed_range_break_v1"
+                        or watch["watch_base_evidence"].get("initial_watch_price_breakouts")!=[]):continue
+                selected[ticker]={"ticker":ticker,"published_at":stamp.isoformat(),
+                    "snapshot":path.name,"initial":watch,"publication_rank":rank,
+                    "capture_type":"daily_chart_review_v1"}
+            except (TypeError,ValueError,KeyError,AttributeError,OverflowError):continue
+    frozen=list(selected.values())
+    if len(frozen)>limit:
+        offset=(as_of.toordinal()*limit)%len(frozen)
+        frozen=frozen[offset:]+frozen[:offset]
+    return frozen[:limit],len(selected)
+
+
+def report_daily_chart_review(cases,total,prices, *, limit=DAILY_CHART_FORWARD_BUDGET):
+    """Observed outcomes, not predictive confidence or trading returns."""
+    observed=report(cases,total,prices,include_sessions=True)
+    for h,summary in observed["horizons"].items():
+        n=summary["matured"]
+        summary["observed_confirmation_pct"]=round(100*summary["confirmed"]/n,2) if n else None
+        # Durability is a separate, later-observed outcome: a confirmed
+        # breakout that closes below the pivot in five sessions is not success.
+        durable=failed=0
+        for record in observed["records"]:
+            event=record["outcomes"].get(h,{}).get("event",{})
+            d=event.get("durability",{}).get("5",{})
+            if event.get("horizon_matured") is True and event.get("status")=="confirmed" and d.get("status")=="observed":
+                if d.get("held_pivot") is True:durable+=1
+                elif d.get("held_pivot") is False:failed+=1
+        summary.update(five_session_pivot_hold=durable,five_session_pivot_failure=failed,
+                       five_session_durability_observed=durable+failed)
+    return {**observed,"schema":"vestra_daily_chart_review_forward_v1",
+            "cohort_policy":"first_fresh_top12_feed_publication_per_ticker",
+            "capture_not_ui_card_display":True,"max_cases_per_run":limit,
+            "not_selected_due_to_budget":max(0,total-len(cases)),
+            "overflow_policy":"deterministic_utc_day_round_robin",
+            "horizons_describe_current_selected_slice_not_cumulative":True,
+            "event_window_excludes_publication_date":True,
+            "no_matched_control_or_calibrated_probability":True}
