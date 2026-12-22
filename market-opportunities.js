@@ -1214,7 +1214,7 @@
     const qualifiedRows=rankLens(universe,activeLens,{limit:12,sector:sec});
     // Render every verified transition once, in the primary Heartbeat panel.
     const rows=isBreakout?qualifiedRows.filter(s=>!demandTickers.has(t(s.ticker).toUpperCase())):qualifiedRows;
-    const early=isBreakout&&prebreakoutFeedStatus==='ready'?anticipatoryRows.filter(r=>(r.anticipatory_base.policy!=='daily_chart_review_v1'||Date.now()-Date.parse(r.anticipatory_base.verified_at)<18*3600000)&&!demandTickers.has(r.ticker)&&!qualifiedRows.some(s=>t(s.ticker).toUpperCase()===r.ticker)&&(activeLens!=='smallcap_breakout'||r.anticipatory_base.cap_group_index_units==='small_caps')&&(sec==='all'||universe.some(s=>t(s.ticker).toUpperCase()===r.ticker&&t(s.sector)===sec))).slice(0,12):[];
+    const early=isBreakout&&prebreakoutFeedStatus==='ready'?anticipatoryRows.filter(r=>!demandTickers.has(r.ticker)&&!qualifiedRows.some(s=>t(s.ticker).toUpperCase()===r.ticker)&&(r.anticipatory_base.policy!=='daily_chart_review_v1'||Date.now()-Date.parse(r.anticipatory_base.verified_at)<18*3600000)&&(activeLens!=='smallcap_breakout'||r.anticipatory_base.cap_group_index_units==='small_caps')&&(sec==='all'||universe.some(s=>t(s.ticker).toUpperCase()===r.ticker&&t(s.sector)===sec))).slice(0,12):[];
     const sig=(rows.map(s=>rowEvidenceSignature(s,activeLens)).join('|')||'empty')+`:${sec}:${activeLens}`;
     if(list.dataset.ux453!==sig){
       list.innerHTML=rows.map(s=>row(s,activeLens)).join('');
