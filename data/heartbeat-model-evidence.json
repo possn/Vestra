@@ -1,6 +1,6 @@
 {
   "schema": "heartbeat_legacy_recovery_h5_purged_logistic_v1",
-  "prices_completed_before_utc_date": "2026-12-21",
+  "prices_completed_before_utc_date": "2026-12-22",
   "target": "volume_confirmed_breakout_within_5_observed_sessions_after_publication",
   "research_only": true,
   "probability_calibrated": false,
@@ -20,10 +20,10 @@
   ],
   "legacy_population": {
     "archived": 292,
-    "usable": 153,
-    "excluded_or_pending": 139,
+    "usable": 156,
+    "excluded_or_pending": 136,
     "positive": 3,
-    "capture_dates": 12
+    "capture_dates": 14
   },
   "strict_reference_only": {
     "geometry_verified_mature": 0,
@@ -47,8 +47,8 @@
       "recent_return_pct"
     ],
     "counts": {
-      "complete_histories": 292,
-      "sampled_decision_points": 24686,
+      "complete_histories": 291,
+      "sampled_decision_points": 24877,
       "intact_near_pivot": 2
     },
     "usable": 2,
@@ -68,7 +68,7 @@
       }
     },
     "unique_input_histories": {
-      "heartbeat": 288,
+      "heartbeat": 287,
       "additional_anticipatory": 4
     }
   },
@@ -108,20 +108,35 @@
       }
     }
   },
-  "source_sha256": "fb112330d6d0c300bf12c5c196e2ebec139c2288d50e219bc1a0d0f3d9e48116",
-  "training_input_sha256": "c2e848149e2d927cb5978fac073f5535b73240fe308e66efa407822648a572cc",
-  "legacy_fit_digest_not_a_published_forecast": "f5323049767363158db3b53dc24a1b738667caee8459f931b1bce0388d8c86b8",
+  "source_sha256": "3fe524367d7e0fc82ac3d15a13ba136d0a662219c593408591b89c411ea91a8d",
+  "training_input_sha256": "f84d2d269171ac8fe6244f627f50b8df5d1c9aecf437c58bc6bd24876ed0d3ac",
+  "legacy_fit_digest_not_a_published_forecast": "9b05660638a6116344e069d065abfa5d60c57d419a9d823585b93a848131da0f",
   "walk_forward": {
-    "folds": [],
-    "skipped_dates": 12,
-    "tested": 0,
+    "folds": [
+      {
+        "origin": "2026-12-12",
+        "train": 101,
+        "train_positive": 2,
+        "latest_training_label": "2026-12-11",
+        "test": 2,
+        "test_positive": 0
+      }
+    ],
+    "skipped_dates": 13,
+    "tested": 2,
     "test_events": 0,
-    "logistic": null,
-    "base_rate": null,
+    "logistic": {
+      "brier": 0.00058334,
+      "log_loss": 0.02329196
+    },
+    "base_rate": {
+      "brier": 0.00060073,
+      "log_loss": 0.02481517
+    },
     "daily_top3": {
-      "selected": 0,
+      "selected": 2,
       "confirmed": 0,
-      "random_expected_confirmed": null
+      "random_expected_confirmed": 0.0
     }
   }
 }
