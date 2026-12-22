@@ -20,6 +20,7 @@ ACTIVE_WORKFLOWS = {
     'recover-prebreakout-independent.yml',
     'refresh-weekly-earnings.yml',
     'refresh-prebreakout-scanner.yml',
+    'prebreakout-live-preview.yml',
     'smallcap-prebreakout-research.yml',
     'smallcap-publication-health.yml',
     'refresh-prebreakout-forward-evidence.yml',
