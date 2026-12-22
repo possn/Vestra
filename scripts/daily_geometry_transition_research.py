@@ -20,6 +20,7 @@ MATURITY_KEYS = ("fresh_transition", "ma50_rising", "ma150_rising",
                  "volume_drying_or_seller_asymmetry")
 HORIZONS = (5, 10, 20, 60)
 PRICE_BUDGET = 8
+SELECTION_INPUT_POLICY = "complete_geometry_selection_input_v1"
 
 
 def descriptor(stock):
@@ -59,11 +60,14 @@ def classify(row):
 
 def field_digests(bars, span):
     """Fixed capture window; hashes expose which field changed, without raw redistribution."""
-    fields=("date","close","high","low","volume")
     sample=bars[-(span+41):]
     if len(sample)!=span+41:raise ValueError("incomplete anchor field window")
+    return _field_hashes(sample)
+
+
+def _field_hashes(sample):
     return {k:hashlib.sha256(json.dumps([b[k] for b in sample],separators=(",",":"),allow_nan=False).encode()).hexdigest()
-            for k in fields}
+            for k in ("date","close","high","low","volume")}
 
 
 def valid_field_digests(digests):
@@ -71,7 +75,36 @@ def valid_field_digests(digests):
             and all(isinstance(v,str) and re.fullmatch(r"[a-f0-9]{64}",v) for v in digests.values()))
 
 
-def capture(cases, watch, canonical, charts, fx, now, quote_check, *, anchor_fields, directory_rows=None):
+def selection_input(bars, initial):
+    """Freeze every bar used to select the best base AND evaluate transition.
+
+    The selected span + 41 reference bars alone do not cover the competing
+    longer bases, SMA150's prior slope (170 bars) or sometimes even SMA150.
+    Store hashes, not third-party raw daily prices.
+    """
+    n=initial["history_sessions_available"]
+    if type(n) is not int or not 160<=n<=300 or len(bars)<n:
+        raise ValueError("incomplete geometry selection input")
+    sample=bars[-n:]
+    return {"policy":SELECTION_INPUT_POLICY, "sessions":n,
+            "first_session":sample[0]["date"],"last_session":sample[-1]["date"],
+            "field_sha256":_field_hashes(sample)}
+
+
+def valid_selection_input(proof, initial):
+    try:
+        n=proof["sessions"]
+        return (proof["policy"]==SELECTION_INPUT_POLICY and type(n) is int
+                and 160<=n<=300 and n==initial["history_sessions_available"]
+                and n>=initial["base_sessions"]+41
+                and proof["last_session"]==initial["last_session"]
+                and (date.fromisoformat(proof["last_session"])-date.fromisoformat(proof["first_session"])).days>=n-1
+                and valid_field_digests(proof["field_sha256"]))
+    except (TypeError,KeyError,ValueError,AttributeError):
+        return False
+
+
+def capture(cases, watch, canonical, charts, fx, now, quote_check, *, anchor_fields, selection_inputs, directory_rows=None):
     """Use only the leftover existing four-lookup budget after production watch."""
     from refresh_prebreakout_scanner import (geometry_first_watch_kind, verified_usd_liquidity,
         GEOMETRY_FIRST_MAX_IDENTITY_CHECKS)
@@ -100,17 +133,18 @@ def capture(cases, watch, canonical, charts, fx, now, quote_check, *, anchor_fie
                "quote_verified": quote_verified, "usd_turnover20": round(usd, 2) if usd is not None else None,
                "liquidity_verified": usd is not None and floor is not None and usd >= floor,
                "watch_qualified": qualified, "anchor_field_sha256": anchor_fields.get(ticker),
+               "selection_input":selection_inputs.get(ticker),
                "directory_evidence": (directory_rows or {}).get(ticker) if quote_verified else None}
         row["arm"] = classify(row)
         rows.append(row)
-    return {"policy": POLICY, "captured_at": now.isoformat(), "research_only": True,
+    return {"policy": POLICY, "selection_input_policy":SELECTION_INPUT_POLICY, "captured_at": now.isoformat(), "research_only": True,
             "probability_calibrated": False, "watch_identity_checks": checks,
             "additional_control_checks": extra, "rows": rows}
 
 
 def validate_rows(block, roster, stamp, watch):
     """Require the exact full near-transition capture, not just displayed names."""
-    if (block.get("policy") != POLICY or block.get("captured_at") != stamp
+    if (block.get("policy") != POLICY or block.get("selection_input_policy")!=SELECTION_INPUT_POLICY or block.get("captured_at") != stamp
             or block.get("research_only") is not True or block.get("probability_calibrated") is not False
             or block.get("watch_identity_checks") != watch["identity_checks"]
             or type(block.get("additional_control_checks")) is not int
@@ -124,6 +158,7 @@ def validate_rows(block, roster, stamp, watch):
         if (ticker not in roster or ticker in observed or a.get("ticker") != ticker
                 or a.get("verified_at") != stamp or a.get("stage") not in STAGES
                 or not valid_anchor(a, stamp) or not valid_field_digests(r.get("anchor_field_sha256"))
+                or not valid_selection_input(r.get("selection_input"),a)
                 or r.get("watch_qualified") is not (ticker in published)
                 or (ticker in published and a != published[ticker])
                 or r.get("quote_verified") is not quote_matches(ticker, r.get("canonical_identity"), r.get("provider_quote"))
@@ -162,6 +197,7 @@ def make_archive(feed, rows):
     shown = {r["ticker"] for r in feed["heartbeat_geometry_first_watch"]["rows"]}
     return {"schema": SCHEMA, "scope": "complete_same_daily_run_near_transition_cases",
             "policy": POLICY, "research_only": True, "probability_calibrated": False,
+            "selection_input_policy":SELECTION_INPUT_POLICY,
             "generated_at": feed["generated_at"], "source_commit": feed["source_commit"],
             "source_index_sha256": feed["source_index_sha256"],
             "eligible_ticker_set_sha256": feed["eligible_ticker_set_sha256"],
@@ -219,6 +255,7 @@ def select(archive, as_of, limit=PRICE_BUDGET):
                     or not all(re.fullmatch(r"[a-f0-9]{64}",snap.get(k,"")) for k in
                                ("source_index_sha256","eligible_ticker_set_sha256","publication_index_sha256"))
                     or snap.get("coverage",{}).get("all_partitions_verified") is not True):continue
+            if snap.get("selection_input_policy") not in (None,SELECTION_INPUT_POLICY):continue
             if snap["scope"] not in ("complete_same_daily_run_near_transition_cases","published_watch_only_original_2026_12_22"):
                 continue
             rows=snap["rows"]
@@ -240,6 +277,9 @@ def select(archive, as_of, limit=PRICE_BUDGET):
                             or snap.get("original_publication_blob")!="45094c2f2704a57bdc5ba3373553bc2a359de45f"
                             or r["arm"]!="watch" or r["displayed"] is not True):continue
                 elif (p.stem!=stamp.date().isoformat() or not valid_field_digests(r.get("anchor_field_sha256"))
+                      or (snap.get("selection_input_policy")==SELECTION_INPUT_POLICY and
+                          not valid_selection_input(r.get("selection_input"),a))
+                      or (r.get("selection_input") is not None and not valid_selection_input(r.get("selection_input"),a))
                       or classify(r)!=r["arm"] or
                       r.get("quote_verified") is not quote_matches(ticker,r.get("canonical_identity"),r.get("provider_quote"))):
                     continue
@@ -289,6 +329,7 @@ def evaluate(case, bars):
     from prebreakout_forward_events import breakout_event
     from nyse_arca_core_calendar import core_sessions
     r={**case,"anchor_status":"missing_or_changed_ohlcv","endpoint_listing_continuity_verified":False,
+       "selection_input_status":"legacy_selection_input_not_captured" if case.get("selection_input") is None else "unverified",
        "outcomes":{str(h):{"status":"unknown"} for h in HORIZONS}}
     if not bars:return r
     a=case["initial"]
@@ -311,6 +352,21 @@ def evaluate(case, bars):
             r["anchor_status"]="frozen_field_hash_conflict"
             return r
         r["anchor_status"]="exact_frozen_ohlcv_reconciled"
+        full=case.get("selection_input")
+        if full is not None:
+            if not valid_selection_input(full,a):
+                r["selection_input_status"]="invalid_captured_selection_input"
+                return r
+            if len(bars[:i+1])<full["sessions"]:
+                r["selection_input_status"]="incomplete_selection_input_history"
+                return r
+            replay=selection_input(bars[:i+1],a)
+            if replay!=full:
+                r["selection_input_status"]="frozen_selection_input_mismatch"
+                r["changed_selection_input_fields"]=[k for k in full["field_sha256"]
+                                                      if replay["field_sha256"][k]!=full["field_sha256"][k]]
+                return r
+            r["selection_input_status"]="exact_full_selection_input_reconciled"
         snapshot={"schema":"vestra_prebreakout_v1","generated_at":case["published_at"],"signals":[{
             "ticker":case["ticker"],"date":a["last_session"],"signalClose":a["close"],
             "signalPriceBasis":"yahoo_auto_adjusted_asof_publication","resistance":a["pivot"]}]}
@@ -345,6 +401,8 @@ def report(cases,pairs,counts,prices):
             "displayed_watch_observed_confirmed":sum(r["outcomes"][str(h)]["event"]["status"]=="confirmed" for r in watches),
             "paired_observed_mature":len(observed),
             "paired_observed_exact_nyse_calendar":sum(a["outcomes"][str(h)]["observed_windows_match_nyse_core_calendar"] and b["outcomes"][str(h)]["observed_windows_match_nyse_core_calendar"] for a,b in observed),
+            "displayed_watch_full_selection_input_mature":sum(r["selection_input_status"]=="exact_full_selection_input_reconciled" for r in watches),
+            "paired_full_selection_input_mature":sum(a["selection_input_status"]==b["selection_input_status"]=="exact_full_selection_input_reconciled" for a,b in observed),
             "paired_observed_watch_confirmed":sum(a["outcomes"][str(h)]["event"]["status"]=="confirmed" for a,b in observed),
             "paired_observed_control_confirmed":sum(b["outcomes"][str(h)]["event"]["status"]=="confirmed" for a,b in observed),
             "certified_paired_mature":0}

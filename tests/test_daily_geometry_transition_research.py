@@ -7,7 +7,7 @@ import unittest
 
 import test_daily_chart_review as chart_fixture
 mod=chart_fixture.mod
-from daily_geometry_transition_research import capture, validate_rows, make_archive, select, evaluate, report, matches, field_digests
+from daily_geometry_transition_research import capture, validate_rows, make_archive, select, evaluate, report, matches, field_digests, selection_input
 import test_publish_daily_geometry_watch as publish_fixture
 from publish_daily_geometry_watch import aggregate, validate_current_index
 
@@ -43,6 +43,7 @@ class DailyResearchTests(unittest.TestCase):
     def capture(self,cases=None):
         return capture(cases or [self.watch,self.control],self.watch_block,self.canonical,self.charts,{},self.now,self.lookup,
                        anchor_fields={t:field_digests(self.bars,self.watch["base_sessions"]) for t in self.canonical},
+                       selection_inputs={t:selection_input(self.bars,self.watch) for t in self.canonical},
                        directory_rows=self.directory)
     def test_exact_capture_and_matching(self):
         b=self.capture()
@@ -81,6 +82,7 @@ class DailyResearchTests(unittest.TestCase):
             future.append({"date":f"2026-12-{day}","close":close,"high":close+.1,"low":close-.2,"volume":200000.})
         result=evaluate(case,self.bars+future)
         self.assertEqual(result["anchor_status"],"exact_frozen_ohlcv_reconciled")
+        self.assertEqual(result["selection_input_status"],"exact_full_selection_input_reconciled")
         self.assertEqual(result["outcomes"]["5"]["event"]["status"],"not_confirmed")
         self.assertTrue(result["outcomes"]["5"]["observed_windows_match_nyse_core_calendar"])
         self.assertFalse(result["endpoint_listing_continuity_verified"])
@@ -91,6 +93,39 @@ class DailyResearchTests(unittest.TestCase):
         summary=report([case],[],{},{"AAA":self.bars+future})
         self.assertEqual(summary["horizons"]["5"]["certified_paired_mature"],0)
         self.assertEqual(summary["horizons"]["5"]["displayed_watch_observed_mature"],1)
+        self.assertEqual(summary["horizons"]["5"]["displayed_watch_full_selection_input_mature"],1)
+    def test_change_outside_selected_base_cannot_validate_transition(self):
+        row=self.capture()["rows"][0]
+        case={**row,"published_at":self.now.isoformat(),"displayed":True}
+        span=row["initial"]["base_sessions"]
+        self.assertGreater(len(self.bars),span+41)
+        revised=copy.deepcopy(self.bars)
+        revised[0]["close"]+=.01
+        # The old selected-base hash is unchanged, but competitive geometry
+        # and potentially SMA inputs are no longer provably the same.
+        self.assertEqual(field_digests(revised,span),field_digests(self.bars,span))
+        r=evaluate(case,revised)
+        self.assertEqual(r["anchor_status"],"exact_frozen_ohlcv_reconciled")
+        self.assertEqual(r["selection_input_status"],"frozen_selection_input_mismatch")
+        self.assertEqual(r["changed_selection_input_fields"],["close"])
+        self.assertTrue(all(out["status"]=="unknown" for out in r["outcomes"].values()))
+        short=evaluate(case,self.bars[-(span+41):])
+        self.assertEqual(short["selection_input_status"],"incomplete_selection_input_history")
+        legacy=copy.deepcopy(case);legacy.pop("selection_input")
+        old=evaluate(legacy,revised)
+        self.assertEqual(old["selection_input_status"],"legacy_selection_input_not_captured")
+        self.assertEqual(old["anchor_status"],"exact_frozen_ohlcv_reconciled")
+        self.assertEqual(old["outcomes"]["5"]["status"],"observational_only")
+
+    def test_publisher_requires_complete_selection_input_and_dates(self):
+        block=self.capture()
+        for patch in (None,{"sessions":1},{"first_session":"2026-12-20"},{"last_session":"2026-12-20"}):
+            bad=copy.deepcopy(block)
+            if patch is None:bad["rows"][0].pop("selection_input")
+            else:bad["rows"][0]["selection_input"].update(patch)
+            with self.assertRaises(ValueError):
+                validate_rows(bad,list(self.canonical),self.now.isoformat(),self.watch_block)
+
     def test_aggregate_requires_full_same_slot_stage_counts_and_preserves_original(self):
         f=publish_fixture.DailyWatchPublicationTests();f.setUp()
         parts=f.parts
@@ -100,9 +135,10 @@ class DailyResearchTests(unittest.TestCase):
             r=watch["rows"]
             if r:
                 a=r[0];t=a["ticker"];p["heartbeat_geometry_first_research"]["stage_counts"]={a["stage"]:1}
-                c=capture(r,watch,{t:a["canonical_identity"]},{t:self.quote(t)},{},datetime.fromisoformat(p["generated_at"]),lambda t:None,anchor_fields={t:{k:"d"*64 for k in ("date","close","high","low","volume")}})
+                c=capture(r,watch,{t:a["canonical_identity"]},{t:self.quote(t)},{},datetime.fromisoformat(p["generated_at"]),lambda t:None,anchor_fields={t:{k:"d"*64 for k in ("date","close","high","low","volume")}},
+                          selection_inputs={t:selection_input(self.bars,a)})
             else:
-                c=capture([],watch,{}, {},{},datetime.fromisoformat(p["generated_at"]),lambda t:None,anchor_fields={})
+                c=capture([],watch,{}, {},{},datetime.fromisoformat(p["generated_at"]),lambda t:None,anchor_fields={},selection_inputs={})
             p["daily_geometry_transition_capture"]=c
         result=aggregate(parts,f.now,require_research=True)
         research=result["daily_transition_archive"]
