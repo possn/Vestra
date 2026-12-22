@@ -2605,18 +2605,122 @@ def heartbeat_geometry_first(bars, technical, cutoff, *, audit=None, session_bar
     directional=directional_volume_evidence(bars)
     volume=daily_chart_volume_valid({"volume_ratio":vr,"obv":obv,"cmf":cmf,
                                      "directional_volume_evidence":directional}) if finite(vr,obv,cmf) else None
+    slope150=100*(m150/old150-1)
+    prior_slope150=100*(old150/ma(150,20)-1) if len(c)>=170 else None
     gates={"fresh_transition":stage!="not_near_fresh_transition","ma50_rising":m50>old50,
-           "ma150_rising":m150>old150,"volatility_contracting":compression,
+           "ma150_rising":m150>old150,"ma150_improving":slope150>prior_slope150 if prior_slope150 is not None else None,"volatility_contracting":compression,
            "accumulation":accumulation,"volume_drying_or_seller_asymmetry":volume}
     # These are separately observed attributes, not weights or probability.
     # No automatic readiness criterion is introduced without real validation.
     row={**geometry,"policy":"heartbeat_geometry_first_research_v1","research_only":True,
          "probability":None,"stage":stage,"readiness_not_calibrated":True,"maturity":gates,
          "ma150":m150,"ma150_distance_pct":round(distance,4),"prior_ma150_distance_pct":round(old_distance,4),
-         "ma150_slope10_pct":round(100*(m150/old150-1),4),"ma50_slope5_pct":round(100*(m50/old50-1),4),
+         "ma150_slope10_pct":round(slope150,4),"prior_ma150_slope10_pct":round(prior_slope150,4) if prior_slope150 is not None else None,
+         "ma50_slope5_pct":round(100*(m50/old50-1),4),
          "sma150_cross_age_sessions":cross_age,"heartbeat_turns":heartbeat_turns_for_geometry(bars[-geometry["base_sessions"]:]),
-         "atr_ratio":atr,"realized_vol_ratio":rv,"volume_ratio":vr,"obv":obv,"cmf":cmf}
+         "atr_ratio":atr,"realized_vol_ratio":rv,"volume_ratio":vr,"obv":obv,"cmf":cmf,
+         "directional_volume_evidence":directional}
     return row
+
+
+GEOMETRY_FIRST_WATCH_POLICY="heartbeat_geometry_first_watch_v1"
+GEOMETRY_FIRST_MAX_IDENTITY_CHECKS=4
+
+def geometry_first_watch_kind(row):
+    """Two descriptive technical watch types; neither is a calibrated signal."""
+    if not isinstance(row,dict) or row.get("policy")!="heartbeat_geometry_first_research_v1":return None
+    proof=row.get("watch_base_evidence") or {}
+    intraday=row.get("same_session_pivot_evidence") or {}
+    if (row.get("research_only") is not True or row.get("probability") is not None
+            or row.get("unbroken_recent_pivot") is not True or not daily_chart_history_valid(row)
+            or not daily_chart_geometry_valid(row) or proof.get("state")!="verified_pre_pivot"
+            or proof.get("prior_breakout_history_complete") is not True
+            or proof.get("confirmed_breakout_sessions")!=[] or proof.get("initial_watch_price_breakouts")!=[]
+            or proof.get("adjusted_close")!=row.get("close") or proof.get("adjusted_pivot")!=row.get("pivot")
+            or proof.get("observed_session")!=row.get("last_session")
+            or intraday.get("state") not in ("observed_below_pivot","unverified")):
+        return None
+    mat=row.get("maturity") or {}
+    stage=row.get("stage")
+    if (stage not in ("approaching_sma150","fresh_sma150_reclaim") or mat.get("fresh_transition") is not True
+            or mat.get("ma50_rising") is not True
+            or not (mat.get("ma150_rising") is True or mat.get("ma150_improving") is True)):
+        return None
+    if mat.get("volatility_contracting") is True and mat.get("accumulation") is True:
+        return "compression_and_accumulation"
+    d=row.get("directional_volume_evidence")
+    if stage=="fresh_sma150_reclaim" and isinstance(d,dict) and d.get("policy")=="directional_volume_9_40_v1":
+        counts=[d.get(k) for k in ("recent_up_count","recent_down_count","prior_up_count","prior_down_count")]
+        up,down=d.get("up_ratio"),d.get("down_ratio")
+        if (all(type(v) is int for v in counts) and min(counts[:2])>=3 and sum(counts[:2])<=9
+                and min(counts[2:])>=8 and sum(counts[2:])<=40
+                and type(up) in (float,int) and math.isfinite(up) and up>=1
+                and type(down) in (float,int) and math.isfinite(down) and 0<down<=.8):
+            return "reclaim_with_seller_contraction"
+    return None
+
+def geometry_first_watch_rank(row):
+    return (0 if row.get("watch_kind")=="compression_and_accumulation" else 1,
+            abs(row["ma150_distance_pct"]),row["distance_pct"],row["ticker"])
+
+def build_geometry_first_watch(cases,previous,attempted,eligible,canonical,charts,fx,now,quote_check):
+    """Bounded identity checks for the few ready research rows, not full universe.
+    Keep only same UTC day, recent, previously observed-below-pivot carry. Any
+    re-observation, even failed acquisition, removes the prior watch.
+    """
+    def descriptor(row):
+        if not isinstance(row,dict) or row.get("quote_type")!="EQUITY" or not all(isinstance(row.get(k),str) and row[k] for k in ("ticker","name","currency")):
+            return None
+        return {k:row[k] for k in ("ticker","name","currency","quote_type")}
+    ready=[]
+    for row in cases:
+        kind=geometry_first_watch_kind(row)
+        if kind is not None and row.get("ticker") in eligible:
+            ready.append({**row,"watch_kind":kind})
+    checks=0; observed={}
+    for row in sorted(ready,key=geometry_first_watch_rank):
+        ticker=row["ticker"];identity=descriptor(canonical.get(ticker))
+        if identity is None:continue
+        if ticker not in charts:
+            if checks>=GEOMETRY_FIRST_MAX_IDENTITY_CHECKS:continue
+            checks+=1
+            quote_check(ticker)
+        if ticker not in charts or not heartbeat_transition_quote_identity(ticker,canonical.get(ticker),identity["currency"],charts):
+            continue
+        usd=verified_usd_liquidity(row.get("local_turnover20"),identity["currency"],fx,now.date())
+        minimum=1_000_000 if row["cap_group_index_units"]=="small_caps" else 5_000_000
+        if usd is None or usd<minimum:continue
+        observed[ticker]={**row,"quote_identity_verified":True,"liquidity_floor_met":True,
+                          "usd_turnover20":round(usd,2),"canonical_identity":identity}
+    prior=previous.get("heartbeat_geometry_first_watch",{})
+    if prior.get("policy")==GEOMETRY_FIRST_WATCH_POLICY and isinstance(prior.get("rows"),list):
+        for row in prior["rows"]:
+            try:
+                ticker=row["ticker"]; stamp=datetime.fromisoformat(row["verified_at"])
+                if (ticker in attempted or ticker in observed or ticker not in eligible or stamp.date()!=now.date()
+                        or not 0<=(now-stamp).total_seconds()<6*3600
+                        or row.get("canonical_identity")!=descriptor(canonical.get(ticker))
+                        or row.get("same_session_pivot_evidence",{}).get("state")!="observed_below_pivot"
+                        or row.get("same_session_pivot_evidence",{}).get("session")!=now.date().isoformat()
+                        or row.get("quote_identity_verified") is not True or row.get("liquidity_floor_met") is not True
+                        or geometry_first_watch_kind(row)!=row.get("watch_kind")):
+                    continue
+                observed[ticker]=row
+            except (TypeError,ValueError,KeyError):continue
+    return {"policy":GEOMETRY_FIRST_WATCH_POLICY,"captured_at":now.isoformat(),
+            "scope":"observed_recent_same_day_research_only","probability_calibrated":False,
+            "identity_checks":checks,"identity_check_budget":GEOMETRY_FIRST_MAX_IDENTITY_CHECKS,
+            "fresh_verified_count":sum(row["verified_at"]==now.isoformat() for row in observed.values()),
+            "rows":sorted(observed.values(),key=geometry_first_watch_rank)[:12]}
+
+
+def observe_geometry_watch_quote(provider,ticker,observations):
+    """One bounded lookup through the provider's actual chart metadata."""
+    try:
+        metadata=provider.Ticker(ticker).get_history_metadata()
+        _record_scan_chart_metadata(observations,ticker,metadata)
+    except Exception:
+        observations[ticker]=None
 
 
 def daily_chart_setup(bars, technical, relative, cutoff, *, audit=None, session_bars=None):
@@ -3091,7 +3195,7 @@ def main():
                         turnover=sum(b["close"]*b["volume"] for b in chart_bars[-20:])/20
                         usd=verified_usd_liquidity(turnover,currency,fx,now.date()) if cached_identity else None
                         geometry_first_case.update(ticker=ticker,verified_at=now.isoformat(),
-                            cap_group_index_units=group,usd_turnover20=round(usd,2) if usd is not None else None,
+                            cap_group_index_units=group,local_turnover20=turnover,usd_turnover20=round(usd,2) if usd is not None else None,
                             liquidity_floor_met=usd>=(1_000_000 if small else 5_000_000) if usd is not None else None,
                             quote_identity_verified=bool(cached_identity),source="yahoo:daily_ohlcv")
                         stage=geometry_first_case["stage"]
@@ -3284,6 +3388,10 @@ def main():
     joint_identity_capture=freeze_joint_outcome_benchmark_identities(
         research_rows,benchmark_identity_rows,chart_observations,universe_provenance["source_index_sha256"],
         now,directory=listing_directory)
+    geometry_watch=build_geometry_first_watch(
+        [r["heartbeat_geometry_first_research"] for r in research_rows if r.get("heartbeat_geometry_first_research")],
+        previous,set(tickers),eligible_universe_tickers(stocks),benchmark_identity_rows,chart_observations,fx,now,
+        lambda ticker:observe_geometry_watch_quote(yf,ticker,chart_observations))
     payload={"schema":"vestra_prebreakout_v1","generated_at":now.isoformat(),
              "early_setup_policy_version":EARLY_SETUP_POLICY_VERSION,
              "attempted":len(tickers),"with_ohlcv":checked,"evaluable_ohlcv":len(set(successful)),"eligible_universe":eligible,"universe_provenance_audit":universe_provenance,"coverage_this_slot":round(checked/eligible,4) if eligible else None,"coverage_scope":"rotating_single_scan_slot_not_full_universe","daily_capacity_ceiling":daily_coverage_capacity(eligible),"rotation_plan_audit":rotation_plan,"slot_selection_audit":slot_selection_audit,"scan_unique_tickers":len(set(tickers)),"download_batches_planned":len(batches),"download_batch_size":15,"provider_batch_grouping":"quoted_suffix_calendar_proxy_not_verified_exchange","scan_slot_telemetry":slot_telemetry,"scan_quality_audit":scan_quality,"scan_anchor_duplicates":0,"new_signals":len(found),"retained_verified_signals":len(retained),"ranked_scope":"verified_recent_cross_slot_not_full_universe","coverage_audit_24h":{k:v for k,v in audit.items() if k!="observations"},"coverage_observations_24h":audit["observations"],"liquidity_currency_checked":currency_checked,"liquidity_currency_rejected":currency_rejected,"quality_model":"vcp_before_pivot_v3","scan_slot_utc":now.hour//6,
@@ -3296,7 +3404,8 @@ def main():
              "heartbeat_geometry_first_research":{"policy":"heartbeat_geometry_first_research_v1",
                  "captured_at":now.isoformat(),"scope":"current_observed_slot_only",
                  "first_adjudication_counts":geometry_first_rejections,"stage_counts":geometry_first_stages,
-                 "research_only":True,"probability_calibrated":False,"no_display_or_eligibility_effect":True},
+                 "research_only":True,"probability_calibrated":False,"no_canonical_eligibility_effect":True},
+             "heartbeat_geometry_first_watch":geometry_watch,
              "daily_chart_review":{**daily_chart_review(previous,chart_review_rows,set(tickers),eligible_universe_tickers(stocks),now),
                  "slot_adjudication":{"scope":"current_slot_processed_tickers_only",
                    "processed":sum(chart_review_rejections.values()),

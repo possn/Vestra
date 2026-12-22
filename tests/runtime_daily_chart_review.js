@@ -41,3 +41,26 @@ const wide={...a,geometry_mode:'broad_heartbeat_base',base_width_pct:48,recent_w
 assert.equal(get(feed([wide]),now).length,1);
 for(const patch of [{broad_geometry_evidence:null},{broad_geometry_evidence:{...g,last_contact_offset:10}},{broad_geometry_evidence:{...g,between_contact_min_low_ratio:.99}},{base_width_pct:50}])
   assert.equal(get(feed([{...wide,...patch}]),now).length,0);
+
+const watch=context.VestraHeartbeatGeometryWatch;
+const research={...a,policy:'heartbeat_geometry_first_research_v1',stage:'approaching_sma150',
+watch_kind:'compression_and_accumulation',ma150:101,ma150_distance_pct:-.9901,prior_ma150_distance_pct:-2,
+ma150_slope10_pct:-.2,prior_ma150_slope10_pct:-.4,ma50_slope5_pct:.3,heartbeat_turns:4,
+history_scope:'canonical_220_plus',history_sessions_available:252,geometry_mode:'narrow_base',base_width_pct:20,
+quote_identity_verified:true,liquidity_floor_met:true,canonical_identity:{ticker:'TEST',name:'Test Company',currency:'USD',quote_type:'EQUITY'},
+maturity:{fresh_transition:true,ma50_rising:true,ma150_rising:false,ma150_improving:true,volatility_contracting:true,accumulation:true},
+same_session_pivot_evidence:{state:'observed_below_pivot',session:'2026-12-22',adjusted_high:103,adjusted_close:102}};
+const geom=rows=>({generated_at:stamp,heartbeat_geometry_first_watch:{policy:'heartbeat_geometry_first_watch_v1',captured_at:stamp,
+scope:'observed_recent_same_day_research_only',probability_calibrated:false,rows}});
+assert.equal(watch.rows(geom([research,research]),now).length,1);
+for(const patch of [{ma50_slope5_pct:-.1},{prior_ma150_slope10_pct:-.1},{quote_identity_verified:false},
+  {liquidity_floor_met:null},{probability:.9},{heartbeat_turns:2},{usd_turnover20:10},
+  {same_session_pivot_evidence:{...research.same_session_pivot_evidence,adjusted_high:104}},
+  {watch_base_evidence:{...a.watch_base_evidence,confirmed_breakout_sessions:['2026-12-03']}}])
+ assert.equal(watch.rows(geom([{...research,...patch}]),now).length,0);
+assert.equal(watch.rows(geom([research]),Date.parse('2026-12-22T15:00:00Z')).length,0);
+const re={...research,stage:'fresh_sma150_reclaim',watch_kind:'reclaim_with_seller_contraction',ma150:99,ma150_distance_pct:1.0101,
+sma150_cross_age_sessions:3,directional_volume_evidence:e,maturity:{...research.maturity,accumulation:false}};
+assert.equal(watch.rows(geom([re]),now).length,1);
+assert.equal(watch.rows(geom([{...re,directional_volume_evidence:{...e,down_ratio:.9}}]),now).length,0);
+console.log('Geometry-first watch: exact evidence, both stages, identity, expiry and pivot veto enforced');

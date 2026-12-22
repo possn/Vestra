@@ -181,6 +181,40 @@ class DailyChartReviewTests(unittest.TestCase):
         for key in ("volatility_contracting","accumulation","volume_drying_or_seller_asymmetry"):
             self.assertIsNone(row["maturity"][key])
 
+    def test_geometry_watch_bounded_identity_and_disjoint_slot_carry(self):
+        bars=self._below_intact_base()
+        row=mod.heartbeat_geometry_first(bars,self.features,self.cutoff)
+        # Controlled maturity fixture, not a simulated return or probability.
+        row.update(ma50_slope5_pct=.3,ma150_slope10_pct=-.1,prior_ma150_slope10_pct=-.3,
+            local_turnover20=6000000,cap_group_index_units="mid_large_caps",source="yahoo:daily_ohlcv")
+        row["maturity"].update(ma50_rising=True,ma150_improving=True)
+        now=datetime(2026,12,22,12,tzinfo=timezone.utc)
+        row["verified_at"]=now.isoformat()
+        row["same_session_pivot_evidence"]={"state":"observed_below_pivot","session":"2026-12-22",
+            "adjusted_high":row["pivot"]-.1,"adjusted_close":row["pivot"]-.2}
+        symbols={f"T{i}" for i in range(6)}
+        canonical={t:{"ticker":t,"name":"Issuer "+t,"quote_type":"EQUITY","currency":"USD"} for t in symbols}
+        cases=[{**row,"ticker":t} for t in symbols]
+        charts={};calls=[]
+        def lookup(t):
+            calls.append(t)
+            charts[t]={"symbol":t,"currency":"USD","instrumentType":"EQUITY","exchangeName":"NYQ"}
+        got=mod.build_geometry_first_watch(cases,{},symbols,symbols,canonical,charts,{},now,lookup)
+        self.assertEqual(len(calls),4)
+        self.assertEqual(got["identity_checks"],4)
+        self.assertEqual(got["fresh_verified_count"],4)
+        self.assertEqual(len(got["rows"]),4)
+        self.assertTrue(all(r["watch_kind"]=="compression_and_accumulation" and r["liquidity_floor_met"] for r in got["rows"]))
+        later=now+timedelta(hours=1)
+        veto=got["rows"][0]["ticker"]
+        carried=mod.build_geometry_first_watch([],{"heartbeat_geometry_first_watch":got},{veto},symbols,canonical,charts,{},later,lookup)
+        self.assertEqual(len(carried["rows"]),3)
+        self.assertNotIn(veto,{r["ticker"] for r in carried["rows"]})
+        self.assertEqual(mod.build_geometry_first_watch([],{"heartbeat_geometry_first_watch":got},set(),symbols,canonical,charts,{},now+timedelta(hours=6),lookup)["rows"],[])
+        conflicted={t:None for t in symbols}
+        self.assertEqual(mod.build_geometry_first_watch(cases,{},symbols,symbols,canonical,conflicted,{},now,lookup)["rows"],[])
+        self.assertEqual(len(calls),4)
+
     def test_cross_slot_carry_dedupe_expiry_and_attempt_failure(self):
         now=datetime(2026,12,22,12,tzinfo=timezone.utc)
         setup=self.evaluate()

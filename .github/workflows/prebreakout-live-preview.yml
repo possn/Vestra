@@ -108,6 +108,11 @@ jobs:
               "carried_rows_excluded_from_preview": len(chart["rows"]) - len(fresh),
               "provider_telemetry": scan.get("scan_slot_telemetry"),
               "heartbeat_geometry_first_research": scan.get("heartbeat_geometry_first_research"),
+              "heartbeat_geometry_first_watch": {
+                  **scan.get("heartbeat_geometry_first_watch", {}),
+                  "rows": [r for r in scan.get("heartbeat_geometry_first_watch", {}).get("rows", [])
+                           if r.get("verified_at") == scan["generated_at"]]
+              },
               "heartbeat_geometry_first_cases": [
                   {k: case.get(k) for k in ("ticker", "last_session", "stage", "distance_pct",
                       "ma150_distance_pct", "ma150_slope10_pct", "ma50_slope5_pct",

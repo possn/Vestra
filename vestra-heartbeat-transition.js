@@ -118,6 +118,72 @@
       seen.add(a.ticker);return true;
     }).map(a=>({ticker:a.ticker,evaluable:true,last_session:a.last_session,first_rejection:a.first_rejection,anticipatory_base:a}));
   }
+  function geometryWatchExpiry(row){
+    const stamp=Date.parse(row?.verified_at);
+    if(!Number.isFinite(stamp))return NaN;
+    const day=new Date(stamp).toISOString().slice(0,10);
+    return Math.min(stamp+6*3600000,Date.parse(day+'T00:00:00Z')+86400000);
+  }
+  function geometryWatchRows(payload,now=Date.now()){
+    const block=payload?.heartbeat_geometry_first_watch;
+    if(block?.policy!=='heartbeat_geometry_first_watch_v1'||block.captured_at!==payload.generated_at||
+       block.probability_calibrated!==false||block.scope!=='observed_recent_same_day_research_only'||!Array.isArray(block.rows))return [];
+    const seen=new Set(),publication=Date.parse(payload.generated_at);
+    if(!Number.isFinite(publication)||publication>now)return [];
+    return block.rows.filter(a=>{
+      const stamp=Date.parse(a?.verified_at),session=Date.parse(String(a?.last_session||'')+'T23:59:59Z');
+      const id=a?.canonical_identity,m=a?.maturity,i=a?.same_session_pivot_evidence;
+      if(a?.policy!=='heartbeat_geometry_first_research_v1'||a.research_only!==true||a.probability!==null||
+         a.unbroken_recent_pivot!==true||a.source!=='yahoo:daily_ohlcv'||!dailyChartHistoryValid(a)||
+         !dailyChartGeometryValid(a)||watchBaseState(a)!=='verified'||
+         !/^[A-Z0-9.^-]{1,18}$/.test(String(a.ticker??''))||seen.has(a.ticker)||
+         !(stamp<=publication&&now<geometryWatchExpiry(a)&&session<stamp&&now-session<4*86400000)||
+         id?.ticker!==a.ticker||id.quote_type!=='EQUITY'||typeof id.name!=='string'||!id.name||
+         typeof id.currency!=='string'||!id.currency||a.quote_identity_verified!==true||a.liquidity_floor_met!==true||
+         !['mid_large_caps','small_caps'].includes(a.cap_group_index_units)||
+         ![a.close,a.pivot,a.ma150,a.distance_pct,a.ma150_distance_pct,a.ma50_slope5_pct,a.ma150_slope10_pct,a.usd_turnover20].every(Number.isFinite)||
+         !(a.pivot>a.close&&a.close>0&&a.ma150>0&&a.distance_pct>0&&a.ma50_slope5_pct>0&&
+           Math.abs(100*(a.pivot/a.close-1)-a.distance_pct)<=.001&&
+           Math.abs(100*(a.close/a.ma150-1)-a.ma150_distance_pct)<=.001&&
+           a.usd_turnover20>=(a.cap_group_index_units==='small_caps'?1000000:5000000))||
+         !Number.isInteger(a.heartbeat_turns)||a.heartbeat_turns<3||
+         !((a.ma150_slope10_pct>0&&m?.ma150_rising===true)||(Number.isFinite(a.prior_ma150_slope10_pct)&&
+           a.ma150_slope10_pct>a.prior_ma150_slope10_pct&&m?.ma150_improving===true))||
+         m?.fresh_transition!==true||m?.ma50_rising!==true)return false;
+      const day=new Date(stamp).toISOString().slice(0,10);
+      if(i?.session!==day)return false;
+      if(i.state==='observed_below_pivot'){
+        if(!Number.isFinite(i.adjusted_high)||!Number.isFinite(i.adjusted_close)||
+           !(i.adjusted_high>=i.adjusted_close&&i.adjusted_close>0&&i.adjusted_high<a.pivot))return false;
+      }else if(i.state!=='unverified'||stamp!==publication)return false;
+      const distance=a.ma150_distance_pct;
+      if(a.stage==='approaching_sma150'){
+        if(!(distance>=-5&&distance<0&&Number.isFinite(a.prior_ma150_distance_pct)&&distance>a.prior_ma150_distance_pct))return false;
+      }else if(a.stage!=='fresh_sma150_reclaim'||!(distance>0&&distance<=5)||
+        !Number.isInteger(a.sma150_cross_age_sessions)||a.sma150_cross_age_sessions<0||a.sma150_cross_age_sessions>9)return false;
+      if(a.watch_kind==='compression_and_accumulation'){
+        if(![a.atr_ratio,a.realized_vol_ratio,a.obv,a.cmf].every(Number.isFinite)||
+           !(a.atr_ratio>0&&a.atr_ratio<=1.1&&a.realized_vol_ratio>0&&a.realized_vol_ratio<=1.1&&
+             Math.min(a.atr_ratio,a.realized_vol_ratio)<=.8&&Math.max(a.obv,a.cmf)>=.05&&Math.min(a.obv,a.cmf)>=-.05)||
+           m.volatility_contracting!==true||m.accumulation!==true)return false;
+      }else if(a.watch_kind==='reclaim_with_seller_contraction'&&a.stage==='fresh_sma150_reclaim'){
+        const d=a.directional_volume_evidence;
+        if(d?.policy!=='directional_volume_9_40_v1')return false;
+        const [u,v,pu,pv]=[d.recent_up_count,d.recent_down_count,d.prior_up_count,d.prior_down_count];
+        if(![u,v,pu,pv].every(Number.isInteger)||Math.min(u,v)<3||u+v>9||Math.min(pu,pv)<8||pu+pv>40||
+           !Number.isFinite(d.up_ratio)||d.up_ratio<1||!Number.isFinite(d.down_ratio)||d.down_ratio<=0||d.down_ratio>.8)return false;
+      }else return false;
+      seen.add(a.ticker);return true;
+    });
+  }
+  function geometryWatchLabel(a){
+    return a.stage==='fresh_sma150_reclaim'?(a.sma150_cross_age_sessions===0?'Primeiro fecho acima da MM150':'MM150 recuperada há '+a.sma150_cross_age_sessions+' sessões'):'A aproximar-se da MM150';
+  }
+  function geometryWatchCondition(a){
+    const trend=a.ma150_slope10_pct>0?'MM150 ascendente':'MM150 ainda descendente, a melhorar';
+    return trend+' · '+(a.watch_kind==='compression_and_accumulation'?'Compressão e acumulação observadas · '+(a.maturity?.volume_drying_or_seller_asymmetry===true?'volume favorável':'volume por confirmar'):'Pressão vendedora em redução · acumulação/compressão por confirmar');
+  }
+  globalThis.VestraHeartbeatGeometryWatch=Object.freeze({rows:geometryWatchRows,expiry:geometryWatchExpiry,label:geometryWatchLabel,condition:geometryWatchCondition});
   globalThis.VestraDailyChartReview = Object.freeze({rows:dailyChartReviewRows});
   globalThis.VestraHeartbeatTransition = Object.freeze({verified,rank});
 })();
