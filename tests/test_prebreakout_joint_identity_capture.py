@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -8,7 +9,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
-from refresh_prebreakout_scanner import safe_quote_currency, freeze_joint_outcome_benchmark_identities
+from refresh_prebreakout_scanner import safe_quote_currency, freeze_joint_outcome_benchmark_identities, observe_geometry_watch_quote, _record_scan_chart_metadata
 from prebreakout_joint_outcome_forward import _frozen_identities
 from prebreakout_listing_class import POLICY as DIRECTORY_POLICY
 
@@ -60,6 +61,35 @@ class JointIdentityCaptureTests(unittest.TestCase):
         self.assertEqual(safe_quote_currency(provider,"CAND",chart_observations=observed),"USD")
         self.assertEqual(ticker.calls,1)
         self.assertEqual(observed,{"CAND":chart("CAND")})
+
+    def test_lazy_mapping_reads_only_four_base_fields(self):
+        class LazyMetadata(Mapping):
+            def __init__(self, value):
+                self.value=value
+                self.read=[]
+            def __getitem__(self,key):
+                if key=="tradingPeriods":
+                    raise AssertionError("never materialize lazy intraday data")
+                self.read.append(key)
+                return self.value[key]
+            def __iter__(self):
+                return iter([*self.value,"tradingPeriods"])
+            def __len__(self):
+                return len(self.value)+1
+        metadata=LazyMetadata(chart("BSX","USD","NYQ"))
+        calls=[]
+        def lookup(ticker):
+            calls.append(ticker)
+            return SimpleNamespace(get_history_metadata=lambda:metadata)
+        observations={}
+        observe_geometry_watch_quote(SimpleNamespace(Ticker=lookup),"BSX",observations)
+        self.assertEqual(calls,["BSX"])
+        self.assertEqual(metadata.read,["symbol","currency","instrumentType","exchangeName"])
+        self.assertEqual(observations,{"BSX":chart("BSX","USD","NYQ")})
+        _record_scan_chart_metadata(observations,"BSX",LazyMetadata(chart("OTHER","USD","NYQ")))
+        self.assertIsNone(observations["BSX"])
+        _record_scan_chart_metadata(observations,"BSX",metadata)
+        self.assertIsNone(observations["BSX"])
 
     def test_conflicting_same_scan_metadata_remains_unknown(self):
         ticker=SimpleNamespace(_price_history=SimpleNamespace(_history_metadata=chart("CAND")),

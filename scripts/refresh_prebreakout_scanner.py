@@ -5,6 +5,7 @@ import json
 import hashlib
 import math
 import time
+from collections.abc import Mapping
 from datetime import datetime, timezone, date, timedelta
 from pathlib import Path
 
@@ -1440,7 +1441,7 @@ def recover_isolated_close(provider, ticker, expected_currency, batch, today, au
         # The provider can raise its own network errors (e.g. curl transport);
         # that is missing evidence for this ticker, not a failed scanner slot.
         return reject("partial_close_provider_exception_"+type(exc).__name__)
-    if (not isinstance(metadata,dict) or metadata.get("symbol") != ticker
+    if (not isinstance(metadata,Mapping) or metadata.get("symbol") != ticker
             or metadata.get("currency") != expected_currency
             or metadata.get("instrumentType") != "EQUITY"):
         return reject("partial_close_identity_type_or_currency_conflict")
@@ -1866,12 +1867,18 @@ def earnings_event_diagnostic(path:Path, as_of:date, tickers:list[str])->dict:
 
 def _record_scan_chart_metadata(observations, ticker, metadata, currency=None):
     """Record only complete same-scan observations; contradictions stay unknown."""
-    if observations is None or not isinstance(metadata,dict):
+    if observations is None or not isinstance(metadata,Mapping):
         return
+    # yfinance >=1.9 returns a lazy HistoryMetadata Mapping, not dict.
+    # Read only these base fields. Enumerating/copying the entire mapping
+    # can materialize tradingPeriods and make an unwanted intraday request.
     keys=("symbol","currency","instrumentType","exchangeName")
-    if not all(isinstance(metadata.get(key),str) and metadata[key] for key in keys):
+    try:
+        value={key:metadata.get(key) for key in keys}
+    except (RuntimeError,ValueError,TypeError,KeyError,AttributeError):
         return
-    value={key:metadata[key] for key in keys}
+    if not all(isinstance(field,str) and field for field in value.values()):
+        return
     if currency is not None and value["currency"]!=currency:
         observations[ticker]=None
     elif ticker not in observations:
@@ -2677,19 +2684,31 @@ def build_geometry_first_watch(cases,previous,attempted,eligible,canonical,chart
         kind=geometry_first_watch_kind(row)
         if kind is not None and row.get("ticker") in eligible:
             ready.append({**row,"watch_kind":kind})
-    checks=0; observed={}
+    checks=0; observed={}; rejection_counts={}
+    def reject(reason):
+        rejection_counts[reason]=rejection_counts.get(reason,0)+1
     for row in sorted(ready,key=geometry_first_watch_rank):
         ticker=row["ticker"];identity=descriptor(canonical.get(ticker))
-        if identity is None:continue
+        if identity is None:
+            reject("canonical_identity_missing")
+            continue
         if ticker not in charts:
-            if checks>=GEOMETRY_FIRST_MAX_IDENTITY_CHECKS:continue
+            if checks>=GEOMETRY_FIRST_MAX_IDENTITY_CHECKS:
+                reject("identity_check_budget_exhausted")
+                continue
             checks+=1
             quote_check(ticker)
-        if ticker not in charts or not heartbeat_transition_quote_identity(ticker,canonical.get(ticker),identity["currency"],charts):
+        if ticker not in charts:
+            reject("provider_metadata_missing_or_incomplete")
+            continue
+        if not heartbeat_transition_quote_identity(ticker,canonical.get(ticker),identity["currency"],charts):
+            reject("provider_identity_conflicting_or_unavailable")
             continue
         usd=verified_usd_liquidity(row.get("local_turnover20"),identity["currency"],fx,now.date())
         minimum=1_000_000 if row["cap_group_index_units"]=="small_caps" else 5_000_000
-        if usd is None or usd<minimum:continue
+        if usd is None or usd<minimum:
+            reject("usd_liquidity_unverified" if usd is None else "usd_liquidity_below_floor")
+            continue
         observed[ticker]={**row,"quote_identity_verified":True,"liquidity_floor_met":True,
                           "usd_turnover20":round(usd,2),"canonical_identity":identity}
     prior=previous.get("heartbeat_geometry_first_watch",{})
@@ -2710,6 +2729,7 @@ def build_geometry_first_watch(cases,previous,attempted,eligible,canonical,chart
     return {"policy":GEOMETRY_FIRST_WATCH_POLICY,"captured_at":now.isoformat(),
             "scope":"observed_recent_same_day_research_only","probability_calibrated":False,
             "identity_checks":checks,"identity_check_budget":GEOMETRY_FIRST_MAX_IDENTITY_CHECKS,
+            "identity_rejection_counts":rejection_counts,
             "fresh_verified_count":sum(row["verified_at"]==now.isoformat() for row in observed.values()),
             "rows":sorted(observed.values(),key=geometry_first_watch_rank)[:12]}
 
