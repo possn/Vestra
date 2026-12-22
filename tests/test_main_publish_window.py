@@ -12,6 +12,7 @@ WRITERS = {
     "rebuild-market-startup.yml",
     "refresh-weekly-earnings.yml",
     "refresh-prebreakout-scanner.yml",
+    "prebreakout-live-preview.yml",
     "smallcap-prebreakout-research.yml",
     "refresh-prebreakout-forward-evidence.yml",
     "train-heartbeat-breakout.yml",
@@ -48,6 +49,17 @@ class MainPublishWindowTests(unittest.TestCase):
                 self.assertIn("id: publish_window", source)
                 self.assertIn("python scripts/defer_main_publish_if_code_pr.py", source)
                 self.assertIn("steps.publish_window.outputs.defer != 'true'", source)
+
+    def test_daily_geometry_publisher_is_main_only_and_guarded(self):
+        source = (WORKFLOWS / "prebreakout-live-preview.yml").read_text(encoding="utf-8")
+        publisher = source.split("  publish_daily_watch:", 1)[1]
+        self.assertIn("github.ref == 'refs/heads/main'", publisher)
+        self.assertIn("github.event_name == 'schedule'", publisher)
+        self.assertIn("github.event_name == 'workflow_dispatch' && inputs.publish_watch", publisher)
+        self.assertNotIn("github.event_name == 'pull_request'", publisher)
+        self.assertIn("steps.publish_window.outputs.defer != 'true'", publisher)
+        self.assertIn("git add data/heartbeat-geometry-watch.json", publisher)
+        self.assertIn("git push origin HEAD:main", publisher)
 
     def test_no_unprotected_main_writer_remains(self):
         discovered = set()
