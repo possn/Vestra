@@ -1333,7 +1333,7 @@
       }).join('');
       // The verified full-day status is the conclusion. The ordinary scan
       // is a different denominator and belongs in a compact disclosure.
-      list.innerHTML=(dailyStatus?'<details class="vestra-rejected-research"><summary>Detalhe do último ciclo</summary><p class="vestra-radar-note">'+esc(message)+'</p></details>':'<div class="market-empty">'+esc(message)+'</div>')+
+      list.innerHTML=(dailyStatus?'<details class="vestra-cycle-detail"><summary>Detalhe do último ciclo</summary><p class="vestra-radar-note">'+esc(message)+'</p></details>':'<div class="market-empty">'+esc(message)+'</div>')+
         ((watchRows||continuationRows)?'<details class="vestra-rejected-research"><summary>Investigação VCP · padrões não elegíveis</summary>'+watchRows+continuationRows+'</details>':'');
       renderPrebreakoutHistory(section);
     }else renderPrebreakoutHistory(section);

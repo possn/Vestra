@@ -261,6 +261,8 @@ test('Market keeps a prior price-only break out of unbroken VCP research',async(
   await page.evaluate(()=>window.setView('market'));
   await page.locator('#viewMarket [data-vestra-lens="breakout"]').click();
   const research=page.locator('#marketPrimary .vestra-rejected-research');
+  await expect(page.locator('#marketPrimary .vestra-cycle-detail')).toHaveCount(1);
+  await expect(page.locator('#marketPrimary .vestra-cycle-detail')).not.toHaveAttribute('open','');
   await expect(research).toHaveCount(1);
   await research.locator('summary').click();
   await expect(research.locator('[data-market-ticker="INTACT"]')).toContainText('OBSERVAÇÃO');
