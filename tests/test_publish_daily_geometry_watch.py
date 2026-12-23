@@ -63,6 +63,23 @@ class DailyWatchPublicationTests(unittest.TestCase):
         with self.assertRaises(ValueError):aggregate(self.parts[:3],self.now)
         with self.assertRaises(ValueError):aggregate(self.parts,self.now+timedelta(hours=1))
 
+    def test_afternoon_partition_requires_policy_and_excludes_missing_session_from_coverage(self):
+        parts=copy.deepcopy(self.parts)
+        now=datetime(2026,12,23,15,10,tzinfo=timezone.utc)
+        for i,p in enumerate(parts):
+            stamp=(now-timedelta(minutes=4-i)).isoformat()
+            p["generated_at"]=stamp
+            p["heartbeat_geometry_first_watch"].update(captured_at=stamp,rows=[],fresh_verified_count=0)
+        with self.assertRaisesRegex(ValueError,"chart session policy missing"):aggregate(parts,now)
+        for p in parts:
+            p["chart_session_policy"]="known_us_core_session_continuity_v1"
+            p["slot_adjudication"]["chart_session_integrity_counts"]={"known_us_sessions_incomplete":1}
+        with self.assertRaisesRegex(ValueError,"missing US sessions counted"):aggregate(parts,now)
+        for p in parts:p["slot_adjudication"]["daily_chart_evaluable"]=0
+        with self.assertRaises(IncompleteChartCoverage) as exc:aggregate(parts,now)
+        self.assertEqual(exc.exception.status["coverage"]["daily_chart_evaluable"],0)
+        self.assertEqual(exc.exception.status["chart_session_integrity_counts"],{"known_us_sessions_incomplete":4})
+
     def test_incomplete_coverage_has_only_diagnostic_provenance(self):
         parts=copy.deepcopy(self.parts)
         parts[1]["slot_adjudication"]["daily_chart_evaluable"]=0

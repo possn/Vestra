@@ -24,6 +24,7 @@ class IncompleteChartCoverage(ValueError):
         super().__init__("daily chart coverage below 75%")
         self.status=status
 from daily_geometry_transition_research import validate_rows,make_archive
+from prebreakout_session_integrity import POLICY as CHART_SESSION_POLICY,publication_policy_valid,verified_us_capture_has_latest_session
 
 
 def timestamp(value):
@@ -46,6 +47,7 @@ def aggregate(parts, now=None, *, require_research=False):
     n=first.get("eligible_universe")
     if type(n) is not int or n<=0:raise ValueError("invalid eligible denominator")
     memberships=[];stamps=[];fresh=[];fresh_names=set();seen=set()
+    session_counts={}
     ohlcv=0;evals=0;checks=0;fresh_total=0;research_rows=[]
     for p in parts:
         if (p.get("purpose")!=PURPOSE or p.get("commit")!=commit or p.get("universe_sha256")!=index_hash
@@ -53,6 +55,14 @@ def aggregate(parts, now=None, *, require_research=False):
                 or p.get("probability_calibrated") is not False):
             raise ValueError("partition provenance mismatch or preview input")
         stamp=timestamp(p["generated_at"]);stamps.append(stamp)
+        if not publication_policy_valid(p):raise ValueError("chart session policy missing")
+        if p.get("chart_session_policy")==CHART_SESSION_POLICY:
+            counts=(p.get("slot_adjudication") or {}).get("chart_session_integrity_counts")
+            if (not isinstance(counts,dict) or any(type(v) is not int or v<0 for v in counts.values())
+                    or set(counts)-{"known_us_sessions_complete","known_us_sessions_incomplete","calendar_not_verified"}
+                    or sum(counts.values())>p.get("attempted",-1)):
+                raise ValueError("invalid chart session integrity census")
+            for key,value in counts.items():session_counts[key]=session_counts.get(key,0)+value
         if stamp.date()!=now.date() or not 0<=(now-stamp).total_seconds()<1800:
             raise ValueError("partition not from this half-hour production run")
         roster=p.get("partition_tickers")
@@ -65,6 +75,8 @@ def aggregate(parts, now=None, *, require_research=False):
         memberships.append(roster);seen.update(roster);ohlcv+=p["with_ohlcv"]
         valid=(p.get("slot_adjudication") or {}).get("daily_chart_evaluable")
         if type(valid) is not int or not 0<=valid<=p["with_ohlcv"]:raise ValueError("invalid chart coverage")
+        if p.get("chart_session_policy")==CHART_SESSION_POLICY and valid>p["attempted"]-counts.get("known_us_sessions_incomplete",0):
+            raise ValueError("missing US sessions counted in chart coverage")
         evals+=valid
         watch=p.get("heartbeat_geometry_first_watch") or {}
         if (watch.get("policy")!=GEOMETRY_FIRST_WATCH_POLICY or watch.get("captured_at")!=p["generated_at"]
@@ -94,6 +106,9 @@ def aggregate(parts, now=None, *, require_research=False):
         if require_research:
             block=p.get("daily_geometry_transition_capture") or {}
             captured=validate_rows(block,roster,p["generated_at"],watch)
+            if p.get("chart_session_policy")==CHART_SESSION_POLICY and any(
+                    not verified_us_capture_has_latest_session(row) for row in captured):
+                raise ValueError("US session missing in near-transition capture")
             # Counts are independent of candidate display or identity checks.
             stages=p.get("heartbeat_geometry_first_research",{}).get("stage_counts",{})
             if any(sum(r["initial"]["stage"]==stage for r in captured)!=stages.get(stage,0)
@@ -109,14 +124,16 @@ def aggregate(parts, now=None, *, require_research=False):
     # Low coverage is different from zero opportunities. Publishing a misleading
     # empty list after a provider outage is worse than retaining dated evidence.
     publication=max(stamps).isoformat()
+    policy_fields={"chart_session_policy":CHART_SESSION_POLICY,"chart_session_integrity_counts":session_counts} if all(
+        p.get("chart_session_policy")==CHART_SESSION_POLICY for p in parts) else {}
     if evals/n<.75:
         raise IncompleteChartCoverage({"schema":ATTEMPT_SCHEMA,"status":"incomplete_chart_coverage",
-            "generated_at":publication,"source_commit":commit,"source_index_sha256":index_hash,
+            "generated_at":publication,**policy_fields,"source_commit":commit,"source_index_sha256":index_hash,
             "eligible_ticker_set_sha256":set_hash,
             "coverage":{"eligible":n,"attempted":len(universe),"distinct":len(universe),
                         "with_ohlcv":ohlcv,"daily_chart_evaluable":evals,"all_partitions_verified":True},
             "partition_captured_at":[p["generated_at"] for p in parts]})
-    result={"schema":SCHEMA,"generated_at":publication,
+    result={"schema":SCHEMA,"generated_at":publication,**policy_fields,
             "source_commit":commit,"source_index_sha256":index_hash,
             "eligible_ticker_set_sha256":set_hash,
             "coverage":{"eligible":n,"attempted":len(universe),"distinct":len(universe),
@@ -136,7 +153,7 @@ def validate_current_index(feed, source_bytes, current_bytes, now=None):
     from refresh_prebreakout_scanner import eligible_universe_tickers
     from equity_fund_identity import exclude_verified_funds
     now=now or datetime.now(timezone.utc)
-    if feed.get("schema")!=SCHEMA or hashlib.sha256(source_bytes).hexdigest()!=feed.get("source_index_sha256"):
+    if not publication_policy_valid(feed) or feed.get("schema")!=SCHEMA or hashlib.sha256(source_bytes).hexdigest()!=feed.get("source_index_sha256"):
         raise ValueError("published source index does not match the scan")
     if not 0<=(now-timestamp(feed["generated_at"])).total_seconds()<1800:
         raise ValueError("obsolete aggregate")

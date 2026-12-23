@@ -124,3 +124,14 @@ const older={...re,ticker:'OLDER',canonical_identity:{...re.canonical_identity,t
 const both={...daily,heartbeat_geometry_first_watch:{...daily.heartbeat_geometry_first_watch,rows:[older,{...research,daily_partition:0}],fresh_verified_count:2}};
 assert.deepEqual(Array.from(watch.combine(null,both,now),r=>r.ticker),['TEST','OLDER']);
 console.log('Approaches and first closes outrank older reclaims; follow-up still research only');
+
+// The 23 Dec retry reported complete coverage but its US rows skipped 22 Dec.
+// A verified publication predating the correction cannot be called fresh.
+const defectiveStamp='2026-12-23T15:01:44Z', defectiveNow=Date.parse('2026-12-23T15:10:00Z');
+const defective={...daily,generated_at:defectiveStamp,partition_captured_at:Array(4).fill(defectiveStamp),
+  heartbeat_geometry_first_watch:{...daily.heartbeat_geometry_first_watch,captured_at:defectiveStamp,
+    rows:[{...research,verified_at:defectiveStamp,daily_partition:0}]}};
+assert.equal(watch.rows(defective,defectiveNow).length,0);
+assert.match(watch.status(null,defective,defectiveNow).text,/sem confirmação da sessão de fecho/);
+assert.match(watch.status(null,{...defective,chart_session_policy:'known_us_core_session_continuity_v1',
+  heartbeat_geometry_first_watch:{...defective.heartbeat_geometry_first_watch,rows:[],fresh_verified_count:0}},defectiveNow).text,/concluído/);

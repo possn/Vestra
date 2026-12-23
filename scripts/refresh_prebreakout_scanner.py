@@ -2884,6 +2884,7 @@ def main(*, capture_daily_transition_research=False):
         verified_pre_pivot_demand, heartbeat_us_session_evidence,
         heartbeat_pre_cross_setup, HEARTBEAT_PRE_CROSS_POLICY)
     from equity_fund_identity import exclude_verified_funds
+    from prebreakout_session_integrity import POLICY as chart_session_policy, session_integrity, publication_policy_valid
     import yfinance as yf
     now=datetime.now(timezone.utc)
     from prebreakout_listing_class import ListingDirectory, POLICY as listing_identity_policy
@@ -2919,6 +2920,7 @@ def main(*, capture_daily_transition_research=False):
         previous=json.loads(OUTPUT.read_text(encoding="utf-8"))
     except (OSError,ValueError):
         previous={}
+    watch_previous=previous if publication_policy_valid(previous) and previous.get("chart_session_policy")==chart_session_policy else {}
     watch=list(dict.fromkeys(daily_geometry_watch_rechecks(now,previous,eligible_universe_tickers(stocks))+watch))[:MAX_WATCH_RECHECKS]
     prior_verified={}
     if previous.get("schema")=="vestra_prebreakout_v1":
@@ -2954,6 +2956,7 @@ def main(*, capture_daily_transition_research=False):
     # Coverage refers to this slot, not the entire eligible investment universe.
     eligible=eligible_universe_size(stocks)
     found=[];shadow_cases=[];research_rows=[];checked=0;successful=[];failures=[]
+    session_integrity_counts={}; missing_us_sessions=set()
     gate_exclusions={};ma_gate_failure_counts={};invalid_ohlcv_details={}
     geometry_shadow_counts={"examined":0,"base_width_pass":0,"contractions_pass":0,
                             "both_pass":0,"ma_rejected_both_pass":0}
@@ -3099,10 +3102,18 @@ def main(*, capture_daily_transition_research=False):
                 tickers_with_trailing_trimmed+=int(trailing_trimmed>0)
                 checked+=bool(bars)
                 row_missing_ohlcv+=int(not bool(bars))
-                evaluable=evaluable_recheck(bars,now.date())
+                session_status=session_integrity(bars,ticker,benchmark_identity_rows.get(ticker),listing_directory,now)
+                session_integrity_counts[session_status]=session_integrity_counts.get(session_status,0)+1
+                missing_session=session_status=="known_us_sessions_incomplete"
+                if missing_session:missing_us_sessions.add(ticker)
+                evaluable=not missing_session and evaluable_recheck(bars,now.date())
                 if evaluable:successful.append(ticker)
                 trace={}
-                signal=scan_bars(ticker,bars,now.date(),liquidity_floor=0,audit=trace)
+                if missing_session:
+                    signal=None
+                    trace["first_rejection"]="known_us_sessions_incomplete"
+                else:
+                    signal=scan_bars(ticker,bars,now.date(),liquidity_floor=0,audit=trace)
                 first=trace.get('first_rejection','unresolved')
                 validated=trace.pop("recovery_validated_bars",None)
                 if validated and evaluable:
@@ -3222,7 +3233,7 @@ def main(*, capture_daily_transition_research=False):
                         if identity is not None:
                             geometry_watch["benchmark_identity"]=identity
                 chart_review=None
-                chart_bars,chart_scope=daily_chart_input(bars,validated if evaluable else None,now.date())
+                chart_bars,chart_scope=(None,"known_us_sessions_incomplete") if missing_session else daily_chart_input(bars,validated if evaluable else None,now.date())
                 chart_features=(trace.get("technical_evidence_shadow",{}) if chart_scope=="canonical_220_plus"
                     else technical_evidence_shadow(chart_bars) if chart_bars else None)
                 chart_audit={"reason":chart_scope if not chart_bars else "unknown_cap"}
@@ -3359,7 +3370,7 @@ def main(*, capture_daily_transition_research=False):
                 if first=="moving_average_structure":
                     for failed_check in trace.get("moving_average_failed_checks",[]):
                         ma_gate_failure_counts[failed_check]=ma_gate_failure_counts.get(failed_check,0)+1
-                legacy=scan_bars(ticker,bars,now.date(),strict_quality=False)
+                legacy=None if missing_session else scan_bars(ticker,bars,now.date(),strict_quality=False)
                 shadow["compared"]+=1
                 shadow["legacy_eligible"]+=int(legacy is not None)
                 shadow["strict_eligible"]+=int(signal is not None)
@@ -3392,8 +3403,8 @@ def main(*, capture_daily_transition_research=False):
                 failures.append(f"{ticker}:{type(exc).__name__}")
     # A failed OHLCV download is not an observed rejection. Invalidate only a\n    # ticker whose bars were actually read; per-row 18h expiry still applies.
     # A rechecked ticker which now fails must disappear; never promote stale cache.
-    retained=[r for r in recent_verified_signals(previous,successful,now)
-              if r["ticker"] not in fund_exclusions]
+    retained=[r for r in recent_verified_signals(watch_previous,successful,now)
+              if r["ticker"] not in fund_exclusions and r["ticker"] not in missing_us_sessions]
     by={signal["ticker"]:signal for signal in retained}
     by.update({signal["ticker"]:signal for signal in found})
     audit=scanner_coverage_audit(previous,successful,successful,now,eligible,retained,found,
@@ -3441,7 +3452,7 @@ def main(*, capture_daily_transition_research=False):
     # ticker is removed unless it independently qualifies again.
     heartbeat_slot=freeze_heartbeat_slot(recovery_rankings,now.isoformat())
     attempted_names={row["ticker"] for row in research_rows}
-    prior_rankings=previous.get("recovery_setup_rankings",{})
+    prior_rankings=watch_previous.get("recovery_setup_rankings",{})
     for group,items in recovery_rankings.items():
         for item in prior_rankings.get(group,[]):
             try:
@@ -3460,7 +3471,7 @@ def main(*, capture_daily_transition_research=False):
         now,directory=listing_directory)
     geometry_watch=build_geometry_first_watch(
         [r["heartbeat_geometry_first_research"] for r in research_rows if r.get("heartbeat_geometry_first_research")],
-        previous,set(tickers),eligible_universe_tickers(stocks),benchmark_identity_rows,chart_observations,fx,now,
+        watch_previous,set(tickers),eligible_universe_tickers(stocks),benchmark_identity_rows,chart_observations,fx,now,
         lambda ticker:observe_geometry_watch_quote(yf,ticker,chart_observations))
     transition_research=None
     if capture_daily_transition_research:
@@ -3472,6 +3483,7 @@ def main(*, capture_daily_transition_research=False):
             anchor_fields=daily_transition_anchor_fields,selection_inputs=daily_transition_selection_inputs,
             directory_rows=listing_directory._rows)
     payload={"schema":"vestra_prebreakout_v1","generated_at":now.isoformat(),
+              "chart_session_policy":chart_session_policy,
              "early_setup_policy_version":EARLY_SETUP_POLICY_VERSION,
              "attempted":len(tickers),"with_ohlcv":checked,"evaluable_ohlcv":len(set(successful)),"eligible_universe":eligible,"universe_provenance_audit":universe_provenance,"coverage_this_slot":round(checked/eligible,4) if eligible else None,"coverage_scope":"rotating_single_scan_slot_not_full_universe","daily_capacity_ceiling":daily_coverage_capacity(eligible),"rotation_plan_audit":rotation_plan,"slot_selection_audit":slot_selection_audit,"scan_unique_tickers":len(set(tickers)),"download_batches_planned":len(batches),"download_batch_size":15,"provider_batch_grouping":"quoted_suffix_calendar_proxy_not_verified_exchange","scan_slot_telemetry":slot_telemetry,"scan_quality_audit":scan_quality,"scan_anchor_duplicates":0,"new_signals":len(found),"retained_verified_signals":len(retained),"ranked_scope":"verified_recent_cross_slot_not_full_universe","coverage_audit_24h":{k:v for k,v in audit.items() if k!="observations"},"coverage_observations_24h":audit["observations"],"liquidity_currency_checked":currency_checked,"liquidity_currency_rejected":currency_rejected,"quality_model":"vcp_before_pivot_v3","scan_slot_utc":now.hour//6,
              "research_observations":{"scope":"current_observed_slot_only","source":"yahoo_auto_adjusted_daily_ohlcv",
@@ -3486,11 +3498,12 @@ def main(*, capture_daily_transition_research=False):
                  "research_only":True,"probability_calibrated":False,"no_canonical_eligibility_effect":True},
              "heartbeat_geometry_first_watch":geometry_watch,
              **({"daily_geometry_transition_capture":transition_research} if transition_research is not None else {}),
-             "daily_chart_review":{**daily_chart_review(previous,chart_review_rows,set(tickers),eligible_universe_tickers(stocks),now),
+             "daily_chart_review":{**daily_chart_review(watch_previous,chart_review_rows,set(tickers),eligible_universe_tickers(stocks),now),
                  "slot_adjudication":{"scope":"current_slot_processed_tickers_only",
                    "processed":sum(chart_review_rejections.values()),
                    "first_adjudication_counts":chart_review_rejections,
                    "daily_chart_evaluable":sum(r.get("daily_chart_evaluable") is True for r in research_rows),
+                    "chart_session_integrity_counts":session_integrity_counts,
                    "short_complete_history_evaluable":sum(r.get("daily_chart_history_scope")=="complete_160_219" for r in research_rows),
                    "short_complete_history_candidates":sum(r.get("history_scope")=="complete_160_219" for r in chart_review_rows),
                    "fresh_geometry_modes":{mode:sum(r.get("geometry_mode")==mode for r in chart_review_rows)

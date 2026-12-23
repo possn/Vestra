@@ -198,6 +198,7 @@ def make_archive(feed, rows):
     return {"schema": SCHEMA, "scope": "complete_same_daily_run_near_transition_cases",
             "policy": POLICY, "research_only": True, "probability_calibrated": False,
             "selection_input_policy":SELECTION_INPUT_POLICY,
+            **({"chart_session_policy":feed["chart_session_policy"]} if "chart_session_policy" in feed else {}),
             "generated_at": feed["generated_at"], "source_commit": feed["source_commit"],
             "source_index_sha256": feed["source_index_sha256"],
             "eligible_ticker_set_sha256": feed["eligible_ticker_set_sha256"],
@@ -242,6 +243,7 @@ def matches(a, b):
 
 def select(archive, as_of, limit=PRICE_BUDGET):
     """Freeze first observed ticker across arms; never replace it after outcomes."""
+    from prebreakout_session_integrity import publication_policy_valid, POLICY as CHART_SESSION_POLICY
     first = {}
     pairs = []
     snapshots = 0
@@ -250,7 +252,7 @@ def select(archive, as_of, limit=PRICE_BUDGET):
         try:
             snap=json.loads(p.read_text())
             stamp=datetime.fromisoformat(snap["generated_at"])
-            if (stamp.tzinfo is None or stamp.date()>as_of or p.stem not in (stamp.date().isoformat(),stamp.date().isoformat()+"-published")
+            if (not publication_policy_valid(snap) or stamp.tzinfo is None or stamp.date()>as_of or p.stem not in (stamp.date().isoformat(),stamp.date().isoformat()+"-published",stamp.date().isoformat()+"-session-verified")
                     or snap["schema"]!=SCHEMA or snap["policy"]!=POLICY
                     or snap["probability_calibrated"] is not False
                     or snap["research_only"] is not True
@@ -280,7 +282,8 @@ def select(archive, as_of, limit=PRICE_BUDGET):
                             snap.get("original_publication_commit")!="df190898f408590464a404dc51ff4d009c1869d9"
                             or snap.get("original_publication_blob")!="45094c2f2704a57bdc5ba3373553bc2a359de45f"
                             or r["arm"]!="watch" or r["displayed"] is not True):continue
-                elif (p.stem!=stamp.date().isoformat() or not valid_field_digests(r.get("anchor_field_sha256"))
+                elif (p.stem not in (stamp.date().isoformat(),stamp.date().isoformat()+"-session-verified") or
+                      (p.stem.endswith("-session-verified") and snap.get("chart_session_policy")!=CHART_SESSION_POLICY) or not valid_field_digests(r.get("anchor_field_sha256"))
                       or (snap.get("selection_input_policy")==SELECTION_INPUT_POLICY and
                           not valid_selection_input(r.get("selection_input"),a))
                       or (r.get("selection_input") is not None and not valid_selection_input(r.get("selection_input"),a))

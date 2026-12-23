@@ -39,7 +39,7 @@ class LazyMarketOpportunitySuiteTests(unittest.TestCase):
     def test_loader_version_is_bumped_for_clean_pwa_rollout(self):
         self.assertIn("market-static-universe.js?v=1.38-heartbeat-timing", INDEX)
         self.assertNotIn("market-static-universe.js?v=1.32", INDEX)
-        proof = INDEX.index("vestra-heartbeat-transition.js?v=6")
+        proof = INDEX.index("vestra-heartbeat-transition.js?v=7")
         self.assertNotIn("vestra-heartbeat-transition.js?v=3", INDEX)
         self.assertLess(proof, INDEX.index("market-static-universe.js?v=1.38-heartbeat-timing"))
         self.assertLess(proof, INDEX.index("vestra-intelligence-home.js?v="))
