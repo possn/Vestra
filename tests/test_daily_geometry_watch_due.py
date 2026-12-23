@@ -1,0 +1,88 @@
+from datetime import datetime, timezone
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import json
+import sys
+import unittest
+
+ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/"scripts"))
+from daily_geometry_watch_due import due
+
+
+class DailyWatchDueTests(unittest.TestCase):
+    def setUp(self):
+        self.temp=TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root=Path(self.temp.name)
+        self.watch=self.root/"data/heartbeat-geometry-watch.json"
+        self.archive=self.root/"data/heartbeat-daily-research/2026-12-23.json"
+        self.archive.parent.mkdir(parents=True)
+        self.now=datetime(2026,12,23,11,tzinfo=timezone.utc)
+
+    def publication(self, schema, stamp="2026-12-23T09:30:00+00:00"):
+        payload={"schema":schema,"generated_at":stamp,
+            "source_commit":"a"*40,"source_index_sha256":"b"*64,
+            "eligible_ticker_set_sha256":"c"*64,"publication_index_sha256":"d"*64,
+            "publication_membership_reverified":True,"partition_captured_at":[stamp]*4,
+            "coverage":{"eligible":1922,"attempted":1922,"distinct":1922,"with_ohlcv":1920,
+                        "daily_chart_evaluable":1790,"all_partitions_verified":True}}
+        if schema=="vestra_heartbeat_geometry_watch_daily_v1":
+            payload["heartbeat_geometry_first_watch"]={"policy":"heartbeat_geometry_first_watch_v1",
+                "captured_at":stamp,"probability_calibrated":False,"rows":[]}
+        else:
+            payload.update(scope="complete_same_daily_run_near_transition_cases",
+                           selection_input_policy="complete_geometry_selection_input_v1",
+                           research_only=True,probability_calibrated=False,rows=[])
+        return payload
+
+    def publish(self):
+        self.watch.write_text(json.dumps(self.publication("vestra_heartbeat_geometry_watch_daily_v1")))
+        self.archive.write_text(json.dumps(self.publication("vestra_daily_geometry_transition_archive_v1")))
+
+    def test_primary_and_recovery_boundaries_and_weekend(self):
+        dt=lambda h,m: self.now.replace(hour=h,minute=m)
+        self.assertFalse(due(self.root,"schedule",dt(9,11)))
+        self.assertTrue(due(self.root,"schedule",dt(9,12)))
+        self.assertFalse(due(self.root,"workflow_run",dt(10,41)))
+        self.assertTrue(due(self.root,"workflow_run",dt(10,42)))
+        self.assertFalse(due(self.root,"workflow_run",self.now.replace(day=26)))
+        self.assertFalse(due(self.root,"schedule",self.now.replace(day=27)))
+        with self.assertRaises(ValueError):due(self.root,"workflow_dispatch",self.now)
+
+    def test_verified_pair_suppresses_duplicate_but_not_missing_archive(self):
+        self.publish()
+        for event in ("schedule","workflow_run"):
+            self.assertFalse(due(self.root,event,self.now))
+        self.archive.unlink()
+        self.assertTrue(due(self.root,"workflow_run",self.now))
+
+    def test_corrupt_old_future_or_incomplete_feed_does_not_suppress_recovery(self):
+        self.publish()
+        schema="vestra_heartbeat_geometry_watch_daily_v1"
+        for changes in ({"publication_membership_reverified":False},
+                        {"generated_at":"2026-12-22T09:30:00+00:00"},
+                        {"generated_at":"2026-12-23T12:00:00+00:00"},
+                        {"coverage":{**self.publication(schema)["coverage"],"daily_chart_evaluable":100}},
+                        {"partition_captured_at":[]}, {"schema":"wrong"}):
+            self.watch.write_text(json.dumps({**self.publication(schema),**changes}))
+            self.assertTrue(due(self.root,"workflow_run",self.now))
+        self.watch.write_text("{bad")
+        self.assertTrue(due(self.root,"workflow_run",self.now))
+
+    def test_workflow_uses_same_lock_and_pinned_plan_for_recovery(self):
+        s=(ROOT/".github/workflows/prebreakout-live-preview.yml").read_text()
+        self.assertIn("workflows: ['Small Caps pre-breakout research', 'Update dashboard news']",s)
+        self.assertIn("github.event.workflow_run.head_repository.full_name == github.repository",s)
+        self.assertIn("github.event.workflow_run.head_branch == 'main'",s)
+        self.assertIn("github.event.workflow_run.conclusion == 'success'",s)
+        self.assertIn("group: prebreakout-live-preview-${{ github.event.pull_request.number || github.ref }}",s)
+        self.assertIn('if: needs.plan.outputs.due == \'true\'',s)
+        self.assertIn('ref: ${{ needs.plan.outputs.source }}',s)
+        self.assertIn('SOURCE_SHA: ${{ needs.plan.outputs.source }}',s)
+        self.assertIn('assert json.loads(p.read_text())["source_commit"]==os.environ["SOURCE_SHA"]',s)
+        self.assertIn('git show "$SOURCE_SHA:data/stocks-index.json"',s)
+
+
+if __name__=="__main__":
+    unittest.main()
