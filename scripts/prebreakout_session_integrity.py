@@ -5,8 +5,12 @@ This is a rejection check, not a certificate of source adjustment or identity.
 Unknown listings/calendars are not assumed to be US exchanges.
 """
 from datetime import date, datetime, timezone, timedelta
-from nyse_arca_core_calendar import FIRST, END, core_sessions
-from prebreakout_listing_class import verified_directory_common_stock_declaration
+if __package__:
+    from .nyse_arca_core_calendar import FIRST, END, core_sessions
+    from .prebreakout_listing_class import verified_directory_common_stock_declaration
+else:
+    from nyse_arca_core_calendar import FIRST, END, core_sessions
+    from prebreakout_listing_class import verified_directory_common_stock_declaration
 
 POLICY = "known_us_core_session_continuity_v1"
 # First actual defective publication, after missing prior-day rows disappeared

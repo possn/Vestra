@@ -29,6 +29,80 @@ class Provider:
         self.calls.append(("download",ticker))
         return FakeFrame()
 
+class SmallcapSessionContinuityTests(unittest.TestCase):
+    def setUp(self):
+        from scripts.nyse_arca_core_calendar import core_sessions
+        from scripts.prebreakout_listing_class import POLICY
+        self.now=datetime(2026,12,23,17,21,tzinfo=timezone.utc)
+        self.identity={"ticker":"ULH","currency":"USD","quote_type":"EQUITY",
+                       "name":"Universal Logistics Holdings","market_cap":500_000_000}
+        self.sessions=core_sessions(date(2026,1,1),self.now.date())
+        record={"policy":POLICY,"ticker":"ULH","exchange":"NMS",
+                "security_name":"Universal Logistics Holdings, Inc. - Common Stock",
+                "security_class":"directory_declares_common_stock","source":"nasdaqlisted.txt",
+                "source_created_at":self.now.isoformat(),"source_sha256":"a"*64}
+        class Directory:
+            def lookup(self,ticker):return record if ticker=="ULH" else None
+        self.directory=Directory()
+
+    def frame(self,dates):
+        class Frame:
+            empty=False
+            def iterrows(self):
+                for d in dates:
+                    yield datetime.combine(d,datetime.min.time(),timezone.utc),{
+                        "Open":10,"High":11,"Low":9,"Close":10,"Volume":600_000}
+        return Frame()
+
+    def inspect(self,dates,identity=None):
+        return mod.inspect("ULH",self.frame(dates),"USD",self.now,
+            chart_identity=self.identity if identity is None else identity,
+            listing_directory=self.directory)
+
+    def test_numeric_history_missing_entire_latest_or_interior_session(self):
+        self.assertEqual(self.sessions[-1],date(2026,12,22))
+        complete=self.inspect(self.sessions)
+        self.assertEqual(complete["status"],"evaluable_ohlcv")
+        self.assertEqual(complete["chart_session_integrity"],"known_us_sessions_complete")
+        for dates in (self.sessions[:-1],self.sessions[:-2]+self.sessions[-1:]):
+            row=self.inspect(dates)
+            self.assertEqual(row["status"],"known_us_sessions_incomplete")
+            self.assertTrue(row["setup_blocked"])
+            self.assertNotIn("verified_prebreakout_setup",row)
+            self.assertNotIn("__closed_history",row)
+        unknown=self.inspect(self.sessions[:-1],{**self.identity,"quote_type":"ETF"})
+        self.assertEqual(unknown["chart_session_integrity"],"calendar_not_verified")
+
+    def test_collect_vetoes_before_technical_engine_and_reports_reason(self):
+        from unittest.mock import patch
+        provider=Provider()
+        with patch.object(provider,"download",return_value=self.frame(self.sessions[:-1])), \
+             patch("scripts.refresh_prebreakout_scanner.scan_bars") as score:
+            report=mod.collect([self.identity],provider,budget=1,checked_at=self.now,
+                listing_directory=self.directory)
+        score.assert_not_called()
+        self.assertEqual(report["provider_attempt_status_counts"],{"known_us_sessions_incomplete":1})
+        self.assertEqual(report["chart_session_integrity_counts"],{"known_us_sessions_incomplete":1})
+        self.assertEqual(report["evaluable_ohlcv"],0)
+        self.assertEqual(report["signals"],[])
+        self.assertEqual(report["heartbeat_sma150_transition"]["rows"],[])
+
+    def test_carried_old_setup_not_current_even_with_recent_check_timestamp(self):
+        previous={"schema":"vestra_breakout_lab_smallcap_ohlcv_research_v1",
+            "generated_at":self.now.isoformat(),"observations":[{
+              "ticker":"ULH","status":"evaluable_ohlcv","last_session":"2026-12-21",
+              "ohlcv_observed_at":self.now.isoformat(),
+              "early_setup_policy_version":mod.EARLY_SETUP_POLICY_VERSION,
+              "verified_prebreakout_setup":{"ticker":"ULH",
+                "early_setup_policy_version":mod.EARLY_SETUP_POLICY_VERSION,
+                "strict_base_lineage_revision":mod.STRICT_BASE_LINEAGE_REVISION}}]}
+        current={"schema":previous["schema"],"universe_100m_2b_count":1,"observations":[]}
+        merged=mod.merge_slots(current,previous,self.now,eligible_tickers=["ULH"],
+             listing_directory=self.directory,identity_by_ticker={"ULH":self.identity})
+        self.assertEqual(merged["signals"],[])
+        self.assertEqual(merged["current_action_rows_excluded_missing_known_us_session"],1)
+        self.assertEqual(merged["observations"][0]["last_session"],"2026-12-21")
+
 class ResearchCollectorTests(unittest.TestCase):
     def test_heartbeat_pre_pivot_publishes_only_fresh_usd_below_general_floor(self):
         from unittest.mock import patch

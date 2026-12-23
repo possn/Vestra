@@ -18,7 +18,7 @@ test('iPhone: verified independent small-cap setup appears in the existing oppor
     marketCapUSD:stock.market_cap,spreadVerified:false,earningsRiskGate:'unknown'};
   await page.route('**/data/breakout-lab-smallcap-ohlcv-research.json',route=>route.fulfill({
     status:200,contentType:'application/json',body:JSON.stringify({
-      schema:'vestra_breakout_lab_smallcap_ohlcv_research_v1',generated_at:stamp,
+      schema:'vestra_breakout_lab_smallcap_ohlcv_research_v1',chart_session_policy:'known_us_core_session_continuity_v1',generated_at:stamp,
       status:'observed_research_only_not_breakout_signals',
       signals:[signal]})
   }));
@@ -84,7 +84,7 @@ test('iPhone: verified independent small-cap setup appears in the existing oppor
 });
 
 const smallcapCycle = {
-  schema:'vestra_breakout_lab_smallcap_ohlcv_research_v1',
+  schema:'vestra_breakout_lab_smallcap_ohlcv_research_v1',chart_session_policy:'known_us_core_session_continuity_v1',
   status:'observed_research_only_not_breakout_signals',
   // Frozen fields from 553acfa, 2026-12-13 17:48 UTC. Rolling and cycle counts
   // have different denominators; neither is a count of investable signals.
@@ -115,6 +115,20 @@ test('iPhone Small Caps separates 96h OHLCV coverage from the latest cycle',asyn
   await expect(empty).toContainText('Último ciclo: 7/96 avaliáveis; 77 com histórico de volume interrompido.');
   await expect(empty).toContainText('Não representa todo o universo.');
   await expect(page.locator('#marketPrimary .market-list .market-row[data-market-ticker]')).toHaveCount(0);
+});
+
+test('iPhone Small Caps quarantines a recent publication without session validation',async({page})=>{
+  const empty=await openSmallcapCycle(page,{chart_session_policy:null});
+  await expect(empty).toContainText('relatório sem confirmação da sessão de fecho');
+  await expect(empty).not.toContainText('Sem small caps em pré-breakout elegíveis');
+});
+test('iPhone Small Caps reports missing US sessions and zero evaluable charts',async({page})=>{
+  const empty=await openSmallcapCycle(page,{provider_attempt_status_counts:{
+    known_us_sessions_incomplete:96
+  }});
+  await expect(empty).toContainText('96/96 históricos com sessões americanas em falta');
+  await expect(empty).toContainText('0/96 avaliáveis neste ciclo');
+  await expect(empty).not.toContainText('Sem small caps em pré-breakout elegíveis');
 });
 
 test('iPhone Small Caps keeps legacy coverage and rejects malformed cycle counts',async({page})=>{
@@ -292,7 +306,7 @@ test('Heartbeat separates first above close and approaching watch; rejects broke
       {...item,ticker:'BROKEN',pre_pivot_demand:{...proof,verified_recent_range_break_count:1}}
     ])}}));
   await page.route('**/data/breakout-lab-smallcap-ohlcv-research.json',route=>route.fulfill({json:{
-    schema:'vestra_breakout_lab_smallcap_ohlcv_research_v1',generated_at:stamp,signals:[strict(overlap),strict(distinct)],
+    schema:'vestra_breakout_lab_smallcap_ohlcv_research_v1',chart_session_policy:'known_us_core_session_continuity_v1',generated_at:stamp,signals:[strict(overlap),strict(distinct)],
     heartbeat_sma150_transition:transition([{...item,ticker:'MICRO',marketCapUSD:250_000_000,
       stage:'watch_before_sma150_cross',ma150:102,ma150_distance_pct:2,
       ma150_distance_10_sessions_ago_pct:4,recent_below_ma150_sessions:20,

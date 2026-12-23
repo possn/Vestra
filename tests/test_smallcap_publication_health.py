@@ -10,6 +10,18 @@ spec.loader.exec_module(health)
 
 
 class SmallcapPublishedHealthTests(unittest.TestCase):
+    def test_calendar_census_must_reconcile_with_fresh_attempts(self):
+        valid={**self.report,"provider_tickers_attempted":2,
+               "provider_attempt_status_counts":{"evaluable_ohlcv":1,"known_us_sessions_incomplete":1},
+               "chart_session_policy":"known_us_core_session_continuity_v1",
+               "chart_session_integrity_counts":{"known_us_sessions_complete":1,"known_us_sessions_incomplete":1}}
+        self.assertEqual(health.assess_publication(valid,self.now)["status"],"healthy")
+        for counts in ({"known_us_sessions_complete":2},
+                       {"known_us_sessions_complete":1,"known_us_sessions_incomplete":2},
+                       {"known_us_sessions_incomplete":1,"chart_not_evaluable_before_calendar":1}):
+            self.assertEqual(health.assess_publication({**valid,"chart_session_integrity_counts":counts},
+                    self.now)["reason"],"unreconciled_chart_session_integrity")
+
     def test_independent_vcp_geometry_must_match_observations(self):
         valid = {**self.report,
                  "independent_geometry_audit": {

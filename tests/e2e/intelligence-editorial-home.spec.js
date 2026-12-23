@@ -201,7 +201,7 @@ test('iPhone/WebKit: first-screen Heartbeat · '+mode, async ({page}) => {
     ma150_distance_10_sessions_ago_pct:2,recent_below_ma150_sessions:20,same_close_price_resistance_break:false,
     pre_pivot_demand:{...proof,stage:'watch_before_breakout',adjusted_close:99}};
   await page.route('**/data/smallcap-research-summary.json*',route=>route.fulfill({json:{
-    schema:'vestra_smallcap_research_summary_v1',generated_at:stamp,heartbeat_sma150_transition:{
+    schema:'vestra_smallcap_research_summary_v1',chart_session_policy:'known_us_core_session_continuity_v1',generated_at:stamp,heartbeat_sma150_transition:{
       policy:'heartbeat_sma150_transition_v1',captured_at:stamp,probability_calibrated:false,
       rows:['exact dossier','existing historical chart'].includes(mode)?[]:[mode==='mixed stages fail closed'?below:independent,{...broken,source:'yahoo:smallcap_daily_ohlcv',cap_group:'small_caps',currencyVerified:'USD',marketCapUSD:200000000}]}}}));
   let releaseGeneral;
@@ -342,7 +342,7 @@ test('iPhone/WebKit: geometry-first research watch visible on Home and Market ·
     heartbeat_geometry_first_watch:watchBlock(fullStamp,[{...item,daily_partition:0},{...invalid,daily_partition:0}])
   }}):route.fulfill({status:404}));
   await page.route('**/data/smallcap-research-summary.json*',route=>route.fulfill({json:{
-    schema:'vestra_smallcap_research_summary_v1',generated_at:stamp,heartbeat_sma150_transition:{
+    schema:'vestra_smallcap_research_summary_v1',chart_session_policy:'known_us_core_session_continuity_v1',generated_at:stamp,heartbeat_sma150_transition:{
       policy:'heartbeat_sma150_transition_v1',captured_at:stamp,probability_calibrated:false,rows:[]}}}));
   await page.goto('/index.html');
   const rail=page.getByRole('complementary',{name:'Radar pré-breakout'});

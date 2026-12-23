@@ -174,6 +174,24 @@ _DEC23_CEF_IDENTITIES={
             "https://www.sec.gov/Archives/edgar/data/1793882/000141036826000852/primary_doc.xml"),
     "RMT": ("Royce Micro-Cap Trust, Inc.", None, "XNYS",
             "https://www.sec.gov/Archives/edgar/data/912147/000141036826022684/primary_doc.xml"),
+    # Small Caps audit of actual published research, 17:21 UTC. Exact canonical
+    # index f996825c86ceab5fdaa3e0540eced7bf0b07cff06d8f72b93c9db5eea4957a1a.
+    # All seven NYQ/USD/EQUITY Yahoo metadata matched the official 17:11 UTC
+    # NasdaqTrader otherlisted.txt (SHA-256 4d29d60c9d99f3499a5f5f6bd03904471622a6eac3bb6eff1b7c6382d1fe4bc5).
+    "GUG": ("Guggenheim Active Allocation Fund", None, "XNYS",
+            "https://portal.guggenheiminvestments.com/cef/fund/gug"),
+    "IIM": ("Invesco Value Municipal Income", "Invesco Value Municipal Income Trust is a closed-ended fixed income mutual fund launched by Invesco Ltd.", "XNYS",
+            "https://www.sec.gov/Archives/edgar/data/885601/000088560126000026/primary_doc.xml"),
+    "IQI": ("Invesco Quality Municipal Income Trust", "Invesco Quality Municipal Income Trust is a closed-ended fixed income mutual fund launched by Invesco…", "XNYS",
+            "https://www.sec.gov/Archives/edgar/data/885125/000088512526000025/primary_doc.xml"),
+    "NKX": ("Nuveen California AMT-Free Qual", "Nuveen California AMT-Free Quality Municipal Income Fund is a closed ended fixed income mutual fund…", "XNYS",
+            "https://documents.nuveen.com/Documents/Nuveen/Viewer.aspx?uniqueId=b66d6b75-d517-4bd8-bba1-11adbe3332dd"),
+    "NMCO": ("Nuveen Municipal Credit Opportunities Fund", None, "XNYS",
+             "https://documents.nuveen.com/Documents/Nuveen/Viewer.aspx?uniqueId=5B210B30-C848-4F20-8D25-B28FA39163F2"),
+    "PFN": ("PIMCO Income Strategy Fund II", "PIMCO Income Strategy Fund II is a closed-ended fixed income mutual fund launched and managed by…", "XNYS",
+            "https://www.sec.gov/Archives/edgar/data/1296250/000141036826091405/xslFormN-CEN_X01/primary_doc.xml"),
+    "WDI": ("Western Asset Diversified Income Fund", None, "XNYS",
+            "https://www.franklintempleton.com/press-releases/closed-end-funds/2026/fund-announcement/01-27-2026-western-asset-diversified-income-fund-nyse-wdi-announces-portfolio-management-team-update"),
 }
 
 CONFIRMED_FUND_IDENTITIES={

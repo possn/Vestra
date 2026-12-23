@@ -25,28 +25,32 @@
       parts.push(`Cobertura OHLCV observada: ${smallcapCoveragePct.toFixed(1)}%.`);
     }
     const attempted=payload.provider_tickers_attempted, statuses=payload.provider_attempt_status_counts;
-    const evaluable=statuses?.evaluable_ohlcv, interrupted=statuses?.zero_volume_interrupted_history;
+    const reconciled=statuses&&Object.values(statuses).every(count)&&Object.values(statuses).reduce((a,b)=>a+b,0)===attempted;
+    const evaluable=statuses?.evaluable_ohlcv??(reconciled?0:null), interrupted=statuses?.zero_volume_interrupted_history;
+    const missing=statuses?.known_us_sessions_incomplete;
     if(count(attempted)&&attempted>0&&count(evaluable)&&evaluable<=attempted){
       const volume=count(interrupted)&&interrupted<=attempted-evaluable?`; ${interrupted} com histórico de volume interrompido`:'';
-      parts.push(`Último ciclo: ${evaluable}/${attempted} avaliáveis${volume}.`);
+      const sessions=count(missing)&&missing>0&&missing<=attempted-evaluable?`; ${missing} com sessões americanas em falta`:'';
+      parts.push(`Último ciclo: ${evaluable}/${attempted} avaliáveis${volume}${sessions}.`);
     }
     return parts.length?' '+parts.join(' '):'';
   }
   function smallcapInvalidCycleEvidence(payload){
     const attempted=payload.provider_tickers_attempted;
     const counts=payload.provider_attempt_status_counts;
-    const invalid=counts?.invalid_ohlcv;
-    if(!Number.isSafeInteger(attempted)||attempted<=0||
-       !Number.isSafeInteger(invalid)||invalid*2<=attempted||
+    if(!Number.isSafeInteger(attempted)||attempted<=0||!counts||
        Object.values(counts).some(v=>!Number.isSafeInteger(v)||v<0)||
        Object.values(counts).reduce((a,b)=>a+b,0)!==attempted)return null;
-    return {attempted,invalid,evaluable:counts.evaluable_ohlcv??0};
+    const invalid=counts.invalid_ohlcv??0,missing=counts.known_us_sessions_incomplete??0,evaluable=counts.evaluable_ohlcv??0;
+    if((invalid+missing)*2<=attempted&&evaluable>0)return null;
+    return {attempted,invalid,missing,evaluable};
   }
   let smallcapFeedGeneratedAt=null;
   let smallcapHeartbeatWatch=[];
   function smallcapProvenanceLabel(){
     if(smallcapFeedStatus==='loading')return 'OHLCV · a verificar';
     if(smallcapFeedStatus==='unavailable')return 'OHLCV · fonte indisponível';
+    if(smallcapFeedStatus==='unverified_sessions')return 'OHLCV · sessões não verificadas';
     const ts=Date.parse(smallcapFeedGeneratedAt||'');
     if(!Number.isFinite(ts))return 'OHLCV · data não verificável';
     const date=new Date(ts).toLocaleDateString('pt-PT',{
@@ -72,6 +76,14 @@
         smallcapGeometryWatch=[];
         smallcapSwingWatch=[];
         smallcapFeedStatus='outdated';
+        if(activeLens==='smallcap_breakout')opportunities();
+        return;
+      }
+      if(globalThis.VestraHeartbeatTransition?.publicationValid(payload)!==true){
+        smallcapFeed=new Map();
+        smallcapGeometryWatch=[];
+        smallcapSwingWatch=[];
+        smallcapFeedStatus='unverified_sessions';
         if(activeLens==='smallcap_breakout')opportunities();
         return;
       }
@@ -1269,9 +1281,11 @@
       const message=smallcapFeedStatus==='loading'?'A verificar dados das Small Caps…'
         :smallcapFeedStatus==='outdated'?'Small Caps indisponíveis: relatório técnico desatualizado.'
         :smallcapFeedStatus==='unavailable'?'Small Caps indisponíveis: relatório técnico não verificável.'
-        :smallcapInvalidCycle?'Small Caps: leitura limitada pelos dados. '+smallcapInvalidCycle.invalid+
-          '/'+smallcapInvalidCycle.attempted+' históricos OHLCV inválidos. '+smallcapInvalidCycle.evaluable+
-          '/'+smallcapInvalidCycle.attempted+' avaliáveis neste ciclo.'+smallcapCoverageEvidence
+        :smallcapFeedStatus==='unverified_sessions'?'Small Caps: relatório sem confirmação da sessão de fecho. A aguardar dados verificados.'
+        :smallcapInvalidCycle?'Small Caps: leitura limitada pelos dados. '+
+          (smallcapInvalidCycle.invalid?smallcapInvalidCycle.invalid+'/'+smallcapInvalidCycle.attempted+' históricos OHLCV inválidos. ':'')+
+          (smallcapInvalidCycle.missing?smallcapInvalidCycle.missing+'/'+smallcapInvalidCycle.attempted+' históricos com sessões americanas em falta. ':'')+
+          smallcapInvalidCycle.evaluable+'/'+smallcapInvalidCycle.attempted+' avaliáveis neste ciclo.'+smallcapCoverageEvidence
         :'Sem small caps em pré-breakout elegíveis na amostra observada.'+smallcapCoverageEvidence+' Não representa todo o universo.';
       const watch=smallcapFeedStatus==='ready'?smallcapGeometryWatch:[];
       const watchRows=watch.map(item=>{
