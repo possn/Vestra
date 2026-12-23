@@ -1,12 +1,13 @@
 {
   "schema": "vestra_smallcap_research_summary_v1",
-  "generated_at": "2026-12-23T02:23:46.841885+00:00",
+  "generated_at": "2026-12-23T08:54:22.813217+00:00",
   "universe": 1479,
   "fresh_attempts": 96,
   "fresh_attempt_status_counts": {
-    "evaluable_ohlcv": 10,
-    "invalid_ohlcv": 68,
-    "zero_volume_interrupted_history": 18
+    "evaluable_ohlcv": 2,
+    "insufficient_ohlcv": 1,
+    "invalid_ohlcv": 44,
+    "zero_volume_interrupted_history": 49
   },
   "quote_unit_allocation_audit": {
     "nominal_cap_roster": 1479,
@@ -22,22 +23,22 @@
     "fresh_attempts": 96,
     "provider_usd_quote_gate_unchanged": true
   },
-  "rolling_evaluable": 599,
-  "rolling_coverage_pct": 40.5,
+  "rolling_evaluable": 570,
+  "rolling_coverage_pct": 38.54,
   "verified_prebreakout_setups": 0,
   "heartbeat_sma150_transition": {
     "policy": "heartbeat_sma150_transition_v1",
-    "captured_at": "2026-12-23T02:23:46.841885+00:00",
+    "captured_at": "2026-12-23T08:54:22.813217+00:00",
     "probability_calibrated": false,
     "first_adjudication_counts": {
-      "outside_independent_heartbeat_lane": 10
+      "outside_independent_heartbeat_lane": 2
     },
     "rows": []
   },
   "technical_first_rejection_counts": {
     "base_width": 36,
-    "below_1m_usd_turnover": 118,
-    "moving_average_structure": 443,
+    "below_1m_usd_turnover": 113,
+    "moving_average_structure": 419,
     "prior_impulse_continuation": 1,
     "sequential_vcp_contractions": 1
   },
@@ -438,17 +439,13 @@
         "comparator_atr_interval": "[1,2)",
         "not_matched_or_causal": true
       },
-      "extended_distance_first_rejections": {
-        "relative_strength_unknown": 2
-      },
+      "extended_distance_first_rejections": {},
       "research_only_not_signal": true,
       "no_forward_validation": true
     },
     "first_rejection_counts": {
-      "below_pivot_but_too_distant": 2,
-      "liquidity_below_floor": 7,
-      "ohlcv_not_evaluable": 86,
-      "prior_breakout_before_base": 1
+      "liquidity_below_floor": 2,
+      "ohlcv_not_evaluable": 94
     },
     "anchor_disposition_counts": {},
     "funnel_scope": "fresh_observations_only_first_exclusion_not_independent_gate_rates",
@@ -640,5 +637,5 @@
   },
   "no_predictive_validation": true,
   "no_control_group_or_executable_entry": true,
-  "source_sha256": "8e408abf230c941cce3b88d07167c01eade81f04e54ac6971a299dbf360af554"
+  "source_sha256": "b46e1ec912c7ca124d601f597ccef41f0647ef83679491f6b01ef775fc1e3aeb"
 }
