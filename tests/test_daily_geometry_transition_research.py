@@ -60,6 +60,19 @@ class DailyResearchTests(unittest.TestCase):
         self.assertFalse(matches(a,bad))
         bad=copy.deepcopy(c);bad["initial"]["last_session"]="2026-12-20"
         self.assertFalse(matches(a,bad))
+    def test_reclaim_age_zero_cannot_match_a_later_reclaim(self):
+        a,c=self.capture()["rows"]
+        a["displayed"]=True
+        for row in (a,c):
+            row["initial"].update(stage="fresh_sma150_reclaim",sma150_cross_age_sessions=0)
+        self.assertTrue(matches(a,c))
+        c["initial"]["sma150_cross_age_sessions"]=3
+        self.assertFalse(matches(a,c))
+        a["initial"]["sma150_cross_age_sessions"]=3
+        self.assertTrue(matches(a,c))
+        c["initial"].pop("sma150_cross_age_sessions")
+        self.assertFalse(matches(a,c))
+
     def test_unknown_not_control_and_budget_reused(self):
         cases=[self.watch,self.control]+[{**copy.deepcopy(self.control),"ticker":t} for t in ("CCC","DDD","EEE","FFF")]
         cases[-1]["maturity"]["volatility_contracting"]=None

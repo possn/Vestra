@@ -111,3 +111,16 @@ const completedEmpty={...daily,heartbeat_geometry_first_watch:{...daily.heartbea
 assert.match(watch.status(incomplete,completedEmpty,now).text,/concluído.*1790\/1928/);
 assert.equal(watch.rows(incomplete,now).length,0);
 console.log('Daily attempt status is diagnostic; newer valid publication supersedes it and expiration never revives rows');
+
+assert.equal(watch.timing(re),'follow_up');
+assert.equal(watch.timing({...re,sma150_cross_age_sessions:0}),'first_close');
+assert.equal(watch.timing(research),'approach');
+assert.equal(watch.timing({...re,sma150_cross_age_sessions:null}),null);
+const olderOnly={...daily,heartbeat_geometry_first_watch:{...daily.heartbeat_geometry_first_watch,
+  fresh_verified_count:1,rows:[{...re,daily_partition:0}]}};
+assert.equal(watch.rows(olderOnly,now).length,1);
+assert.match(watch.status(null,olderOnly,now).text,/Sem aproximações ou primeiros fechos.*1 em seguimento/);
+const older={...re,ticker:'OLDER',canonical_identity:{...re.canonical_identity,ticker:'OLDER'},daily_partition:0};
+const both={...daily,heartbeat_geometry_first_watch:{...daily.heartbeat_geometry_first_watch,rows:[older,{...research,daily_partition:0}],fresh_verified_count:2}};
+assert.deepEqual(Array.from(watch.combine(null,both,now),r=>r.ticker),['TEST','OLDER']);
+console.log('Approaches and first closes outrank older reclaims; follow-up still research only');

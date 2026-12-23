@@ -636,7 +636,7 @@
       const strict=globalThis.VestraHeartbeatTransition?.rank(fresh)||[];
       const seen=new Set(strict.map(row=>row.ticker));
       const watch=globalThis.VestraHeartbeatGeometryWatch;
-      const geometry=(watch?.combine(geometryPublication,geometrySlotSettled?dailyGeometryPublication:null,now)||[]).filter(row=>!seen.has(row.ticker));
+      const geometry=(watch?.combine(geometryPublication,geometrySlotSettled?dailyGeometryPublication:null,now)||[]).filter(row=>!seen.has(row.ticker)&&watch.timing(row)!=='follow_up');
       for(const row of geometry)nextExpiry=Math.min(nextExpiry,watch.expiry(row));
       const status=watch?.status(dailyGeometryAttempt,dailyGeometryPublication,now);
       if(status)nextExpiry=Math.min(nextExpiry,Date.parse(new Date(now).toISOString().slice(0,10)+'T00:00:00Z')+86400000);
