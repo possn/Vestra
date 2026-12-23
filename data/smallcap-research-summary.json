@@ -1,16 +1,17 @@
 {
   "schema": "vestra_smallcap_research_summary_v1",
-  "generated_at": "2026-12-23T13:00:02.450626+00:00",
-  "universe": 1492,
+  "generated_at": "2026-12-23T17:21:04.526613+00:00",
+  "universe": 1577,
   "fresh_attempts": 96,
   "fresh_attempt_status_counts": {
-    "evaluable_ohlcv": 4,
-    "invalid_ohlcv": 61,
-    "zero_volume_interrupted_history": 31
+    "evaluable_ohlcv": 8,
+    "insufficient_ohlcv": 1,
+    "invalid_ohlcv": 57,
+    "zero_volume_interrupted_history": 30
   },
   "quote_unit_allocation_audit": {
-    "nominal_cap_roster": 1492,
-    "eligible_for_provider_attempt": 1473,
+    "nominal_cap_roster": 1577,
+    "eligible_for_provider_attempt": 1558,
     "known_incompatible_quote_units": 19,
     "by_incompatible_quote_unit": {
       "CAD": 3,
@@ -22,22 +23,23 @@
     "fresh_attempts": 96,
     "provider_usd_quote_gate_unchanged": true
   },
-  "rolling_evaluable": 522,
-  "rolling_coverage_pct": 34.99,
+  "rolling_evaluable": 507,
+  "rolling_coverage_pct": 32.15,
   "verified_prebreakout_setups": 0,
   "heartbeat_sma150_transition": {
     "policy": "heartbeat_sma150_transition_v1",
-    "captured_at": "2026-12-23T13:00:02.450626+00:00",
+    "captured_at": "2026-12-23T17:21:04.526613+00:00",
     "probability_calibrated": false,
     "first_adjudication_counts": {
-      "outside_independent_heartbeat_lane": 4
+      "not_approaching_sma150": 2,
+      "outside_independent_heartbeat_lane": 6
     },
     "rows": []
   },
   "technical_first_rejection_counts": {
-    "base_width": 33,
-    "below_1m_usd_turnover": 105,
-    "moving_average_structure": 383,
+    "base_width": 32,
+    "below_1m_usd_turnover": 104,
+    "moving_average_structure": 370,
     "prior_impulse_continuation": 1
   },
   "accumulation_audit": {
@@ -185,7 +187,7 @@
             "emerging_15_25": 0
           },
           "1.0": {
-            "near_0_8": 0,
+            "near_0_8": 1,
             "early_8_15": 0,
             "emerging_15_25": 0
           }
@@ -193,12 +195,20 @@
         "same_fresh_rows": 96,
         "strict_less_than": true,
         "research_only_not_signal": true,
-        "incremental_examples": [],
+        "incremental_examples": [
+          {
+            "ticker": "VISN",
+            "last_session": "2026-12-21",
+            "band": "near_0_8",
+            "atr_ratio": 0.834,
+            "distance_pct": 7.22
+          }
+        ],
         "incremental_prospective": {
           "policy": "accumulation_atr_incremental_v1",
           "by_band": {
             "near_0_8": {
-              "episodes": 13,
+              "episodes": 14,
               "horizons": {
                 "5": {
                   "observed": 0,
@@ -309,7 +319,9 @@
               }
             }
           },
-          "anchor_dispositions": {},
+          "anchor_dispositions": {
+            "new_episode": 1
+          },
           "research_only_not_signal": true,
           "no_predictive_validation": true,
           "no_control_group_or_executable_entry_or_calendar_verification": true
@@ -437,13 +449,20 @@
         "comparator_atr_interval": "[1,2)",
         "not_matched_or_causal": true
       },
-      "extended_distance_first_rejections": {},
+      "extended_distance_first_rejections": {
+        "prior_breakout_before_base": 3,
+        "cmf_accumulation": 1
+      },
       "research_only_not_signal": true,
       "no_forward_validation": true
     },
     "first_rejection_counts": {
-      "liquidity_below_floor": 4,
-      "ohlcv_not_evaluable": 92
+      "atr_compression": 1,
+      "below_pivot_but_too_distant": 4,
+      "close_at_or_above_pivot": 1,
+      "liquidity_below_floor": 1,
+      "ohlcv_not_evaluable": 88,
+      "prior_breakout_in_base": 1
     },
     "anchor_disposition_counts": {},
     "funnel_scope": "fresh_observations_only_first_exclusion_not_independent_gate_rates",
@@ -635,5 +654,5 @@
   },
   "no_predictive_validation": true,
   "no_control_group_or_executable_entry": true,
-  "source_sha256": "fcbd3dddd5da95c34c585543a1dd3ad596967b4ad0484d3ba26b2e1c5a3ea29d"
+  "source_sha256": "071af40b88ecaa227390dbead403b46b9113d446e05193b093b2c83c4b4ea264"
 }
