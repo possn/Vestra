@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 from datetime import datetime, date, timedelta, timezone
 from pathlib import Path
 from numbers import Real
@@ -24,6 +25,9 @@ from prebreakout_emerging_forward import select as select_emerging, compare as c
 from prebreakout_heartbeat_forward import select as select_heartbeat, report as report_heartbeat
 
 ROOT=Path(__file__).resolve().parents[1]
+
+class BenchmarkUnavailable(ValueError):
+    """Full benchmark-dependent evaluation cannot proceed."""
 
 def completed_bars(frame, today):
     """Normalize a Yahoo frame to an unambiguous UTC-date daily close series."""
@@ -85,6 +89,33 @@ def completed_ohlcv(frame,today,*,start=None,end=None):
         days.add(day)
         result.append({"date":day.isoformat(),"close":close,"high":high,"low":low,"volume":volume})
     return sorted(result,key=lambda x:x["date"]) if result else None
+
+def geometry_history(cases, downloader, today, end, geometry_downloads, *, full_selection=False):
+    output={}; failed={}
+    for case in cases:
+        ticker=case["ticker"]
+        anchor_date=date.fromisoformat(case["initial"]["last_session"])
+        # New daily captures freeze up to 300 sessions, including competing
+        # longer bases. Use their exact first captured date instead of the
+        # legacy 430-day approximation (which can omit required bars).
+        # Do not change any legacy research request window.
+        start_date=(case["selection_input"]["first_session"]
+                    if full_selection and case.get("selection_input")
+                    else (anchor_date-timedelta(days=430)).isoformat())
+        key=ticker,anchor_date,start_date
+        if key not in geometry_downloads:
+            try:
+                frame=downloader(ticker,start=start_date,end=end,
+                    auto_adjust=True,progress=False,threads=False,multi_level_index=False)
+                ohlcv=completed_ohlcv(frame,today)
+                geometry_downloads[key]=(ohlcv,None if ohlcv is not None else "incomplete_adjusted_ohlcv")
+            except Exception as exc:
+                geometry_downloads[key]=(None,type(exc).__name__)
+        series,error=geometry_downloads[key]
+        if error is None:output[ticker]=series
+        else:failed[ticker]=error
+    return output,failed
+
 
 def gather(archive:Path, downloader, now=None, *, require_core_calendar=False):
     now=now or datetime.now(timezone.utc)
@@ -156,7 +187,7 @@ def gather(archive:Path, downloader, now=None, *, require_core_calendar=False):
             except Exception as exc:
                 if attempt==2:
                     if ticker=="SPY":
-                        raise ValueError("benchmark SPY adjusted closes unavailable: "+str(exc)) from exc
+                        raise BenchmarkUnavailable("benchmark SPY adjusted closes unavailable: "+str(exc)) from exc
                     failures[ticker]=type(exc).__name__
                     retained=retained_prefix_after_terminal_null(frame,today)
                     if retained is not None:
@@ -270,42 +301,14 @@ def gather(archive:Path, downloader, now=None, *, require_core_calendar=False):
     verified_watch,verified_watch_total=select_published_geometry_watch(
         archive,as_of=today,verified_on_existing_tickers={c["ticker"] for c in watch})
     geometry_downloads={}
-    def geometry_history(cases, *, full_selection=False):
-        output={}; failed={}
-        for case in cases:
-            ticker=case["ticker"]
-            anchor_date=date.fromisoformat(case["initial"]["last_session"])
-            # New daily captures freeze up to 300 sessions, including competing
-            # longer bases. Use their exact first captured date instead of the
-            # legacy 430-day approximation (which can omit required bars).
-            # Do not change any legacy research request window.
-            start_date=(case["selection_input"]["first_session"]
-                        if full_selection and case.get("selection_input")
-                        else (anchor_date-timedelta(days=430)).isoformat())
-            key=ticker,anchor_date,start_date
-            if key not in geometry_downloads:
-                try:
-                    frame=downloader(ticker,start=start_date,end=end,
-                        auto_adjust=True,progress=False,threads=False,multi_level_index=False)
-                    ohlcv=completed_ohlcv(frame,today)
-                    geometry_downloads[key]=(ohlcv,None if ohlcv is not None else "incomplete_adjusted_ohlcv")
-                except Exception as exc:
-                    geometry_downloads[key]=(None,type(exc).__name__)
-            series,error=geometry_downloads[key]
-            if error is None:output[ticker]=series
-            else:failed[ticker]=error
-        return output,failed
-    geometry_prices,geometry_failures=geometry_history(
+    def geometry_history_cached(cases, *, full_selection=False):
+        return geometry_history(cases, downloader, today, end, geometry_downloads, full_selection=full_selection)
+    geometry_prices,geometry_failures=geometry_history_cached(
         c for group in geometry_groups.values() for c in group)
-    watch_prices,watch_failures=geometry_history(watch)
+    watch_prices,watch_failures=geometry_history_cached(watch)
     chart_review,chart_review_total=select_daily_chart_review(archive,as_of=today)
-    chart_prices,chart_failures=geometry_history(chart_review)
-    from daily_geometry_transition_research import select as select_daily_transition, report as report_daily_transition
-    daily_transition,daily_pairs,daily_counts=select_daily_transition(
-        archive.parent/"heartbeat-daily-research",today)
-    # Reuse a request only for the same anchor and query window.
-    # This separate cohort retains its hard eight-ticker per-run ceiling.
-    daily_prices,daily_failures=geometry_history(daily_transition,full_selection=True)
+    chart_prices,chart_failures=geometry_history_cached(chart_review)
+    daily_report=daily_transition_report(archive,downloader,today,geometry_downloads)
 
     # Joint research uses the same bounded at-risk capture set as v2.
     # Do not let its scoped recovery alter the classic breakout results.
@@ -350,9 +353,7 @@ def gather(archive:Path, downloader, now=None, *, require_core_calendar=False):
     results["geometry_watch_forward"]["verified_pre_pivot_cohort"]=verified_results
     results["daily_chart_review_forward"]=report_daily_chart_review(chart_review,chart_review_total,chart_prices)
     results["daily_chart_review_forward"]["download_failures"]=chart_failures
-    results["daily_geometry_transition_forward"]=report_daily_transition(
-        daily_transition,daily_pairs,daily_counts,daily_prices)
-    results["daily_geometry_transition_forward"]["download_failures"]=daily_failures
+    results["daily_geometry_transition_forward"]=daily_report
 
     results["anticipatory_forward"]=report_early(early,early_total,early_prices)
     results["anticipatory_forward"]["download_failures"]=early_failures
@@ -402,13 +403,55 @@ def gather(archive:Path, downloader, now=None, *, require_core_calendar=False):
         "retry_policy":"at_most_two_same_source_requests_only_on_download_or_close_failure"}
     return results
 
+
+def daily_transition_report(archive,downloader,today,cache=None):
+    """Daily research has its own calendar and no SPY-relative return."""
+    from daily_geometry_transition_research import select,report
+    cases,pairs,counts=select(archive.parent/"heartbeat-daily-research",today)
+    prices,failures=geometry_history(cases,downloader,today,
+        (today+timedelta(days=1)).isoformat(),{} if cache is None else cache,
+        full_selection=True)
+    result=report(cases,pairs,counts,prices)
+    result["download_failures"]=failures
+    return result
+
+
+def refresh_with_daily_fallback(archive,downloader,now):
+    """Preserve the full last-good report on benchmark outage; daily only."""
+    today=now.astimezone(timezone.utc).date()
+    try:
+        full=gather(archive,downloader,now,require_core_calendar=True)
+        daily=full["daily_geometry_transition_forward"]
+        status="full_evaluation_available"
+    except BenchmarkUnavailable:
+        # gather fails before any asset requests. Daily's fixed eight-name
+        # budget, frozen proof, calendar and outcome rules still apply.
+        full=None
+        daily=daily_transition_report(archive,downloader,today)
+        status="benchmark_spy_unavailable_full_report_unchanged"
+    sidecar={"schema":"vestra_daily_geometry_transition_forward_v1",
+             "generated_at":now.isoformat(),
+             "completed_before_utc_date":today.isoformat(),
+             "full_evaluation_status":status,
+             "daily_geometry_transition_forward":daily}
+    return full,sidecar
+
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--archive",type=Path,default=ROOT/"data/prebreakout-history")
     parser.add_argument("--output",type=Path,default=ROOT/"data/prebreakout-forward-evidence.json")
+    parser.add_argument("--daily-output",type=Path,default=ROOT/"data/heartbeat-daily-transition-forward.json")
     args=parser.parse_args()
     import yfinance as yf
-    result=gather(args.archive,yf.download,require_core_calendar=True)
+    result,daily=refresh_with_daily_fallback(args.archive,yf.download,datetime.now(timezone.utc))
+    args.daily_output.write_text(json.dumps(daily,ensure_ascii=False,allow_nan=False,indent=2)+"\n",encoding="utf-8")
+    if os.getenv("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"],"a",encoding="utf-8") as fh:
+            fh.write("full_evaluation="+("true" if result is not None else "false")+"\n")
+    if result is None:
+        print("::warning::SPY unavailable; benchmark-dependent evidence preserved; independent daily research only")
+        return
     from prebreakout_heartbeat_vintage import (
         BOOTSTRAP_FILE, BOOTSTRAP_REF, BOOTSTRAP_SHA256, PREVIOUS_FILE, PREVIOUS_REF,
         parse_source, preserve,

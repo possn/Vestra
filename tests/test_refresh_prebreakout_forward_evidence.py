@@ -300,6 +300,67 @@ class ForwardPriceRefreshTests(unittest.TestCase):
                             gather(archive,downloader,now,require_core_calendar=True)
                         self.assertEqual(calls,["SPY","SPY"])
 
+    def test_benchmark_outage_does_not_block_independent_daily_research(self):
+        from refresh_prebreakout_forward_evidence import refresh_with_daily_fallback
+        from nyse_arca_core_calendar import core_sessions
+        now=datetime(2026,12,23,9,tzinfo=timezone.utc)
+        missing=date(2026,12,22)
+        with tempfile.TemporaryDirectory() as tmp:
+            archive=Path(tmp)/"prebreakout-history"
+            self.archive(archive)
+            cases=[{"ticker":f"T{i}","initial":{"last_session":"2026-12-21"},
+                    "selection_input":{"first_session":"2026-01-02"}} for i in range(8)]
+            calls=[]
+            def download(ticker,**kwargs):
+                calls.append((ticker,kwargs))
+                if ticker!="SPY":
+                    return None  # Unknown, no synthetic future returns.
+                frame=self.frame()
+                frame.rows=[(datetime.combine(day,datetime.min.time()),
+                             {"Close":float("nan") if day==missing else 100.})
+                            for day in core_sessions(date.fromisoformat(kwargs["start"]),now.date())]
+                return frame
+            with patch("daily_geometry_transition_research.select",return_value=(cases,[],{})) as select, \
+                 patch("daily_geometry_transition_research.report",return_value={"research_only":True}) as report:
+                full,sidecar=refresh_with_daily_fallback(archive,download,now)
+            self.assertIsNone(full)
+            self.assertEqual(sidecar["full_evaluation_status"],"benchmark_spy_unavailable_full_report_unchanged")
+            self.assertEqual(sidecar["completed_before_utc_date"],"2026-12-23")
+            self.assertEqual([ticker for ticker,_ in calls],["SPY","SPY"]+[c["ticker"] for c in cases])
+            self.assertTrue(all(k["start"]=="2026-01-02" for _,k in calls[2:]))
+            self.assertEqual(sidecar["daily_geometry_transition_forward"]["download_failures"],
+                             {c["ticker"]:"incomplete_adjusted_ohlcv" for c in cases})
+            select.assert_called_once_with(archive.parent/"heartbeat-daily-research",now.date())
+            report.assert_called_once_with(cases,[],{},{})
+
+    def test_main_writes_independent_sidecar_without_touching_last_good_report(self):
+        import types
+        from refresh_prebreakout_forward_evidence import main
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);previous=root/"full.json";sidecar=root/"daily.json";outputs=root/"outputs"
+            prior_bytes=b'{"previous":"unchanged"}\n';previous.write_bytes(prior_bytes)
+            with patch.dict(sys.modules,{"yfinance":types.SimpleNamespace(download=lambda *_a,**_k:None)}), \
+                 patch.dict("os.environ",{"GITHUB_OUTPUT":str(outputs)}), \
+                 patch.object(sys,"argv",["refresh","--archive",tmp,"--output",str(previous),"--daily-output",str(sidecar)]), \
+                 patch("refresh_prebreakout_forward_evidence.refresh_with_daily_fallback",return_value=(None,{"research_only":True})):
+                main()
+            self.assertEqual(previous.read_bytes(),prior_bytes)
+            self.assertEqual(json.loads(sidecar.read_text()),{"research_only":True})
+            self.assertEqual(outputs.read_text(),"full_evaluation=false\n")
+
+    def test_full_report_and_daily_sidecar_share_the_same_evaluation(self):
+        from refresh_prebreakout_forward_evidence import refresh_with_daily_fallback
+        now=datetime(2026,12,23,9,tzinfo=timezone.utc)
+        expected={"daily_geometry_transition_forward":{"research_only":True}}
+        with patch("refresh_prebreakout_forward_evidence.gather",return_value=expected) as full_run, \
+             patch("refresh_prebreakout_forward_evidence.daily_transition_report") as daily_run:
+            full,sidecar=refresh_with_daily_fallback(Path("unused"),None,now)
+        self.assertIs(full,expected)
+        self.assertIs(sidecar["daily_geometry_transition_forward"],expected["daily_geometry_transition_forward"])
+        self.assertEqual(sidecar["full_evaluation_status"],"full_evaluation_available")
+        daily_run.assert_not_called()
+        full_run.assert_called_once()
+
     def test_terminal_null_retains_only_prior_historical_events_after_two_attempts(self):
         with tempfile.TemporaryDirectory() as tmp:
             archive=Path(tmp);self.archive(archive)

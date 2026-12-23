@@ -108,6 +108,7 @@ jobs:
               || rm -f /tmp/vestra-heartbeat-forward-bootstrap.json
           fi
       - name: Read independently adjusted daily prices
+        id: evaluate_prices
         run: python scripts/refresh_prebreakout_forward_evidence.py
       - name: Check automated main publish window
         id: publish_window
@@ -117,11 +118,18 @@ jobs:
         run: python scripts/defer_main_publish_if_code_pr.py --forward-max-staleness-hours 48
       - name: Publish matured forward evidence and matching research model
         if: steps.publish_window.outputs.defer != 'true'
+        env:
+          FULL_EVALUATION: ${{ steps.evaluate_prices.outputs.full_evaluation }}
         run: |
           git config user.name "vestra-data-bot"
           git config user.email "actions@users.noreply.github.com"
-          python scripts/train_heartbeat_breakout.py
-          git add data/prebreakout-forward-evidence.json data/prebreakout-transitions.json data/heartbeat-model-evidence.json
+          git add data/heartbeat-daily-transition-forward.json
+          if [[ "$FULL_EVALUATION" == "true" ]]; then
+            python scripts/train_heartbeat_breakout.py
+            git add data/prebreakout-forward-evidence.json data/prebreakout-transitions.json data/heartbeat-model-evidence.json
+          elif [[ "$FULL_EVALUATION" != "false" ]]; then
+            echo "Missing evaluation status"; exit 1
+          fi
           if ! git diff --cached --quiet; then
             git commit -m "Actualização de evidência forward pré-breakout"
             bash scripts/publish_with_retry.sh origin main

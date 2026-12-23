@@ -102,6 +102,17 @@ class ForwardPublishFreshnessTests(unittest.TestCase):
         self.assertIn("--forward-max-staleness-hours 48", workflow)
         self.assertIn("steps.publish_window.outputs.defer != 'true'", workflow)
 
+    def test_benchmark_outage_publishes_only_separate_daily_evidence(self):
+        workflow=(ROOT/".github/workflows/refresh-prebreakout-forward-evidence.yml").read_text()
+        self.assertIn("id: evaluate_prices",workflow)
+        self.assertIn("FULL_EVALUATION: ${{ steps.evaluate_prices.outputs.full_evaluation }}",workflow)
+        publish=workflow.split("    - name: Publish matured forward evidence and matching research model",1)[1]
+        self.assertLess(publish.index("git add data/heartbeat-daily-transition-forward.json"),
+                        publish.index('if [[ "$FULL_EVALUATION" == "true" ]]'))
+        gate=publish.split('if [[ "$FULL_EVALUATION" == "true" ]]',1)[1].split('elif',1)[0]
+        self.assertIn("python scripts/train_heartbeat_breakout.py",gate)
+        self.assertIn("git add data/prebreakout-forward-evidence.json data/prebreakout-transitions.json data/heartbeat-model-evidence.json",gate)
+
     def test_heartbeat_model_fallback_shares_the_forward_writer_lock(self):
         workflows=ROOT / ".github/workflows"
         forward=(workflows / "refresh-prebreakout-forward-evidence.yml").read_text()
