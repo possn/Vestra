@@ -295,7 +295,14 @@ test('iPhone/WebKit: Home calendar excludes past earnings and reserves space for
   await expect(rail).not.toContainText('OLD');
   await expect(rail).not.toContainText('OMEGA');
   await expect(rail.locator('.vi-editorial-tile .vi-editorial-title')).toHaveText([/Fed$/, /ACME$/, /BETA$/, /BCE$/]);
-  await expect(rail).toContainText('Cobertura macro parcial');
+  const status=page.locator('.vi-events-reading .vi-events-status');
+  await expect(status).toHaveText('Cobertura macro parcial · consultar calendário');
+  await expect(rail.locator(':scope > :not(.vi-editorial-tile)')).toHaveCount(0);
+  const dimensions=await rail.evaluate(el=>({rail:el.getBoundingClientRect().height,
+    tiles:[...el.querySelectorAll('.vi-editorial-tile')].map(t=>t.getBoundingClientRect().height)}));
+  expect(dimensions.rail).toBeLessThan(200);
+  expect(dimensions.tiles.every(h=>h<180)).toBe(true);
+  expect((await status.boundingBox()).width).toBeGreaterThan(200);
 });
 
 for(const watchSource of ['slot','full daily','first close','follow-up']){
@@ -421,4 +428,9 @@ for (const complete of [false,true,'unverified']) test('iPhone/WebKit: diario He
   await page.locator('#viewMarket [data-vestra-lens="breakout"]').click();
   await expect(page.locator('#marketPrimary .vestra-anticipatory-base')).toContainText(text);
   await expect(page.locator('#marketPrimary .vestra-anticipatory-base [data-market-ticker]')).toHaveCount(0);
+  await expect(page.locator('#marketPrimary .vestra-heartbeat-research')).toHaveCount(0);
+  await expect(page.locator('#marketPrimary .vestra-anticipatory-base .vestra-radar-status')).toHaveCount(1);
+  await expect(page.locator('#marketPrimary .vestra-anticipatory-base .market-empty')).toHaveCount(0);
+  await expect(page.locator('#marketPrimary .market-list > .market-empty')).toHaveCount(0);
+  expect((await page.locator('#marketPrimary .vestra-anticipatory-base').boundingBox()).height).toBeLessThan(160);
 });

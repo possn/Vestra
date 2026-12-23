@@ -952,8 +952,9 @@
   let weeklyPreviewLoading = false;
   async function loadPublishedWeeklyEvents(host) {
     const list = host.querySelector('[data-vi-canonical-event-list]');
+    const status = host.querySelector('[data-vi-canonical-events]');
     const now = Date.now();
-    if (!list || weeklyPreviewLoading) return;
+    if (!list || !status || weeklyPreviewLoading) return;
     const formatter = new Intl.DateTimeFormat('sv-SE', {timeZone:'Europe/Lisbon',year:'numeric',month:'2-digit',day:'2-digit'});
     const start = formatter.format(now);
     if (start === weeklyPreviewDay && now - weeklyPreviewCheckedAt < 300000) return;
@@ -1018,16 +1019,16 @@
       });
       const macroPartial = macroOK && Object.keys(names).some(source =>
         macro.source_status?.[source]?.state !== 'fresh');
-      if (!earningsOK || !macroOK || macroPartial || !events.length) {
-        const status = document.createElement('p');
-        status.className = 'vi-editorial-title';
-        status.textContent = !earningsOK || !macroOK
-          ? 'Agenda incompleta · consultar calendário'
-          : macroPartial ? 'Cobertura macro parcial · consultar calendário'
-          : 'Sem eventos publicados nos próximos 7 dias.';
-        nodes.push(status);
-      }
+      // Status belongs below the rail, never as a flex child squeezed to
+      // one character per line (which stretches every adjacent event card).
+      const note = !earningsOK || !macroOK
+        ? 'Agenda incompleta · consultar calendário'
+        : macroPartial ? 'Cobertura macro parcial · consultar calendário'
+        : !events.length ? 'Sem eventos publicados nos próximos 7 dias.' : '';
       list.replaceChildren(...nodes);
+      list.hidden = !nodes.length;
+      status.textContent = note;
+      status.hidden = !note;
     } finally { weeklyPreviewLoading = false; }
   }
 

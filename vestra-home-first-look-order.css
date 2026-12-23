@@ -436,3 +436,19 @@
   grid-column:1!important;border-right:0!important;
  }
 }
+
+
+/* The note is full-width prose, not another carousel tile. The rail and
+   tiles size to their contents even if a long source label wraps on iPhone. */
+#viewDashboard.vi-preview-active #vestraIntelligenceHome .vi-events-reading .vi-editorial-rail{
+ align-items:flex-start!important;
+}
+#viewDashboard.vi-preview-active #vestraIntelligenceHome .vi-events-reading .vi-editorial-rail[hidden],
+#viewDashboard.vi-preview-active #vestraIntelligenceHome .vi-events-reading .vi-events-status[hidden]{
+ display:none!important;
+}
+#viewDashboard.vi-preview-active #vestraIntelligenceHome .vi-events-reading .vi-events-status{
+ color:#c3d4cb!important;-webkit-text-fill-color:#c3d4cb!important;
+ font-size:12px!important;line-height:1.4!important;margin:3px 0 0!important;
+ overflow-wrap:anywhere;min-width:0;
+}
