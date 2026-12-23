@@ -167,10 +167,18 @@
     if(daily?.schema==='vestra_heartbeat_geometry_watch_daily_v1'&&sameDay(complete)&&
         !chartSessionPolicyValid(daily)&&(!incomplete||complete>=stamp))return {
       incomplete:true,text:'Rastreio recente sem confirmação da sessão de fecho. Dados insuficientes para concluir que não há candidatos.'};
-    if(incomplete&&(!validComplete||stamp>complete))return {
-      incomplete:true,text:'Rastreio diário incompleto · '+c.daily_chart_evaluable+'/'+c.eligible+
+    if(incomplete&&(!validComplete||stamp>complete)){
+      const census=attempt.chart_session_integrity_counts;
+      const missing=census?.known_us_sessions_incomplete;
+      const verifiedMissing=chartSessionPolicyValid(attempt)&&census&&
+        Object.values(census).every(v=>Number.isSafeInteger(v)&&v>=0)&&
+        Object.values(census).reduce((a,b)=>a+b,0)===c.attempted&&
+        Number.isSafeInteger(missing)&&missing>0&&missing<=c.eligible-c.daily_chart_evaluable;
+      return {incomplete:true,text:'Rastreio diário incompleto · '+c.daily_chart_evaluable+'/'+c.eligible+
         ' gráficos avaliáveis às '+new Date(stamp).toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Lisbon'})+
+        (verifiedMissing?'. '+missing+' históricos com sessões americanas em falta':'')+
         '. Dados insuficientes para concluir que não há candidatos.'};
+    }
     if(validComplete&&Array.isArray(daily.heartbeat_geometry_first_watch?.rows)&&
        daily.heartbeat_geometry_first_watch.captured_at===daily.generated_at&&
        daily.heartbeat_geometry_first_watch.probability_calibrated===false&&

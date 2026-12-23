@@ -51,6 +51,10 @@ async function verify(payload) {
   assert.match(genuine.copy,/Sem sinais de pré-breakout elegíveis/);
   assert.doesNotMatch(genuine.copy,/inconclusivo/);
 
+  const missing=await verify({...make(500,91),gate_funnel:{scope:'current_observed_slot_only',observed_rows:500,first_rejection_counts:{known_us_sessions_incomplete:401}}});
+  assert.match(missing.copy,/401\/500 históricos com sessões americanas em falta/);
+  assert.match(missing.copy,/91\/500 avaliáveis/);
+  assert.doesNotMatch(missing.copy,/Sem sinais de pré-breakout elegíveis/);
   const noQuality=await verify({...make(300,50),scan_slot_telemetry:undefined});
   assert.match(noQuality.copy,/Sem sinais de pré-breakout elegíveis/);
 

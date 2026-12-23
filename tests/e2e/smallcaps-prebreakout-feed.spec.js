@@ -60,9 +60,7 @@ test('iPhone: verified independent small-cap setup appears in the existing oppor
   await expect(rows).toHaveCount(1,{timeout:20000});
   await expect(rows.first()).toContainText(stock.ticker);
   const recovery=page.locator('#marketPrimary .vestra-heartbeat-research');
-  await expect(recovery).toContainText('Heartbeat');
-  await expect(recovery.locator('[data-market-ticker]')).toHaveCount(0);
-  await expect.poll(()=>recovery.evaluate(el=>!!(el.compareDocumentPosition(el.parentElement.querySelector('.market-list')) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+  await expect(recovery).toHaveCount(0); // No empty Heartbeat box above a valid strict setup.
   // General pre-breakout must include small caps, not only the empty larger-cap sleeve.
   const general=page.locator('#viewMarket [data-vestra-lens="breakout"]');
   await general.click();
@@ -263,6 +261,8 @@ test('Market keeps a prior price-only break out of unbroken VCP research',async(
   await page.evaluate(()=>window.setView('market'));
   await page.locator('#viewMarket [data-vestra-lens="breakout"]').click();
   const research=page.locator('#marketPrimary .vestra-rejected-research');
+  await expect(page.locator('#marketPrimary .vestra-cycle-detail')).toHaveCount(1);
+  await expect(page.locator('#marketPrimary .vestra-cycle-detail')).not.toHaveAttribute('open','');
   await expect(research).toHaveCount(1);
   await research.locator('summary').click();
   await expect(research.locator('[data-market-ticker="INTACT"]')).toContainText('OBSERVAÇÃO');

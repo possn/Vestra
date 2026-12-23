@@ -102,6 +102,10 @@ const incomplete={schema:'vestra_heartbeat_geometry_attempt_v1',status:'incomple
   eligible_ticker_set_sha256:'d'.repeat(64),partition_captured_at:dailyStamps,
   coverage:{all_partitions_verified:true,eligible:1948,attempted:1948,distinct:1948,with_ohlcv:1947,daily_chart_evaluable:665}};
 assert.match(watch.status(incomplete,null,now).text,/665\/1948 gráficos avaliáveis/);
+const missingSessions={...incomplete,chart_session_policy:'known_us_core_session_continuity_v1',
+  chart_session_integrity_counts:{known_us_sessions_incomplete:900,calendar_not_verified:1048}};
+assert.match(watch.status(missingSessions,null,now).text,/900 históricos com sessões americanas em falta/);
+assert.doesNotMatch(watch.status({...missingSessions,chart_session_integrity_counts:{known_us_sessions_incomplete:900}},null,now).text,/históricos com sessões americanas em falta/);
 assert.equal(watch.status(incomplete,null,Date.parse('2026-12-23T00:00:00Z')),null);
 assert.equal(watch.status({...incomplete,source_index_reverified:false},null,now),null);
 assert.equal(watch.status({...incomplete,coverage:{...incomplete.coverage,distinct:1900}},null,now),null);

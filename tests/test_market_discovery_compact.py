@@ -15,7 +15,7 @@ class DiscoveryCompactContracts(unittest.TestCase):
   self.assertIn("Timing ${tm==null?'—':Math.round(tm)}",JS)
   self.assertNotIn('Timing ${Math.round(tm)}',JS)
   self.assertIn('event.stopPropagation()',JS)
-  self.assertIn("market-opportunities.css?v=20261108-compact-evidence",JS)
+  self.assertIn("market-opportunities.css?v=20261223-compact-radar",JS)
  def test_compact_mobile_css_retains_touch_target_and_full_detail(self):
   self.assertIn('@media(max-width:600px)',CSS)
   self.assertIn('.ux453-evidence-content[hidden]',CSS)

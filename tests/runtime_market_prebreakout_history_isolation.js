@@ -39,5 +39,7 @@ vm.runInContext(body+';this.check=()=>({items:prebreakoutObservations,render:ren
  assert.match(container.innerHTML,/AAA/);
  assert.doesNotMatch(container.innerHTML,/LIVE|BAD/);
  assert.match(container.innerHTML,/não são sinais atuais/);
+ context.prebreakoutFeed.set('AAA',{});render(section);
+ assert.equal(container.innerHTML,'','no empty historical disclosure');
  console.log('Historical observations remain isolated from current breakout signals');
 })().catch(err=>{console.error(err);process.exitCode=1});
