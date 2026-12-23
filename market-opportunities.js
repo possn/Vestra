@@ -136,6 +136,7 @@
   let prebreakoutFeed=new Map();
   let prebreakoutFeedAuthoritative=false;
   let prebreakoutFeedStatus='loading';
+  let dailyGeometryAttempt=null,dailyGeometryPublication=null;
   const EARLY_SETUP_POLICY_VERSION='initial_base_lineage_v2';
   let prebreakoutFeedGeneratedAt=null;
   const PREBREAKOUT_MAX_AGE_MS=36*60*60*1000;
@@ -334,6 +335,8 @@
       if(typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function')dailyOptions.signal=AbortSignal.timeout(4000);
       const dailyPromise=fetch('data/heartbeat-geometry-watch.json',dailyOptions)
         .then(response=>response.ok?response.json():null).catch(()=>null);
+      const attemptPromise=fetch('data/heartbeat-geometry-attempt.json',dailyOptions)
+        .then(response=>response.ok?response.json():null).catch(()=>null);
       const response=await fetch('data/prebreakout-signals.json',options);
       if(!response.ok)throw new Error(`prebreakout feed HTTP ${response.status}`);
       const payload=await response.json();
@@ -434,7 +437,8 @@
       });
       const daily=dailyChartReviewRows(payload);
       const dailyNames=new Set(daily.map(r=>r.ticker));
-      const geometry=(globalThis.VestraHeartbeatGeometryWatch?.combine(payload,await dailyPromise)||[])
+      [dailyGeometryPublication,dailyGeometryAttempt]=await Promise.all([dailyPromise,attemptPromise]);
+      const geometry=(globalThis.VestraHeartbeatGeometryWatch?.combine(payload,dailyGeometryPublication)||[])
         .filter(a=>!dailyNames.has(a.ticker))
         .map(a=>({ticker:a.ticker,evaluable:true,last_session:a.last_session,anticipatory_base:a}));
       const known=new Set([...daily,...geometry].map(r=>r.ticker));
@@ -1248,7 +1252,8 @@
     if(isBreakout&&prebreakoutFeedStatus==='ready'){
       const panel=document.createElement('div');
       panel.className='vestra-anticipatory-base';
-      panel.innerHTML='<h4>Radar pré-breakout · Analisar gráfico</h4><div class="market-empty">Observações para investigação, não sinais de entrada. Resistência intacta nos dados de fecho; sem probabilidade calibrada.</div>'+ (early.length?early.map(r=>{const a=r.anticipatory_base;
+      const dailyStatus=globalThis.VestraHeartbeatGeometryWatch?.status(dailyGeometryAttempt,dailyGeometryPublication);
+      panel.innerHTML='<h4>Radar pré-breakout · Analisar gráfico</h4>'+(dailyStatus?'<div class="market-empty">'+esc(dailyStatus.text)+'</div>':'')+'<div class="market-empty">Observações para investigação, não sinais de entrada. Resistência intacta nos dados de fecho; sem probabilidade calibrada.</div>'+ (early.length?early.map(r=>{const a=r.anticipatory_base;
         if(a.policy==='heartbeat_geometry_first_research_v1'){
           const watch=globalThis.VestraHeartbeatGeometryWatch;
           return '<div class="market-row ux453-opp" data-market-ticker="'+esc(r.ticker)+'" data-market-heartbeat-session="'+esc(a.last_session)+'" tabindex="0"><div class="ux453-opp-body"><div class="market-row__title">'+esc(r.ticker)+' · Vigilância técnica</div><div class="market-row__description">'+esc(watch.label(a))+' · MM50 a subir · Base '+esc(a.base_sessions)+' sessões</div><div class="ux453-opportunity-type">'+esc(watch.condition(a))+' · '+esc(a.distance_pct)+'% da resistência · Dados '+esc(a.last_session)+'</div><div class="ux453-opportunity-type">'+(a.same_session_pivot_evidence?.state==='observed_below_pivot'?'Abaixo da resistência na observação':'Intradiário por verificar')+(Number.isInteger(a.daily_partition)?' · Pesquisa diária integral':'')+' · Abrir gráfico · Sem probabilidade calibrada</div></div></div>';

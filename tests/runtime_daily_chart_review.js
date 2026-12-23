@@ -96,3 +96,18 @@ const beforeOpen={...research,daily_partition:0,same_session_pivot_evidence:{sta
 assert.equal(watch.rows({...daily,heartbeat_geometry_first_watch:{...daily.heartbeat_geometry_first_watch,rows:[beforeOpen]}},now).length,1);
 assert.equal(watch.combine(null,daily,Date.parse('2026-12-22T15:00:00Z')).length,0);
 console.log('Full daily coverage preserved; later rotating veto and expiry cannot resurrect a daily watch');
+
+const incomplete={schema:'vestra_heartbeat_geometry_attempt_v1',status:'incomplete_chart_coverage',
+  source_index_reverified:true,generated_at:dailyPub,source_commit:'b'.repeat(40),source_index_sha256:'c'.repeat(64),
+  eligible_ticker_set_sha256:'d'.repeat(64),partition_captured_at:dailyStamps,
+  coverage:{all_partitions_verified:true,eligible:1948,attempted:1948,distinct:1948,with_ohlcv:1947,daily_chart_evaluable:665}};
+assert.match(watch.status(incomplete,null,now).text,/665\/1948 gráficos avaliáveis/);
+assert.equal(watch.status(incomplete,null,Date.parse('2026-12-23T00:00:00Z')),null);
+assert.equal(watch.status({...incomplete,source_index_reverified:false},null,now),null);
+assert.equal(watch.status({...incomplete,coverage:{...incomplete.coverage,distinct:1900}},null,now),null);
+assert.equal(watch.status({...incomplete,coverage:{...incomplete.coverage,daily_chart_evaluable:1500}},null,now),null);
+assert.equal(watch.status(incomplete,daily,now),null);
+const completedEmpty={...daily,heartbeat_geometry_first_watch:{...daily.heartbeat_geometry_first_watch,rows:[],fresh_verified_count:0}};
+assert.match(watch.status(incomplete,completedEmpty,now).text,/concluído.*1790\/1928/);
+assert.equal(watch.rows(incomplete,now).length,0);
+console.log('Daily attempt status is diagnostic; newer valid publication supersedes it and expiration never revives rows');

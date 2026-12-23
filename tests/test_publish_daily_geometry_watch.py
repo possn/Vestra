@@ -8,7 +8,7 @@ import unittest
 
 import test_daily_chart_review as fixture_module
 mod=fixture_module.mod
-from publish_daily_geometry_watch import aggregate, validate_current_index, PURPOSE, SCHEMA
+from publish_daily_geometry_watch import aggregate, validate_current_index, PURPOSE, SCHEMA, IncompleteChartCoverage
 
 
 class DailyWatchPublicationTests(unittest.TestCase):
@@ -62,6 +62,20 @@ class DailyWatchPublicationTests(unittest.TestCase):
             with self.assertRaises(ValueError):aggregate(parts,self.now)
         with self.assertRaises(ValueError):aggregate(self.parts[:3],self.now)
         with self.assertRaises(ValueError):aggregate(self.parts,self.now+timedelta(hours=1))
+
+    def test_incomplete_coverage_has_only_diagnostic_provenance(self):
+        parts=copy.deepcopy(self.parts)
+        parts[1]["slot_adjudication"]["daily_chart_evaluable"]=0
+        parts[2]["slot_adjudication"]["daily_chart_evaluable"]=0
+        with self.assertRaises(IncompleteChartCoverage) as exc:
+            aggregate(parts,self.now)
+        status=exc.exception.status
+        self.assertEqual(status["schema"],"vestra_heartbeat_geometry_attempt_v1")
+        self.assertEqual(status["coverage"]["daily_chart_evaluable"],2)
+        self.assertEqual(status["coverage"]["eligible"],4)
+        self.assertNotIn("heartbeat_geometry_first_watch",status)
+        self.assertNotIn("daily_transition_archive",status)
+        self.assertNotIn("source_index_reverified",status)
 
     def test_carried_unverified_and_prior_breakout_never_publish(self):
         for patch in ({"verified_at":self.parts[1]["generated_at"]},{"quote_identity_verified":False},

@@ -16,6 +16,13 @@ from refresh_prebreakout_scanner import (
 SCHEMA="vestra_heartbeat_geometry_watch_daily_v1"
 PURPOSE="production_daily_geometry_watch_capture"
 PARTITIONS=4
+ATTEMPT_SCHEMA="vestra_heartbeat_geometry_attempt_v1"
+
+
+class IncompleteChartCoverage(ValueError):
+    def __init__(self,status):
+        super().__init__("daily chart coverage below 75%")
+        self.status=status
 from daily_geometry_transition_research import validate_rows,make_archive
 
 
@@ -101,8 +108,14 @@ def aggregate(parts, now=None, *, require_research=False):
     if (max(stamps)-min(stamps)).total_seconds()>900:raise ValueError("partitions too far apart")
     # Low coverage is different from zero opportunities. Publishing a misleading
     # empty list after a provider outage is worse than retaining dated evidence.
-    if evals/n<.75:raise ValueError("daily chart coverage below 75%")
     publication=max(stamps).isoformat()
+    if evals/n<.75:
+        raise IncompleteChartCoverage({"schema":ATTEMPT_SCHEMA,"status":"incomplete_chart_coverage",
+            "generated_at":publication,"source_commit":commit,"source_index_sha256":index_hash,
+            "eligible_ticker_set_sha256":set_hash,
+            "coverage":{"eligible":n,"attempted":len(universe),"distinct":len(universe),
+                        "with_ohlcv":ohlcv,"daily_chart_evaluable":evals,"all_partitions_verified":True},
+            "partition_captured_at":[p["generated_at"] for p in parts]})
     result={"schema":SCHEMA,"generated_at":publication,
             "source_commit":commit,"source_index_sha256":index_hash,
             "eligible_ticker_set_sha256":set_hash,
@@ -182,6 +195,7 @@ def main():
     parser.add_argument("--current-index",type=Path)
     parser.add_argument("--output",type=Path,required=True)
     parser.add_argument("--research-output",type=Path)
+    parser.add_argument("--incomplete-status-output",type=Path)
     args=parser.parse_args()
     if args.aggregate:
         if not args.source_index or not args.current_index:parser.error("both indexes are required")
@@ -189,7 +203,15 @@ def main():
     else:
         if not args.input_dir:parser.error("input directory required")
         files=sorted(args.input_dir.glob("*/summary.json"))
-        result=aggregate([json.loads(p.read_text()) for p in files],require_research=True)
+        try:
+            result=aggregate([json.loads(p.read_text()) for p in files],require_research=True)
+        except IncompleteChartCoverage as error:
+            if args.incomplete_status_output is None:
+                raise
+            # Diagnostic only, never an empty Watch feed or archive.
+            args.incomplete_status_output.write_text(json.dumps(error.status,separators=(",",":"))+"\n")
+            print("Incomplete daily geometry chart coverage:",error.status["coverage"])
+            return
     if args.research_output:
         research=result.pop("daily_transition_archive",None)
         if research is None or research.get("publication_membership_reverified") is not True:

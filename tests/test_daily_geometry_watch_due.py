@@ -70,6 +70,19 @@ class DailyWatchDueTests(unittest.TestCase):
         self.watch.write_text("{bad")
         self.assertTrue(due(self.root,"workflow_run",self.now))
 
+    def test_partial_attempt_has_cooldown_without_claiming_publication(self):
+        path=self.root/"data/heartbeat-geometry-attempt.json"
+        payload=self.publication("vestra_heartbeat_geometry_watch_daily_v1")
+        payload.update(schema="vestra_heartbeat_geometry_attempt_v1",status="incomplete_chart_coverage",source_index_reverified=True)
+        payload["coverage"]["daily_chart_evaluable"]=665
+        path.write_text(json.dumps(payload))
+        for event in ("schedule","workflow_run","push"):
+            self.assertFalse(due(self.root,event,self.now))
+            self.assertTrue(due(self.root,event,self.now.replace(hour=11,minute=30)))
+        payload["source_index_reverified"]=False
+        path.write_text(json.dumps(payload))
+        self.assertTrue(due(self.root,"workflow_run",self.now))
+
     def test_workflow_uses_same_lock_and_pinned_plan_for_recovery(self):
         s=(ROOT/".github/workflows/prebreakout-live-preview.yml").read_text()
         self.assertIn("workflows: ['Small Caps pre-breakout research', 'Update dashboard news']",s)

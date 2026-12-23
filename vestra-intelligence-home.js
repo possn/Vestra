@@ -517,13 +517,14 @@
       card.removeAttribute('data-vestra-ticker');
     };
     updateResearchFocus(null, null);
-    const renderOpeningRadar = (candidates) => {
+    const renderOpeningRadar = (candidates,status=null) => {
       const rail = host.querySelector('[data-vi-opening-radar]');
       if (!rail) return;
       rail.replaceChildren();
-      rail.hidden = candidates.length === 0;
+      rail.hidden = candidates.length === 0 && !status;
       if (rail.hidden) return;
       rail.append(element('strong','vi-pb-eyebrow','HEARTBEAT · TRANSIÇÃO DA MM150'));
+      if(status)rail.append(element('small','',status.text));
       const links=element('div');
       for (const candidate of candidates) {
         const research=candidate.policy==='heartbeat_geometry_first_research_v1';
@@ -543,7 +544,7 @@
               ' · MM50 virou '+candidate.ma50_turn_session+(candidate.same_close_price_resistance_break?' · rutura no mesmo fecho':''))));
         links.append(action);
       }
-      rail.append(links,element('small','','Com base em fechos publicados · vigilância técnica não é uma previsão nem sinal de compra'));
+      if(candidates.length)rail.append(links,element('small','','Com base em fechos publicados · vigilância técnica não é uma previsão nem sinal de compra'));
     };
     renderOpeningRadar([]);
     const render = (title, detail, evidence, active, pick=null, qualified=false) => {
@@ -616,7 +617,7 @@
         row.same_close_price_resistance_break===false&&
         heartbeatTransitionObservation(row,publication.generated_at,row.cap_group==='small_caps'?1000000:5000000));
     };
-    let mainTransitions=[], independentTransitions=[], geometryPublication=null,dailyGeometryPublication=null,geometrySlotSettled=false;
+    let mainTransitions=[], independentTransitions=[], geometryPublication=null,dailyGeometryPublication=null,dailyGeometryAttempt=null,geometrySlotSettled=false;
     const generation=Symbol();
     panel.heartbeatTransitionGeneration=generation;
     clearTimeout(panel.heartbeatTransitionExpiry);
@@ -637,7 +638,9 @@
       const watch=globalThis.VestraHeartbeatGeometryWatch;
       const geometry=(watch?.combine(geometryPublication,geometrySlotSettled?dailyGeometryPublication:null,now)||[]).filter(row=>!seen.has(row.ticker));
       for(const row of geometry)nextExpiry=Math.min(nextExpiry,watch.expiry(row));
-      renderOpeningRadar([...strict,...geometry].slice(0,4));
+      const status=watch?.status(dailyGeometryAttempt,dailyGeometryPublication,now);
+      if(status)nextExpiry=Math.min(nextExpiry,Date.parse(new Date(now).toISOString().slice(0,10)+'T00:00:00Z')+86400000);
+      renderOpeningRadar([...strict,...geometry].slice(0,4),status);
       if(Number.isFinite(nextExpiry))panel.heartbeatTransitionExpiry=setTimeout(showTransitions,Math.max(1,nextExpiry-now));
     };
     // These are independent first-party observations. A General outage does
@@ -660,6 +663,12 @@
           showTransitions();
         }
       }).catch(()=>{}).finally(()=>clearTimeout(dailyTimeout));
+    const attemptController=new AbortController();
+    const attemptTimeout=setTimeout(()=>attemptController.abort(),4000);
+    fetch('./data/heartbeat-geometry-attempt.json',{cache:'no-store',signal:attemptController.signal})
+      .then(response=>response.ok?response.json():null).then(attempt=>{
+        if(panel.heartbeatTransitionGeneration===generation){dailyGeometryAttempt=attempt;showTransitions();}
+      }).catch(()=>{}).finally(()=>clearTimeout(attemptTimeout));
     render('A verificar o radar…', 'A consultar os dados técnicos publicados.', '', false);
     try {
       const controller = new AbortController();
