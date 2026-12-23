@@ -14,7 +14,10 @@ on:
   schedule:
     - cron: '12 9 * * 1-5'
   workflow_run:
-    workflows: ['Small Caps pre-breakout research', 'Update dashboard news']
+    # These independent successful workflows supply a clock when the main
+    # scheduled scan or its usual recovery clocks do not materialize.
+    # The existing same-day archive/cooldown gate still deduplicates all runs.
+    workflows: ['Small Caps pre-breakout research', 'Update dashboard news', 'Recover stale smallcap publication', 'Update AAII sentiment']
     types: [completed]
     branches: [main]
   push:

@@ -11,6 +11,11 @@ import json
 import math
 from pathlib import Path
 
+if __name__ == "__main__":
+    from prebreakout_session_integrity import POLICY as CHART_SESSION_POLICY, publication_policy_valid
+else:
+    from scripts.prebreakout_session_integrity import POLICY as CHART_SESSION_POLICY, publication_policy_valid
+
 DEFAULT_PATH = Path(__file__).resolve().parents[1] / "data" / "breakout-lab-smallcap-ohlcv-research.json"
 SCHEMA = "vestra_breakout_lab_smallcap_ohlcv_research_v1"
 
@@ -32,6 +37,13 @@ def assess_publication(report: dict, now: datetime, max_age_hours: int = 8) -> d
     if age > timedelta(hours=max_age_hours):
         return {"status": "stale", "reason": "publication_age_exceeded",
                 "age_hours": round(age.total_seconds() / 3600, 2)}
+    # Match the serving UI: recent does not mean usable when the known missing
+    # closing session could otherwise reappear as a current setup. Old reports
+    # before the incident remain auditable under their original contract.
+    if not publication_policy_valid(report):
+        return {"status": "invalid", "reason": "missing_chart_session_policy"}
+    if report.get("chart_session_policy") is not None and report.get("provider_attempt_status_counts") is None:
+        return {"status": "invalid", "reason": "unreconciled_chart_session_integrity"}
     rows = report.get("observations")
     total = report.get("universe_100m_2b_count", report.get("universe_100m_500m_count"))
     if "universe_100m_2b_count" in report:
@@ -154,7 +166,7 @@ def assess_publication(report: dict, now: datetime, max_age_hours: int = 8) -> d
             session_counts=report.get("chart_session_integrity_counts")
             allowed={"known_us_sessions_complete","known_us_sessions_incomplete",
                      "calendar_not_verified","chart_not_evaluable_before_calendar"}
-            if (report["chart_session_policy"]!="known_us_core_session_continuity_v1"
+            if (report["chart_session_policy"]!=CHART_SESSION_POLICY
                 or not isinstance(session_counts,dict)
                 or set(session_counts)-allowed
                 or any(type(v) is not int or v<0 for v in session_counts.values())
