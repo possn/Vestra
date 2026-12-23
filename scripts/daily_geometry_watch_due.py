@@ -1,16 +1,17 @@
 """Decide whether an automatic daily Heartbeat collection is still due.
 
 The workflow-level main concurrency lock serializes the decision and the
-publisher. Only a verified same-day feed AND immutable archive suppress
-a normal schedule or late independent recovery. No provider requests here.
+publisher. A verified same-day feed AND immutable archive suppress duplicates; a recent
+verified incomplete attempt imposes a two-hour cooldown. No provider requests here.
 """
-from datetime import datetime, time, timezone
+from datetime import datetime, time, timezone, timedelta
 from pathlib import Path
 import json
 import re
 
 PRIMARY = time(9,12)
 RECOVERY = time(10,42)
+INCOMPLETE_COOLDOWN = timedelta(hours=2)
 
 
 def completed_publication(path, schema, now):
@@ -49,15 +50,48 @@ def completed_publication(path, schema, now):
         return False
 
 
+def incomplete_attempt(path,now):
+    try:
+        payload=json.loads(path.read_text(encoding="utf-8"))
+        stamp=datetime.fromisoformat(payload["generated_at"])
+        c=payload["coverage"]; n=c["eligible"]
+        stamps=[datetime.fromisoformat(x) for x in payload["partition_captured_at"]]
+        if (payload["schema"]=="vestra_heartbeat_geometry_attempt_v1"
+            and payload["status"]=="incomplete_chart_coverage"
+            and payload["source_index_reverified"] is True
+            and stamp.tzinfo is not None and stamp.astimezone(timezone.utc).date()==now.date()
+            and stamp<=now and len(stamps)==4 and max(stamps)==stamp
+            and all(s.tzinfo is not None and s.astimezone(timezone.utc).date()==now.date() for s in stamps)
+            and (max(stamps)-min(stamps)).total_seconds()<=900
+            and type(n) is int and n>0 and c["all_partitions_verified"] is True
+            and all(type(c[k]) is int and c[k]==n for k in ("attempted","distinct"))
+            and all(type(c[k]) is int for k in ("daily_chart_evaluable","with_ohlcv"))
+            and 0<=c["daily_chart_evaluable"]<.75*n and c["daily_chart_evaluable"]<=c["with_ohlcv"]<=n
+            and re.fullmatch(r"[a-f0-9]{40}",payload["source_commit"]) is not None
+            and all(re.fullmatch(r"[a-f0-9]{64}",payload[k]) is not None for k in
+                    ("source_index_sha256","eligible_ticker_set_sha256"))):
+            return stamp
+    except (OSError,ValueError,TypeError,KeyError,AttributeError):
+        pass
+    return None
+
+
 def due(root,event,now):
     if now.tzinfo is None or now.utcoffset() is None:
         raise ValueError("timezone-aware clock required")
     now=now.astimezone(timezone.utc)
-    if event not in ("schedule","workflow_run"):
+    if event not in ("schedule","workflow_run","push"):
         raise ValueError("only automatic events may use this gate")
+    root=Path(root)
+    attempt=incomplete_attempt(root/"data/heartbeat-geometry-attempt.json",now)
+    if attempt is not None and now-attempt<INCOMPLETE_COOLDOWN:
+        return False
+    if event=="push":
+        # Code updates ordinarily trigger validation, but not repeated full
+        # pulls during a recently verified data outage. Manual dispatch is unchanged.
+        return True
     if now.weekday()>=5 or now.time()<(RECOVERY if event=="workflow_run" else PRIMARY):
         return False
-    root=Path(root)
     return not (
         completed_publication(root/"data/heartbeat-geometry-watch.json",
                               "vestra_heartbeat_geometry_watch_daily_v1",now)

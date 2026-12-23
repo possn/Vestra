@@ -137,6 +137,34 @@
       Math.max(...stamps.map(Date.parse))-Math.min(...stamps.map(Date.parse))<=15*60000&&
       stamps.every(t=>t.slice(0,10)===payload.generated_at.slice(0,10));
   }
+  function dailyGeometryStatus(attempt,daily,now=Date.now()){
+    const sameDay=stamp=>Number.isFinite(stamp)&&stamp<=now&&
+      new Date(stamp).toISOString().slice(0,10)===new Date(now).toISOString().slice(0,10);
+    const complete=Date.parse(daily?.generated_at),stamp=Date.parse(attempt?.generated_at),c=attempt?.coverage;
+    const validComplete=validDailyGeometry(daily)&&sameDay(complete);
+    const incomplete=attempt?.schema==='vestra_heartbeat_geometry_attempt_v1'&&attempt.status==='incomplete_chart_coverage'&&
+      attempt.source_index_reverified===true&&sameDay(stamp)&&/^[a-f0-9]{40}$/.test(attempt.source_commit??'')&&
+      /^[a-f0-9]{64}$/.test(attempt.source_index_sha256??'')&&/^[a-f0-9]{64}$/.test(attempt.eligible_ticker_set_sha256??'')&&
+      c?.all_partitions_verified===true&&[c.eligible,c.attempted,c.distinct,c.with_ohlcv,c.daily_chart_evaluable].every(Number.isSafeInteger)&&
+      c.eligible>0&&c.eligible===c.attempted&&c.eligible===c.distinct&&c.daily_chart_evaluable>=0&&
+      c.daily_chart_evaluable<.75*c.eligible&&c.daily_chart_evaluable<=c.with_ohlcv&&c.with_ohlcv<=c.eligible&&
+      Array.isArray(attempt.partition_captured_at)&&attempt.partition_captured_at.length===4&&
+      attempt.partition_captured_at.every(t=>sameDay(Date.parse(t)))&&
+      Math.max(...attempt.partition_captured_at.map(Date.parse))===stamp&&
+      stamp-Math.min(...attempt.partition_captured_at.map(Date.parse))<=15*60000;
+    if(incomplete&&(!validComplete||stamp>complete))return {
+      incomplete:true,text:'Rastreio diário incompleto · '+c.daily_chart_evaluable+'/'+c.eligible+
+        ' gráficos avaliáveis às '+new Date(stamp).toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Lisbon'})+
+        '. Dados insuficientes para concluir que não há candidatos.'};
+    if(validComplete&&daily.heartbeat_geometry_first_watch?.fresh_verified_count===0&&
+       Array.isArray(daily.heartbeat_geometry_first_watch.rows)&&daily.heartbeat_geometry_first_watch.rows.length===0&&
+       daily.heartbeat_geometry_first_watch.captured_at===daily.generated_at&&
+       daily.heartbeat_geometry_first_watch.probability_calibrated===false&&
+       daily.heartbeat_geometry_first_watch.policy==='heartbeat_geometry_first_watch_v1')return {
+      incomplete:false,text:'Rastreio diário concluído · '+daily.coverage.daily_chart_evaluable+'/'+daily.coverage.eligible+
+        ' gráficos avaliáveis. Sem candidatos Heartbeat elegíveis nesta amostra.'};
+    return null;
+  }
   function geometryWatchRows(payload,now=Date.now()){
     const daily=payload?.schema==='vestra_heartbeat_geometry_watch_daily_v1';
     if(daily&&!validDailyGeometry(payload))return [];
@@ -226,7 +254,7 @@
     return [...rows.values()].sort((a,b)=>rank(a)-rank(b)||Math.abs(a.ma150_distance_pct)-Math.abs(b.ma150_distance_pct)||
       a.distance_pct-b.distance_pct||a.ticker.localeCompare(b.ticker));
   }
-  globalThis.VestraHeartbeatGeometryWatch=Object.freeze({rows:geometryWatchRows,combine:combineGeometryWatch,expiry:geometryWatchExpiry,label:geometryWatchLabel,condition:geometryWatchCondition});
+  globalThis.VestraHeartbeatGeometryWatch=Object.freeze({rows:geometryWatchRows,combine:combineGeometryWatch,expiry:geometryWatchExpiry,label:geometryWatchLabel,condition:geometryWatchCondition,status:dailyGeometryStatus});
   globalThis.VestraDailyChartReview = Object.freeze({rows:dailyChartReviewRows});
   globalThis.VestraHeartbeatTransition = Object.freeze({verified,rank});
 })();

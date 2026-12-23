@@ -69,7 +69,7 @@ jobs:
         run: |
           set -euo pipefail
           echo "source=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          if [[ "$GITHUB_EVENT_NAME" == "schedule" || "$GITHUB_EVENT_NAME" == "workflow_run" ]]; then
+          if [[ "$GITHUB_EVENT_NAME" == "schedule" || "$GITHUB_EVENT_NAME" == "workflow_run" || "$GITHUB_EVENT_NAME" == "push" ]]; then
             echo "due=$(python scripts/daily_geometry_watch_due.py)" >> "$GITHUB_OUTPUT"
           else
             echo "due=true" >> "$GITHUB_OUTPUT"
@@ -239,12 +239,16 @@ jobs:
           git fetch origin main
           git checkout -B main origin/main
           # Never publish observations from a changed model or universe.
-          git diff --exit-code "$SOURCE_SHA" HEAD -- scripts/refresh_prebreakout_scanner.py scripts/prebreakout_recovery_setup.py scripts/equity_fund_identity.py scripts/publish_daily_geometry_watch.py scripts/daily_geometry_transition_research.py vestra-heartbeat-transition.js .github/workflows/prebreakout-live-preview.yml
-          python scripts/publish_daily_geometry_watch.py --input-dir "$RUNNER_TEMP/geometry-watch-partitions" --output "$RUNNER_TEMP/heartbeat-geometry-watch.json"
+          git diff --exit-code "$SOURCE_SHA" HEAD -- scripts/refresh_prebreakout_scanner.py scripts/prebreakout_recovery_setup.py scripts/equity_fund_identity.py scripts/publish_daily_geometry_watch.py scripts/daily_geometry_watch_due.py scripts/daily_geometry_transition_research.py vestra-heartbeat-transition.js .github/workflows/prebreakout-live-preview.yml
+          python scripts/publish_daily_geometry_watch.py --input-dir "$RUNNER_TEMP/geometry-watch-partitions" --output "$RUNNER_TEMP/heartbeat-geometry-watch.json" --incomplete-status-output "$RUNNER_TEMP/heartbeat-geometry-attempt.json"
           python - <<'PY'
           import json, os
           from pathlib import Path
-          p=Path(os.environ["RUNNER_TEMP"])/"heartbeat-geometry-watch.json"
+          root=Path(os.environ["RUNNER_TEMP"])
+          p=root/"heartbeat-geometry-watch.json"
+          attempt=root/"heartbeat-geometry-attempt.json"
+          assert p.exists()!=attempt.exists(), "expected exactly one result"
+          p=p if p.exists() else attempt
           assert json.loads(p.read_text())["source_commit"]==os.environ["SOURCE_SHA"], "unexpected source SHA"
           PY
       - name: Check automated main publish window
@@ -263,7 +267,44 @@ jobs:
             git fetch origin main
             git checkout -B main origin/main
             base=$(git rev-parse HEAD)
-            git diff --exit-code "$SOURCE_SHA" HEAD -- scripts/refresh_prebreakout_scanner.py scripts/prebreakout_recovery_setup.py scripts/equity_fund_identity.py scripts/publish_daily_geometry_watch.py scripts/daily_geometry_transition_research.py vestra-heartbeat-transition.js .github/workflows/prebreakout-live-preview.yml
+            git diff --exit-code "$SOURCE_SHA" HEAD -- scripts/refresh_prebreakout_scanner.py scripts/prebreakout_recovery_setup.py scripts/equity_fund_identity.py scripts/publish_daily_geometry_watch.py scripts/daily_geometry_watch_due.py scripts/daily_geometry_transition_research.py vestra-heartbeat-transition.js .github/workflows/prebreakout-live-preview.yml
+            if [[ -f "$RUNNER_TEMP/heartbeat-geometry-attempt.json" ]]; then
+              # An incomplete attempt is diagnostic, on the pinned source roster.
+              # Do not publish any candidate rows or mutate the last-good feed/archive.
+              PYTHONPATH=scripts python - <<'PY'
+          import os,json,hashlib
+          from pathlib import Path
+          from datetime import datetime,timezone
+          from refresh_prebreakout_scanner import eligible_universe_tickers
+          from equity_fund_identity import exclude_verified_funds
+          root=Path(os.environ["RUNNER_TEMP"])
+          raw=(root/"geometry-source-index.json").read_bytes()
+          status=json.loads((root/"heartbeat-geometry-attempt.json").read_text())
+          assert hashlib.sha256(raw).hexdigest()==status["source_index_sha256"]
+          captured=datetime.fromisoformat(status["generated_at"])
+          assert 0<=(datetime.now(timezone.utc)-captured).total_seconds()<1800
+          stocks,_=exclude_verified_funds(json.loads(raw)["stocks"],captured.date())
+          eligible=sorted(eligible_universe_tickers(stocks))
+          assert len(eligible)==status["coverage"]["eligible"]
+          assert hashlib.sha256("\n".join(eligible).encode()).hexdigest()==status["eligible_ticker_set_sha256"]
+          status["source_index_reverified"]=True
+          path=Path("data/heartbeat-geometry-attempt.json")
+          try:
+              prior=json.loads(path.read_text())
+              assert datetime.fromisoformat(prior["generated_at"])<=captured,"newer attempt already published"
+          except (FileNotFoundError,ValueError,TypeError,KeyError):
+              pass
+          path.write_text(json.dumps(status,separators=(",",":"))+"\n")
+          PY
+              git add data/heartbeat-geometry-attempt.json
+              if git diff --cached --quiet; then exit 1; fi
+              git commit -m "Cobertura incompleta da vigilância Heartbeat"
+              # Preserve failure semantics for the scan; only diagnostic status was committed.
+              if git push origin HEAD:main; then exit 1; fi
+              git fetch origin main
+              if [ "$(git rev-parse origin/main)" = "$base" ]; then exit 1; fi
+              continue
+            fi
             # Recheck the exact eligible set and every watch identity against
             # the latest index. Unrelated earnings updates need not lose a run.
             python scripts/publish_daily_geometry_watch.py --aggregate "$RUNNER_TEMP/heartbeat-geometry-watch.json" --source-index "$RUNNER_TEMP/geometry-source-index.json" --current-index data/stocks-index.json --output data/heartbeat-geometry-watch.json --research-output "$RUNNER_TEMP/daily-geometry-research.json"
