@@ -10,6 +10,22 @@ spec.loader.exec_module(health)
 
 
 class SmallcapPublishedHealthTests(unittest.TestCase):
+    def test_recent_publication_without_session_policy_is_not_healthy(self):
+        now=datetime(2026,12,23,20,35,tzinfo=timezone.utc)
+        old={**self.report,"generated_at":"2026-12-23T17:21:04.526613+00:00"}
+        self.assertEqual(health.assess_publication(old,now),
+                         {"status":"invalid","reason":"missing_chart_session_policy"})
+        claimed={**old,"chart_session_policy":health.CHART_SESSION_POLICY}
+        self.assertEqual(health.assess_publication(claimed,now)["reason"],
+                         "unreconciled_chart_session_integrity")
+        valid={**claimed,"provider_tickers_attempted":2,
+               "provider_attempt_status_counts":{"known_us_sessions_incomplete":1,"invalid_ohlcv":1},
+               "chart_session_integrity_counts":{"known_us_sessions_incomplete":1,"chart_not_evaluable_before_calendar":1}}
+        self.assertEqual(health.assess_publication(valid,now)["status"],"healthy")
+        # A fully reconciled failed provider cycle is a truthful publication,
+        # not a reason to run unbounded repeated provider requests.
+        self.assertEqual(health.assess_publication({**old,"generated_at":"2026-12-23T14:59:59+00:00"} ,now)["status"],"healthy")
+
     def test_calendar_census_must_reconcile_with_fresh_attempts(self):
         valid={**self.report,"provider_tickers_attempted":2,
                "provider_attempt_status_counts":{"evaluable_ohlcv":1,"known_us_sessions_incomplete":1},

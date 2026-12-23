@@ -101,7 +101,7 @@ class DailyWatchDueTests(unittest.TestCase):
 
     def test_workflow_uses_same_lock_and_pinned_plan_for_recovery(self):
         s=(ROOT/".github/workflows/prebreakout-live-preview.yml").read_text()
-        self.assertIn("workflows: ['Small Caps pre-breakout research', 'Update dashboard news']",s)
+        self.assertIn("workflows: ['Small Caps pre-breakout research', 'Update dashboard news', 'Recover stale smallcap publication', 'Update AAII sentiment']",s)
         self.assertIn("github.event.workflow_run.head_repository.full_name == github.repository",s)
         self.assertIn("github.event.workflow_run.head_branch == 'main'",s)
         self.assertIn("github.event.workflow_run.conclusion == 'success'",s)
