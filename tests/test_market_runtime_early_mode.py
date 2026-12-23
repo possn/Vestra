@@ -22,7 +22,7 @@ class MarketRuntimeEarlyModeTests(unittest.TestCase):
         self.assertIn("button.dispatchEvent(new MouseEvent('click'", self.loader)
 
     def test_bootstrap_uses_current_runtime_loader_version(self):
-        self.assertIn('market-runtime-loader.js?v=2.4-heartbeat-chart', self.index)
+        self.assertIn('market-runtime-loader.js?v=2.5-crypto-oi', self.index)
         self.assertIn("version: '2.3'", self.loader)
 
 

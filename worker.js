@@ -122,9 +122,48 @@ async function fetchCryptoObserved(name, url, init, timeoutMs, statuses) {
   }
 }
 
+function okxCompletedDailyOi(payload, contract, fundingPayload, now = Date.now()) {
+  const day = 86400000;
+  const end = Math.floor(now / day) * day - day;
+  if (!['BTC-USDT-SWAP', 'ETH-USDT-SWAP'].includes(contract)
+      || String(fundingPayload?.code) !== '0'
+      || !Array.isArray(fundingPayload?.data)
+      || !fundingPayload.data.some(r => r?.instId === contract)
+      || String(payload?.code) !== '0' || !Array.isArray(payload?.data)
+      || payload.data.length > 100) return null;
+  const rows = new Map();
+  for (const row of payload.data) {
+    if (!Array.isArray(row) || row.length !== 4) return null;
+    const ts = finiteNumber(row[0]);
+    if (!Number.isSafeInteger(ts) || ts <= 0 || ts % day !== 0 || ts > end + day) return null;
+    if (ts > end) continue; // UTC day still open
+    if (rows.has(ts)) return null;
+    const units = finiteNumber(row[1]), coins = finiteNumber(row[2]), usd = finiteNumber(row[3]);
+    if (!(units > 0) || !(coins > 0) || !(usd > 0)) return null;
+    rows.set(ts, {units, coins, usd});
+  }
+  const last = rows.get(end);
+  if (!last) return null;
+  const contractSize = last.coins / last.units;
+  if (!Number.isFinite(contractSize) || contractSize <= 0) return null;
+  // A rebase or mixed contract size breaks comparability; do not infer a jump.
+  if ([...rows.values()].some(r => Math.abs(r.coins / r.units / contractSize - 1) > 1e-6)) return null;
+  const change = (days, field) => {
+    for (let n = 0; n <= days; n++) if (!rows.has(end - n * day)) return null;
+    const result = (last[field] / rows.get(end - days * day)[field] - 1) * 100;
+    return Number.isFinite(result) ? result : null;
+  };
+  return {
+    contract, source: 'OKX', basis: 'usd_notional',
+    last_completed_utc_date: new Date(end).toISOString().slice(0, 10),
+    changes: {d1: change(1, 'usd'), d7: change(7, 'usd'), d30: change(30, 'usd')},
+    contract_changes: {d1: change(1, 'units'), d7: change(7, 'units'), d30: change(30, 'units')},
+  };
+}
+
 async function fetchCryptoIntelligence(ctx) {
   const cache = caches.default;
-  const cacheUrl = "https://cache.internal/crypto-intelligence-v2";
+  const cacheUrl = "https://cache.internal/crypto-intelligence-v3";
   const cached = await cache.match(cacheUrl);
   if (cached) {
     const data = await cached.json();
@@ -156,8 +195,8 @@ async function fetchCryptoIntelligence(ctx) {
     cryptoGet("bybit_eth_funding_hist", "https://api.bybit.com/v5/market/funding/history?category=linear&symbol=ETHUSDT&limit=100", {}, 5000),
     cryptoGet("okx_btc_funding", "https://www.okx.com/api/v5/public/funding-rate?instId=BTC-USDT-SWAP", {}, 5000),
     cryptoGet("okx_eth_funding", "https://www.okx.com/api/v5/public/funding-rate?instId=ETH-USDT-SWAP", {}, 5000),
-    cryptoGet("okx_btc_oi_history_probe", "https://www.okx.com/api/v5/rubik/stat/contracts/open-interest-history?instId=BTC-USDT-SWAP&period=1D", {}, 5000),
-    cryptoGet("okx_eth_oi_history_probe", "https://www.okx.com/api/v5/rubik/stat/contracts/open-interest-history?instId=ETH-USDT-SWAP&period=1D", {}, 5000),
+    cryptoGet("okx_btc_oi_history", "https://www.okx.com/api/v5/rubik/stat/contracts/open-interest-history?instId=BTC-USDT-SWAP&period=1Dutc&limit=35", {}, 5000),
+    cryptoGet("okx_eth_oi_history", "https://www.okx.com/api/v5/rubik/stat/contracts/open-interest-history?instId=ETH-USDT-SWAP&period=1Dutc&limit=35", {}, 5000),
   ]);
 
   const g = globalData?.data || {};
@@ -178,10 +217,12 @@ async function fetchCryptoIntelligence(ctx) {
   };
   const btcOkxFundingPct = okxFundingPct(btcOkxFunding, 'BTC-USDT-SWAP');
   const ethOkxFundingPct = okxFundingPct(ethOkxFunding, 'ETH-USDT-SWAP');
-  // The history endpoints are diagnostics only until exchange timestamps and
-  // USD/contract units are independently validated in a real Worker run.
-  void btcOkxOiHistory;
-  void ethOkxOiHistory;
+  // OKX Trading Statistics: [ts, oi (contracts), oiCcy, oiUsd].
+  // https://www.okx.com/docs-v5/en/#trading-statistics-rest-api-get-contract-open-interest-history
+  // Use only completed UTC daily bars and exact calendar-day intervals.
+  // Never substitute today's incomplete observation or a different contract.
+  const btcOkxOi = okxCompletedDailyOi(btcOkxOiHistory, 'BTC-USDT-SWAP', btcOkxFunding);
+  const ethOkxOi = okxCompletedDailyOi(ethOkxOiHistory, 'ETH-USDT-SWAP', ethOkxFunding);
   const bybitHist = (payload) => Array.isArray(payload?.result?.list) ? payload.result.list : [];
   const fngRows = Array.isArray(fearGreed?.data) ? fearGreed.data : [];
   const fngNow = fngRows[0] || null;
@@ -218,6 +259,15 @@ async function fetchCryptoIntelligence(ctx) {
     const last = finiteNumber(scoped[scoped.length - 1]?.openInterest);
     return pctChange(first,last);
   };
+  // Keep the existing primary-provider lane intact. Only when its seven-day
+  // metric is unavailable do we use the independently complete OKX history.
+  const btcUseOkxOi = oiChangePctFlexible(btcOiHist, btcBybitOi, 7) === null && btcOkxOi?.changes.d7 != null;
+  const ethUseOkxOi = oiChangePctFlexible(ethOiHist, ethBybitOi, 7) === null && ethOkxOi?.changes.d7 != null;
+  const derivativePrimarySource = (btcPremium || ethPremium || btcOi || ethOi) ? "Binance Futures" : ((bybitRow(btcBybit) || bybitRow(ethBybit)) ? "Bybit" : ((btcOkxFundingPct !== null || ethOkxFundingPct !== null) ? "OKX" : null));
+  const okxOiLabel = btcUseOkxOi && ethUseOkxOi ? 'OKX · OI BTC/ETH USD' : (btcUseOkxOi ? 'OKX · OI BTC USD' : 'OKX · OI ETH USD');
+  const derivativeSource = btcUseOkxOi || ethUseOkxOi
+    ? (derivativePrimarySource && derivativePrimarySource !== 'OKX' ? derivativePrimarySource + ' · ' + okxOiLabel : okxOiLabel)
+    : derivativePrimarySource;
   const fngPoint = (index) => {
     const row = fngRows[index];
     return row ? { value: finiteNumber(row.value), label: String(row.value_classification || ""), timestamp: finiteNumber(row.timestamp) } : null;
@@ -256,9 +306,10 @@ async function fetchCryptoIntelligence(ctx) {
         funding_rate_pct: finiteNumber(btcPremium?.lastFundingRate) != null ? finiteNumber(btcPremium?.lastFundingRate) * 100 : (finiteNumber(bybitRow(btcBybit)?.fundingRate) != null ? finiteNumber(bybitRow(btcBybit)?.fundingRate) * 100 : btcOkxFundingPct),
         mark_price: finiteNumber(btcPremium?.markPrice) ?? finiteNumber(bybitRow(btcBybit)?.markPrice),
         open_interest: finiteNumber(btcOi?.openInterest) ?? finiteNumber(bybitRow(btcBybit)?.openInterest),
-        open_interest_change_24h_pct: oiChangePctFlexible(btcOiHist,btcBybitOi,1),
-        open_interest_change_7d_pct: oiChangePctFlexible(btcOiHist,btcBybitOi,7),
-        open_interest_change_30d_pct: oiChangePctFlexible(btcOiHist,btcBybitOi,29),
+        open_interest_change_24h_pct: btcUseOkxOi ? btcOkxOi.changes.d1 : oiChangePctFlexible(btcOiHist,btcBybitOi,1),
+        open_interest_change_7d_pct: btcUseOkxOi ? btcOkxOi.changes.d7 : oiChangePctFlexible(btcOiHist,btcBybitOi,7),
+        open_interest_change_30d_pct: btcUseOkxOi ? btcOkxOi.changes.d30 : oiChangePctFlexible(btcOiHist,btcBybitOi,29),
+        open_interest_history_evidence: btcUseOkxOi ? btcOkxOi : null,
         funding_avg_7d_pct: fundingSummary(btcFundingHist,7) ?? fundingSummary(bybitHist(btcBybitFunding),7),
         funding_avg_30d_pct: fundingSummary(btcFundingHist,30) ?? fundingSummary(bybitHist(btcBybitFunding),30),
       },
@@ -266,13 +317,14 @@ async function fetchCryptoIntelligence(ctx) {
         funding_rate_pct: finiteNumber(ethPremium?.lastFundingRate) != null ? finiteNumber(ethPremium?.lastFundingRate) * 100 : (finiteNumber(bybitRow(ethBybit)?.fundingRate) != null ? finiteNumber(bybitRow(ethBybit)?.fundingRate) * 100 : ethOkxFundingPct),
         mark_price: finiteNumber(ethPremium?.markPrice) ?? finiteNumber(bybitRow(ethBybit)?.markPrice),
         open_interest: finiteNumber(ethOi?.openInterest) ?? finiteNumber(bybitRow(ethBybit)?.openInterest),
-        open_interest_change_24h_pct: oiChangePctFlexible(ethOiHist,ethBybitOi,1),
-        open_interest_change_7d_pct: oiChangePctFlexible(ethOiHist,ethBybitOi,7),
-        open_interest_change_30d_pct: oiChangePctFlexible(ethOiHist,ethBybitOi,29),
+        open_interest_change_24h_pct: ethUseOkxOi ? ethOkxOi.changes.d1 : oiChangePctFlexible(ethOiHist,ethBybitOi,1),
+        open_interest_change_7d_pct: ethUseOkxOi ? ethOkxOi.changes.d7 : oiChangePctFlexible(ethOiHist,ethBybitOi,7),
+        open_interest_change_30d_pct: ethUseOkxOi ? ethOkxOi.changes.d30 : oiChangePctFlexible(ethOiHist,ethBybitOi,29),
+        open_interest_history_evidence: ethUseOkxOi ? ethOkxOi : null,
         funding_avg_7d_pct: fundingSummary(ethFundingHist,7) ?? fundingSummary(bybitHist(ethBybitFunding),7),
         funding_avg_30d_pct: fundingSummary(ethFundingHist,30) ?? fundingSummary(bybitHist(ethBybitFunding),30),
       },
-      source: (btcPremium || ethPremium || btcOi || ethOi) ? "Binance Futures" : ((bybitRow(btcBybit) || bybitRow(ethBybit)) ? "Bybit" : ((btcOkxFundingPct !== null || ethOkxFundingPct !== null) ? "OKX" : null)),
+      source: derivativeSource,
     },
     updated: new Date().toISOString(),
     provider_probe_status: providerStatus,

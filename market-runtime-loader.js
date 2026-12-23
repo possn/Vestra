@@ -2,7 +2,7 @@
 (() => {
   'use strict';
 
-  const SRC = 'market.js?v=20261123insider-partial';
+  const SRC = 'market.js?v=20261223crypto-oi';
   const TIMEOUT_MS = 12000;
   let portfolioHelpersPromise = null;
   let helpersPromise = null;
@@ -226,7 +226,7 @@
       );
 
       if (!existing) {
-        script.src = 'market.js?v=20261123insider-partial';
+        script.src = 'market.js?v=20261223crypto-oi';
         script.async = true;
         script.dataset.vestraMarketCore = '1';
         document.head.appendChild(script);

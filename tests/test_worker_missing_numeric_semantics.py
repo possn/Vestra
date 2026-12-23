@@ -87,16 +87,16 @@ const assert = require('node:assert/strict');
         self.assertIn('Array.isArray(globalThird)', worker)
         self.assertIn('coinloreValid ?', worker)
 
-    def test_okx_funding_only_after_exact_contract_validation(self):
+    def test_okx_funding_after_exact_contract_validation(self):
         import subprocess
         worker = read("worker.js")
         self.assertIn('cryptoGet("okx_btc_funding",', worker)
         self.assertIn('cryptoGet("okx_eth_funding",', worker)
-        self.assertIn('okx_btc_oi_history_probe', worker)
-        self.assertIn('okx_eth_oi_history_probe', worker)
-        self.assertIn("void btcOkxOiHistory", worker)
-        self.assertIn("open-interest-history?instId=BTC-USDT-SWAP&period=1D", worker)
-        self.assertIn("open-interest-history?instId=ETH-USDT-SWAP&period=1D", worker)
+        self.assertIn('okx_btc_oi_history', worker)
+        self.assertIn('okx_eth_oi_history', worker)
+        self.assertNotIn("void btcOkxOiHistory", worker)
+        self.assertIn("open-interest-history?instId=BTC-USDT-SWAP&period=1Dutc&limit=35", worker)
+        self.assertIn("open-interest-history?instId=ETH-USDT-SWAP&period=1Dutc&limit=35", worker)
         self.assertNotIn("open-interest-history?ccy=", worker)
         self.assertIn("btcOkxFundingPct", worker)
         self.assertIn("ethOkxFundingPct", worker)
@@ -117,6 +117,60 @@ for(const payload of [
   {code:'0', data:[{instId:'BTC-USDT-SWAP',fundingRate:'1.4'}]},
   {code:'0', data:[{instId:'BTC-USDT-SWAP',fundingRate:'n/a'}]},
 ]) assert.equal(okxFundingPct(payload, 'BTC-USDT-SWAP'), null);
+"""
+        subprocess.run(["node", "-e", code], check=True, timeout=10, cwd=ROOT)
+
+    def test_okx_history_uses_exact_completed_daily_usd_intervals(self):
+        import subprocess
+        worker = read("worker.js")
+        start = worker.index("function finiteNumber(v)")
+        end = worker.index("async function fetchCryptoIntelligence(", start)
+        code = worker[start:end] + """
+const assert = require('node:assert/strict');
+const now=Date.parse('2026-12-23T12:00:00Z'), day=86400000;
+const end=Date.parse('2026-12-22T00:00:00Z');
+const contract='BTC-USDT-SWAP';
+const funding={code:'0',data:[{instId:contract}]};
+const rows=Array.from({length:32},(_,i)=>[String(end-i*day),String(1000-i*10),String((1000-i*10)*.01),String(100000-i*1000)]);
+const current=[String(end+day),'999999','9999.99','999999999'];
+const evalRows=(data, f=funding, code='0')=>okxCompletedDailyOi({code,data},contract,f,now);
+const result=evalRows([current,...rows]);
+assert.equal(result.source,'OKX');
+assert.equal(result.basis,'usd_notional');
+assert.equal(result.last_completed_utc_date,'2026-12-22');
+assert.equal(result.changes.d7,(100000/93000-1)*100);
+assert.equal(result.changes.d30,(100000/70000-1)*100);
+assert.equal(result.contract_changes.d7,(1000/930-1)*100);
+assert.deepEqual(evalRows([...rows].reverse()),result);
+assert.equal(evalRows(rows.filter((_,i)=>i!==4)).changes.d7,null);
+assert.equal(evalRows(rows.slice(1)),null);
+assert.equal(evalRows([rows[0],...rows]),null);
+assert.equal(evalRows([...rows.slice(0,7),[rows[7][0],rows[7][1],rows[7][2],null],...rows.slice(8)]),null);
+assert.equal(evalRows([...rows.slice(0,7),[rows[7][0],rows[7][1],rows[7][2]*2,rows[7][3]],...rows.slice(8)]),null);
+assert.equal(evalRows(rows,{code:'0',data:[{instId:'ETH-USDT-SWAP'}]}),null);
+assert.equal(evalRows(rows,funding,'1'),null);
+assert.equal(evalRows([[String(end+2*day),'1','1','1'],...rows]),null);
+"""
+        subprocess.run(["node", "-e", code], check=True, timeout=10, cwd=ROOT)
+
+    def test_crypto_regime_does_not_confuse_notional_with_contract_growth(self):
+        import subprocess
+        market = read("market.js")
+        start = market.index("  function cryptoRegimeChange(")
+        end = market.index("  async function loadCryptoMarket(", start)
+        code = """
+const assert=require('node:assert/strict');
+const n=v=>v==null?null:Number(v);
+const cryptoSigned=(v,d,s='')=>v==null?'—':(v>0?'+':'')+v.toFixed(d)+s;
+""" + market[start:end] + """
+const observed={btc:{open_interest_change_7d_pct:11.659,
+  open_interest_history_evidence:{source:'OKX',contract:'BTC-USDT-SWAP',
+    contract_changes:{d7:2.895}}}};
+const result=cryptoRegimeChange({change_7d:13},observed);
+assert.equal(result.label,'Sem mudança clara');
+assert.match(result.parts[1],/contratos/);
+assert.match(result.parts[1],/2.9%/);
+assert.equal(cryptoRegimeChange({change_7d:13},{btc:{open_interest_change_7d_pct:8.4}}).label,'Apetite e interesse aberto a subir');
 """
         subprocess.run(["node", "-e", code], check=True, timeout=10, cwd=ROOT)
 
