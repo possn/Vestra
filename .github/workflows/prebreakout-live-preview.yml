@@ -13,11 +13,16 @@ on:
         default: false
   schedule:
     - cron: '12 9 * * 1-5'
+  workflow_run:
+    workflows: ['Small Caps pre-breakout research', 'Update dashboard news']
+    types: [completed]
+    branches: [main]
   push:
     branches: [main]
     paths:
       - '.github/workflows/prebreakout-live-preview.yml'
       - 'scripts/publish_daily_geometry_watch.py'
+      - 'scripts/daily_geometry_watch_due.py'
       - 'scripts/daily_geometry_transition_research.py'
   pull_request:
     types: [opened, synchronize, reopened, labeled]
@@ -34,25 +39,56 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  preview:
-    # Explicit opt-in; no live provider calls for ordinary PRs.
+  plan:
+    # Explicit opt-in; no live provider calls for ordinary PRs or foreign runs.
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'push')) ||
+      (github.event_name == 'workflow_run' && github.ref == 'refs/heads/main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion == 'success') ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
        (startsWith(github.head_ref, 'research/prebreakout-live-preview-') ||
         contains(github.event.pull_request.labels.*.name, 'prebreakout-live-preview')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      source: ${{ steps.plan.outputs.source }}
+      due: ${{ steps.plan.outputs.due }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Re-read main after acquiring the workflow-level concurrency lock:
+          # a queued scheduled/recovery run must see completed publication.
+          ref: ${{ ((github.event_name == 'schedule' || github.event_name == 'workflow_run') && 'main') || github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - id: plan
+        run: |
+          set -euo pipefail
+          echo "source=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_EVENT_NAME" == "schedule" || "$GITHUB_EVENT_NAME" == "workflow_run" ]]; then
+            echo "due=$(python scripts/daily_geometry_watch_due.py)" >> "$GITHUB_OUTPUT"
+          else
+            echo "due=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  preview:
+    needs: plan
+    if: needs.plan.outputs.due == 'true'
     strategy:
       fail-fast: false
       max-parallel: 2
       matrix:
-        partition: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && (inputs.full_universe || inputs.publish_watch)) || startsWith(github.head_ref, 'research/prebreakout-live-preview-')) && '[0,1,2,3]' || '[-1]') }}
+        partition: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_run' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && (inputs.full_universe || inputs.publish_watch)) || startsWith(github.head_ref, 'research/prebreakout-live-preview-')) && '[0,1,2,3]' || '[-1]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 16
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ needs.plan.outputs.source }}
           persist-credentials: false
       - uses: actions/setup-python@v7
         with:
@@ -62,7 +98,7 @@ jobs:
       - name: Research scan (no publication, no archive)
         env:
           PREVIEW_PARTITION: ${{ matrix.partition }}
-          PRODUCTION_WATCH: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish_watch)) }}
+          PRODUCTION_WATCH: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_run' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish_watch)) }}
         run: |
           mkdir -p "$RUNNER_TEMP/prebreakout-preview"
           PYTHONPATH=scripts python - <<'PY'
@@ -173,9 +209,11 @@ jobs:
     # Production writes are never available to PR or non-main preview events.
     if: >-
       github.ref == 'refs/heads/main' &&
-      (github.event_name == 'schedule' || github.event_name == 'push' ||
+      (github.event_name == 'schedule' || github.event_name == 'workflow_run' || github.event_name == 'push' ||
        (github.event_name == 'workflow_dispatch' && inputs.publish_watch))
-    needs: preview
+    needs: [plan, preview]
+    env:
+      SOURCE_SHA: ${{ needs.plan.outputs.source }}
     runs-on: ubuntu-latest
     timeout-minutes: 8
     permissions:
@@ -201,13 +239,13 @@ jobs:
           git fetch origin main
           git checkout -B main origin/main
           # Never publish observations from a changed model or universe.
-          git diff --exit-code "$GITHUB_SHA" HEAD -- scripts/refresh_prebreakout_scanner.py scripts/prebreakout_recovery_setup.py scripts/equity_fund_identity.py scripts/publish_daily_geometry_watch.py scripts/daily_geometry_transition_research.py vestra-heartbeat-transition.js .github/workflows/prebreakout-live-preview.yml
+          git diff --exit-code "$SOURCE_SHA" HEAD -- scripts/refresh_prebreakout_scanner.py scripts/prebreakout_recovery_setup.py scripts/equity_fund_identity.py scripts/publish_daily_geometry_watch.py scripts/daily_geometry_transition_research.py vestra-heartbeat-transition.js .github/workflows/prebreakout-live-preview.yml
           python scripts/publish_daily_geometry_watch.py --input-dir "$RUNNER_TEMP/geometry-watch-partitions" --output "$RUNNER_TEMP/heartbeat-geometry-watch.json"
           python - <<'PY'
           import json, os
           from pathlib import Path
           p=Path(os.environ["RUNNER_TEMP"])/"heartbeat-geometry-watch.json"
-          assert json.loads(p.read_text())["source_commit"]==os.environ["GITHUB_SHA"], "unexpected source SHA"
+          assert json.loads(p.read_text())["source_commit"]==os.environ["SOURCE_SHA"], "unexpected source SHA"
           PY
       - name: Check automated main publish window
         id: publish_window
@@ -218,14 +256,14 @@ jobs:
         if: steps.publish_window.outputs.defer != 'true'
         run: |
           set -euo pipefail
-          git show "$GITHUB_SHA:data/stocks-index.json" > "$RUNNER_TEMP/geometry-source-index.json"
+          git show "$SOURCE_SHA:data/stocks-index.json" > "$RUNNER_TEMP/geometry-source-index.json"
           git config user.name "vestra-data-bot"
           git config user.email "actions@users.noreply.github.com"
           for attempt in 1 2 3; do
             git fetch origin main
             git checkout -B main origin/main
             base=$(git rev-parse HEAD)
-            git diff --exit-code "$GITHUB_SHA" HEAD -- scripts/refresh_prebreakout_scanner.py scripts/prebreakout_recovery_setup.py scripts/equity_fund_identity.py scripts/publish_daily_geometry_watch.py scripts/daily_geometry_transition_research.py vestra-heartbeat-transition.js .github/workflows/prebreakout-live-preview.yml
+            git diff --exit-code "$SOURCE_SHA" HEAD -- scripts/refresh_prebreakout_scanner.py scripts/prebreakout_recovery_setup.py scripts/equity_fund_identity.py scripts/publish_daily_geometry_watch.py scripts/daily_geometry_transition_research.py vestra-heartbeat-transition.js .github/workflows/prebreakout-live-preview.yml
             # Recheck the exact eligible set and every watch identity against
             # the latest index. Unrelated earnings updates need not lose a run.
             python scripts/publish_daily_geometry_watch.py --aggregate "$RUNNER_TEMP/heartbeat-geometry-watch.json" --source-index "$RUNNER_TEMP/geometry-source-index.json" --current-index data/stocks-index.json --output data/heartbeat-geometry-watch.json --research-output "$RUNNER_TEMP/daily-geometry-research.json"
