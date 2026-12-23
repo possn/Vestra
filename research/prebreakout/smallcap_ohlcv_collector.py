@@ -17,6 +17,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:sys.path.insert(0,str(ROOT))
 from scripts.equity_fund_identity import verified_fund_identity, verified_warrant_identity
+from scripts.prebreakout_session_integrity import POLICY as CHART_SESSION_POLICY, session_integrity
 from scripts.refresh_prebreakout_scanner import (
     EARLY_SETUP_POLICY_VERSION, STRICT_BASE_LINEAGE_REVISION,
     dataframe_bars, completed_sessions, isolated_missing_close_index, recover_isolated_close,
@@ -464,7 +465,8 @@ def smallcap_heartbeat_history(frame,recent,checked_at,listing_start=None):
 
 
 def inspect(ticker,frame,currency,checked_at,*,spy_closes=None,listing_start=None,
-            heartbeat_cap=None, heartbeat_session_evidence=None):
+            heartbeat_cap=None, heartbeat_session_evidence=None,
+            chart_identity=None, listing_directory=None):
     if currency!="USD":
         return {"ticker":ticker,"status":"currency_not_verified_usd","currency":currency}
     if frame is None or getattr(frame,"empty",True):
@@ -519,6 +521,20 @@ def inspect(ticker,frame,currency,checked_at,*,spy_closes=None,listing_start=Non
     last=clean[-1][0]
     age=(checked_at.date()-datetime.fromisoformat(last).date()).days
     if not 0<=age<=7:return {"ticker":ticker,"status":"stale_ohlcv","last_session":last}
+    heartbeat_bars=full_bars
+    if (type(heartbeat_cap) in (int,float) and 100_000_000<=heartbeat_cap<300_000_000
+            and turnover>=1_000_000):
+        heartbeat_bars=smallcap_heartbeat_history(frame,full_bars,checked_at,listing_start)
+    # A missing entire session (including the most recent prior US session)
+    # must not turn a numeric but stale chart into a fresh opportunity.
+    # Reuse the exact same bounded calendar and directory proof as General.
+    chart_integrity=(session_integrity(heartbeat_bars,ticker,chart_identity,
+                                      listing_directory,checked_at)
+                     if listing_directory is not None else "calendar_not_verified")
+    if chart_integrity=="known_us_sessions_incomplete":
+        return {"ticker":ticker,"status":chart_integrity,"last_session":last,
+                "chart_session_integrity":chart_integrity,
+                "chart_session_policy":CHART_SESSION_POLICY,"setup_blocked":True}
     # Reuse the already-audited VCP/pre-breakout technical engine, not the
     # ordinary Discovery score or the inventory's market capitalization.
     from scripts.refresh_prebreakout_scanner import scan_bars
@@ -543,14 +559,12 @@ def inspect(ticker,frame,currency,checked_at,*,spy_closes=None,listing_start=Non
                "currencyVerified":"USD","spreadVerified":False,
                "gapRisk":"not_verified","earningsRiskGate":"unknown",
                "observedAt":checked_at.isoformat()}
-    heartbeat_bars=full_bars
-    if (type(heartbeat_cap) in (int,float) and 100_000_000<=heartbeat_cap<300_000_000
-            and turnover>=1_000_000):
-        heartbeat_bars=smallcap_heartbeat_history(frame,full_bars,checked_at,listing_start)
     transition=heartbeat_transition_watch(ticker,heartbeat_bars,
         technical_audit.get("technical_evidence_shadow") or {},heartbeat_cap,turnover,
         checked_at,heartbeat_session_evidence)
     return {"ticker":ticker,"status":"evaluable_ohlcv","bars":len(clean),
+            "chart_session_integrity":chart_integrity,
+            "chart_session_policy":CHART_SESSION_POLICY,
             "__heartbeat_sma150_transition":transition,
             "__heartbeat_pre_pivot_watch":heartbeat_pre_pivot_watch(
                 ticker,heartbeat_bars,technical_audit.get("technical_evidence_shadow") or {},
@@ -809,7 +823,8 @@ def plan_zero_volume_rechecks(pending, observations, previous, checked_at, budge
     return eligible[:budget],dict(sorted(skipped.items()))
 
 
-def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch_prices=False):
+def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch_prices=False,
+            listing_directory=None):
     if type(slot)!=int or slot<0 or type(budget)!=int or not 1<=budget<=MAX_PER_RUN:
         raise ValueError(f"slot must be >=0 and budget between 1 and {MAX_PER_RUN}")
     checked_at=checked_at or datetime.now(timezone.utc)
@@ -844,7 +859,10 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
     from scripts.prebreakout_listing_class import ListingDirectory
     from scripts.prebreakout_recovery_setup import heartbeat_us_closure_due, heartbeat_us_session_evidence
     from scripts.refresh_prebreakout_scanner import _record_scan_chart_metadata
-    holiday_directory = ListingDirectory(checked_at) if heartbeat_us_closure_due(checked_at.date()) else None
+    identity_by_ticker={str(row.get("ticker") or "").strip().upper():row
+                        for row in rows if isinstance(row,dict)}
+    holiday_directory = (listing_directory if listing_directory is not None else ListingDirectory(checked_at)
+                         ) if heartbeat_us_closure_due(checked_at.date()) else None
     holiday_charts = {}
 
     def resolve_currency(ticker):
@@ -919,7 +937,8 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
             listing_start=listing_start_by_ticker.get(ticker)
             result=inspect(ticker,frame,currency,checked_at,spy_closes=spy_closes,listing_start=listing_start,
                            heartbeat_cap=heartbeat_cap_by_ticker.get(ticker),
-                           heartbeat_session_evidence=session_evidence(ticker,currency))
+                           heartbeat_session_evidence=session_evidence(ticker,currency),
+                           chart_identity=identity_by_ticker.get(ticker),listing_directory=listing_directory)
             if listing_start is not None:
                 result["verified_listing_start_session"]=listing_start
             if result["status"]=="zero_volume_interrupted_history":
@@ -960,7 +979,8 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
             if verdict=="verified":
                 revised=inspect(ticker,alternative,currency,checked_at,spy_closes=spy_closes,listing_start=listing_start,
                            heartbeat_cap=heartbeat_cap_by_ticker.get(ticker),
-                           heartbeat_session_evidence=session_evidence(ticker,currency))
+                           heartbeat_session_evidence=session_evidence(ticker,currency),
+                           chart_identity=identity_by_ticker.get(ticker),listing_directory=listing_directory)
                 if listing_start is not None:
                     revised["verified_listing_start_session"]=listing_start
                 if revised["status"]=="evaluable_ohlcv":
@@ -1008,7 +1028,8 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
             candidate.iat[matches[0],candidate.columns.get_loc("Close")]=evidence["close"]
             revised=inspect(ticker,candidate,currency,checked_at,spy_closes=spy_closes,
                             listing_start=listing_start,heartbeat_cap=heartbeat_cap_by_ticker.get(ticker),
-                            heartbeat_session_evidence=session_evidence(ticker,currency))
+                            heartbeat_session_evidence=session_evidence(ticker,currency),
+                           chart_identity=identity_by_ticker.get(ticker),listing_directory=listing_directory)
             if revised["status"]!="evaluable_ohlcv":
                 trace.update(verified=False,rejection_reason="replacement_not_evaluable")
                 continue
@@ -1059,6 +1080,10 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
                 "by_incompatible_quote_unit":incompatible_units,
                 "fresh_attempts":len(observed),"provider_usd_quote_gate_unchanged":True},
             "provider_attempt_status_counts":attempt_status_counts,
+            "chart_session_policy":CHART_SESSION_POLICY,
+            "chart_session_integrity_counts":dict(sorted(Counter(
+                row.get("chart_session_integrity","chart_not_evaluable_before_calendar")
+                for row in observed).items())),
             "provider_error_type_counts":provider_error_type_counts,
             "volume_recheck_audit":{"needed":len(volume_recheck_pending),
                 "attempted":len(volume_rechecks),"max_per_slot":volume_recheck_budget,
@@ -1094,7 +1119,8 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
             "observations":observed}
 
 
-def merge_slots(current, previous, now, ttl_hours=96, *, eligible_tickers=None):
+def merge_slots(current, previous, now, ttl_hours=96, *, eligible_tickers=None,
+                listing_directory=None, identity_by_ticker=None):
     """Merge only recent, independently collected OHLCV. Never revive stale setups."""
     from datetime import timedelta
     if not isinstance(previous,dict) or previous.get("schema")!=current.get("schema"):
@@ -1130,6 +1156,19 @@ def merge_slots(current, previous, now, ttl_hours=96, *, eligible_tickers=None):
                 raise ValueError("observed smallcap ticker outside current eligible universe")
             observations[ticker]={**entry,"observation_checked_at":now.isoformat()}
     all_rows=list(observations.values())
+    # A carry is historical evidence, not proof of the latest session. Exclude
+    # stale known-US rows from current visible setup/watch lists without altering
+    # their original observation or forward research evidence.
+    action_rows=[]
+    missing_latest_excluded=0
+    for row in all_rows:
+        if row.get("status")=="evaluable_ohlcv" and listing_directory is not None:
+            current_session=session_integrity([{"date":row.get("last_session")}],
+                row["ticker"],(identity_by_ticker or {}).get(row["ticker"]),listing_directory,now)
+            if current_session=="known_us_sessions_incomplete":
+                missing_latest_excluded+=1
+                continue
+        action_rows.append(row)
     # Research coverage is a rolling 96h observation window, not proof that a
     # setup is still actionable. A prior setup may only remain in the current
     # signals list within its shorter 18h verification window.
@@ -1137,7 +1176,7 @@ def merge_slots(current, previous, now, ttl_hours=96, *, eligible_tickers=None):
     signals=[]
     historical_setups_excluded=0
     previous_policy_setups_excluded=0
-    for row in all_rows:
+    for row in action_rows:
         setup=row.get("verified_prebreakout_setup")
         if row.get("status")!="evaluable_ohlcv" or not isinstance(setup,dict):
             continue
@@ -1173,8 +1212,9 @@ def merge_slots(current, previous, now, ttl_hours=96, *, eligible_tickers=None):
             "not_observed":max(0,count-len(all_rows)),
             "universe_coverage_pct":round(100*evaluable/count,2) if count else None,
             "validated_prebreakout_setups":len(signals),
-            "geometry_watch_observations":geometry_watch_observations(all_rows,now),
-            "swing_watch_observations":swing_watch_observations(all_rows),
+            "geometry_watch_observations":geometry_watch_observations(action_rows,now),
+            "swing_watch_observations":swing_watch_observations(action_rows),
+            "current_action_rows_excluded_missing_known_us_session":missing_latest_excluded,
             "setup_verification_window_hours":18,
             "historical_setups_excluded_as_stale":historical_setups_excluded,
             "previous_policy_setups_excluded":previous_policy_setups_excluded,
@@ -1197,11 +1237,18 @@ def main():
         previous=json.loads(args.output.read_text(encoding="utf-8"))
     except (FileNotFoundError,ValueError,OSError):
         previous={}
-    result=collect(rows,yf,args.slot,args.budget,previous=previous,batch_prices=True)
+    from scripts.prebreakout_listing_class import ListingDirectory
+    checked_at=datetime.now(timezone.utc)
+    listing_directory=ListingDirectory(checked_at)
+    identity_by_ticker={row["ticker"]:row for row in current_listing_rows(rows,checked_at.date())
+                        if isinstance(row,dict) and isinstance(row.get("ticker"),str)}
+    result=collect(rows,yf,args.slot,args.budget,checked_at=checked_at,previous=previous,
+                   batch_prices=True,listing_directory=listing_directory)
     result["universe_source_index_sha256"]=hashlib.sha256(index_bytes).hexdigest()
     fresh_observations={"observations":result.get("observations",[])}
     result=merge_slots(result,previous,datetime.fromisoformat(result["generated_at"]),
-                       eligible_tickers=result["universe_tickers"])
+                       eligible_tickers=result["universe_tickers"],listing_directory=listing_directory,
+                       identity_by_ticker=identity_by_ticker)
     from research.prebreakout.smallcap_watch_forward import reconcile
     fresh_histories=result.pop("__fresh_histories",{})
     spy_closes=result.pop("__spy_closes",{})

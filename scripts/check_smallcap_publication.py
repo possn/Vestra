@@ -150,6 +150,18 @@ def assess_publication(report: dict, now: datetime, max_age_hours: int = 8) -> d
             or sum(attempt_counts.values()) != attempted
             or attempted > total):
             return {"status": "invalid", "reason": "unreconciled_provider_attempt_counts"}
+        if report.get("chart_session_policy") is not None:
+            session_counts=report.get("chart_session_integrity_counts")
+            allowed={"known_us_sessions_complete","known_us_sessions_incomplete",
+                     "calendar_not_verified","chart_not_evaluable_before_calendar"}
+            if (report["chart_session_policy"]!="known_us_core_session_continuity_v1"
+                or not isinstance(session_counts,dict)
+                or set(session_counts)-allowed
+                or any(type(v) is not int or v<0 for v in session_counts.values())
+                or sum(session_counts.values())!=attempted
+                or session_counts.get("known_us_sessions_incomplete",0)!=attempt_counts.get("known_us_sessions_incomplete",0)
+                or session_counts.get("known_us_sessions_complete",0)+session_counts.get("calendar_not_verified",0)!=attempt_counts.get("evaluable_ohlcv",0)):
+                return {"status":"invalid","reason":"unreconciled_chart_session_integrity"}
         error_counts = report.get("provider_error_type_counts")
         if error_counts is not None and (
             not isinstance(error_counts, dict)

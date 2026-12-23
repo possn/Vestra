@@ -276,5 +276,5 @@
   }
   globalThis.VestraHeartbeatGeometryWatch=Object.freeze({rows:geometryWatchRows,combine:combineGeometryWatch,expiry:geometryWatchExpiry,label:geometryWatchLabel,condition:geometryWatchCondition,status:dailyGeometryStatus,timing:geometryWatchTiming});
   globalThis.VestraDailyChartReview = Object.freeze({rows:dailyChartReviewRows});
-  globalThis.VestraHeartbeatTransition = Object.freeze({verified,rank});
+  globalThis.VestraHeartbeatTransition = Object.freeze({verified,rank,publicationValid:chartSessionPolicyValid});
 })();

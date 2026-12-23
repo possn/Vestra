@@ -191,13 +191,20 @@ class EquityFundIdentityTests(unittest.TestCase):
                 self.assertFalse(verified_fund_identity(ticker,other,now))
                 self.assertEqual(exclude_verified_funds([row,other],now)[1],{})
 
-    def test_dec23_exact_venue_and_provider_aliases_exclude_five_funds(self):
+    def test_dec23_exact_venue_and_provider_aliases_exclude_twelve_funds(self):
         names=[
             ("EVV","316100","Eaton Vance Limited Duration Income Fund is a closed-ended fixed income mutual fund launched and…","XASE"),
             ("MUJ","Blackrock MuniHoldings New Jers","BlackRock MuniHoldings New Jersey Quality Fund, Inc.","XNYS"),
             ("PDX","170604",None,"XNYS"),
             ("PTA","240905","Cohen & Steers Tax-Advantaged Preferred Securities and Income Fund is a close-end fixed income mutual…","XNYS"),
             ("RMT","Royce Micro-Cap Trust, Inc.",None,"XNYS"),
+            ("GUG","Guggenheim Active Allocation Fund",None,"XNYS"),
+            ("IIM","Invesco Value Municipal Income ","Invesco Value Municipal Income Trust is a closed-ended fixed income mutual fund launched by Invesco Ltd.","XNYS"),
+            ("IQI","Invesco Quality Municipal Income Trust","Invesco Quality Municipal Income Trust is a closed-ended fixed income mutual fund launched by Invesco…","XNYS"),
+            ("NKX","Nuveen California AMT-Free Qual","Nuveen California AMT-Free Quality Municipal Income Fund is a closed ended fixed income mutual fund…","XNYS"),
+            ("NMCO","Nuveen Municipal Credit Opportunities Fund",None,"XNYS"),
+            ("PFN","PIMCO Income Strategy Fund II","PIMCO Income Strategy Fund II is a closed-ended fixed income mutual fund launched and managed by…","XNYS"),
+            ("WDI","Western Asset Diversified Income Fund",None,"XNYS"),
         ]
         now=date(2026,12,23)
         rows=[dict(ticker=t,name=n,business_summary=s,region="United States",currency="USD",quote_type="EQUITY",market_cap=500e6) for t,n,s,_ in names]

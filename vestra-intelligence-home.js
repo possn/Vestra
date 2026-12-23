@@ -606,6 +606,7 @@
       }
     };
     const transitionRows = (publication,independent=false) => {
+      if(independent&&globalThis.VestraHeartbeatTransition?.publicationValid(publication)!==true)return [];
       const transition=publication?.heartbeat_sma150_transition;
       if(transition?.policy!=='heartbeat_sma150_transition_v1'||
           transition.captured_at!==publication.generated_at||
