@@ -4,9 +4,9 @@ import sys
 import unittest
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
-from prebreakout_session_integrity import POLICY, session_integrity, publication_policy_valid
+from prebreakout_session_integrity import POLICY, session_integrity, publication_policy_valid, verified_us_capture_has_latest_session
 from nyse_arca_core_calendar import core_sessions
-from prebreakout_listing_class import POLICY as DIRECTORY_POLICY
+from prebreakout_listing_class import POLICY as DIRECTORY_POLICY, verified_directory_calendar_listing, verified_directory_common_stock_declaration
 
 
 class Listing:
@@ -54,3 +54,40 @@ class USChartSessions(unittest.TestCase):
         self.assertFalse(publication_policy_valid(p))
         self.assertTrue(publication_policy_valid({**p,"chart_session_policy":POLICY}))
         self.assertTrue(publication_policy_valid({"generated_at":"2026-12-22T21:56:33+00:00"}))
+
+
+    def test_calendar_continuity_independent_from_legal_share_class(self):
+        for name,classification in (
+            ("HUYA Inc. American depositary shares, each representing one Class A ordinary share","depositary_receipt_or_share"),
+            ("Nutrien Ltd. Common Shares","unverified"),
+            ("AllianceBernstein Holding L.P. Units","compound_or_other_security")):
+            directory=Listing(self.now)
+            directory.record.update(security_name=name,security_class=classification,
+                                    directory_non_test_non_etf=True)
+            self.assertTrue(verified_directory_calendar_listing(directory.record,"BSX","NYQ",self.now))
+            self.assertFalse(verified_directory_common_stock_declaration(directory.record,"BSX","NYQ",self.now))
+            self.assertEqual(session_integrity(self.bars[:-1],"BSX",self.identity,directory,self.now),
+                             "known_us_sessions_incomplete")
+            self.assertEqual(session_integrity(self.bars,"BSX",self.identity,directory,self.now),
+                             "known_us_sessions_complete")
+            capture={"ticker":"BSX","quote_verified":True,"provider_quote":{
+                     "symbol":"BSX","currency":"USD","instrumentType":"EQUITY","exchangeName":"NYQ"},
+                     "directory_evidence":directory.record,"initial":{
+                     "verified_at":self.now.isoformat(),"last_session":"2026-12-21"}}
+            self.assertFalse(verified_us_capture_has_latest_session(capture))
+            capture["initial"]["last_session"]="2026-12-22"
+            self.assertTrue(verified_us_capture_has_latest_session(capture))
+            for bad in (False,None,"true",1):
+                directory.record["directory_non_test_non_etf"]=bad
+                self.assertEqual(session_integrity(self.bars[:-1],"BSX",self.identity,directory,self.now),
+                                 "calendar_not_verified")
+
+    def test_non_test_flags_do_not_overrule_listing_source_identity_or_age(self):
+        directory=Listing(self.now)
+        directory.record["directory_non_test_non_etf"]=True
+        for changes in ({"source":"nasdaqlisted.txt"},{"security_class":"unverified"},
+                        {"ticker":"OTHER"},{"source_created_at":"2026-12-18T15:00:00+00:00"},
+                        {"source_created_at":"2026-12-23T15:02:00+00:00"},
+                        {"source_sha256":""}):
+            self.assertFalse(verified_directory_calendar_listing({**directory.record,**changes},
+                             "BSX","NYQ",self.now))

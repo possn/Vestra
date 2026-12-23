@@ -151,7 +151,7 @@ def aggregate(parts, now=None, *, require_research=False):
 def validate_current_index(feed, source_bytes, current_bytes, now=None):
     """Allow unrelated earnings updates, not changes to the exact eligible roster or watch identities."""
     from refresh_prebreakout_scanner import eligible_universe_tickers
-    from equity_fund_identity import exclude_verified_funds
+    from equity_fund_identity import exclude_verified_funds, exclude_verified_warrants
     now=now or datetime.now(timezone.utc)
     if not publication_policy_valid(feed) or feed.get("schema")!=SCHEMA or hashlib.sha256(source_bytes).hexdigest()!=feed.get("source_index_sha256"):
         raise ValueError("published source index does not match the scan")
@@ -161,6 +161,7 @@ def validate_current_index(feed, source_bytes, current_bytes, now=None):
     for raw in (source_bytes,current_bytes):
         stocks=json.loads(raw)["stocks"]
         stocks,_=exclude_verified_funds(stocks,now.date())
+        stocks,_=exclude_verified_warrants(stocks,now.date())
         eligible=eligible_universe_tickers(stocks)
         digest=hashlib.sha256("\n".join(sorted(eligible)).encode()).hexdigest()
         if digest!=feed["eligible_ticker_set_sha256"] or len(eligible)!=feed["coverage"]["eligible"]:
