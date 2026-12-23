@@ -105,14 +105,14 @@ const improving = ctx.cryptoRegimeChange(
   {change_7d:12,change_30d:20},
   {btc:{open_interest_change_7d_pct:8,funding_rate_pct:0.02,funding_avg_30d_pct:0.01}}
 );
-assert.strictEqual(improving.label,'Apetite e alavancagem a subir');
+assert.strictEqual(improving.label,'Apetite e interesse aberto a subir');
 assert(improving.parts.some(x=>x.includes('sentimento 7d +12 pts')));
 
 const deleveraging = ctx.cryptoRegimeChange(
   {change_7d:-15,change_30d:-22},
   {btc:{open_interest_change_7d_pct:-9,funding_rate_pct:-0.01,funding_avg_30d_pct:0.01}}
 );
-assert.strictEqual(deleveraging.label,'Desalavancagem defensiva');
+assert.strictEqual(deleveraging.label,'Sentimento e interesse aberto a cair');
 
 assert(worker.includes('limit=31&format=json'),'Fear & Greed history must request enough observations for 30-day context');
 assert(worker.includes('fundingRate?symbol=BTCUSDT&limit=100'),'BTC funding history must cover roughly 30 days');
@@ -147,4 +147,4 @@ assert(worker.includes('https://api.coinpaprika.com/v1/global'),'global Crypto i
 assert(worker.includes('"CoinPaprika"'),'global source attribution must expose CoinPaprika fallback');
 assert(worker.includes('https://api.bybit.com/v5/market/tickers?category=linear&symbol=BTCUSDT'),'derivatives must have a public Bybit fallback');
 assert(worker.includes('"Bybit"'),'derivatives source attribution must expose Bybit fallback');
-assert(worker.includes('crypto-intelligence-v2'),'Crypto intelligence cache key must advance so stale partial payloads are not reused');
+assert(worker.includes('crypto-intelligence-v3'),'Crypto intelligence cache key must advance so stale partial payloads are not reused');

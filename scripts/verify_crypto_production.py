@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timedelta, timezone
 import json
 import math
 import sys
@@ -95,6 +96,24 @@ def validate_intelligence(payload: dict[str, Any]) -> list[str]:
         errors.append("derivatives: missing BTC OI 7d")
     if not finite(eth.get("open_interest_change_7d_pct")):
         errors.append("derivatives: missing ETH OI 7d")
+    for ticker, row in (("BTC", btc), ("ETH", eth)):
+        evidence = row.get("open_interest_history_evidence")
+        if evidence is None:
+            continue
+        try:
+            expected_date = (datetime.fromisoformat(payload["updated"]).astimezone(timezone.utc).date() - timedelta(days=1)).isoformat()
+            assert isinstance(evidence, dict)
+            assert evidence["contract"] == f"{ticker}-USDT-SWAP"
+            assert evidence["source"] == "OKX" and evidence["basis"] == "usd_notional"
+            assert evidence["last_completed_utc_date"] == expected_date
+            for key, horizon in (("24h", "d1"), ("7d", "d7"), ("30d", "d30")):
+                value = row.get(f"open_interest_change_{key}_pct")
+                observed = evidence["changes"][horizon]
+                assert value == observed
+                contracts = evidence["contract_changes"][horizon]
+                assert (contracts is None and observed is None) or (finite(contracts) and finite(observed))
+        except (AssertionError, KeyError, TypeError, ValueError):
+            errors.append(f"derivatives: invalid {ticker} OKX OI provenance")
     return errors
 
 
@@ -132,11 +151,11 @@ def probe(base: str, origin: str, timeout: float) -> tuple[list[str], dict[str, 
             "source": (intel.get("derivatives") or {}).get("source"),
             "btc": {
                 key: ((intel.get("derivatives") or {}).get("btc") or {}).get(key)
-                for key in ("funding_rate_pct", "open_interest_change_7d_pct")
+                for key in ("funding_rate_pct", "open_interest_change_7d_pct", "open_interest_history_evidence")
             },
             "eth": {
                 key: ((intel.get("derivatives") or {}).get("eth") or {}).get(key)
-                for key in ("funding_rate_pct", "open_interest_change_7d_pct")
+                for key in ("funding_rate_pct", "open_interest_change_7d_pct", "open_interest_history_evidence")
             },
         },
     }

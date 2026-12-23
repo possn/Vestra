@@ -83,7 +83,7 @@ test('iPhone/WebKit: Crypto tab renders barometer, live rows, search and dedicat
   await expect(page.locator('.market-crypto-sparkline')).toBeVisible();
   await expect(page.locator('.market-crypto-history-grid')).toContainText('+13 pts');
   await expect(page.locator('.market-crypto-history-grid')).toContainText('+22 pts');
-  await expect(page.locator('.market-crypto-regime-change')).toContainText('Apetite e alavancagem a subir');
+  await expect(page.locator('.market-crypto-regime-change')).toContainText('Apetite e interesse aberto a subir');
   await expect(page.locator('.market-crypto-regime-change')).toContainText('OI BTC 7d +8.4%');
 
   const search = page.locator('#marketSearch');

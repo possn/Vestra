@@ -681,21 +681,23 @@ function ageText(){ return marketRowUI?.ageText() || ''; }
   }
   function cryptoRegimeChange(fng,deriv){
     const f7=n(fng?.change_7d), f30=n(fng?.change_30d);
-    const btcOi7=n(deriv?.btc?.open_interest_change_7d_pct);
+    const oiEvidence=deriv?.btc?.open_interest_history_evidence;
+    const measuredContracts=oiEvidence?.source==='OKX'&&oiEvidence?.contract==='BTC-USDT-SWAP';
+    const btcOi7=measuredContracts?n(oiEvidence?.contract_changes?.d7):n(deriv?.btc?.open_interest_change_7d_pct);
     const btcFundingNow=n(deriv?.btc?.funding_rate_pct), btcFunding30=n(deriv?.btc?.funding_avg_30d_pct);
     const parts=[];
     if(f7!=null) parts.push(`sentimento 7d ${cryptoSigned(f7,0,' pts')}`);
-    if(btcOi7!=null) parts.push(`OI BTC 7d ${cryptoSigned(btcOi7,1,'%')}`);
+    if(btcOi7!=null) parts.push(`OI BTC 7d${measuredContracts?' (contratos)':''} ${cryptoSigned(btcOi7,1,'%')}`);
     if(btcFundingNow!=null&&btcFunding30!=null){
       const d=btcFundingNow-btcFunding30;
       parts.push(`funding vs média 30d ${cryptoSigned(d,4,'%')}`);
     }
     let label='Sem mudança clara';
     if(f7!=null&&btcOi7!=null){
-      if(f7>=8&&btcOi7>5) label='Apetite e alavancagem a subir';
-      else if(f7<=-8&&btcOi7<-5) label='Desalavancagem defensiva';
-      else if(f7<=-8&&btcOi7>5) label='Alavancagem a subir com sentimento pior';
-      else if(f7>=8&&btcOi7<-5) label='Sentimento melhora com desalavancagem';
+      if(f7>=8&&btcOi7>5) label='Apetite e interesse aberto a subir';
+      else if(f7<=-8&&btcOi7<-5) label='Sentimento e interesse aberto a cair';
+      else if(f7<=-8&&btcOi7>5) label='Interesse aberto a subir com sentimento pior';
+      else if(f7>=8&&btcOi7<-5) label='Sentimento melhora com interesse aberto a cair';
     } else if(f30!=null){
       label=f30>=10?'Sentimento melhorou no mês':f30<=-10?'Sentimento deteriorou no mês':'Regime relativamente estável';
     }
@@ -784,7 +786,7 @@ function ageText(){ return marketRowUI?.ageText() || ''; }
           </div>
         </section>
       </div>
-      <section class="market-detail-card market-crypto-regime-change"><div class="market-perspective-head"><div><small>MUDANÇA DE REGIME</small><h4>${esc(regimeChange.label)}</h4></div><span class="market-data-age">7–30d</span></div><div class="market-crypto-regime-line">${regimeChange.parts.length?regimeChange.parts.map(x=>`<span>${esc(x)}</span>`).join(''):'<span>Histórico insuficiente para leitura temporal.</span>'}</div><p class="market-case-note">Síntese descritiva de sentimento, funding e open interest. Não altera o Crypto Barómetro e não é sinal de compra/venda.</p></section>
+      <section class="market-detail-card market-crypto-regime-change"><div class="market-perspective-head"><div><small>MUDANÇA DE REGIME</small><h4>${esc(regimeChange.label)}</h4></div><span class="market-data-age">7–30d</span></div><div class="market-crypto-regime-line">${regimeChange.parts.length?regimeChange.parts.map(x=>`<span>${esc(x)}</span>`).join(''):'<span>Histórico insuficiente para leitura temporal.</span>'}</div><p class="market-case-note">Sentimento, funding e interesse aberto. O valor em USD também varia com o preço; não mede diretamente a alavancagem. Não é sinal de compra/venda.</p></section>
       <section class="market-section"><div class="market-section__head"><div><h3>${q?'Crypto · pesquisa':'Principais criptomoedas'}</h3><p>${q?`Resultados para ${esc(M.query)}.`:'Preço, variação 24h, posição no ciclo e exposição pessoal.'}</p></div><span class="market-data-age">USD · live</span></div><div class="market-crypto-list">${topCap.length?topCap.map(rowHtml).join(''):'<div class="market-empty">Sem criptomoedas encontradas.</div>'}</div></section>
       <div class="market-crypto-columns">
         <section class="market-detail-card"><div class="market-perspective-head"><div><small>MOMENTUM 24H</small><h4>Mais fortes</h4></div></div><div class="market-crypto-mini">${gainers.length?gainers.map(r=>`<span><strong>${esc(r.symbol)}</strong><em class="is-positive">+${n(r.change_pct).toFixed(2)}%</em></span>`).join(''):'<p class="market-case-note">Sem subidas no universo.</p>'}</div></section>
