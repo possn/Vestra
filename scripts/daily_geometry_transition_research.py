@@ -217,7 +217,8 @@ def directory_declaration_verified(r):
 
 
 def matches(a, b):
-    """Conservative exact same-run stage/venue/currency + fixed distance calipers."""
+    """Conservative exact stage/reclaim age/venue/currency + fixed calipers."""
+    from refresh_prebreakout_scanner import geometry_first_watch_timing
     x,y=a["initial"],b["initial"]
     qa,qb=a.get("provider_quote"),b.get("provider_quote")
     try:
@@ -226,6 +227,9 @@ def matches(a, b):
                 and directory_declaration_verified(a) and directory_declaration_verified(b)
                 and (qa["currency"],qa["exchangeName"]) == (qb["currency"],qb["exchangeName"])
                 and all(x[k]==y[k] for k in ("stage","last_session","cap_group_index_units"))
+                and geometry_first_watch_timing(x) is not None
+                and geometry_first_watch_timing(x)==geometry_first_watch_timing(y)
+                and (x["stage"]!="fresh_sma150_reclaim" or x["sma150_cross_age_sessions"]==y["sma150_cross_age_sessions"])
                 and control_features_complete(x) and control_features_complete(y)
                 and x["same_session_pivot_evidence"].get("state")==y["same_session_pivot_evidence"].get("state")
                 and abs(x["ma150_distance_pct"]-y["ma150_distance_pct"]) <= 2
@@ -318,7 +322,9 @@ def select(archive, as_of, limit=PRICE_BUDGET):
     if left and solos:
         start=(as_of.toordinal()*left)%len(solos) if len(solos)>left else 0
         chosen+=(solos[start:]+solos[:start])[:left]
-    return chosen,shortlist,{"snapshots":snapshots,"unique_first_eligible_observations":len(first),
+    from refresh_prebreakout_scanner import geometry_first_watch_timing
+    timing_counts=Counter(geometry_first_watch_timing(r["initial"]) or "unknown" for r in first.values() if r["arm"]=="watch" and r["displayed"])
+    return chosen,shortlist,{"first_displayed_watches_by_timing":dict(timing_counts),"snapshots":snapshots,"unique_first_eligible_observations":len(first),
                             "first_displayed_watches":sum(r["arm"]=="watch" and r["displayed"] for r in first.values()),
                             "first_controls":sum(r["arm"]=="control" for r in first.values()),
                             "unique_unverified_or_not_displayed_observations":len(unavailable),"matched_pairs":len(pairs)}
@@ -390,6 +396,7 @@ def report(cases,pairs,counts,prices):
     records=[evaluate(c,prices.get(c["ticker"])) for c in cases]
     by={r["ticker"]:r for r in records}
     horizons={}
+    from refresh_prebreakout_scanner import geometry_first_watch_timing
     for h in HORIZONS:
         def mature(r):
             e=r["outcomes"][str(h)].get("event",{})
@@ -399,6 +406,10 @@ def report(cases,pairs,counts,prices):
                   and by[a]["outcomes"][str(h)].get("observed_session_dates")==by[b]["outcomes"][str(h)].get("observed_session_dates")]
         horizons[str(h)]={"displayed_watch_observed_mature":len(watches),
             "displayed_watch_observed_confirmed":sum(r["outcomes"][str(h)]["event"]["status"]=="confirmed" for r in watches),
+            "displayed_watch_observed_by_timing":{
+                timing: {"mature":sum(geometry_first_watch_timing(r["initial"])==timing for r in watches),
+                         "confirmed":sum(geometry_first_watch_timing(r["initial"])==timing and r["outcomes"][str(h)]["event"]["status"]=="confirmed" for r in watches)}
+                for timing in ("approach","first_close","follow_up")},
             "paired_observed_mature":len(observed),
             "paired_observed_exact_nyse_calendar":sum(a["outcomes"][str(h)]["observed_windows_match_nyse_core_calendar"] and b["outcomes"][str(h)]["observed_windows_match_nyse_core_calendar"] for a,b in observed),
             "displayed_watch_full_selection_input_mature":sum(r["selection_input_status"]=="exact_full_selection_input_reconciled" for r in watches),
@@ -410,7 +421,7 @@ def report(cases,pairs,counts,prices):
             "no_endpoint_listing_continuity_proof":True,"not_independent_validation":True,
             "outcome_start_policy":"strictly_after_utc_publication_date_no_same_day_inference",
             "cohort_membership_policy":"first_eligible_observation_per_ticker_across_arms_no_reset_proof",
-            "control_pairing_policy":"same_daily_run_stage_venue_currency_session_and_intraday_evidence_fixed_calipers",
+            "control_pairing_policy":"same_daily_run_stage_reclaim_age_venue_currency_session_and_intraday_evidence_fixed_calipers",
             "pair_requires_same_capture_directory_common_stock_declaration_not_legal_or_endpoint_certification":True,
             "price_budget":PRICE_BUDGET,"selected_count":len(cases),"counts":counts,
             "selected_pairs":pairs,"horizons":horizons,"records":records}

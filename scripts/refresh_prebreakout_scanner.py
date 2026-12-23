@@ -2638,6 +2638,15 @@ def heartbeat_geometry_first(bars, technical, cutoff, *, audit=None, session_bar
 GEOMETRY_FIRST_WATCH_POLICY="heartbeat_geometry_first_watch_v1"
 GEOMETRY_FIRST_MAX_IDENTITY_CHECKS=4
 
+def geometry_first_watch_timing(row):
+    """The first close above SMA150 and later follow-up are different stages."""
+    stage=row.get("stage")
+    if stage=="approaching_sma150":return "approach"
+    age=row.get("sma150_cross_age_sessions")
+    if stage=="fresh_sma150_reclaim" and type(age) is int and 0<=age<=9:
+        return "first_close" if age==0 else "follow_up"
+    return None
+
 def geometry_first_watch_kind(row):
     """Two descriptive technical watch types; neither is a calibrated signal."""
     if not isinstance(row,dict) or row.get("policy")!="heartbeat_geometry_first_research_v1":return None
@@ -2654,7 +2663,7 @@ def geometry_first_watch_kind(row):
         return None
     mat=row.get("maturity") or {}
     stage=row.get("stage")
-    if (stage not in ("approaching_sma150","fresh_sma150_reclaim") or mat.get("fresh_transition") is not True
+    if (geometry_first_watch_timing(row) is None or mat.get("fresh_transition") is not True
             or mat.get("ma50_rising") is not True
             or not (mat.get("ma150_rising") is True or mat.get("ma150_improving") is True)):
         return None
@@ -2672,7 +2681,8 @@ def geometry_first_watch_kind(row):
     return None
 
 def geometry_first_watch_rank(row):
-    return (0 if row.get("watch_kind")=="compression_and_accumulation" else 1,
+    return (0 if geometry_first_watch_timing(row) in ("approach","first_close") else 1,
+            0 if row.get("watch_kind")=="compression_and_accumulation" else 1,
             abs(row["ma150_distance_pct"]),row["distance_pct"],row["ticker"])
 
 def build_geometry_first_watch(cases,previous,attempted,eligible,canonical,charts,fx,now,quote_check):

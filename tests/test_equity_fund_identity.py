@@ -191,6 +191,30 @@ class EquityFundIdentityTests(unittest.TestCase):
                 self.assertFalse(verified_fund_identity(ticker,other,now))
                 self.assertEqual(exclude_verified_funds([row,other],now)[1],{})
 
+    def test_dec23_exact_venue_and_provider_aliases_exclude_five_funds(self):
+        names=[
+            ("EVV","316100","Eaton Vance Limited Duration Income Fund is a closed-ended fixed income mutual fund launched and…","XASE"),
+            ("MUJ","Blackrock MuniHoldings New Jers","BlackRock MuniHoldings New Jersey Quality Fund, Inc.","XNYS"),
+            ("PDX","170604",None,"XNYS"),
+            ("PTA","240905","Cohen & Steers Tax-Advantaged Preferred Securities and Income Fund is a close-end fixed income mutual…","XNYS"),
+            ("RMT","Royce Micro-Cap Trust, Inc.",None,"XNYS"),
+        ]
+        now=date(2026,12,23)
+        rows=[dict(ticker=t,name=n,business_summary=s,region="United States",currency="USD",quote_type="EQUITY",market_cap=500e6) for t,n,s,_ in names]
+        expected={r["ticker"] for r in rows}
+        self.assertEqual(set(exclude_verified_funds(rows,now)[1]),expected)
+        self.assertEqual(cohort(rows,as_of=now),[])
+        self.assertEqual(set(cohort(rows,as_of=date(2026,12,22))),expected)
+        self.assertEqual(set(cohort(rows,as_of=date(2027,3,10))),expected)
+        for row,(_,_,_,venue) in zip(rows,names):
+            self.assertTrue(verified_fund_identity(row["ticker"],{**row,"venue":venue},now))
+            for change in ({"name":"Different issuer"},{"business_summary":"Different issuer"},{"currency":"CAD"},{"region":"Canada"},{"quote_type":"PREFERRED"},{"venue":"XNYS" if venue=="XASE" else "XASE"}):
+                other={**row,**change}
+                self.assertFalse(verified_fund_identity(row["ticker"],other,now))
+                self.assertEqual(exclude_verified_funds([row,other],now)[1],{})
+        # Numeric labels alone are not generic fund heuristics.
+        self.assertFalse(verified_fund_identity("UNRELATED",{**rows[2],"ticker":"UNRELATED"},now))
+
     def test_dec22_lse_funds_exact_pence_listing_not_reit_or_other_share_class(self):
         names=[
             ("ALW.L","ALLIANCE WITAN PLC ORD 2.5P",None,"GB00B11V7W98"),

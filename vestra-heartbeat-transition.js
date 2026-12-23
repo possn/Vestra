@@ -137,6 +137,12 @@
       Math.max(...stamps.map(Date.parse))-Math.min(...stamps.map(Date.parse))<=15*60000&&
       stamps.every(t=>t.slice(0,10)===payload.generated_at.slice(0,10));
   }
+  function geometryWatchTiming(row){
+    if(row?.stage==='approaching_sma150')return 'approach';
+    const age=row?.sma150_cross_age_sessions;
+    if(row?.stage==='fresh_sma150_reclaim'&&Number.isInteger(age)&&age>=0&&age<=9)return age===0?'first_close':'follow_up';
+    return null;
+  }
   function dailyGeometryStatus(attempt,daily,now=Date.now()){
     const sameDay=stamp=>Number.isFinite(stamp)&&stamp<=now&&
       new Date(stamp).toISOString().slice(0,10)===new Date(now).toISOString().slice(0,10);
@@ -156,13 +162,16 @@
       incomplete:true,text:'Rastreio diário incompleto · '+c.daily_chart_evaluable+'/'+c.eligible+
         ' gráficos avaliáveis às '+new Date(stamp).toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Lisbon'})+
         '. Dados insuficientes para concluir que não há candidatos.'};
-    if(validComplete&&daily.heartbeat_geometry_first_watch?.fresh_verified_count===0&&
-       Array.isArray(daily.heartbeat_geometry_first_watch.rows)&&daily.heartbeat_geometry_first_watch.rows.length===0&&
+    if(validComplete&&Array.isArray(daily.heartbeat_geometry_first_watch?.rows)&&
        daily.heartbeat_geometry_first_watch.captured_at===daily.generated_at&&
        daily.heartbeat_geometry_first_watch.probability_calibrated===false&&
-       daily.heartbeat_geometry_first_watch.policy==='heartbeat_geometry_first_watch_v1')return {
-      incomplete:false,text:'Rastreio diário concluído · '+daily.coverage.daily_chart_evaluable+'/'+daily.coverage.eligible+
-        ' gráficos avaliáveis. Sem candidatos Heartbeat elegíveis nesta amostra.'};
+       daily.heartbeat_geometry_first_watch.policy==='heartbeat_geometry_first_watch_v1'){
+      const rows=geometryWatchRows(daily,complete);
+      if(!rows.some(r=>geometryWatchTiming(r)!=='follow_up')&&
+         (daily.heartbeat_geometry_first_watch.fresh_verified_count===0&&daily.heartbeat_geometry_first_watch.rows.length===0||rows.length===daily.heartbeat_geometry_first_watch.rows.length&&rows.length>0))return {
+        incomplete:false,text:'Rastreio diário concluído · '+daily.coverage.daily_chart_evaluable+'/'+daily.coverage.eligible+
+          ' gráficos avaliáveis. Sem aproximações ou primeiros fechos elegíveis nesta lista.'+(rows.length?' '+rows.length+' em seguimento no Mercado.':'')};
+    }
     return null;
   }
   function geometryWatchRows(payload,now=Date.now()){
@@ -251,10 +260,11 @@
       if(Date.parse(row.verified_at)>complete)rows.set(row.ticker,row);
     }
     const rank=a=>a.watch_kind==='compression_and_accumulation'?0:1;
-    return [...rows.values()].sort((a,b)=>rank(a)-rank(b)||Math.abs(a.ma150_distance_pct)-Math.abs(b.ma150_distance_pct)||
+    const timing=a=>geometryWatchTiming(a)==='follow_up'?1:0;
+    return [...rows.values()].sort((a,b)=>timing(a)-timing(b)||rank(a)-rank(b)||Math.abs(a.ma150_distance_pct)-Math.abs(b.ma150_distance_pct)||
       a.distance_pct-b.distance_pct||a.ticker.localeCompare(b.ticker));
   }
-  globalThis.VestraHeartbeatGeometryWatch=Object.freeze({rows:geometryWatchRows,combine:combineGeometryWatch,expiry:geometryWatchExpiry,label:geometryWatchLabel,condition:geometryWatchCondition,status:dailyGeometryStatus});
+  globalThis.VestraHeartbeatGeometryWatch=Object.freeze({rows:geometryWatchRows,combine:combineGeometryWatch,expiry:geometryWatchExpiry,label:geometryWatchLabel,condition:geometryWatchCondition,status:dailyGeometryStatus,timing:geometryWatchTiming});
   globalThis.VestraDailyChartReview = Object.freeze({rows:dailyChartReviewRows});
   globalThis.VestraHeartbeatTransition = Object.freeze({verified,rank});
 })();

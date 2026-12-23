@@ -156,7 +156,28 @@ _DEC22_LSE_FUND_IDENTITIES={
 }
 _LSE_VENUES={"XLON","LSE","LONDON STOCK EXCHANGE"}
 
+# Dec 23 canonical index SHA-256 b45a963bde00f244e7a0adc43a0d7cde79a0442870041f3cbee425bc0635074c.
+# Independently reconciled current Nasdaq Trader otherlisted.txt (2026-12-23 07:00 ET)
+# with the official common share class and the Yahoo history metadata's exact
+# symbol, USD, ASE/NYQ, shortName and longName. Unlike an unverified numeric
+# label, PDX's 170604 was directly paired with PIMCO Dynamic Income Strategy Fund
+# in the same quote metadata. No other numeric label is inferred to be a fund.
+_DEC23_CEF_REVIEWED=date(2026,12,23)
+_DEC23_CEF_IDENTITIES={
+    "EVV": ("316100", "Eaton Vance Limited Duration Income Fund is a closed-ended fixed income mutual fund launched and…", "XASE",
+            "https://www.sec.gov/Archives/edgar/data/1222922/000119312526480132/d178119dncsrs.htm"),
+    "MUJ": ("Blackrock MuniHoldings New Jers", "BlackRock MuniHoldings New Jersey Quality Fund, Inc.", "XNYS",
+            "https://www.sec.gov/Archives/edgar/data/1053988/000141036826103680/primary_doc.xml"),
+    "PDX": ("170604", None, "XNYS",
+            "https://www.sec.gov/Archives/edgar/data/1756908/000141036826091411/primary_doc.xml"),
+    "PTA": ("240905", "Cohen & Steers Tax-Advantaged Preferred Securities and Income Fund is a close-end fixed income mutual…", "XNYS",
+            "https://www.sec.gov/Archives/edgar/data/1793882/000141036826000852/primary_doc.xml"),
+    "RMT": ("Royce Micro-Cap Trust, Inc.", None, "XNYS",
+            "https://www.sec.gov/Archives/edgar/data/912147/000141036826022684/primary_doc.xml"),
+}
+
 CONFIRMED_FUND_IDENTITIES={
+    **{symbol:(name,source) for symbol,(name,_,_,source) in _DEC23_CEF_IDENTITIES.items()},
     **{symbol:(name,source) for symbol,(name,_,_,source) in _DEC22_LSE_FUND_IDENTITIES.items()},
     **{symbol:(name,source) for symbol,(name,_,_,source) in _DEC21_CEF_IDENTITIES.items()},
     **_DEC17_FUND_IDENTITIES,
@@ -280,8 +301,9 @@ def _fund_identity_source(symbol,row,as_of):
                     or reported.strip().upper()!=isin):
                 return None
         return source if _DEC22_LSE_FUND_REVIEWED<=as_of<FUND_IDENTITY_REVIEW_BY else None
-    if symbol in _DEC21_CEF_IDENTITIES:
-        _, summary, venue, _=_DEC21_CEF_IDENTITIES[symbol]
+    if symbol in _DEC21_CEF_IDENTITIES or symbol in _DEC23_CEF_IDENTITIES:
+        recent=symbol in _DEC23_CEF_IDENTITIES
+        _, summary, venue, _=(_DEC23_CEF_IDENTITIES if recent else _DEC21_CEF_IDENTITIES)[symbol]
         if ((row.get("region"),row.get("currency"),row.get("quote_type"))
                 !=("United States","USD","EQUITY") or row.get("business_summary")!=summary):
             return None
@@ -290,7 +312,7 @@ def _fund_identity_source(symbol,row,as_of):
             if reported is not None and (not isinstance(reported,str)
                     or reported.strip().upper() not in _DEC21_KNOWN_VENUES[venue]):
                 return None
-        reviewed=_DEC21_CEF_REVIEWED
+        reviewed=_DEC23_CEF_REVIEWED if recent else _DEC21_CEF_REVIEWED
     if symbol in _DEC17_FUND_IDENTITIES:
         if (row.get("region"),row.get("currency"),row.get("quote_type"))!=("United States","USD","EQUITY"):
             return None

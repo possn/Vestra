@@ -298,7 +298,7 @@ test('iPhone/WebKit: Home calendar excludes past earnings and reserves space for
   await expect(rail).toContainText('Cobertura macro parcial');
 });
 
-for(const watchSource of ['slot','full daily']){
+for(const watchSource of ['slot','full daily','first close','follow-up']){
 test('iPhone/WebKit: geometry-first research watch visible on Home and Market · '+watchSource, async ({page})=>{
   const stamp='2026-12-22T12:00:00Z',day='2026-12-21',ticker='AAPL';
   const proof={schema:'vestra_watch_pre_pivot_evidence_v1',research_only:true,basis:'yahoo_auto_adjusted_daily_ohlcv_at_capture',
@@ -310,13 +310,14 @@ test('iPhone/WebKit: geometry-first research watch visible on Home and Market ·
     watch_kind:'compression_and_accumulation',base_sessions:120,history_scope:'canonical_220_plus',history_sessions_available:252,
     geometry_mode:'narrow_base',base_width_pct:22,heartbeat_turns:5,
     close:100,pivot:108,distance_pct:8,ma150:101,ma150_distance_pct:-.9901,prior_ma150_distance_pct:-2,
-    ma150_slope10_pct:-.2,prior_ma150_slope10_pct:-.5,ma50_slope5_pct:.4,prior_ma50_slope5_pct:watchSource==='slot'?-.2:.1,
+    ma150_slope10_pct:-.2,prior_ma150_slope10_pct:-.5,ma50_slope5_pct:.4,prior_ma50_slope5_pct:watchSource==='full daily'?.1:-.2,
     cap_group_index_units:'mid_large_caps',usd_turnover20:10000000,quote_identity_verified:true,liquidity_floor_met:true,
     canonical_identity:{ticker,name:'Apple Inc.',currency:'USD',quote_type:'EQUITY'},
     maturity:{fresh_transition:true,ma50_rising:true,ma150_rising:false,ma150_improving:true,volatility_contracting:true,accumulation:true,volume_drying_or_seller_asymmetry:false},
     atr_ratio:.75,realized_vol_ratio:.81,obv:.12,cmf:.02,volume_ratio:1.04,
     same_session_pivot_evidence:{state:'observed_below_pivot',session:'2026-12-22',adjusted_high:102,adjusted_close:101},
     watch_base_evidence:proof};
+  if(watchSource==='first close'||watchSource==='follow-up')Object.assign(item,{stage:'fresh_sma150_reclaim',ma150:99,ma150_distance_pct:1.0101,sma150_cross_age_sessions:watchSource==='first close'?0:3});
   const invalid={...item,ticker:'BROKE',canonical_identity:{...item.canonical_identity,ticker:'BROKE'},same_session_pivot_evidence:{...item.same_session_pivot_evidence,adjusted_high:108}};
   const fullDaily=watchSource==='full daily';
   const fullStamp='2026-12-22T12:03:00Z';
@@ -346,9 +347,22 @@ test('iPhone/WebKit: geometry-first research watch visible on Home and Market ·
   await page.goto('/index.html');
   const rail=page.getByRole('complementary',{name:'Radar pré-breakout'});
   const action=rail.getByRole('button',{name:'Abrir dossier pré-breakout de AAPL'});
+  if(watchSource==='follow-up'){
+    await expect(page.locator('[data-vi-prebreakout-spotlight]')).toContainText('Sem candidato canónico validado');
+    await expect(action).toHaveCount(0);
+    await page.locator('#navMarket').click();
+    await page.locator('#viewMarket [data-vestra-lens="breakout"]').click();
+    const panel=page.locator('#marketPrimary .vestra-anticipatory-base');
+    const followup=panel.locator('details');
+    await expect(followup.locator('summary')).toContainText('não são primeiros fechos');
+    await expect(panel.locator(':scope > [data-market-ticker="AAPL"]')).toHaveCount(0);
+    await followup.locator('summary').click();
+    await expect(followup.locator('[data-market-ticker="AAPL"]')).toContainText('MM150 recuperada há 3 sessões');
+    return;
+  }
   await expect(action).toBeInViewport();
   await expect(action).toContainText('Vigilância');
-  await expect(action).toContainText('A aproximar-se da MM150');
+  await expect(action).toContainText(watchSource==='first close'?'Primeiro fecho acima da MM150':'A aproximar-se da MM150');
   const turnLabel=fullDaily?'ascendente nos dois períodos':'Inflexão recente da MM50';
   await expect(action).toContainText(turnLabel);
   await expect(rail).toContainText('não é uma previsão');

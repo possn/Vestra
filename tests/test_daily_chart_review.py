@@ -187,6 +187,17 @@ class DailyChartReviewTests(unittest.TestCase):
         for key in ("volatility_contracting","accumulation","volume_drying_or_seller_asymmetry"):
             self.assertIsNone(row["maturity"][key])
 
+    def test_timing_rank_preserves_first_close_or_approach_before_followup(self):
+        common={"ticker":"ABC","ma150_distance_pct":0.01,"distance_pct":4,"watch_kind":"compression_and_accumulation"}
+        late={**common,"stage":"fresh_sma150_reclaim","sma150_cross_age_sessions":3}
+        early={**common,"stage":"approaching_sma150","ma150_distance_pct":-4}
+        first={**common,"stage":"fresh_sma150_reclaim","sma150_cross_age_sessions":0,"watch_kind":"reclaim_with_seller_contraction"}
+        self.assertEqual(mod.geometry_first_watch_timing(late),"follow_up")
+        self.assertEqual(mod.geometry_first_watch_timing(first),"first_close")
+        self.assertEqual(mod.geometry_first_watch_timing(early),"approach")
+        self.assertEqual(sorted([late,first,early],key=mod.geometry_first_watch_rank),[early,first,late])
+        self.assertIsNone(mod.geometry_first_watch_timing({**late,"sma150_cross_age_sessions":True}))
+
     def test_geometry_watch_bounded_identity_and_disjoint_slot_carry(self):
         bars=self._below_intact_base()
         row=mod.heartbeat_geometry_first(bars,self.features,self.cutoff)
