@@ -70,6 +70,22 @@ class DailyWatchDueTests(unittest.TestCase):
         self.watch.write_text("{bad")
         self.assertTrue(due(self.root,"workflow_run",self.now))
 
+    def test_bad_afternoon_publication_does_not_block_session_verified_recapture(self):
+        stamp="2026-12-23T15:01:44+00:00"
+        now=self.now.replace(hour=15,minute=15)
+        watch=self.publication("vestra_heartbeat_geometry_watch_daily_v1",stamp)
+        archive=self.publication("vestra_daily_geometry_transition_archive_v1",stamp)
+        self.watch.write_text(json.dumps(watch))
+        self.archive.write_text(json.dumps(archive))
+        self.assertTrue(due(self.root,"workflow_run",now))
+        watch["chart_session_policy"]="known_us_core_session_continuity_v1"
+        self.watch.write_text(json.dumps(watch))
+        self.assertTrue(due(self.root,"workflow_run",now))
+        archive["chart_session_policy"]="known_us_core_session_continuity_v1"
+        self.archive.with_name("2026-12-23-session-verified.json").write_text(json.dumps(archive))
+        self.assertFalse(due(self.root,"workflow_run",now))
+        self.assertNotIn("chart_session_policy",json.loads(self.archive.read_text()))
+
     def test_partial_attempt_has_cooldown_without_claiming_publication(self):
         path=self.root/"data/heartbeat-geometry-attempt.json"
         payload=self.publication("vestra_heartbeat_geometry_watch_daily_v1")

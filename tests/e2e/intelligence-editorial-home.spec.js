@@ -334,7 +334,7 @@ test('iPhone/WebKit: geometry-first research watch visible on Home and Market ·
       heartbeat_geometry_first_watch:watchBlock(scanStamp,fullDaily?[]:[item,invalid])}});
   });
   await page.route('**/data/heartbeat-geometry-watch.json*',route=>fullDaily?route.fulfill({json:{
-    schema:'vestra_heartbeat_geometry_watch_daily_v1',generated_at:fullStamp,
+    schema:'vestra_heartbeat_geometry_watch_daily_v1',chart_session_policy:'known_us_core_session_continuity_v1',generated_at:fullStamp,
     source_commit:'a'.repeat(40),source_index_sha256:'b'.repeat(64),eligible_ticker_set_sha256:'c'.repeat(64),
     publication_membership_reverified:true,publication_index_sha256:'d'.repeat(64),
     coverage:{eligible:1928,attempted:1928,distinct:1928,with_ohlcv:1926,daily_chart_evaluable:1796,all_partitions_verified:true},
@@ -397,22 +397,22 @@ test('iPhone/WebKit: geometry-first research watch visible on Home and Market ·
 });
 }
 
-for (const complete of [false,true]) test('iPhone/WebKit: diario Heartbeat '+(complete?'zero com cobertura':'cobertura incompleta'), async ({page}) => {
-  const stamp='2026-12-23T11:56:46Z';
-  await page.clock.install({time:new Date('2026-12-23T12:05:00Z')});
+for (const complete of [false,true,'unverified']) test('iPhone/WebKit: diario Heartbeat '+(complete==='unverified'?'sessão ausente':complete?'zero com cobertura':'cobertura incompleta'), async ({page}) => {
+  const stamp=complete==='unverified'?'2026-12-23T15:01:44Z':'2026-12-23T11:56:46Z';
+  await page.clock.install({time:new Date(complete==='unverified'?'2026-12-23T15:10:00Z':'2026-12-23T12:05:00Z')});
   const common={generated_at:stamp,source_commit:'a'.repeat(40),source_index_sha256:'b'.repeat(64),
     eligible_ticker_set_sha256:'c'.repeat(64),partition_captured_at:[stamp,stamp,stamp,stamp],
     coverage:{eligible:1948,attempted:1948,distinct:1948,with_ohlcv:1947,daily_chart_evaluable:665,all_partitions_verified:true}};
   await page.route('**/data/heartbeat-geometry-attempt.json*',route=>route.fulfill({json:{...common,
     schema:'vestra_heartbeat_geometry_attempt_v1',status:'incomplete_chart_coverage',source_index_reverified:true}}));
   await page.route('**/data/heartbeat-geometry-watch.json*',route=>complete?route.fulfill({json:{...common,
-    schema:'vestra_heartbeat_geometry_watch_daily_v1',publication_membership_reverified:true,publication_index_sha256:'d'.repeat(64),
+    schema:'vestra_heartbeat_geometry_watch_daily_v1',...(complete==='unverified'?{}:{chart_session_policy:'known_us_core_session_continuity_v1'}),publication_membership_reverified:true,publication_index_sha256:'d'.repeat(64),
     coverage:{...common.coverage,daily_chart_evaluable:1789},heartbeat_geometry_first_watch:{policy:'heartbeat_geometry_first_watch_v1',
       captured_at:stamp,scope:'observed_recent_same_day_research_only',probability_calibrated:false,fresh_verified_count:0,rows:[]}}}):route.fulfill({status:404}));
   await page.route('**/data/prebreakout-signals.json*',route=>route.fulfill({json:{schema:'vestra_prebreakout_v1',
     early_setup_policy_version:'initial_base_lineage_v2',generated_at:stamp,attempted:500,with_ohlcv:450,signals:[],daily_focus:{status:'none'}}}));
   await page.route('**/data/smallcap-research-summary.json*',route=>route.fulfill({status:404}));
-  const text=complete?'Rastreio diário concluído · 1789/1948':'Rastreio diário incompleto · 665/1948';
+  const text=complete==='unverified'?'Rastreio recente sem confirmação da sessão de fecho':complete?'Rastreio diário concluído · 1789/1948':'Rastreio diário incompleto · 665/1948';
   await page.goto('/index.html');
   const rail=page.getByRole('complementary',{name:'Radar pré-breakout'});
   await expect(rail).toContainText(text);

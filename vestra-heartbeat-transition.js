@@ -94,7 +94,13 @@
       e.min_contact_ratio===.97&&Number.isFinite(e.between_contact_min_low_ratio)&&e.between_contact_min_low_ratio>0&&e.between_contact_min_low_ratio<=.93&&Number.isFinite(a.base_width_pct)&&Math.abs(a.base_width_pct-whole)<=.001&&
       Number.isFinite(a.recent_width_pct)&&Math.abs(a.recent_width_pct-w20)<=.001;
   }
+  function chartSessionPolicyValid(payload){
+    const stamp=Date.parse(payload?.generated_at);
+    return Number.isFinite(stamp)&&(stamp<Date.parse('2026-12-23T15:00:00Z')||
+      payload.chart_session_policy==='known_us_core_session_continuity_v1');
+  }
   function dailyChartReviewRows(payload,now=Date.now()){
+    if(!chartSessionPolicyValid(payload))return [];
     const block=payload?.daily_chart_review;
     if(block?.policy!=='daily_chart_review_v1'||block.captured_at!==payload.generated_at||
        block.probability_calibrated!==false||block.scope!=='rolling_18h_observed_cross_slot'||!Array.isArray(block.rows))return [];
@@ -126,7 +132,7 @@
   }
   function validDailyGeometry(payload){
     const c=payload?.coverage,stamps=payload?.partition_captured_at;
-    return payload?.schema==='vestra_heartbeat_geometry_watch_daily_v1'&&typeof payload.generated_at==='string'&&payload.publication_membership_reverified===true&&/^[a-f0-9]{64}$/.test(payload.publication_index_sha256??'')&&
+    return chartSessionPolicyValid(payload)&&payload?.schema==='vestra_heartbeat_geometry_watch_daily_v1'&&typeof payload.generated_at==='string'&&payload.publication_membership_reverified===true&&/^[a-f0-9]{64}$/.test(payload.publication_index_sha256??'')&&
       /^[a-f0-9]{40}$/.test(payload.source_commit??'')&&/^[a-f0-9]{64}$/.test(payload.source_index_sha256??'')&&
       /^[a-f0-9]{64}$/.test(payload.eligible_ticker_set_sha256??'')&&c?.all_partitions_verified===true&&
       [c.eligible,c.attempted,c.distinct,c.with_ohlcv,c.daily_chart_evaluable].every(Number.isInteger)&&
@@ -158,6 +164,9 @@
       attempt.partition_captured_at.every(t=>sameDay(Date.parse(t)))&&
       Math.max(...attempt.partition_captured_at.map(Date.parse))===stamp&&
       stamp-Math.min(...attempt.partition_captured_at.map(Date.parse))<=15*60000;
+    if(daily?.schema==='vestra_heartbeat_geometry_watch_daily_v1'&&sameDay(complete)&&
+        !chartSessionPolicyValid(daily)&&(!incomplete||complete>=stamp))return {
+      incomplete:true,text:'Rastreio recente sem confirmação da sessão de fecho. Dados insuficientes para concluir que não há candidatos.'};
     if(incomplete&&(!validComplete||stamp>complete))return {
       incomplete:true,text:'Rastreio diário incompleto · '+c.daily_chart_evaluable+'/'+c.eligible+
         ' gráficos avaliáveis às '+new Date(stamp).toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Lisbon'})+
@@ -175,6 +184,7 @@
     return null;
   }
   function geometryWatchRows(payload,now=Date.now()){
+    if(!chartSessionPolicyValid(payload))return [];
     const daily=payload?.schema==='vestra_heartbeat_geometry_watch_daily_v1';
     if(daily&&!validDailyGeometry(payload))return [];
     const block=payload?.heartbeat_geometry_first_watch;

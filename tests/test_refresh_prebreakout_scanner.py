@@ -923,7 +923,7 @@ class EvaluableRecheckTests(unittest.TestCase):
         stale=[{**row,"date":(date.fromisoformat(row["date"])-timedelta(days=8)).isoformat()} for row in bars]
         self.assertFalse(mod.evaluable_recheck(stale,today))
         src=(ROOT/"scripts/refresh_prebreakout_scanner.py").read_text()
-        self.assertIn("evaluable=evaluable_recheck(bars,now.date())",src)
+        self.assertIn("evaluable=not missing_session and evaluable_recheck(bars,now.date())",src)
         self.assertIn("if evaluable:successful.append(ticker)",src)
 
 class CrossSlotPersistenceTests(unittest.TestCase):
@@ -984,7 +984,8 @@ class CoverageAuditTests(unittest.TestCase):
         # A failed download is not a recheck rejection: only successful names
         # may enter the invalidation set in the main publication path.
         scanner=(Path(__file__).resolve().parents[1]/"scripts/refresh_prebreakout_scanner.py").read_text()
-        self.assertIn("recent_verified_signals(previous,successful,now)",scanner)
+        self.assertIn("recent_verified_signals(watch_previous,successful,now)",scanner)
+        self.assertIn('r["ticker"] not in missing_us_sessions',scanner)
         self.assertIn("scanner_coverage_audit(previous,successful,successful,now",scanner)
         old=mod.scanner_coverage_audit(previous,[],[],now,10,[],[])
         self.assertEqual(old["rechecked_removed"],0)

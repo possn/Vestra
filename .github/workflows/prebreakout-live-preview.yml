@@ -23,6 +23,7 @@ on:
       - '.github/workflows/prebreakout-live-preview.yml'
       - 'scripts/publish_daily_geometry_watch.py'
       - 'scripts/daily_geometry_watch_due.py'
+      - 'scripts/prebreakout_session_integrity.py'
       - 'scripts/daily_geometry_transition_research.py'
   pull_request:
     types: [opened, synchronize, reopened, labeled]
@@ -158,6 +159,7 @@ jobs:
               "with_ohlcv": scan["with_ohlcv"],
               "legacy_evaluable": scan["evaluable_ohlcv"],
               "slot_adjudication": chart.get("slot_adjudication"),
+              "chart_session_policy": scan.get("chart_session_policy"),
               "fresh_count_before_display_cap": chart["fresh_count"],
               "fresh_rows_with_evidence": fresh,
               "carried_rows_excluded_from_preview": len(chart["rows"]) - len(fresh),
@@ -239,7 +241,7 @@ jobs:
           git fetch origin main
           git checkout -B main origin/main
           # Never publish observations from a changed model or universe.
-          git diff --exit-code "$SOURCE_SHA" HEAD -- scripts/refresh_prebreakout_scanner.py scripts/prebreakout_recovery_setup.py scripts/equity_fund_identity.py scripts/publish_daily_geometry_watch.py scripts/daily_geometry_watch_due.py scripts/daily_geometry_transition_research.py vestra-heartbeat-transition.js .github/workflows/prebreakout-live-preview.yml
+          git diff --exit-code "$SOURCE_SHA" HEAD -- scripts/refresh_prebreakout_scanner.py scripts/prebreakout_recovery_setup.py scripts/equity_fund_identity.py scripts/publish_daily_geometry_watch.py scripts/daily_geometry_watch_due.py scripts/prebreakout_session_integrity.py scripts/nyse_arca_core_calendar.py scripts/prebreakout_listing_class.py scripts/daily_geometry_transition_research.py vestra-heartbeat-transition.js .github/workflows/prebreakout-live-preview.yml
           python scripts/publish_daily_geometry_watch.py --input-dir "$RUNNER_TEMP/geometry-watch-partitions" --output "$RUNNER_TEMP/heartbeat-geometry-watch.json" --incomplete-status-output "$RUNNER_TEMP/heartbeat-geometry-attempt.json"
           python - <<'PY'
           import json, os
@@ -267,7 +269,7 @@ jobs:
             git fetch origin main
             git checkout -B main origin/main
             base=$(git rev-parse HEAD)
-            git diff --exit-code "$SOURCE_SHA" HEAD -- scripts/refresh_prebreakout_scanner.py scripts/prebreakout_recovery_setup.py scripts/equity_fund_identity.py scripts/publish_daily_geometry_watch.py scripts/daily_geometry_watch_due.py scripts/daily_geometry_transition_research.py vestra-heartbeat-transition.js .github/workflows/prebreakout-live-preview.yml
+            git diff --exit-code "$SOURCE_SHA" HEAD -- scripts/refresh_prebreakout_scanner.py scripts/prebreakout_recovery_setup.py scripts/equity_fund_identity.py scripts/publish_daily_geometry_watch.py scripts/daily_geometry_watch_due.py scripts/prebreakout_session_integrity.py scripts/nyse_arca_core_calendar.py scripts/prebreakout_listing_class.py scripts/daily_geometry_transition_research.py vestra-heartbeat-transition.js .github/workflows/prebreakout-live-preview.yml
             if [[ -f "$RUNNER_TEMP/heartbeat-geometry-attempt.json" ]]; then
               # An incomplete attempt is diagnostic, on the pinned source roster.
               # Do not publish any candidate rows or mutate the last-good feed/archive.
@@ -310,6 +312,11 @@ jobs:
             python scripts/publish_daily_geometry_watch.py --aggregate "$RUNNER_TEMP/heartbeat-geometry-watch.json" --source-index "$RUNNER_TEMP/geometry-source-index.json" --current-index data/stocks-index.json --output data/heartbeat-geometry-watch.json --research-output "$RUNNER_TEMP/daily-geometry-research.json"
             capture_day=$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["generated_at"][:10])' "$RUNNER_TEMP/daily-geometry-research.json")
             archive="data/heartbeat-daily-research/${capture_day}.json"
+            # Preserve a deficient historical capture verbatim, but do not let
+            # it block the first session-checked cohort for this date.
+            if [ -e "$archive" ] && ! PYTHONPATH=scripts python -c 'import json,sys; from prebreakout_session_integrity import publication_policy_valid; sys.exit(0 if publication_policy_valid(json.load(open(sys.argv[1]))) else 1)' "$archive"; then
+              archive="data/heartbeat-daily-research/${capture_day}-session-verified.json"
+            fi
             # First actual capture for a day is immutable. A rerun may refresh
             # the display but cannot rewrite its pre-outcome cohort.
             mkdir -p "$(dirname "$archive")"

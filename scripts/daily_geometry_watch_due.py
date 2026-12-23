@@ -8,6 +8,7 @@ from datetime import datetime, time, timezone, timedelta
 from pathlib import Path
 import json
 import re
+from prebreakout_session_integrity import publication_policy_valid
 
 PRIMARY = time(9,12)
 RECOVERY = time(10,42)
@@ -33,7 +34,7 @@ def completed_publication(path, schema, now):
               or payload["research_only"] is not True or payload["probability_calibrated"] is not False
               or not isinstance(payload["rows"],list)):
             return False
-        return (payload["schema"]==schema and stamp.tzinfo is not None
+        return (publication_policy_valid(payload) and payload["schema"]==schema and stamp.tzinfo is not None
                 and stamp.astimezone(timezone.utc).date()==now.date() and stamp<=now
                 and payload["publication_membership_reverified"] is True
                 and type(n) is int and n>0 and coverage["all_partitions_verified"] is True
@@ -95,8 +96,8 @@ def due(root,event,now):
     return not (
         completed_publication(root/"data/heartbeat-geometry-watch.json",
                               "vestra_heartbeat_geometry_watch_daily_v1",now)
-        and completed_publication(root/"data/heartbeat-daily-research"/(now.date().isoformat()+".json"),
-                                  "vestra_daily_geometry_transition_archive_v1",now))
+        and any(completed_publication(root/"data/heartbeat-daily-research"/(now.date().isoformat()+suffix+".json"),
+                                  "vestra_daily_geometry_transition_archive_v1",now) for suffix in ("","-session-verified")))
 
 
 if __name__=="__main__":
