@@ -123,10 +123,12 @@ def _file(source,data,observed):
             continue
         exchange=EXCHANGES[source].get(row.get("Market Category",row.get("Exchange")))
         name=row["Security Name"]
-        security_class=(_classify(name) if row["ETF"]=="N" and row["Test Issue"]=="N"
-                        and row.get("NextShares","N")=="N" else "unverified")
+        non_test_non_etf=(row["ETF"]=="N" and row["Test Issue"]=="N"
+                          and row.get("NextShares","N")=="N")
+        security_class=_classify(name) if non_test_non_etf else "unverified"
         rows[ticker]={"policy":POLICY,"ticker":ticker,"security_name":name,
                       "security_class":security_class,"exchange":exchange,
+                      "directory_non_test_non_etf":non_test_non_etf,
                       "source":source,"source_sha256":digest,"source_created_at":date_value}
     return rows,date_value
 
@@ -170,6 +172,37 @@ def verified_directory_common_stock_declaration(proof,ticker,exchange,observed):
     if (not isinstance(source,str) or exchange not in EXCHANGES.get(source,{}).values()
         or not isinstance(digest,str) or re.fullmatch(r"[a-f0-9]{64}",digest) is None
         or not isinstance(name,str) or _classify(name)!="directory_declares_common_stock"):
+        return False
+    try:
+        return _in_time(datetime.fromisoformat(proof["source_created_at"]),observed)
+    except (ValueError,TypeError,KeyError):
+        return False
+
+
+def verified_directory_calendar_listing(proof,ticker,exchange,observed):
+    """Exact current listing venue, not proof of common-stock class.
+
+    The official listing exchange sets the cash-equity calendar regardless of
+    whether the listed interest is a common share, ADS or partnership unit.
+    Keep legal-class and benchmark matching checks separate. Legacy common
+    stock records remain auditable; broader proof needs the raw directory
+    flags checked at ingestion, never an inferred class name.
+    """
+    if not isinstance(proof,dict):
+        return False
+    flags=proof.get("directory_non_test_non_etf")
+    if flags is None:
+        return verified_directory_common_stock_declaration(proof,ticker,exchange,observed)
+    if (flags is not True or proof.get("policy")!=POLICY
+        or proof.get("ticker")!=ticker or proof.get("exchange")!=exchange):
+        return False
+    source=proof.get("source")
+    digest=proof.get("source_sha256")
+    name=proof.get("security_name")
+    if (not isinstance(source,str) or exchange not in EXCHANGES.get(source,{}).values()
+        or not isinstance(digest,str) or re.fullmatch(r"[a-f0-9]{64}",digest) is None
+        or not isinstance(name,str) or not name.strip()
+        or proof.get("security_class")!=_classify(name)):
         return False
     try:
         return _in_time(datetime.fromisoformat(proof["source_created_at"]),observed)

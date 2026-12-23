@@ -5,7 +5,7 @@ import sys
 import unittest
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
-from prebreakout_listing_class import FILES, ListingDirectory
+from prebreakout_listing_class import FILES, ListingDirectory, verified_directory_calendar_listing
 from prebreakout_joint_outcome_forward import _spy_identity_verified
 from refresh_prebreakout_scanner import prospective_spy_identity, geometry_watch_benchmark_identity
 
@@ -167,6 +167,21 @@ class ProspectiveListingClassTests(unittest.TestCase):
         self.assertIsNone(directory.lookup("AAPL"))
         directory,_=self.directory(listing=b"partial")
         self.assertIsNone(directory.lookup("UDR"))
+
+    def test_calendar_listing_retains_explicit_non_test_non_etf_source_flags(self):
+        rows=STOCKS+[
+            "TEST|Test Common Stock|N|TEST|N|100|Y|TEST",
+            "ETF|Fund Common Stock|N|ETF|Y|100|N|ETF",
+            "NTR|Nutrien Ltd. Common Shares|N|NTR|N|100|N|NTR"]
+        directory,_=self.directory(other_exchange=other(rows))
+        for t in ("UDR","UL","NTR","NWAX.U"):
+            proof=directory.lookup(t)
+            self.assertTrue(proof["directory_non_test_non_etf"])
+            self.assertTrue(verified_directory_calendar_listing(proof,t,"NYQ",NOW))
+        for t in ("TEST","ETF"):
+            proof=directory.lookup(t)
+            self.assertFalse(proof["directory_non_test_non_etf"])
+            self.assertFalse(verified_directory_calendar_listing(proof,t,"NYQ",NOW))
 
     def test_v1_reader_is_only_for_archive_without_current_capture_policy(self):
         historic=geometry_watch_benchmark_identity("UDR",canon("UDR"),"USD",DIGEST,chart("UDR","NYQ"))

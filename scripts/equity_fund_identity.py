@@ -391,3 +391,19 @@ def exclude_verified_funds(rows, as_of):
             removals[ticker]=sources.pop()
     return ([row for row in rows if not isinstance(row, dict)
              or str(row.get("ticker") or "").strip().upper() not in removals],removals)
+
+
+def exclude_verified_warrants(rows, as_of):
+    """Remove only exact, unambiguous warrant identities from company scans."""
+    identities={}
+    for row in rows:
+        if not isinstance(row,dict):
+            continue
+        ticker=str(row.get("ticker") or "").strip().upper()
+        if ticker:
+            identities.setdefault(ticker,[]).append(row)
+    removals={ticker:_VERIFIED_WARRANTS[ticker][1]
+              for ticker,bucket in identities.items()
+              if all(verified_warrant_identity(ticker,row,as_of) for row in bucket)}
+    return ([row for row in rows if not isinstance(row,dict)
+             or str(row.get("ticker") or "").strip().upper() not in removals],removals)

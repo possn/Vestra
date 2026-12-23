@@ -120,6 +120,20 @@ class DailyWatchPublicationTests(unittest.TestCase):
                 validate_current_index(feed,raw,json.dumps(changed).encode(),self.now)
         with self.assertRaises(ValueError):validate_current_index(feed,b"{}",raw,self.now)
 
+    def test_verified_warrant_excluded_from_both_publication_rosters(self):
+        feed=aggregate(self.parts,self.now)
+        source={"stocks":[{"ticker":t,"name":"Issuer "+t,"quote_type":"EQUITY",
+            "currency":"USD","market_cap":3e9} for t in self.tickers]}
+        source["stocks"].append({"ticker":"DJTWW","name":"Trump Media & Technology Group ",
+            "quote_type":"EQUITY","currency":"USD","region":"United States","market_cap":500e6})
+        raw=json.dumps(source).encode()
+        feed["source_index_sha256"]=hashlib.sha256(raw).hexdigest()
+        self.assertTrue(validate_current_index(feed,raw,raw,self.now)["publication_membership_reverified"])
+        current=copy.deepcopy(source)
+        current["stocks"][-1]["name"]="Another issuer"
+        with self.assertRaisesRegex(ValueError,"eligible roster changed"):
+            validate_current_index(feed,raw,json.dumps(current).encode(),self.now)
+
     def test_daily_watch_rechecked_under_ordinary_budget_not_automatically_revived(self):
         feed=aggregate(self.parts,self.now)
         source={"stocks":[{"ticker":t,"name":"Issuer "+t,"quote_type":"EQUITY",

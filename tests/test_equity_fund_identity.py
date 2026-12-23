@@ -8,7 +8,7 @@ ROOT=Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0,str(ROOT))
 
-from scripts.equity_fund_identity import exclude_verified_funds, verified_fund_identity
+from scripts.equity_fund_identity import exclude_verified_funds, verified_fund_identity, exclude_verified_warrants
 from research.prebreakout.smallcap_ohlcv_collector import cohort
 from scripts.refresh_prebreakout_scanner import eligible_universe_tickers, candidates
 
@@ -107,6 +107,12 @@ class EquityFundIdentityTests(unittest.TestCase):
         self.assertEqual(set(exclude_verified_funds([dmb,dpg,warrant,common,reit],now)[1]),
                          {"DMB","DPG"})
         self.assertFalse(verified_fund_identity("DJTWW",warrant,now))
+        filtered,removed=exclude_verified_warrants([warrant,common,reit],now)
+        self.assertEqual(eligible_universe_tickers(filtered),{"DJT","ORC"})
+        self.assertEqual(set(removed),{"DJTWW"})
+        self.assertEqual(exclude_verified_warrants([warrant,{**warrant,"name":"Unrelated Issuer"}],now)[1],{})
+        self.assertEqual(exclude_verified_warrants([warrant],self.as_of)[1],{})
+        self.assertEqual(exclude_verified_warrants([warrant],date(2027,3,10))[1],{})
         self.assertEqual(cohort([{**warrant,"name":"Unrelated Issuer"}],as_of=now),["DJTWW"])
         self.assertEqual(cohort([warrant],as_of=self.as_of),["DJTWW"])
         self.assertEqual(cohort([warrant],as_of=date(2027,3,10)),["DJTWW"])

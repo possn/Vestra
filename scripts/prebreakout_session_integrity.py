@@ -1,16 +1,17 @@
 """Conservative known-US calendar veto for completed daily chart inputs.
 
-Use a current official exact listing directory row plus canonical USD/EQUITY.
+Use a current official exact non-test/non-ETF listing directory row plus canonical USD/EQUITY.
+The listed venue owns the calendar even where the legal share class is not common stock.
 This is a rejection check, not a certificate of source adjustment or identity.
 Unknown listings/calendars are not assumed to be US exchanges.
 """
 from datetime import date, datetime, timezone, timedelta
 if __package__:
     from .nyse_arca_core_calendar import FIRST, END, core_sessions
-    from .prebreakout_listing_class import verified_directory_common_stock_declaration
+    from .prebreakout_listing_class import verified_directory_calendar_listing
 else:
     from nyse_arca_core_calendar import FIRST, END, core_sessions
-    from prebreakout_listing_class import verified_directory_common_stock_declaration
+    from prebreakout_listing_class import verified_directory_calendar_listing
 
 POLICY = "known_us_core_session_continuity_v1"
 # First actual defective publication, after missing prior-day rows disappeared
@@ -42,7 +43,7 @@ def verified_us_capture_has_latest_session(row):
         if (row["quote_verified"] is not True or quote["symbol"]!=ticker
                 or quote["currency"]!="USD" or quote["instrumentType"]!="EQUITY"
                 or exchange not in VENUES
-                or not verified_directory_common_stock_declaration(row.get("directory_evidence"),ticker,exchange,now)):
+                or not verified_directory_calendar_listing(row.get("directory_evidence"),ticker,exchange,now)):
             return True  # No claim about unknown venue/calendar.
         cutoff=now.date()
         if not FIRST+timedelta(days=7)<=cutoff<=END:return True
@@ -57,7 +58,7 @@ def session_integrity(bars, ticker, identity, directory, now):
         return "calendar_not_verified"
     listing = directory.lookup(ticker)
     exchange = listing.get("exchange") if isinstance(listing, dict) else None
-    if exchange not in VENUES or not verified_directory_common_stock_declaration(listing, ticker, exchange, now):
+    if exchange not in VENUES or not verified_directory_calendar_listing(listing, ticker, exchange, now):
         return "calendar_not_verified"
     # Preserve the existing daily input contract: today's UTC bar is never used,
     # even after a local close. Validate every expected date in the covered part

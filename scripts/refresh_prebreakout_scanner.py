@@ -2249,8 +2249,9 @@ def geometry_watch_benchmark_identity(ticker, canonical_row, quote_currency, sou
 def prospective_spy_identity(ticker, canonical_row, quote_currency, digest, chart_metadata,
                              directory, now):
     from prebreakout_listing_class import issuer_filing_evidence, verified_directory_common_stock_declaration
-    from equity_fund_identity import verified_fund_identity
-    if (directory is None or verified_fund_identity(ticker,canonical_row,now.date()) or not isinstance(canonical_row,dict)
+    from equity_fund_identity import verified_fund_identity, verified_warrant_identity
+    if (directory is None or verified_fund_identity(ticker,canonical_row,now.date())
+        or verified_warrant_identity(ticker,canonical_row,now.date()) or not isinstance(canonical_row,dict)
         or canonical_row.get("ticker")!=ticker or canonical_row.get("quote_type")!="EQUITY"
         or canonical_row.get("region")!="United States" or canonical_row.get("currency")!="USD"):
         return None,None
@@ -2883,7 +2884,7 @@ def main(*, capture_daily_transition_research=False):
     from prebreakout_recovery_setup import (freeze_heartbeat_slot, recovery_setup,
         verified_pre_pivot_demand, heartbeat_us_session_evidence,
         heartbeat_pre_cross_setup, HEARTBEAT_PRE_CROSS_POLICY)
-    from equity_fund_identity import exclude_verified_funds
+    from equity_fund_identity import exclude_verified_funds, exclude_verified_warrants
     from prebreakout_session_integrity import POLICY as chart_session_policy, session_integrity, publication_policy_valid
     import yfinance as yf
     now=datetime.now(timezone.utc)
@@ -2892,6 +2893,7 @@ def main(*, capture_daily_transition_research=False):
     index_bytes=INDEX.read_bytes()
     stocks=json.loads(index_bytes).get("stocks",[])
     stocks,fund_exclusions=exclude_verified_funds(stocks,now.date())
+    stocks,warrant_exclusions=exclude_verified_warrants(stocks,now.date())
     benchmark_identity_rows={}
     chart_observations={}
     for stock in stocks:
@@ -2953,6 +2955,7 @@ def main(*, capture_daily_transition_research=False):
     rotation_plan=rotation_plan_audit(stocks,now.date(),watch)
     universe_provenance=universe_provenance_audit(stocks,previous,index_bytes)
     universe_provenance["reviewed_fund_identity_exclusions"] = fund_exclusions
+    universe_provenance["reviewed_warrant_identity_exclusions"] = warrant_exclusions
     # Coverage refers to this slot, not the entire eligible investment universe.
     eligible=eligible_universe_size(stocks)
     found=[];shadow_cases=[];research_rows=[];checked=0;successful=[];failures=[]
@@ -3404,7 +3407,8 @@ def main(*, capture_daily_transition_research=False):
     # A failed OHLCV download is not an observed rejection. Invalidate only a\n    # ticker whose bars were actually read; per-row 18h expiry still applies.
     # A rechecked ticker which now fails must disappear; never promote stale cache.
     retained=[r for r in recent_verified_signals(watch_previous,successful,now)
-              if r["ticker"] not in fund_exclusions and r["ticker"] not in missing_us_sessions]
+              if r["ticker"] not in fund_exclusions and r["ticker"] not in warrant_exclusions
+              and r["ticker"] not in missing_us_sessions]
     by={signal["ticker"]:signal for signal in retained}
     by.update({signal["ticker"]:signal for signal in found})
     audit=scanner_coverage_audit(previous,successful,successful,now,eligible,retained,found,

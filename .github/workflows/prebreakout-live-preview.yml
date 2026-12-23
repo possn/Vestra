@@ -278,7 +278,7 @@ jobs:
           from pathlib import Path
           from datetime import datetime,timezone
           from refresh_prebreakout_scanner import eligible_universe_tickers
-          from equity_fund_identity import exclude_verified_funds
+          from equity_fund_identity import exclude_verified_funds, exclude_verified_warrants
           root=Path(os.environ["RUNNER_TEMP"])
           raw=(root/"geometry-source-index.json").read_bytes()
           status=json.loads((root/"heartbeat-geometry-attempt.json").read_text())
@@ -286,6 +286,7 @@ jobs:
           captured=datetime.fromisoformat(status["generated_at"])
           assert 0<=(datetime.now(timezone.utc)-captured).total_seconds()<1800
           stocks,_=exclude_verified_funds(json.loads(raw)["stocks"],captured.date())
+          stocks,_=exclude_verified_warrants(stocks,captured.date())
           eligible=sorted(eligible_universe_tickers(stocks))
           assert len(eligible)==status["coverage"]["eligible"]
           assert hashlib.sha256("\n".join(eligible).encode()).hexdigest()==status["eligible_ticker_set_sha256"]
