@@ -91,6 +91,39 @@ class MarketIndexPayloadTests(unittest.TestCase):
             self.assertEqual({key: row.get(key) for key in active}, active)
         self.assertEqual(source, dict(active, **overlays))
 
+    def test_detailed_diagnostics_stay_out_of_both_startup_formats(self):
+        diagnostics = {
+            "confidence_label": "Limitada", "metric_confidence": "low",
+            "catalyst_risk_count": 0, "catalyst_positive_count": 2,
+            "low52_drawdown_from_high_pct": -42.1,
+            "low52_range_position_pct": 5.2,
+            "drawdown_primary_driver": "balance_sheet",
+            "sector_median_return_1y_pct": 9.2,
+            "recovery_observed_last_session": "2026-12-22",
+        }
+        active = {
+            "ticker": "TEST", "name": "Test Ltd", "quote_type": "EQUITY",
+            "currency": "USD", "market_cap": 1_500_000_000,
+            "risk_gate": "unknown", "confidence_score": 0,
+            "low52_status": "insufficient", "low52_above_low_pct": 0,
+            "low52_price_basis": "observed_daily_closes_minimum_200_sessions",
+            "low52_observed_last_session": "2026-12-22", "low52_observed_close_sessions": 235,
+            "drawdown_primary_label": "Balance sheet",
+            "sector_relative_return_1y_pct": -12.3,
+            "recovery_price_basis": "dated_weekly_closes_4_12_weeks",
+            "recovery_status": "insufficient",
+            "catalyst_next_date": "2027-01-08", "opportunity_featured": False,
+        }
+        source = dict(active, **diagnostics)
+        projected = shards.index_row(source)
+        payload = {"stocks": [projected]}
+        for rendered in (shards.sparse_legacy_index(payload),
+                         shards.unpack_index_payload(shards.pack_index_payload(payload))):
+            row = rendered["stocks"][0]
+            self.assertTrue(diagnostics.keys().isdisjoint(row))
+            self.assertEqual({key: row.get(key) for key in active}, active)
+        self.assertEqual(source, dict(active, **diagnostics))
+
     def test_dossier_shards_are_deterministic_and_split_each_prefix(self):
         self.assertEqual(shards.SHARD_BUCKETS, 4)
         self.assertEqual(shards.shard_for("AAPL"), "A0")

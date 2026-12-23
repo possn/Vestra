@@ -65,7 +65,7 @@ INDEX_KEYS = {
     "zombie_risk_state", "zombie_risk_years",
     # main score / evidence confidence
     "score", "score_raw", "data_confidence", "data_coverage_pct", "confidence_score",
-    "confidence_label", "metric_confidence", "score_reliability", "risk_gate",
+    "score_reliability", "risk_gate",
     "score_model",
     # dimensions used by list/portfolio ranking
     "quality_pct", "growth_pct", "balance_pct", "cashflow_pct", "value_pct",
@@ -83,7 +83,7 @@ INDEX_KEYS = {
     # analyst / events used before dossier hydration
     "analyst_eps_revisions_up_30d", "analyst_eps_revisions_down_30d",
     "analyst_price_target_upside_pct", "analyst_next_earnings_date",
-    "catalyst_next_date", "catalyst_risk_count", "catalyst_positive_count",
+    "catalyst_next_date",
     # insiders / smart-money summaries
     "insider_status", "insider_buy_count_30d", "insider_sell_count_30d",
     "insider_buy_value_30d", "insider_sell_value_30d", "insider_net_value_30d",
@@ -110,18 +110,17 @@ INDEX_KEYS = {
     "opportunity_drawdown_from_high_pct",
     # low-52 / recovery / sector-relative summaries
     "low52_status", "low52_label", "low52_score", "low52_resilience_score",
-    "low52_deterioration_penalty", "low52_above_low_pct", "low52_drawdown_from_high_pct",
-    "low52_range_position_pct", "low52_price_low", "low52_price_high",
+    "low52_deterioration_penalty", "low52_above_low_pct",
+    "low52_price_low", "low52_price_high",
     "low52_price_basis", "low52_observed_close_sessions", "low52_observed_last_session",
     # Diagnosis status and peer-drawdown prose are read only after the lazy
     # dossier supplies drawdown_diagnosis. Keep list-level driver labels.
-    "drawdown_primary_driver", "drawdown_primary_label",
+    "drawdown_primary_label",
     "drawdown_driver_trend", "sector_relative_peer_count", "return_1y_pct",
-    "sector_median_return_1y_pct", "sector_relative_return_1y_pct",
+    "sector_relative_return_1y_pct",
     "recovery_status", "recovery_label", "recovery_score", "recovery_price_score",
     "recovery_fundamental_score", "recovery_return_20d_pct", "recovery_return_60d_pct",
     "recovery_return_4w_pct", "recovery_return_12w_pct", "recovery_price_basis",
-    "recovery_observed_last_session",
     # structural overlays used by ranking/portfolio UI
     "capital_allocation_intelligence_score",
     "moat_score", "sector_native_score",
@@ -142,6 +141,13 @@ DETAIL_ONLY_SCALAR_KEYS = {
     # Persist in the full dossier; no startup, scanner or portfolio consumer.
     "qarp_label", "sector_relative_drawdown_tone", "capital_allocation_intelligence_label",
     "moat_label", "sector_native_label", "value_trap_label",
+    # Detailed diagnostics have no startup/legacy scanner consumers. Retain
+    # their exact values in the source and hydrated dossier, not both indices.
+    "confidence_label", "metric_confidence", "catalyst_risk_count",
+    "catalyst_positive_count", "low52_drawdown_from_high_pct",
+    "low52_range_position_pct",
+    "drawdown_primary_driver", "sector_median_return_1y_pct",
+    "recovery_observed_last_session",
 }
 
 
