@@ -234,10 +234,18 @@ test('iPhone Market distinguishes impaired general and Small Caps scans from no 
 });
 
 test('Market keeps a prior price-only break out of unbroken VCP research',async({page})=>{
-  // This journey supplies only legacy/slot fixtures; the independent daily feed
-  // has its own integration cases and must not leak real production rows here.
+  // Bind both independent daily endpoints so the compact-cycle disclosure
+  // is exercised deterministically, without inheriting dated production data.
+  const stamp='2026-12-24T12:00:00Z',date=stamp.slice(0,10);
+  await page.clock.install({time:new Date('2026-12-24T12:05:00Z')});
   await page.route('**/data/heartbeat-geometry-watch.json*',route=>route.fulfill({status:404}));
-  const stamp=new Date().toISOString(),date=stamp.slice(0,10);
+  await page.route('**/data/heartbeat-geometry-attempt.json*',route=>route.fulfill({json:{
+    schema:'vestra_heartbeat_geometry_attempt_v1',status:'incomplete_chart_coverage',
+    chart_session_policy:'known_us_core_session_continuity_v1',generated_at:stamp,source_index_reverified:true,
+    source_commit:'a'.repeat(40),source_index_sha256:'b'.repeat(64),eligible_ticker_set_sha256:'c'.repeat(64),
+    coverage:{eligible:1000,attempted:1000,distinct:1000,with_ohlcv:1000,daily_chart_evaluable:600,all_partitions_verified:true},
+    partition_captured_at:[stamp,stamp,stamp,stamp]
+  }}));
   const proof={research_only_no_eligibility_or_score_effect:true,
     unbroken_prebreakout_position:true,initial_base_closed_range_policy:'closed_range_break_v2',
     prior_confirmed_breakouts_in_base:0,prior_closed_range_breakout_count_in_base:0,
@@ -261,6 +269,7 @@ test('Market keeps a prior price-only break out of unbroken VCP research',async(
   await page.evaluate(()=>window.setView('market'));
   await page.locator('#viewMarket [data-vestra-lens="breakout"]').click();
   const research=page.locator('#marketPrimary .vestra-rejected-research');
+  await expect(page.locator('#marketPrimary .vestra-radar-status')).toContainText('Rastreio diário incompleto · 600/1000');
   await expect(page.locator('#marketPrimary .vestra-cycle-detail')).toHaveCount(1);
   await expect(page.locator('#marketPrimary .vestra-cycle-detail')).not.toHaveAttribute('open','');
   await expect(research).toHaveCount(1);

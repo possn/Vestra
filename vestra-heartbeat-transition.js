@@ -149,7 +149,7 @@
     if(row?.stage==='fresh_sma150_reclaim'&&Number.isInteger(age)&&age>=0&&age<=9)return age===0?'first_close':'follow_up';
     return null;
   }
-  function dailyGeometryStatus(attempt,daily,now=Date.now()){
+  function dailyGeometryStatus(attempt,daily,now=Date.now(),slot=null){
     const sameDay=stamp=>Number.isFinite(stamp)&&stamp<=now&&
       new Date(stamp).toISOString().slice(0,10)===new Date(now).toISOString().slice(0,10);
     const complete=Date.parse(daily?.generated_at),stamp=Date.parse(attempt?.generated_at),c=attempt?.coverage;
@@ -183,15 +183,15 @@
        daily.heartbeat_geometry_first_watch.captured_at===daily.generated_at&&
        daily.heartbeat_geometry_first_watch.probability_calibrated===false&&
        daily.heartbeat_geometry_first_watch.policy==='heartbeat_geometry_first_watch_v1'){
-      const rows=geometryWatchRows(daily,complete);
+      const published=geometryWatchRows(daily,complete),rows=combineGeometryWatch(slot,daily,now);
       if(!rows.some(r=>geometryWatchTiming(r)!=='follow_up')&&
-         (daily.heartbeat_geometry_first_watch.fresh_verified_count===0&&daily.heartbeat_geometry_first_watch.rows.length===0||rows.length===daily.heartbeat_geometry_first_watch.rows.length&&rows.length>0))return {
+         (daily.heartbeat_geometry_first_watch.fresh_verified_count===0&&daily.heartbeat_geometry_first_watch.rows.length===0||published.length===daily.heartbeat_geometry_first_watch.rows.length&&published.length>0))return {
         incomplete:false,text:'Rastreio diário concluído · '+daily.coverage.daily_chart_evaluable+'/'+daily.coverage.eligible+
           ' gráficos avaliáveis. Sem aproximações ou primeiros fechos elegíveis nesta lista.'+(rows.length?' '+rows.length+' em seguimento no Mercado.':'')};
     }
     return null;
   }
-  function geometryWatchRows(payload,now=Date.now()){
+  function geometryWatchRows(payload,now=Date.now(),pending=false){
     if(!chartSessionPolicyValid(payload))return [];
     const daily=payload?.schema==='vestra_heartbeat_geometry_watch_daily_v1';
     if(daily&&!validDailyGeometry(payload))return [];
@@ -212,14 +212,14 @@
          typeof id.currency!=='string'||!id.currency||a.quote_identity_verified!==true||a.liquidity_floor_met!==true||
          !['mid_large_caps','small_caps'].includes(a.cap_group_index_units)||
          ![a.close,a.pivot,a.ma150,a.distance_pct,a.ma150_distance_pct,a.ma50_slope5_pct,a.ma150_slope10_pct,a.usd_turnover20].every(Number.isFinite)||
-         !(a.pivot>a.close&&a.close>0&&a.ma150>0&&a.distance_pct>0&&a.ma50_slope5_pct>0&&
+         !(a.pivot>a.close&&a.close>0&&a.ma150>0&&a.distance_pct>0&&(pending?(a.ma50_slope5_pct<0&&Number.isFinite(a.prior_ma50_slope5_pct)&&a.prior_ma50_slope5_pct<a.ma50_slope5_pct):a.ma50_slope5_pct>0)&&
            Math.abs(100*(a.pivot/a.close-1)-a.distance_pct)<=.001&&
            Math.abs(100*(a.close/a.ma150-1)-a.ma150_distance_pct)<=.001&&
            a.usd_turnover20>=(a.cap_group_index_units==='small_caps'?1000000:5000000))||
          !Number.isInteger(a.heartbeat_turns)||a.heartbeat_turns<3||
          !((a.ma150_slope10_pct>0&&m?.ma150_rising===true)||(Number.isFinite(a.prior_ma150_slope10_pct)&&
            a.ma150_slope10_pct>a.prior_ma150_slope10_pct&&m?.ma150_improving===true))||
-         m?.fresh_transition!==true||m?.ma50_rising!==true)return false;
+         m?.fresh_transition!==true||m?.ma50_rising!==(pending?false:true))return false;
       const day=new Date(stamp).toISOString().slice(0,10);
       if(daily&&(!Number.isInteger(a.daily_partition)||a.daily_partition<0||a.daily_partition>3||
          a.verified_at!==payload.partition_captured_at[a.daily_partition]))return false;
@@ -233,12 +233,12 @@
         if(!(distance>=-5&&distance<0&&Number.isFinite(a.prior_ma150_distance_pct)&&distance>a.prior_ma150_distance_pct))return false;
       }else if(a.stage!=='fresh_sma150_reclaim'||!(distance>0&&distance<=5)||
         !Number.isInteger(a.sma150_cross_age_sessions)||a.sma150_cross_age_sessions<0||a.sma150_cross_age_sessions>9)return false;
-      if(a.watch_kind==='compression_and_accumulation'){
+      if(pending? (geometryWatchTiming(a)==='approach'||geometryWatchTiming(a)==='first_close'):a.watch_kind==='compression_and_accumulation'){
         if(![a.atr_ratio,a.realized_vol_ratio,a.obv,a.cmf].every(Number.isFinite)||
            !(a.atr_ratio>0&&a.atr_ratio<=1.1&&a.realized_vol_ratio>0&&a.realized_vol_ratio<=1.1&&
              Math.min(a.atr_ratio,a.realized_vol_ratio)<=.8&&Math.max(a.obv,a.cmf)>=.05&&Math.min(a.obv,a.cmf)>=-.05)||
            m.volatility_contracting!==true||m.accumulation!==true)return false;
-      }else if(a.watch_kind==='reclaim_with_seller_contraction'&&a.stage==='fresh_sma150_reclaim'){
+      }else if(!pending&&a.watch_kind==='reclaim_with_seller_contraction'&&a.stage==='fresh_sma150_reclaim'){
         const d=a.directional_volume_evidence;
         if(d?.policy!=='directional_volume_9_40_v1')return false;
         const [u,v,pu,pv]=[d.recent_up_count,d.recent_down_count,d.prior_up_count,d.prior_down_count];
@@ -247,6 +247,38 @@
       }else return false;
       seen.add(a.ticker);return true;
     });
+  }
+  // Separate, non-eligible near miss. Only the exact immutable archive of
+  // the complete daily publication can supply it; no positive-slope forgery.
+  function pendingMA50Rows(slot,daily,archive,attempt,now=Date.now()){
+    if(!validDailyGeometry(daily)||dailyGeometryStatus(attempt,daily,now,slot)?.incomplete||
+       archive?.schema!=='vestra_daily_geometry_transition_archive_v1'||
+       archive.scope!=='complete_same_daily_run_near_transition_cases'||
+       archive.policy!=='daily_geometry_transition_capture_v1'||
+       archive.selection_input_policy!=='complete_geometry_selection_input_v1'||
+       archive.research_only!==true||archive.probability_calibrated!==false||
+       archive.publication_membership_reverified!==true||!Array.isArray(archive.rows)||
+       !['generated_at','source_commit','source_index_sha256','eligible_ticker_set_sha256','publication_index_sha256','chart_session_policy'].every(k=>archive[k]===daily[k])||
+       !['eligible','attempted','distinct','with_ohlcv','daily_chart_evaluable','all_partitions_verified'].every(k=>archive.coverage?.[k]===daily.coverage[k])||
+       !Array.isArray(archive.partition_captured_at)||archive.partition_captured_at.length!==4||
+       !archive.partition_captured_at.every((x,i)=>x===daily.partition_captured_at[i]))return [];
+    const repeated=new Set(),seen=new Set();
+    for(const r of archive.rows){if(seen.has(r?.ticker))repeated.add(r?.ticker);seen.add(r?.ticker);}
+    const attempted=new Set((Array.isArray(slot?.research_observations?.rows)?slot.research_observations.rows:[]).map(r=>r?.ticker));
+    const hash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
+    const candidates=archive.rows.filter(r=>{
+      const a=r?.initial,q=r?.provider_quote,id=r?.canonical_identity,p=r?.selection_input;
+      return /^[A-Z0-9.^-]{1,18}$/.test(String(r?.ticker??''))&&r?.arm==='control'&&r.displayed===false&&r.watch_qualified===false&&
+        r.quote_verified===true&&r.liquidity_verified===true&&id?.ticker===r.ticker&&a?.ticker===r.ticker&&
+        q?.symbol===r.ticker&&q.currency===id.currency&&q.instrumentType==='EQUITY'&&typeof q.exchangeName==='string'&&!!q.exchangeName&&
+        !repeated.has(r.ticker)&&!(Date.parse(slot?.generated_at)>Date.parse(a.verified_at)&&attempted.has(r.ticker))&&
+        p?.policy==='complete_geometry_selection_input_v1'&&p.last_session===a.last_session&&p.sessions===a.history_sessions_available&&
+        ['date','close','high','low','volume'].every(k=>hash(p.field_sha256?.[k]));
+    }).map(r=>({...r.initial,daily_partition:r.daily_partition,canonical_identity:r.canonical_identity,
+         quote_identity_verified:true,liquidity_floor_met:true,usd_turnover20:r.usd_turnover20}));
+    const block={...daily.heartbeat_geometry_first_watch,rows:candidates};
+    return geometryWatchRows({...daily,heartbeat_geometry_first_watch:block},now,true)
+      .sort((a,b)=>Math.abs(a.ma50_slope5_pct)-Math.abs(b.ma50_slope5_pct)||a.ticker.localeCompare(b.ticker)).slice(0,4);
   }
   function geometryWatchLabel(a){
     return a.stage==='fresh_sma150_reclaim'?(a.sma150_cross_age_sessions===0?'Primeiro fecho acima da MM150':'MM150 recuperada há '+a.sma150_cross_age_sessions+' sessões'):'A aproximar-se da MM150';
@@ -282,7 +314,7 @@
     return [...rows.values()].sort((a,b)=>timing(a)-timing(b)||rank(a)-rank(b)||Math.abs(a.ma150_distance_pct)-Math.abs(b.ma150_distance_pct)||
       a.distance_pct-b.distance_pct||a.ticker.localeCompare(b.ticker));
   }
-  globalThis.VestraHeartbeatGeometryWatch=Object.freeze({rows:geometryWatchRows,combine:combineGeometryWatch,expiry:geometryWatchExpiry,label:geometryWatchLabel,condition:geometryWatchCondition,status:dailyGeometryStatus,timing:geometryWatchTiming});
+  globalThis.VestraHeartbeatGeometryWatch=Object.freeze({rows:(payload,now)=>geometryWatchRows(payload,now),pendingMA50:pendingMA50Rows,combine:combineGeometryWatch,expiry:geometryWatchExpiry,label:geometryWatchLabel,condition:geometryWatchCondition,status:dailyGeometryStatus,timing:geometryWatchTiming});
   globalThis.VestraDailyChartReview = Object.freeze({rows:dailyChartReviewRows});
   globalThis.VestraHeartbeatTransition = Object.freeze({verified,rank,publicationValid:chartSessionPolicyValid});
 })();

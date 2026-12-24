@@ -139,3 +139,30 @@ assert.equal(watch.rows(defective,defectiveNow).length,0);
 assert.match(watch.status(null,defective,defectiveNow).text,/sem confirmação da sessão de fecho/);
 assert.match(watch.status(null,{...defective,chart_session_policy:'known_us_core_session_continuity_v1',
   heartbeat_geometry_first_watch:{...defective.heartbeat_geometry_first_watch,rows:[],fresh_verified_count:0}},defectiveNow).text,/concluído/);
+
+// Near misses use a different lane and are never ordinary watch rows.
+const pending={...research,ma50_slope5_pct:-.11,prior_ma50_slope5_pct:-.49,
+  maturity:{...research.maturity,ma50_rising:false}};
+const entry={ticker:'TEST',initial:pending,arm:'control',displayed:false,watch_qualified:false,
+  quote_verified:true,liquidity_verified:true,usd_turnover20:2e6,
+  canonical_identity:pending.canonical_identity,provider_quote:{symbol:'TEST',currency:'USD',instrumentType:'EQUITY',exchangeName:'NYQ'},
+  daily_partition:0,selection_input:{policy:'complete_geometry_selection_input_v1',last_session:pending.last_session,sessions:pending.history_sessions_available,
+    field_sha256:Object.fromEntries(['date','close','high','low','volume'].map(k=>[k,'f'.repeat(64)]))}};
+const archive={...completedEmpty,schema:'vestra_daily_geometry_transition_archive_v1',scope:'complete_same_daily_run_near_transition_cases',
+ policy:'daily_geometry_transition_capture_v1',selection_input_policy:'complete_geometry_selection_input_v1',research_only:true,probability_calibrated:false,rows:[entry]};
+assert.equal(watch.pendingMA50(null,completedEmpty,archive,null,now).length,1);
+assert.equal(watch.rows(geom([pending]),now).length,0);
+for(const patch of [{displayed:true},{watch_qualified:true},{quote_verified:false},{liquidity_verified:false},{selection_input:null},
+ {initial:{...pending,prior_ma50_slope5_pct:-.01}},{initial:{...pending,stage:'fresh_sma150_reclaim',sma150_cross_age_sessions:3}},
+ {initial:{...pending,maturity:{...pending.maturity,accumulation:false}}},{initial:{...pending,watch_base_evidence:{...pending.watch_base_evidence,initial_watch_price_breakouts:[{}]}}}]){
+ assert.equal(watch.pendingMA50(null,completedEmpty,{...archive,rows:[{...entry,...patch}]},null,now).length,0);
+}
+assert.equal(watch.pendingMA50(null,completedEmpty,{...archive,source_commit:'1'.repeat(40)},null,now).length,0);
+assert.equal(watch.pendingMA50(null,completedEmpty,{...archive,rows:[entry,entry]},null,now).length,0);
+assert.equal(watch.pendingMA50({generated_at:'2026-12-22T10:00:00Z',research_observations:{rows:[{ticker:'TEST'}]}},completedEmpty,archive,null,now).length,0);
+assert.equal(watch.pendingMA50(null,completedEmpty,archive,null,Date.parse('2026-12-22T16:00:00Z')).length,0);
+console.log('Pending MM50: separate non-eligible lane, matching archive, freshness and later observation veto');
+
+assert.doesNotMatch(watch.status(null,olderOnly,Date.parse('2026-12-22T15:00:00Z')).text,/em seguimento/);
+assert.doesNotMatch(watch.status(null,olderOnly,now,{generated_at:'2026-12-22T10:00:00Z',research_observations:{rows:[{ticker:'TEST'}]}}).text,/em seguimento/);
+assert.match(watch.status(null,olderOnly,now).text,/1 em seguimento/);
