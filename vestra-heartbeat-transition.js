@@ -149,7 +149,7 @@
     if(row?.stage==='fresh_sma150_reclaim'&&Number.isInteger(age)&&age>=0&&age<=9)return age===0?'first_close':'follow_up';
     return null;
   }
-  function dailyGeometryStatus(attempt,daily,now=Date.now()){
+  function dailyGeometryStatus(attempt,daily,now=Date.now(),slot=null){
     const sameDay=stamp=>Number.isFinite(stamp)&&stamp<=now&&
       new Date(stamp).toISOString().slice(0,10)===new Date(now).toISOString().slice(0,10);
     const complete=Date.parse(daily?.generated_at),stamp=Date.parse(attempt?.generated_at),c=attempt?.coverage;
@@ -183,9 +183,9 @@
        daily.heartbeat_geometry_first_watch.captured_at===daily.generated_at&&
        daily.heartbeat_geometry_first_watch.probability_calibrated===false&&
        daily.heartbeat_geometry_first_watch.policy==='heartbeat_geometry_first_watch_v1'){
-      const rows=geometryWatchRows(daily,complete);
+      const published=geometryWatchRows(daily,complete),rows=combineGeometryWatch(slot,daily,now);
       if(!rows.some(r=>geometryWatchTiming(r)!=='follow_up')&&
-         (daily.heartbeat_geometry_first_watch.fresh_verified_count===0&&daily.heartbeat_geometry_first_watch.rows.length===0||rows.length===daily.heartbeat_geometry_first_watch.rows.length&&rows.length>0))return {
+         (daily.heartbeat_geometry_first_watch.fresh_verified_count===0&&daily.heartbeat_geometry_first_watch.rows.length===0||published.length===daily.heartbeat_geometry_first_watch.rows.length&&published.length>0))return {
         incomplete:false,text:'Rastreio diário concluído · '+daily.coverage.daily_chart_evaluable+'/'+daily.coverage.eligible+
           ' gráficos avaliáveis. Sem aproximações ou primeiros fechos elegíveis nesta lista.'+(rows.length?' '+rows.length+' em seguimento no Mercado.':'')};
     }
@@ -251,7 +251,7 @@
   // Separate, non-eligible near miss. Only the exact immutable archive of
   // the complete daily publication can supply it; no positive-slope forgery.
   function pendingMA50Rows(slot,daily,archive,attempt,now=Date.now()){
-    if(!validDailyGeometry(daily)||dailyGeometryStatus(attempt,daily,now)?.incomplete||
+    if(!validDailyGeometry(daily)||dailyGeometryStatus(attempt,daily,now,slot)?.incomplete||
        archive?.schema!=='vestra_daily_geometry_transition_archive_v1'||
        archive.scope!=='complete_same_daily_run_near_transition_cases'||
        archive.policy!=='daily_geometry_transition_capture_v1'||

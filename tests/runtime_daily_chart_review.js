@@ -162,3 +162,7 @@ assert.equal(watch.pendingMA50(null,completedEmpty,{...archive,rows:[entry,entry
 assert.equal(watch.pendingMA50({generated_at:'2026-12-22T10:00:00Z',research_observations:{rows:[{ticker:'TEST'}]}},completedEmpty,archive,null,now).length,0);
 assert.equal(watch.pendingMA50(null,completedEmpty,archive,null,Date.parse('2026-12-22T16:00:00Z')).length,0);
 console.log('Pending MM50: separate non-eligible lane, matching archive, freshness and later observation veto');
+
+assert.doesNotMatch(watch.status(null,olderOnly,Date.parse('2026-12-22T15:00:00Z')).text,/em seguimento/);
+assert.doesNotMatch(watch.status(null,olderOnly,now,{generated_at:'2026-12-22T10:00:00Z',research_observations:{rows:[{ticker:'TEST'}]}}).text,/em seguimento/);
+assert.match(watch.status(null,olderOnly,now).text,/1 em seguimento/);

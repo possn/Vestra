@@ -305,7 +305,7 @@ test('iPhone/WebKit: Home calendar excludes past earnings and reserves space for
   expect((await status.boundingBox()).width).toBeGreaterThan(200);
 });
 
-for(const watchSource of ['slot','full daily','first close','follow-up','pending MM50']){
+for(const watchSource of ['slot','full daily','first close','follow-up','pending MM50','daily follow-up expiry']){
 test('iPhone/WebKit: geometry-first research watch visible on Home and Market · '+watchSource, async ({page})=>{
   const stamp='2026-12-22T12:00:00Z',day='2026-12-21',ticker='AAPL';
   const proof={schema:'vestra_watch_pre_pivot_evidence_v1',research_only:true,basis:'yahoo_auto_adjusted_daily_ohlcv_at_capture',
@@ -324,10 +324,11 @@ test('iPhone/WebKit: geometry-first research watch visible on Home and Market ·
     atr_ratio:.75,realized_vol_ratio:.81,obv:.12,cmf:.02,volume_ratio:1.04,
     same_session_pivot_evidence:{state:'observed_below_pivot',session:'2026-12-22',adjusted_high:102,adjusted_close:101},
     watch_base_evidence:proof};
-  if(watchSource==='first close'||watchSource==='follow-up')Object.assign(item,{stage:'fresh_sma150_reclaim',ma150:99,ma150_distance_pct:1.0101,sma150_cross_age_sessions:watchSource==='first close'?0:3});
+  if(watchSource==='first close'||watchSource==='follow-up'||watchSource==='daily follow-up expiry')Object.assign(item,{stage:'fresh_sma150_reclaim',ma150:99,ma150_distance_pct:1.0101,sma150_cross_age_sessions:watchSource==='first close'?0:3});
   const invalid={...item,ticker:'BROKE',canonical_identity:{...item.canonical_identity,ticker:'BROKE'},same_session_pivot_evidence:{...item.same_session_pivot_evidence,adjusted_high:108}};
   const pending=watchSource==='pending MM50';
-  const fullDaily=watchSource==='full daily'||pending;
+  const expiryCase=watchSource==='daily follow-up expiry';
+  const fullDaily=watchSource==='full daily'||pending||expiryCase;
   if(pending){Object.assign(item,{stage:'fresh_sma150_reclaim',ma150:99,ma150_distance_pct:1.0101,sma150_cross_age_sessions:0,ma50_slope5_pct:-.11,prior_ma50_slope5_pct:-.49});item.maturity.ma50_rising=false;}
   const fullStamp='2026-12-22T12:03:00Z';
   let reobserved=false;
@@ -348,7 +349,7 @@ test('iPhone/WebKit: geometry-first research watch visible on Home and Market ·
     publication_membership_reverified:true,publication_index_sha256:'d'.repeat(64),
     coverage:{eligible:1928,attempted:1928,distinct:1928,with_ohlcv:1926,daily_chart_evaluable:1796,all_partitions_verified:true},
     partition_captured_at:[stamp,'2026-12-22T12:01:00Z','2026-12-22T12:02:00Z',fullStamp],
-    heartbeat_geometry_first_watch:{...watchBlock(fullStamp,pending?[]:[{...item,daily_partition:0},{...invalid,daily_partition:0}]),fresh_verified_count:pending?0:2}
+    heartbeat_geometry_first_watch:{...watchBlock(fullStamp,pending?[]:expiryCase?[{...item,daily_partition:0}]:[{...item,daily_partition:0},{...invalid,daily_partition:0}]),fresh_verified_count:pending?0:expiryCase?1:2}
   };
   await page.route('**/data/heartbeat-geometry-watch.json*',route=>fullDaily?route.fulfill({json:dailyFixture}):route.fulfill({status:404}));
   if(pending)await page.route('**/data/heartbeat-daily-research/2026-12-22.json*',route=>route.fulfill({json:{...dailyFixture,
@@ -364,6 +365,14 @@ test('iPhone/WebKit: geometry-first research watch visible on Home and Market ·
   await page.goto('/index.html');
   const rail=page.getByRole('complementary',{name:'Radar pré-breakout'});
   const action=rail.getByRole('button',{name:'Abrir dossier pré-breakout de AAPL'});
+  if(expiryCase){
+    await expect(rail).toContainText('1 em seguimento no Mercado');
+    await expect(action).toHaveCount(0);
+    await page.clock.fastForward(6*3600000);
+    await expect(rail).toContainText('Rastreio diário concluído');
+    await expect(rail).not.toContainText('em seguimento no Mercado');
+    return;
+  }
   if(pending){
     await expect(action).toHaveCount(0);
     await page.route(url=>url.pathname==='/market'&&url.searchParams.get('ticker')===ticker,route=>
