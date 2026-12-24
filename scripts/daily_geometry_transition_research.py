@@ -297,7 +297,8 @@ def select(archive, as_of, limit=PRICE_BUDGET):
                         or r.get("liquidity_verified") is not True):
                     continue
                 obj={**r,"capture_date":stamp.date().isoformat(),"published_at":snap["generated_at"],
-                     "source_commit":snap["source_commit"]}
+                     "source_commit":snap["source_commit"],
+                     "chart_session_policy":snap.get("chart_session_policy")}
                 if r["arm"] not in ("watch","control") or (r["arm"]=="watch" and not r["displayed"]):
                     unavailable.add(ticker)
                     continue
@@ -325,11 +326,26 @@ def select(archive, as_of, limit=PRICE_BUDGET):
     if left and solos:
         start=(as_of.toordinal()*left)%len(solos) if len(solos)>left else 0
         chosen+=(solos[start:]+solos[:start])[:left]
+    # Do not discard unmatched, fully evidenced controls merely because
+    # their matched watch is absent. Use the remaining existing price
+    # budget; these observations are never paired or used for lift.
+    left=limit-len(chosen)
+    controls=[r for t,r in first.items() if r["arm"]=="control" and t not in paired
+              and r.get("chart_session_policy")==CHART_SESSION_POLICY
+              and directory_declaration_verified(r)
+              and valid_selection_input(r.get("selection_input"),r["initial"])]
+    # Rotate a stable, pre-outcome roster. Never substitute after downloads.
+    if left>0 and controls:
+        start=(as_of.toordinal()*left)%len(controls) if len(controls)>left else 0
+        chosen += [{**r,"unmatched_observational_control":True}
+                   for r in (controls[start:]+controls[:start])[:left]]
     from refresh_prebreakout_scanner import geometry_first_watch_timing
     timing_counts=Counter(geometry_first_watch_timing(r["initial"]) or "unknown" for r in first.values() if r["arm"]=="watch" and r["displayed"])
     return chosen,shortlist,{"first_displayed_watches_by_timing":dict(timing_counts),"snapshots":snapshots,"unique_first_eligible_observations":len(first),
                             "first_displayed_watches":sum(r["arm"]=="watch" and r["displayed"] for r in first.values()),
                             "first_controls":sum(r["arm"]=="control" for r in first.values()),
+                            "fully_evidenced_unmatched_controls":len(controls),
+                            "selected_unmatched_observational_controls":sum(r.get("unmatched_observational_control") is True for r in chosen),
                             "unique_unverified_or_not_displayed_observations":len(unavailable),"matched_pairs":len(pairs)}
 
 
@@ -395,6 +411,23 @@ def evaluate(case, bars):
     return r
 
 
+def ma50_slope_state(initial):
+    current=initial.get("ma50_slope5_pct")
+    prior=initial.get("prior_ma50_slope5_pct")
+    if not all(type(v) in (int,float) and math.isfinite(v) for v in (current,prior)):
+        return "unknown"
+    if current<0:
+        # Capture rounds the current slope to four decimals; don't claim
+        # improvement inside the rounding interval.
+        if abs(current-prior)<=.00005:
+            return "unknown"
+        return "negative_improving" if current>prior else "negative_not_improving"
+    if current>0:
+        return "positive_after_nonpositive" if prior<=0 else "positive_already"
+    # Current slope is rounded at capture; zero is not proof of flatness.
+    return "unknown"
+
+
 def report(cases,pairs,counts,prices):
     records=[evaluate(c,prices.get(c["ticker"])) for c in cases]
     by={r["ticker"]:r for r in records}
@@ -407,7 +440,17 @@ def report(cases,pairs,counts,prices):
         watches=[r for r in records if r["arm"]=="watch" and mature(r)]
         observed=[(by[a],by[b]) for a,b in pairs if mature(by[a]) and mature(by[b])
                   and by[a]["outcomes"][str(h)].get("observed_session_dates")==by[b]["outcomes"][str(h)].get("observed_session_dates")]
+        solo_controls=[r for r in records if r.get("unmatched_observational_control") is True
+                       and r["arm"]=="control" and mature(r)
+                       and r["selection_input_status"]=="exact_full_selection_input_reconciled"]
         horizons[str(h)]={"displayed_watch_observed_mature":len(watches),
+            "unmatched_control_observed_mature":len(solo_controls),
+            "unmatched_control_observed_confirmed":sum(r["outcomes"][str(h)]["event"]["status"]=="confirmed" for r in solo_controls),
+            "unmatched_control_observed_by_timing_and_ma50":{
+                timing:{state:{"mature":sum(geometry_first_watch_timing(r["initial"])==timing and ma50_slope_state(r["initial"])==state for r in solo_controls),
+                               "confirmed":sum(geometry_first_watch_timing(r["initial"])==timing and ma50_slope_state(r["initial"])==state and r["outcomes"][str(h)]["event"]["status"]=="confirmed" for r in solo_controls)}
+                        for state in ("negative_improving","negative_not_improving","positive_after_nonpositive","positive_already","unknown")}
+                for timing in ("approach","first_close","follow_up")},
             "displayed_watch_observed_confirmed":sum(r["outcomes"][str(h)]["event"]["status"]=="confirmed" for r in watches),
             "displayed_watch_observed_by_timing":{
                 timing: {"mature":sum(geometry_first_watch_timing(r["initial"])==timing for r in watches),
@@ -426,5 +469,6 @@ def report(cases,pairs,counts,prices):
             "cohort_membership_policy":"first_eligible_observation_per_ticker_across_arms_no_reset_proof",
             "control_pairing_policy":"same_daily_run_stage_reclaim_age_venue_currency_session_and_intraday_evidence_fixed_calipers",
             "pair_requires_same_capture_directory_common_stock_declaration_not_legal_or_endpoint_certification":True,
+            "unmatched_control_policy":"remaining_budget_full_capture_directory_and_selection_input_observational_only_no_lift",
             "price_budget":PRICE_BUDGET,"selected_count":len(cases),"counts":counts,
             "selected_pairs":pairs,"horizons":horizons,"records":records}

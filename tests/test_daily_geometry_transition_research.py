@@ -159,6 +159,61 @@ class DailyResearchTests(unittest.TestCase):
         self.assertTrue(research["rows"][0]["displayed"])
         parts[0]["heartbeat_geometry_first_research"]["stage_counts"]["approaching_sma150"]=2
         with self.assertRaises(ValueError):aggregate(parts,f.now,require_research=True)
+    def test_leftover_budget_is_only_for_fully_evidenced_unmatched_controls(self):
+        controls=[{**copy.deepcopy(self.control),"ticker":t} for t in ("BBB","CCC","DDD")]
+        # Prevent pairing without changing the controls' eligibility.
+        for r in controls:
+            r["ma150_distance_pct"]-=3
+        self.watch_block={"identity_checks":1,"rows":[self.watch]}
+        rows=self.capture([self.watch]+controls)["rows"]
+        by={r["ticker"]:r for r in rows}
+        by["CCC"]["directory_evidence"]=None
+        by["DDD"]["selection_input"]=None
+        feed={"heartbeat_geometry_first_watch":{"rows":[self.watch]},"generated_at":self.now.isoformat(),
+              "source_commit":"a"*40,"source_index_sha256":"b"*64,"eligible_ticker_set_sha256":"c"*64,
+              "coverage":{"all_partitions_verified":True},"partition_captured_at":[self.now.isoformat()]}
+        data=make_archive(feed,rows)
+        data.update(publication_membership_reverified=True,publication_index_sha256="b"*64)
+        # Legacy archive permitted missing full proof; new unmatched arm never does.
+        data.pop("selection_input_policy")
+        from prebreakout_session_integrity import POLICY as CHART_SESSION_POLICY
+        data["chart_session_policy"]=CHART_SESSION_POLICY
+        with TemporaryDirectory() as d:
+            (Path(d)/"2026-12-22.json").write_text(json.dumps(data))
+            cases,pairs,counts=select(Path(d),date(2026,12,23))
+            self.assertEqual(pairs,[])
+            self.assertEqual([r["ticker"] for r in cases],["AAA","BBB"])
+            self.assertEqual(counts["first_controls"],3)
+            self.assertEqual(counts["fully_evidenced_unmatched_controls"],1)
+            self.assertEqual(counts["selected_unmatched_observational_controls"],1)
+            self.assertTrue(cases[1]["unmatched_observational_control"])
+            capped,_,_=select(Path(d),date(2026,12,23),limit=1)
+            self.assertEqual([r["ticker"] for r in capped],["AAA"])
+            data.pop("chart_session_policy")
+            (Path(d)/"2026-12-22.json").write_text(json.dumps(data))
+            legacy,_,_=select(Path(d),date(2026,12,23))
+            self.assertEqual([r["ticker"] for r in legacy],["AAA"])
+
+    def test_unmatched_maturity_is_descriptive_and_never_paired(self):
+        row=self.capture()["rows"][1]
+        a=row["initial"]
+        a.update(ma50_slope5_pct=-.1,prior_ma50_slope5_pct=-.5)
+        case={**row,"published_at":self.now.isoformat(),"displayed":False,
+              "unmatched_observational_control":True}
+        pivot=a["pivot"]
+        future=[{"date":f"2026-12-{day}","close":pivot*.98,"high":pivot*.99,
+                 "low":pivot*.97,"volume":200000.} for day in (23,24,28,29,30)]
+        summary=report([case],[],{},{"BBB":self.bars+future})["horizons"]["5"]
+        self.assertEqual(summary["unmatched_control_observed_mature"],1)
+        self.assertEqual(summary["unmatched_control_observed_confirmed"],0)
+        self.assertEqual(summary["unmatched_control_observed_by_timing_and_ma50"]["approach"]["negative_improving"],{"mature":1,"confirmed":0})
+        self.assertEqual(summary["paired_observed_mature"],0)
+        self.assertEqual(summary["certified_paired_mature"],0)
+        self.assertEqual(report([case],[],{}, {})["horizons"]["5"]["unmatched_control_observed_mature"],0)
+        from daily_geometry_transition_research import ma50_slope_state
+        self.assertEqual(ma50_slope_state({"ma50_slope5_pct":-.1,"prior_ma50_slope5_pct":-.10001}),"unknown")
+        self.assertEqual(ma50_slope_state({"ma50_slope5_pct":0,"prior_ma50_slope5_pct":-.1}),"unknown")
+
     def test_first_eligible_ticker_and_no_relabel(self):
         row=self.capture()["rows"]
         feed={"heartbeat_geometry_first_watch":{"rows":[self.watch]},"generated_at":self.now.isoformat(),
