@@ -254,6 +254,59 @@ class DailyResearchTests(unittest.TestCase):
         self.assertEqual(ma50_slope_state({"ma50_slope5_pct":-.1,"prior_ma50_slope5_pct":-.10001}),"unknown")
         self.assertEqual(ma50_slope_state({"ma50_slope5_pct":0,"prior_ma50_slope5_pct":-.1}),"unknown")
 
+    def test_later_first_raw_proof_is_diagnostic_not_replacement(self):
+        from daily_geometry_transition_research import select_basis_diagnostics,basis_diagnostic_report
+        from same_response_ohlcv import POLICY,raw_basis_proof
+        from prebreakout_session_integrity import POLICY as CHART_SESSION_POLICY
+        rows=self.capture()["rows"]
+        feed={"heartbeat_geometry_first_watch":{"rows":[self.watch]},"generated_at":self.now.isoformat(),
+              "source_commit":"a"*40,"source_index_sha256":"b"*64,"eligible_ticker_set_sha256":"c"*64,
+              "coverage":{"all_partitions_verified":True},"partition_captured_at":[self.now.isoformat()]}
+        data=make_archive(feed,rows);data.update(publication_membership_reverified=True,publication_index_sha256="b"*64)
+        raw=[{**r,"reported_adjusted_close":r["close"]} for r in self.bars]
+        later=copy.deepcopy(data);later.update(generated_at="2026-12-24T11:00:00+00:00",
+            source_commit="d"*40,chart_session_policy=CHART_SESSION_POLICY)
+        later["partition_captured_at"]=[later["generated_at"]]
+        for r in later["rows"]:
+            r["initial"]["verified_at"]=later["generated_at"]
+            r["initial"]["same_session_pivot_evidence"]["session"]="2026-12-24"
+            r["directory_evidence"]["source_created_at"]=later["generated_at"]
+            r["selection_input"]=selection_input(self.bars,r["initial"],normalization_policy=POLICY)
+            r["provider_basis_proof"]=raw_basis_proof(raw,self.bars,r["selection_input"])
+            self.assertIsNotNone(r["provider_basis_proof"])
+        newest=copy.deepcopy(later);newest.update(generated_at="2026-12-25T10:00:00+00:00",source_commit="e"*40)
+        newest["partition_captured_at"]=[newest["generated_at"]]
+        for r in newest["rows"]:
+            r["initial"]["verified_at"]=newest["generated_at"]
+            r["initial"]["same_session_pivot_evidence"]["session"]="2026-12-25"
+            r["directory_evidence"]["source_created_at"]=newest["generated_at"]
+        with TemporaryDirectory() as d:
+            for day,snap in (("2026-12-22",data),("2026-12-24",later),("2026-12-25",newest)):
+                (Path(d)/(day+".json")).write_text(json.dumps(snap))
+            asof=date(2026,12,25)
+            original=select(Path(d),asof)
+            basis={}
+            primary,pairs,counts=select(Path(d),asof,basis_candidates=basis)
+            self.assertEqual((primary,pairs,counts),original)
+            self.assertEqual({r["capture_date"] for r in primary},{"2026-12-22"})
+            self.assertEqual(set(basis),{"AAA","BBB"})
+            self.assertEqual({r["capture_date"] for r in basis.values()},{"2026-12-24"})
+            diag,total=select_basis_diagnostics(basis,primary,asof)
+            self.assertEqual(total,2);self.assertEqual(len(diag),2)
+            self.assertEqual(select_basis_diagnostics(basis,primary,asof,limit=2),([],2))
+            one,total=select_basis_diagnostics(basis,primary,asof,limit=3)
+            self.assertEqual(len(one),1);self.assertEqual(total,2)
+            active=[basis["AAA"],primary[1]]
+            picked,total=select_basis_diagnostics(basis,active,asof)
+            self.assertEqual([r["ticker"] for r in picked],["BBB"])
+            summary=basis_diagnostic_report(diag,{r["ticker"]:self.bars for r in diag},
+                {r["ticker"]:r["provider_basis_proof"] for r in diag},{},
+                primary_count=len(primary),available=2)
+            self.assertEqual(summary["total_request_slots"],4)
+            self.assertTrue(summary["not_an_outcome_cohort"])
+            self.assertEqual(summary["comparison_counts"],{"exact_raw_and_reported_adjustment_reconciled":2})
+            self.assertTrue(all(r["adjusted_selection_status"]=="exact" and "outcomes" not in r for r in summary["records"]))
+
     def test_first_eligible_ticker_and_no_relabel(self):
         row=self.capture()["rows"]
         feed={"heartbeat_geometry_first_watch":{"rows":[self.watch]},"generated_at":self.now.isoformat(),

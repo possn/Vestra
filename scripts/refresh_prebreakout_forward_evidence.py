@@ -427,14 +427,30 @@ def gather(archive:Path, downloader, now=None, *, require_core_calendar=False):
 
 def daily_transition_report(archive,downloader,today,cache=None):
     """Daily research has its own calendar and no SPY-relative return."""
-    from daily_geometry_transition_research import select,report
-    cases,pairs,counts=select(archive.parent/"heartbeat-daily-research",today)
+    from daily_geometry_transition_research import select,report,select_basis_diagnostics,basis_diagnostic_report
+    basis_candidates={}
+    cases,pairs,counts=select(archive.parent/"heartbeat-daily-research",today,basis_candidates=basis_candidates)
     source_basis={}
-    prices,failures=geometry_history(cases,downloader,today,
-        (today+timedelta(days=1)).isoformat(),{} if cache is None else cache,
+    shared_cache={} if cache is None else cache
+    end=(today+timedelta(days=1)).isoformat()
+    prices,failures=geometry_history(cases,downloader,today,end,shared_cache,
         full_selection=True,replay_basis=source_basis)
     result=report(cases,pairs,counts,prices,**({"replay_basis":source_basis} if source_basis else {}))
     result["download_failures"]=failures
+    # Keep a separate price map: a later raw proof for the same ticker
+    # cannot overwrite the original outcome cohort's frozen history.
+    diagnostics,available=select_basis_diagnostics(basis_candidates,cases,today)
+    checked_basis={};diag_prices={};diag_failures={}
+    # These are source replays only: fetch exactly the captured window, not
+    # future observations. A short-window cache can never satisfy a forward
+    # outcome request, and the primary case already evaluated is excluded.
+    for case in diagnostics:
+        diag_end=(date.fromisoformat(case["selection_input"]["last_session"])+timedelta(days=1)).isoformat()
+        found,failed=geometry_history([case],downloader,today,diag_end,{},
+            full_selection=True,replay_basis=checked_basis)
+        diag_prices.update(found);diag_failures.update(failed)
+    result["raw_basis_diagnostics"]=basis_diagnostic_report(diagnostics,diag_prices,checked_basis,diag_failures,
+        primary_count=len(cases),available=available)
     return result
 
 

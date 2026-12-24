@@ -253,8 +253,12 @@ def matches(a, b):
         return False
 
 
-def select(archive, as_of, limit=PRICE_BUDGET):
-    """Freeze first observed ticker across arms; never replace it after outcomes."""
+def select(archive, as_of, limit=PRICE_BUDGET, *, basis_candidates=None):
+    """Freeze first observed ticker across arms; never replace it after outcomes.
+
+    Optionally retain the first separately proved raw-basis observation for
+    source diagnostics. This is not a new performance episode or control.
+    """
     from prebreakout_session_integrity import publication_policy_valid, POLICY as CHART_SESSION_POLICY
     first = {}
     pairs = []
@@ -285,7 +289,8 @@ def select(archive, as_of, limit=PRICE_BUDGET):
         for r in rows:
             try:
                 ticker=r["ticker"]; a=r["initial"]; row_stamp=a["verified_at"]
-                if (counts[ticker]!=1 or ticker in first or not valid_anchor(a,row_stamp)
+                previously_seen=ticker in first
+                if (counts[ticker]!=1 or (previously_seen and basis_candidates is None) or not valid_anchor(a,row_stamp)
                         or row_stamp not in snap["partition_captured_at"] or a["ticker"]!=ticker):
                     continue
                 # A published-only bootstrap cannot synthesize a control.
@@ -313,8 +318,16 @@ def select(archive, as_of, limit=PRICE_BUDGET):
                      "source_commit":snap["source_commit"],
                      "chart_session_policy":snap.get("chart_session_policy")}
                 if r["arm"] not in ("watch","control") or (r["arm"]=="watch" and not r["displayed"]):
-                    unavailable.add(ticker)
+                    if not previously_seen:unavailable.add(ticker)
                     continue
+                if (basis_candidates is not None and r.get("provider_basis_proof") is not None
+                        and snap["scope"]=="complete_same_daily_run_near_transition_cases"
+                        and snap.get("chart_session_policy")==CHART_SESSION_POLICY
+                        and directory_declaration_verified(r)):
+                    # Validated above against the exact selection window. Do
+                    # NOT use a later capture in place of a first signal.
+                    basis_candidates.setdefault(ticker,obj)
+                if previously_seen:continue
                 first[ticker]=obj
                 new.append(obj)
             except (TypeError,ValueError,KeyError,AttributeError):continue
@@ -360,6 +373,54 @@ def select(archive, as_of, limit=PRICE_BUDGET):
                             "fully_evidenced_unmatched_controls":len(controls),
                             "selected_unmatched_observational_controls":sum(r.get("unmatched_observational_control") is True for r in chosen),
                             "unique_unverified_or_not_displayed_observations":len(unavailable),"matched_pairs":len(pairs)}
+
+
+def select_basis_diagnostics(basis_candidates, primary, as_of, limit=PRICE_BUDGET):
+    """Spend only unused daily slots on first raw-basis observations.
+
+    A newer raw proof for a legacy-selected ticker has its own request
+    window. It remains source evidence, never a repeated signal or outcome.
+    """
+    primary_keys={(c["ticker"],c["source_commit"],c["published_at"]) for c in primary
+                  if c.get("provider_basis_proof") is not None}
+    candidates=sorted((r for r in basis_candidates.values()
+                       if (r["ticker"],r["source_commit"],r["published_at"]) not in primary_keys),
+                      key=lambda r:(r["published_at"],r["ticker"]))
+    left=max(0,limit-len(primary))
+    if not left or not candidates:return [],len(candidates)
+    start=(as_of.toordinal()*left)%len(candidates) if len(candidates)>left else 0
+    return (candidates[start:]+candidates[:start])[:left],len(candidates)
+
+
+def basis_diagnostic_report(cases, prices, replay_basis, failures, *, primary_count, available):
+    """No outcomes, probabilities or membership changes in this sidecar."""
+    from same_response_ohlcv import compare_raw_basis
+    records=[]
+    for case in cases:
+        ticker=case["ticker"]
+        frozen=case["selection_input"]
+        comparison=compare_raw_basis(case["provider_basis_proof"],replay_basis.get(ticker),frozen)
+        status="unavailable"
+        bars=prices.get(ticker)
+        if bars:
+            try:
+                through_anchor=[b for b in bars if b["date"]<=frozen["last_session"]]
+                if len(through_anchor)>=frozen["sessions"]:
+                    actual=selection_input(through_anchor,case["initial"],normalization_policy=frozen.get("normalization_policy"))
+                    status="exact" if actual==frozen else "mismatch"
+            except (TypeError,KeyError,ValueError,AttributeError):pass
+        records.append({"ticker":ticker,"source_commit":case["source_commit"],
+                        "published_at":case["published_at"],"last_session":frozen["last_session"],
+                        "provider_basis_comparison":comparison,"adjusted_selection_status":status,
+                        "download_error":failures.get(ticker)})
+    return {"policy":"first_raw_basis_per_ticker_unused_daily_slots_v1",
+            "source_diagnostic_only":True,"not_an_outcome_cohort":True,
+            "no_endpoint_listing_continuity_proof":True,"not_predictive_validation":True,
+            "price_budget":PRICE_BUDGET,"primary_request_slots":primary_count,
+            "available_additional_proofs":available,"selected_additional_proofs":len(cases),
+            "total_request_slots":primary_count+len(cases),
+            "comparison_counts":dict(Counter(r["provider_basis_comparison"]["status"] for r in records)),
+            "records":records}
 
 
 def evaluate(case, bars, *, replay_basis=None):
