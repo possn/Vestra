@@ -166,3 +166,17 @@ console.log('Pending MM50: separate non-eligible lane, matching archive, freshne
 assert.doesNotMatch(watch.status(null,olderOnly,Date.parse('2026-12-22T15:00:00Z')).text,/em seguimento/);
 assert.doesNotMatch(watch.status(null,olderOnly,now,{generated_at:'2026-12-22T10:00:00Z',research_observations:{rows:[{ticker:'TEST'}]}}).text,/em seguimento/);
 assert.match(watch.status(null,olderOnly,now).text,/1 em seguimento/);
+
+// A larger exact universe cannot be silently reduced to four shards.
+const expandedStamps=[...dailyStamps,'2026-12-22T09:04:00Z'];
+const expanded={...completedEmpty,generated_at:expandedStamps[4],partition_captured_at:expandedStamps,
+ coverage:{...completedEmpty.coverage,eligible:2044,attempted:2044,distinct:2044,with_ohlcv:2043,daily_chart_evaluable:1900},
+ heartbeat_geometry_first_watch:{...completedEmpty.heartbeat_geometry_first_watch,captured_at:expandedStamps[4]}};
+const fifth={...research,verified_at:expandedStamps[4],daily_partition:4};
+assert.equal(watch.rows({...expanded,heartbeat_geometry_first_watch:{...expanded.heartbeat_geometry_first_watch,rows:[fifth]}},now).length,1);
+const fifthEntry={...entry,daily_partition:4,initial:{...pending,verified_at:expandedStamps[4]}};
+const fifthArchive={...archive,generated_at:expanded.generated_at,partition_captured_at:expandedStamps,coverage:expanded.coverage,rows:[fifthEntry]};
+assert.equal(watch.pendingMA50(null,expanded,fifthArchive,null,now).length,1);
+assert.equal(watch.pendingMA50(null,expanded,{...fifthArchive,partition_captured_at:dailyStamps},null,now).length,0);
+assert.equal(watch.status(null,{...expanded,partition_captured_at:dailyStamps},now),null);
+assert.match(watch.status(null,expanded,now).text,/1900\/2044/);

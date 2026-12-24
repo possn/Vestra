@@ -11,8 +11,28 @@ import re
 from prebreakout_session_integrity import publication_policy_valid
 
 PRIMARY = time(9,12)
-RECOVERY = time(10,42)
+# The 09:12 cron was absent on Dec 23–24; successful independent
+# recovery clocks at 10:06/10:27 were wasted by the 90-minute grace.
+# Every automatic run takes the same lock and rechecks completed
+# publication/cooldown, so a 30-minute grace cannot duplicate it.
+RECOVERY = time(9,42)
 INCOMPLETE_COOLDOWN = timedelta(hours=2)
+
+def partition_count(eligible):
+    """Minimum four deterministic shards; keep every shard within 500 names."""
+    if type(eligible) is not int or not 1<=eligible<=4000:
+        raise ValueError("eligible denominator outside bounded daily capacity")
+    return max(4,(eligible+499)//500)
+
+
+def plan_partitions(index, as_of):
+    from refresh_prebreakout_scanner import eligible_universe_tickers
+    from equity_fund_identity import exclude_verified_funds,exclude_verified_warrants
+    stocks=json.loads(Path(index).read_text(encoding="utf-8"))["stocks"]
+    stocks,_=exclude_verified_funds(stocks,as_of)
+    stocks,_=exclude_verified_warrants(stocks,as_of)
+    return list(range(partition_count(len(eligible_universe_tickers(stocks)))))
+
 
 
 def completed_publication(path, schema, now):
@@ -42,7 +62,7 @@ def completed_publication(path, schema, now):
                 and type(coverage["daily_chart_evaluable"]) is int
                 and type(coverage["with_ohlcv"]) is int
                 and .75*n<=coverage["daily_chart_evaluable"]<=coverage["with_ohlcv"]<=n
-                and len(stamps)==4 and all(s.tzinfo is not None and s.astimezone(timezone.utc).date()==now.date() for s in stamps)
+                and len(stamps)==partition_count(n) and all(s.tzinfo is not None and s.astimezone(timezone.utc).date()==now.date() for s in stamps)
                 and max(stamps)==stamp and (max(stamps)-min(stamps)).total_seconds()<=900
                 and re.fullmatch(r"[a-f0-9]{40}",payload["source_commit"]) is not None
                 and all(re.fullmatch(r"[a-f0-9]{64}",payload[k]) is not None for k in
@@ -61,7 +81,7 @@ def incomplete_attempt(path,now):
             and payload["status"]=="incomplete_chart_coverage"
             and payload["source_index_reverified"] is True
             and stamp.tzinfo is not None and stamp.astimezone(timezone.utc).date()==now.date()
-            and stamp<=now and len(stamps)==4 and max(stamps)==stamp
+            and stamp<=now and len(stamps)==partition_count(n) and max(stamps)==stamp
             and all(s.tzinfo is not None and s.astimezone(timezone.utc).date()==now.date() for s in stamps)
             and (max(stamps)-min(stamps)).total_seconds()<=900
             and type(n) is int and n>0 and c["all_partitions_verified"] is True

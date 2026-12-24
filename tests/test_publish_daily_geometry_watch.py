@@ -47,6 +47,29 @@ class DailyWatchPublicationTests(unittest.TestCase):
         self.assertEqual(out["generated_at"],self.parts[3]["generated_at"])
         self.assertEqual(out["partition_captured_at"][0],self.parts[0]["generated_at"])
 
+    def test_expanded_universe_requires_all_five_bounded_partitions(self):
+        names=[f"T{i:04d}" for i in range(2044)]
+        digest=hashlib.sha256("\n".join(names).encode()).hexdigest()
+        parts=[]
+        for i in range(5):
+            item=copy.deepcopy(self.parts[1])
+            roster=names[i::5]
+            item.update(eligible_universe=len(names),eligible_ticker_set_sha256=digest,
+                        partition=i,partition_count=5,partition_tickers=roster,
+                        attempted=len(roster),with_ohlcv=len(roster),
+                        slot_adjudication={"daily_chart_evaluable":len(roster)})
+            parts.append(item)
+        out=aggregate(parts,self.now)
+        self.assertEqual(out["coverage"]["distinct"],2044)
+        self.assertEqual(len(out["partition_captured_at"]),5)
+        self.assertEqual(out["heartbeat_geometry_first_watch"]["identity_check_budget"],20)
+        self.assertEqual([len(p["partition_tickers"]) for p in parts],[409,409,409,409,408])
+        with self.assertRaises(ValueError):aggregate(parts[:4],self.now)
+        bad=copy.deepcopy(parts);bad[4]["partition_count"]=4
+        with self.assertRaises(ValueError):aggregate(bad,self.now)
+        bad=copy.deepcopy(parts);bad[4]["partition_tickers"][0]=names[0]
+        with self.assertRaises(ValueError):aggregate(bad,self.now)
+
     def test_preview_partial_duplicate_mixed_run_and_outage_never_publish(self):
         for change in (
                 lambda p:p[0].update(purpose="independent_live_research_not_production_or_backtest"),
