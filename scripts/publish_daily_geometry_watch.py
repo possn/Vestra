@@ -1,4 +1,4 @@
-"""Aggregate four fresh production-only geometry watch partitions, never previews."""
+"""Aggregate all bounded fresh production-only geometry watch partitions, never previews."""
 from __future__ import annotations
 
 import argparse
@@ -15,7 +15,7 @@ from refresh_prebreakout_scanner import (
 
 SCHEMA="vestra_heartbeat_geometry_watch_daily_v1"
 PURPOSE="production_daily_geometry_watch_capture"
-PARTITIONS=4
+from daily_geometry_watch_due import partition_count
 ATTEMPT_SCHEMA="vestra_heartbeat_geometry_attempt_v1"
 
 
@@ -35,8 +35,10 @@ def timestamp(value):
 
 def aggregate(parts, now=None, *, require_research=False):
     now=now or datetime.now(timezone.utc)
-    if len(parts)!=PARTITIONS or {x.get("partition") for x in parts}!=set(range(PARTITIONS)):
-        raise ValueError("four unique partitions required")
+    if not parts:raise ValueError("missing partitions")
+    count=partition_count(parts[0].get("eligible_universe"))
+    if len(parts)!=count or {x.get("partition") for x in parts}!=set(range(count)):
+        raise ValueError("complete unique bounded partitions required")
     parts=sorted(parts,key=lambda p:p["partition"])
     first=parts[0]
     commit=first.get("commit");index_hash=first.get("universe_sha256");set_hash=first.get("eligible_ticker_set_sha256")
@@ -52,6 +54,7 @@ def aggregate(parts, now=None, *, require_research=False):
     for p in parts:
         if (p.get("purpose")!=PURPOSE or p.get("commit")!=commit or p.get("universe_sha256")!=index_hash
                 or p.get("eligible_ticker_set_sha256")!=set_hash or p.get("eligible_universe")!=n
+                or p.get("partition_count",4)!=count
                 or p.get("probability_calibrated") is not False):
             raise ValueError("partition provenance mismatch or preview input")
         stamp=timestamp(p["generated_at"]);stamps.append(stamp)
@@ -118,7 +121,7 @@ def aggregate(parts, now=None, *, require_research=False):
     universe=sorted(seen)
     if len(universe)!=n or hashlib.sha256("\n".join(universe).encode()).hexdigest()!=set_hash:
         raise ValueError("incomplete eligible union")
-    if any(roster!=universe[i::PARTITIONS] for i,roster in enumerate(memberships)):
+    if any(roster!=universe[i::count] for i,roster in enumerate(memberships)):
         raise ValueError("unexpected partition membership")
     if (max(stamps)-min(stamps)).total_seconds()>900:raise ValueError("partitions too far apart")
     # Low coverage is different from zero opportunities. Publishing a misleading
@@ -141,7 +144,7 @@ def aggregate(parts, now=None, *, require_research=False):
             "partition_captured_at":[p["generated_at"] for p in parts],
             "heartbeat_geometry_first_watch":{"policy":GEOMETRY_FIRST_WATCH_POLICY,
                 "captured_at":publication,"scope":"observed_recent_same_day_research_only",
-                "probability_calibrated":False,"identity_checks":checks,"identity_check_budget":16,
+                "probability_calibrated":False,"identity_checks":checks,"identity_check_budget":4*count,
                 "fresh_verified_count":fresh_total,"rows":sorted(fresh,key=geometry_first_watch_rank)[:12]}}
     if require_research:
         result["daily_transition_archive"]=make_archive(result,research_rows)

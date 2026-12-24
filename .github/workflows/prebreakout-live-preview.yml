@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       full_universe:
-        description: Four disjoint bounded partitions rather than current rotation slot
+        description: Disjoint bounded partitions rather than current rotation slot
         type: boolean
         default: true
       publish_watch:
@@ -59,6 +59,7 @@ jobs:
     outputs:
       source: ${{ steps.plan.outputs.source }}
       due: ${{ steps.plan.outputs.due }}
+      partitions: ${{ steps.plan.outputs.partitions }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -70,14 +71,23 @@ jobs:
         with:
           python-version: '3.12'
       - id: plan
+        env:
+          FULL_UNIVERSE: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_run' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && (inputs.full_universe || inputs.publish_watch)) || startsWith(github.head_ref, 'research/prebreakout-live-preview-') }}
         run: |
           set -euo pipefail
           echo "source=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           if [[ "$GITHUB_EVENT_NAME" == "schedule" || "$GITHUB_EVENT_NAME" == "workflow_run" || "$GITHUB_EVENT_NAME" == "push" ]]; then
-            echo "due=$(python scripts/daily_geometry_watch_due.py)" >> "$GITHUB_OUTPUT"
+            due=$(python scripts/daily_geometry_watch_due.py)
           else
-            echo "due=true" >> "$GITHUB_OUTPUT"
+            due=true
           fi
+          echo "due=$due" >> "$GITHUB_OUTPUT"
+          if [[ "$due" == "true" && "$FULL_UNIVERSE" == "true" ]]; then
+            partitions=$(PYTHONPATH=scripts python -c 'from daily_geometry_watch_due import plan_partitions; from datetime import datetime,timezone; import json; print(json.dumps(plan_partitions("data/stocks-index.json",datetime.now(timezone.utc).date())))')
+          else
+            partitions='[-1]'
+          fi
+          echo "partitions=$partitions" >> "$GITHUB_OUTPUT"
 
   preview:
     needs: plan
@@ -86,7 +96,7 @@ jobs:
       fail-fast: false
       max-parallel: 2
       matrix:
-        partition: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_run' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && (inputs.full_universe || inputs.publish_watch)) || startsWith(github.head_ref, 'research/prebreakout-live-preview-')) && '[0,1,2,3]' || '[-1]') }}
+        partition: ${{ fromJSON(needs.plan.outputs.partitions) }}
     runs-on: ubuntu-latest
     timeout-minutes: 16
     steps:
@@ -102,6 +112,7 @@ jobs:
       - name: Research scan (no publication, no archive)
         env:
           PREVIEW_PARTITION: ${{ matrix.partition }}
+          PREVIEW_PARTITIONS: ${{ needs.plan.outputs.partitions }}
           PRODUCTION_WATCH: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_run' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish_watch)) }}
         run: |
           mkdir -p "$RUNNER_TEMP/prebreakout-preview"
@@ -125,7 +136,10 @@ jobs:
               previous = json.loads(scanner.OUTPUT.read_text())
               previous.pop("heartbeat_geometry_first_watch", None)
               scanner.OUTPUT.write_text(json.dumps(previous))
+          from daily_geometry_watch_due import partition_count
           partition = int(os.environ["PREVIEW_PARTITION"])
+          planned_partitions = json.loads(os.environ["PREVIEW_PARTITIONS"])
+          count = len(planned_partitions)
           chosen = []
           selection_universe = []
           original_candidates = scanner.candidates
@@ -137,7 +151,8 @@ jobs:
                   return original_candidates(stocks, *args, **kwargs)
               universe = sorted(scanner.eligible_universe_tickers(stocks))
               selection_universe[:] = universe
-              chosen[:] = universe[partition::4]
+              assert planned_partitions == list(range(partition_count(len(universe)))), "Planned partition roster changed"
+              chosen[:] = universe[partition::count]
               assert len(chosen) <= scanner.MAX_ADAPTIVE_SCAN_BUDGET_PER_SLOT, "Partition exceeds bounded capacity"
               return list(chosen)
 
@@ -154,7 +169,8 @@ jobs:
               "generated_at": scan["generated_at"],
               "eligible_universe": scan["eligible_universe"],
               "partition": partition,
-              "selection_mode": "disjoint_4_way_alphabetical" if partition >= 0 else "production_rotation",
+              "partition_count": count if partition >= 0 else None,
+              "selection_mode": f"disjoint_{count}_way_alphabetical" if partition >= 0 else "production_rotation",
               "universe_sha256": scan["universe_provenance_audit"]["source_index_sha256"],
               "partition_tickers": chosen if partition >= 0 else None,
               "eligible_ticker_set_sha256": hashlib.sha256('\n'.join(selection_universe).encode()).hexdigest() if partition >= 0 else None,

@@ -344,12 +344,13 @@ test('iPhone/WebKit: geometry-first research watch visible on Home and Market ·
       research_observations:{rows:[{ticker:reobserved?'AAPL':'OTHER',evaluable:false}]},
       heartbeat_geometry_first_watch:watchBlock(scanStamp,fullDaily?[]:[item,invalid])}});
   });
+  const dailyPartition=refreshed?4:0;
   const dailyFixture={
     schema:'vestra_heartbeat_geometry_watch_daily_v1',chart_session_policy:'known_us_core_session_continuity_v1',generated_at:fullStamp,
     source_commit:'a'.repeat(40),source_index_sha256:'b'.repeat(64),eligible_ticker_set_sha256:'c'.repeat(64),
     publication_membership_reverified:true,publication_index_sha256:'d'.repeat(64),
-    coverage:{eligible:1928,attempted:1928,distinct:1928,with_ohlcv:1926,daily_chart_evaluable:1796,all_partitions_verified:true},
-    partition_captured_at:[stamp,'2026-12-22T12:01:00Z','2026-12-22T12:02:00Z',fullStamp],
+    coverage:refreshed?{eligible:2044,attempted:2044,distinct:2044,with_ohlcv:2043,daily_chart_evaluable:1900,all_partitions_verified:true}:{eligible:1928,attempted:1928,distinct:1928,with_ohlcv:1926,daily_chart_evaluable:1796,all_partitions_verified:true},
+    partition_captured_at:[stamp,'2026-12-22T12:01:00Z','2026-12-22T12:02:00Z',fullStamp,...(refreshed?[stamp]:[])],
     heartbeat_geometry_first_watch:{...watchBlock(fullStamp,pending?[]:expiryCase?[{...item,daily_partition:0}]:[{...item,daily_partition:0},{...invalid,daily_partition:0}]),fresh_verified_count:pending?0:expiryCase?1:2}
   };
   await page.route('**/data/heartbeat-geometry-watch.json*',route=>fullDaily?route.fulfill({json:dailyFixture}):route.fulfill({status:404}));
@@ -359,7 +360,7 @@ test('iPhone/WebKit: geometry-first research watch visible on Home and Market ·
     research_only:true,probability_calibrated:false,selection_input_policy:'complete_geometry_selection_input_v1',
     rows:[{ticker,initial:item,arm:'control',displayed:false,watch_qualified:false,quote_verified:true,liquidity_verified:true,
       usd_turnover20:item.usd_turnover20,canonical_identity:item.canonical_identity,provider_quote:{symbol:ticker,currency:'USD',instrumentType:'EQUITY',exchangeName:'NMS'},
-      daily_partition:0,selection_input:{policy:'complete_geometry_selection_input_v1',sessions:item.history_sessions_available,last_session:day,
+      daily_partition:dailyPartition,selection_input:{policy:'complete_geometry_selection_input_v1',sessions:item.history_sessions_available,last_session:day,
       field_sha256:Object.fromEntries(['date','close','high','low','volume'].map(k=>[k,'f'.repeat(64)]))}}]};
     await page.route('**/data/heartbeat-daily-current-research.json*',route=>refreshed?route.fulfill({json:research}):route.fulfill({status:404}));
     await page.route('**/data/heartbeat-daily-research/2026-12-22.json*',route=>route.fulfill({json:refreshed?{...research,generated_at:stamp,rows:[]}:research}));

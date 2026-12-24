@@ -130,6 +130,9 @@
     const day=new Date(stamp).toISOString().slice(0,10);
     return Math.min(stamp+6*3600000,Date.parse(day+'T00:00:00Z')+86400000);
   }
+  function dailyPartitionCount(n){
+    return Number.isSafeInteger(n)&&n>=1&&n<=4000?Math.max(4,Math.ceil(n/500)):0;
+  }
   function validDailyGeometry(payload){
     const c=payload?.coverage,stamps=payload?.partition_captured_at;
     return chartSessionPolicyValid(payload)&&payload?.schema==='vestra_heartbeat_geometry_watch_daily_v1'&&typeof payload.generated_at==='string'&&payload.publication_membership_reverified===true&&/^[a-f0-9]{64}$/.test(payload.publication_index_sha256??'')&&
@@ -138,7 +141,7 @@
       [c.eligible,c.attempted,c.distinct,c.with_ohlcv,c.daily_chart_evaluable].every(Number.isInteger)&&
       c.eligible>0&&c.eligible===c.attempted&&c.eligible===c.distinct&&
       c.daily_chart_evaluable>=.75*c.eligible&&c.daily_chart_evaluable<=c.with_ohlcv&&c.with_ohlcv<=c.eligible&&
-      Array.isArray(stamps)&&stamps.length===4&&stamps.every(t=>typeof t==='string'&&Number.isFinite(Date.parse(t)))&&
+      Array.isArray(stamps)&&dailyPartitionCount(c.eligible)>0&&stamps.length===dailyPartitionCount(c.eligible)&&stamps.every(t=>typeof t==='string'&&Number.isFinite(Date.parse(t)))&&
       Math.max(...stamps.map(Date.parse))===Date.parse(payload.generated_at)&&
       Math.max(...stamps.map(Date.parse))-Math.min(...stamps.map(Date.parse))<=15*60000&&
       stamps.every(t=>t.slice(0,10)===payload.generated_at.slice(0,10));
@@ -160,7 +163,7 @@
       c?.all_partitions_verified===true&&[c.eligible,c.attempted,c.distinct,c.with_ohlcv,c.daily_chart_evaluable].every(Number.isSafeInteger)&&
       c.eligible>0&&c.eligible===c.attempted&&c.eligible===c.distinct&&c.daily_chart_evaluable>=0&&
       c.daily_chart_evaluable<.75*c.eligible&&c.daily_chart_evaluable<=c.with_ohlcv&&c.with_ohlcv<=c.eligible&&
-      Array.isArray(attempt.partition_captured_at)&&attempt.partition_captured_at.length===4&&
+      Array.isArray(attempt.partition_captured_at)&&dailyPartitionCount(c.eligible)>0&&attempt.partition_captured_at.length===dailyPartitionCount(c.eligible)&&
       attempt.partition_captured_at.every(t=>sameDay(Date.parse(t)))&&
       Math.max(...attempt.partition_captured_at.map(Date.parse))===stamp&&
       stamp-Math.min(...attempt.partition_captured_at.map(Date.parse))<=15*60000;
@@ -221,7 +224,7 @@
            a.ma150_slope10_pct>a.prior_ma150_slope10_pct&&m?.ma150_improving===true))||
          m?.fresh_transition!==true||m?.ma50_rising!==(pending?false:true))return false;
       const day=new Date(stamp).toISOString().slice(0,10);
-      if(daily&&(!Number.isInteger(a.daily_partition)||a.daily_partition<0||a.daily_partition>3||
+      if(daily&&(!Number.isInteger(a.daily_partition)||a.daily_partition<0||a.daily_partition>=payload.partition_captured_at.length||
          a.verified_at!==payload.partition_captured_at[a.daily_partition]))return false;
       if(i?.session!==day)return false;
       if(i.state==='observed_below_pivot'){
@@ -260,7 +263,7 @@
        archive.publication_membership_reverified!==true||!Array.isArray(archive.rows)||
        !['generated_at','source_commit','source_index_sha256','eligible_ticker_set_sha256','publication_index_sha256','chart_session_policy'].every(k=>archive[k]===daily[k])||
        !['eligible','attempted','distinct','with_ohlcv','daily_chart_evaluable','all_partitions_verified'].every(k=>archive.coverage?.[k]===daily.coverage[k])||
-       !Array.isArray(archive.partition_captured_at)||archive.partition_captured_at.length!==4||
+       !Array.isArray(archive.partition_captured_at)||archive.partition_captured_at.length!==daily.partition_captured_at.length||
        !archive.partition_captured_at.every((x,i)=>x===daily.partition_captured_at[i]))return [];
     const repeated=new Set(),seen=new Set();
     for(const r of archive.rows){if(seen.has(r?.ticker))repeated.add(r?.ticker);seen.add(r?.ticker);}

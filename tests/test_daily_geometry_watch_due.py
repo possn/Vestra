@@ -7,7 +7,7 @@ import unittest
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"scripts"))
-from daily_geometry_watch_due import due
+from daily_geometry_watch_due import due,partition_count,plan_partitions
 
 
 class DailyWatchDueTests(unittest.TestCase):
@@ -39,6 +39,25 @@ class DailyWatchDueTests(unittest.TestCase):
     def publish(self):
         self.watch.write_text(json.dumps(self.publication("vestra_heartbeat_geometry_watch_daily_v1")))
         self.archive.write_text(json.dumps(self.publication("vestra_daily_geometry_transition_archive_v1")))
+
+    def test_partition_plan_and_dedupe_expand_with_actual_roster(self):
+        for n,k in [(4,4),(1999,4),(2000,4),(2001,5),(2044,5),(4000,8)]:
+            self.assertEqual(partition_count(n),k)
+        for n in (0,4001,None,True):
+            with self.assertRaises(ValueError):partition_count(n)
+        index=self.root/"data/stocks-index.json"
+        index.write_text(json.dumps({"stocks":[{"ticker":f"T{i:04d}","market_cap":3e9,"quote_type":"EQUITY"} for i in range(2044)]}))
+        self.assertEqual(plan_partitions(index,self.now.date()),list(range(5)))
+        self.publish()
+        for path in (self.watch,self.archive):
+            j=json.loads(path.read_text())
+            j["coverage"].update(eligible=2044,attempted=2044,distinct=2044,with_ohlcv=2044)
+            j["partition_captured_at"].append(j["generated_at"])
+            path.write_text(json.dumps(j))
+        self.assertFalse(due(self.root,"workflow_run",self.now))
+        j=json.loads(self.watch.read_text());j["partition_captured_at"].pop()
+        self.watch.write_text(json.dumps(j))
+        self.assertTrue(due(self.root,"workflow_run",self.now))
 
     def test_primary_and_recovery_boundaries_and_weekend(self):
         dt=lambda h,m: self.now.replace(hour=h,minute=m)
