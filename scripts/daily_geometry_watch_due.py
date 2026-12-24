@@ -11,7 +11,11 @@ import re
 from prebreakout_session_integrity import publication_policy_valid
 
 PRIMARY = time(9,12)
-RECOVERY = time(10,42)
+# The 09:12 cron was absent on Dec 23–24; successful independent
+# recovery clocks at 10:06/10:27 were wasted by the 90-minute grace.
+# Every automatic run takes the same lock and rechecks completed
+# publication/cooldown, so a 30-minute grace cannot duplicate it.
+RECOVERY = time(9,42)
 INCOMPLETE_COOLDOWN = timedelta(hours=2)
 
 def partition_count(eligible):
