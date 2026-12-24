@@ -327,7 +327,11 @@ jobs:
             if [ ! -e "$archive" ]; then
               cp "$RUNNER_TEMP/daily-geometry-research.json" "$archive"
             fi
-            git add data/heartbeat-geometry-watch.json "$archive"
+            # A same-day refresh may change the live research membership.
+            # Publish its exact evidence alongside the display in one commit;
+            # never overwrite the first-capture archive used for evaluation.
+            cp "$RUNNER_TEMP/daily-geometry-research.json" data/heartbeat-daily-current-research.json
+            git add data/heartbeat-geometry-watch.json data/heartbeat-daily-current-research.json "$archive"
             if git diff --cached --quiet; then exit 0; fi
             git commit -m "Actualização diária da vigilância Heartbeat"
             if git push origin HEAD:main; then exit 0; fi

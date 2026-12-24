@@ -60,8 +60,10 @@ class MainPublishWindowTests(unittest.TestCase):
         self.assertIn("steps.publish_window.outputs.defer != 'true'", publisher)
         self.assertIn("git add data/heartbeat-geometry-watch.json", publisher)
         self.assertIn('if [ ! -e "$archive" ]; then', publisher)
-        self.assertIn('git add data/heartbeat-geometry-watch.json "$archive"', publisher)
         self.assertIn('--research-output "$RUNNER_TEMP/daily-geometry-research.json"', publisher)
+        self.assertIn('if [ ! -e "$archive" ]; then', publisher)
+        self.assertIn('cp "$RUNNER_TEMP/daily-geometry-research.json" data/heartbeat-daily-current-research.json',publisher)
+        self.assertIn('git add data/heartbeat-geometry-watch.json data/heartbeat-daily-current-research.json "$archive"',publisher)
         self.assertIn("git push origin HEAD:main", publisher)
 
     def test_no_unprotected_main_writer_remains(self):

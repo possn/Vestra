@@ -305,7 +305,7 @@ test('iPhone/WebKit: Home calendar excludes past earnings and reserves space for
   expect((await status.boundingBox()).width).toBeGreaterThan(200);
 });
 
-for(const watchSource of ['slot','full daily','first close','follow-up','pending MM50','daily follow-up expiry']){
+for(const watchSource of ['slot','full daily','first close','follow-up','pending MM50','pending MM50 refreshed','daily follow-up expiry']){
 test('iPhone/WebKit: geometry-first research watch visible on Home and Market · '+watchSource, async ({page})=>{
   const stamp='2026-12-22T12:00:00Z',day='2026-12-21',ticker='AAPL';
   const proof={schema:'vestra_watch_pre_pivot_evidence_v1',research_only:true,basis:'yahoo_auto_adjusted_daily_ohlcv_at_capture',
@@ -326,7 +326,8 @@ test('iPhone/WebKit: geometry-first research watch visible on Home and Market ·
     watch_base_evidence:proof};
   if(watchSource==='first close'||watchSource==='follow-up'||watchSource==='daily follow-up expiry')Object.assign(item,{stage:'fresh_sma150_reclaim',ma150:99,ma150_distance_pct:1.0101,sma150_cross_age_sessions:watchSource==='first close'?0:3});
   const invalid={...item,ticker:'BROKE',canonical_identity:{...item.canonical_identity,ticker:'BROKE'},same_session_pivot_evidence:{...item.same_session_pivot_evidence,adjusted_high:108}};
-  const pending=watchSource==='pending MM50';
+  const refreshed=watchSource==='pending MM50 refreshed';
+  const pending=watchSource==='pending MM50'||refreshed;
   const expiryCase=watchSource==='daily follow-up expiry';
   const fullDaily=watchSource==='full daily'||pending||expiryCase;
   if(pending){Object.assign(item,{stage:'fresh_sma150_reclaim',ma150:99,ma150_distance_pct:1.0101,sma150_cross_age_sessions:0,ma50_slope5_pct:-.11,prior_ma50_slope5_pct:-.49});item.maturity.ma50_rising=false;}
@@ -352,13 +353,17 @@ test('iPhone/WebKit: geometry-first research watch visible on Home and Market ·
     heartbeat_geometry_first_watch:{...watchBlock(fullStamp,pending?[]:expiryCase?[{...item,daily_partition:0}]:[{...item,daily_partition:0},{...invalid,daily_partition:0}]),fresh_verified_count:pending?0:expiryCase?1:2}
   };
   await page.route('**/data/heartbeat-geometry-watch.json*',route=>fullDaily?route.fulfill({json:dailyFixture}):route.fulfill({status:404}));
-  if(pending)await page.route('**/data/heartbeat-daily-research/2026-12-22.json*',route=>route.fulfill({json:{...dailyFixture,
+  if(pending){
+    const research={...dailyFixture,
     schema:'vestra_daily_geometry_transition_archive_v1',scope:'complete_same_daily_run_near_transition_cases',policy:'daily_geometry_transition_capture_v1',
     research_only:true,probability_calibrated:false,selection_input_policy:'complete_geometry_selection_input_v1',
     rows:[{ticker,initial:item,arm:'control',displayed:false,watch_qualified:false,quote_verified:true,liquidity_verified:true,
       usd_turnover20:item.usd_turnover20,canonical_identity:item.canonical_identity,provider_quote:{symbol:ticker,currency:'USD',instrumentType:'EQUITY',exchangeName:'NMS'},
       daily_partition:0,selection_input:{policy:'complete_geometry_selection_input_v1',sessions:item.history_sessions_available,last_session:day,
-      field_sha256:Object.fromEntries(['date','close','high','low','volume'].map(k=>[k,'f'.repeat(64)]))}}]}}));
+      field_sha256:Object.fromEntries(['date','close','high','low','volume'].map(k=>[k,'f'.repeat(64)]))}}]};
+    await page.route('**/data/heartbeat-daily-current-research.json*',route=>refreshed?route.fulfill({json:research}):route.fulfill({status:404}));
+    await page.route('**/data/heartbeat-daily-research/2026-12-22.json*',route=>route.fulfill({json:refreshed?{...research,generated_at:stamp,rows:[]}:research}));
+  }
   await page.route('**/data/smallcap-research-summary.json*',route=>route.fulfill({json:{
     schema:'vestra_smallcap_research_summary_v1',chart_session_policy:'known_us_core_session_continuity_v1',generated_at:stamp,heartbeat_sma150_transition:{
       policy:'heartbeat_sma150_transition_v1',captured_at:stamp,probability_calibrated:false,rows:[]}}}));

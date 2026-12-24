@@ -467,16 +467,19 @@
       prebreakoutResearchWatch=researchWatchRows(payload).filter(r=>!rows.has(t(r.ticker).toUpperCase()));
       prebreakoutContinuationWatch=continuationWatchRows(payload).filter(r=>!rows.has(t(r.ticker).toUpperCase()));
       prebreakoutFeedStatus='ready';
-      // Do not block the qualified radar while the small immutable research
-      // archive loads. Stale or mismatched archives cannot add any rows.
+      // The live companion is published atomically with the daily feed.
+      // First-capture archives are immutable and may refer to an older run.
+      // Never block qualified radar or display mismatched research rows.
       const currentDaily=dailyGeometryPublication,currentSlot=payload;
       const watch=globalThis.VestraHeartbeatGeometryWatch;
       const day=currentDaily?.generated_at?.slice(0,10);
       if(watch?.pendingMA50&&/^\d{4}-\d{2}-\d{2}$/.test(day||'')&&day===new Date().toISOString().slice(0,10)){
-        const read=suffix=>fetch('data/heartbeat-daily-research/'+day+suffix+'.json',{cache:'no-store',...(typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function'?{signal:AbortSignal.timeout(4000)}:{})})
+        const read=path=>fetch(path,{cache:'no-store',...(typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function'?{signal:AbortSignal.timeout(4000)}:{})})
           .then(r=>r.ok?r.json():null).catch(()=>null);
-        read('').then(async archive=>{
-          if(archive?.generated_at!==currentDaily.generated_at||archive?.chart_session_policy!==currentDaily.chart_session_policy)archive=await read('-session-verified');
+        const matchesRun=archive=>archive?.generated_at===currentDaily.generated_at&&archive?.chart_session_policy===currentDaily.chart_session_policy;
+        read('data/heartbeat-daily-current-research.json').then(async archive=>{
+          if(!matchesRun(archive))archive=await read('data/heartbeat-daily-research/'+day+'.json');
+          if(!matchesRun(archive))archive=await read('data/heartbeat-daily-research/'+day+'-session-verified.json');
           if(dailyGeometryPublication!==currentDaily||prebreakoutFeedGeneratedAt!==currentSlot.generated_at||prebreakoutFeedStatus!=='ready')return;
           pendingMA50Rows=watch.pendingMA50(currentSlot,currentDaily,archive,dailyGeometryAttempt)
             .map(a=>({ticker:a.ticker,anticipatory_base:a}));
