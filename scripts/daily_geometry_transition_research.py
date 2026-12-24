@@ -75,7 +75,7 @@ def valid_field_digests(digests):
             and all(isinstance(v,str) and re.fullmatch(r"[a-f0-9]{64}",v) for v in digests.values()))
 
 
-def selection_input(bars, initial):
+def selection_input(bars, initial, *, normalization_policy=None):
     """Freeze every bar used to select the best base AND evaluate transition.
 
     The selected span + 41 reference bars alone do not cover the competing
@@ -88,13 +88,17 @@ def selection_input(bars, initial):
     sample=bars[-n:]
     return {"policy":SELECTION_INPUT_POLICY, "sessions":n,
             "first_session":sample[0]["date"],"last_session":sample[-1]["date"],
-            "field_sha256":_field_hashes(sample)}
+            "field_sha256":_field_hashes(sample),
+            **({"normalization_policy":normalization_policy} if normalization_policy is not None else {})}
 
 
 def valid_selection_input(proof, initial):
     try:
         n=proof["sessions"]
-        return (proof["policy"]==SELECTION_INPUT_POLICY and type(n) is int
+        from same_response_ohlcv import POLICY as SAME_RESPONSE_POLICY
+        return (proof["policy"]==SELECTION_INPUT_POLICY
+                and ("normalization_policy" not in proof or proof["normalization_policy"]==SAME_RESPONSE_POLICY)
+                and type(n) is int
                 and 160<=n<=300 and n==initial["history_sessions_available"]
                 and n>=initial["base_sessions"]+41
                 and proof["last_session"]==initial["last_session"]
@@ -385,7 +389,7 @@ def evaluate(case, bars):
             if len(bars[:i+1])<full["sessions"]:
                 r["selection_input_status"]="incomplete_selection_input_history"
                 return r
-            replay=selection_input(bars[:i+1],a)
+            replay=selection_input(bars[:i+1],a,normalization_policy=full.get("normalization_policy"))
             if replay!=full:
                 r["selection_input_status"]="frozen_selection_input_mismatch"
                 r["changed_selection_input_fields"]=[k for k in full["field_sha256"]

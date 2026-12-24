@@ -50,6 +50,46 @@ class EquityFundIdentityTests(unittest.TestCase):
             self.assertFalse(verified_fund_identity(ticker,changed,self.as_of))
             self.assertEqual(cohort([changed],as_of=self.as_of),[ticker])
 
+    def test_dec24_actual_daily_funds_and_preferred_class(self):
+        rows=[
+            {'ticker': 'AVK', 'name': 'Advent Claymore Convertible Sec', 'region': 'United States', 'currency': 'USD', 'quote_type': 'EQUITY', 'business_summary': 'Advent Convertible and Income Fund is a closed-ended fixed income mutual fund launched and managed by…', 'market_cap': 437514048.0},
+            {'ticker': 'BTT', 'name': 'BlackRock Municipal 2030 Target', 'region': 'United States', 'currency': 'USD', 'quote_type': 'EQUITY', 'business_summary': 'Blackrock Municipal 2030 Target Term Trust is a closed end fixed income mutual fund launched by…', 'market_cap': 1376853888.0},
+            {'ticker': 'FFA', 'name': 'First Trust Enhanced Equity Inc', 'region': 'United States', 'currency': 'USD', 'quote_type': 'EQUITY', 'business_summary': 'First Trust Enhanced Equity Income Fund is a closed-ended equity mutual fund launched and managed by…', 'market_cap': 416151936.0},
+            {'ticker': 'GUT', 'name': 'The Gabelli Utility Trust', 'region': 'United States', 'currency': 'USD', 'quote_type': 'EQUITY', 'business_summary': 'The Gabelli Utility Trust is a closed-ended equity mutual fund launched by GAMCO Investors, Inc.', 'market_cap': 452626272.0},
+            {'ticker': 'IGD', 'name': 'Voya Global Equity Dividend and', 'region': 'United States', 'currency': 'USD', 'quote_type': 'EQUITY', 'business_summary': 'Voya Global Equity Dividend and Premium Opportunity Fund is a closed-ended equity mutual fund…', 'market_cap': 483277600.0},
+            {'ticker': 'NFJ', 'name': 'AllianzGI NFJ Dividend, Interes', 'region': 'United States', 'currency': 'USD', 'quote_type': 'EQUITY', 'business_summary': 'Virtus Dividend, Interest & Premium Strategy Fund is a closed ended equity mutual fund launched and…', 'market_cap': 922467456.0},
+            {'ticker': 'PDT', 'name': 'John Hancock Premium Dividend F', 'region': 'United States', 'currency': 'USD', 'quote_type': 'EQUITY', 'business_summary': 'John Hancock Premium Dividend Fund is a closed ended equity mutual fund launched and managed by John…', 'market_cap': 565630080.0},
+            {'ticker': 'TY', 'name': 'Tri Continental Corporation', 'region': 'United States', 'currency': 'USD', 'quote_type': 'EQUITY', 'business_summary': 'Tri-Continental Corporation is a closed ended equity mutual fund launched and managed by Columbia…', 'market_cap': 1611757568.0},
+            {'ticker': 'TYG', 'name': 'Tortoise Energy Infrastructure Corporation', 'region': 'United States', 'currency': 'USD', 'quote_type': 'EQUITY', 'business_summary': 'Tortoise Energy Infrastructure Corporation is a closed ended equity mutual fund launched and managed…', 'market_cap': 916939968.0},
+            {'ticker': 'VCV', 'name': 'Invesco California Value Munici', 'region': 'United States', 'currency': 'USD', 'quote_type': 'EQUITY', 'business_summary': 'Invesco California Value Municipal Income Trust is a closed-ended fixed income mutual fund launched…', 'market_cap': 464166912.0},
+            {'ticker': 'VGM', 'name': 'Invesco Trust for Investment Gr', 'region': 'United States', 'currency': 'USD', 'quote_type': 'EQUITY', 'business_summary': 'Invesco Trust for Investment Grade Municipals is a closed-ended fixed income mutual fund launched by…', 'market_cap': 467196352.0},
+            {'ticker': 'VKQ', 'name': 'Invesco Municipal Trust', 'region': 'United States', 'currency': 'USD', 'quote_type': 'EQUITY', 'business_summary': 'Invesco Municipal Trust is a closed-ended fixed income mutual fund launched by Invesco Ltd.', 'market_cap': 460599232.0},
+            {'ticker': 'VMO', 'name': 'Invesco Municipal Opportunity Trust', 'region': 'United States', 'currency': 'USD', 'quote_type': 'EQUITY', 'business_summary': 'Invesco Municipal Opportunity Trust is a closed ended fixed income mutual fund launched by Invesco Ltd.', 'market_cap': 558524992.0},
+            {'ticker': 'WIW', 'name': 'Western Asset Inflation-Linked ', 'region': 'United States', 'currency': 'USD', 'quote_type': 'EQUITY', 'business_summary': 'Western Asset/Claymore Inflation-Linked Opportunities & Income Fund is a closed-ended fixed income…', 'market_cap': 471117824.0},
+        ]
+        now=date(2026,12,24)
+        common={"ticker":"WFC","name":"Wells Fargo & Company","quote_type":"EQUITY","market_cap":500e6,"region":"United States","currency":"USD"}
+        preferred={**common,"ticker":"WFC-PC","name":"Wells Fargo & Company Depositar","quote_type":"PREFERRED"}
+        # Both roster enumerators remove the explicit preferred class; the
+        # exact company common share remains eligible regardless of issuer name.
+        self.assertEqual(eligible_universe_tickers([common,preferred]),{"WFC"})
+        self.assertEqual(set(candidates([common,preferred],now)),{"WFC"})
+        self.assertEqual(cohort([common,preferred],as_of=now),["WFC"])
+        filtered,removed=exclude_verified_funds([*rows,common,preferred],now)
+        self.assertEqual(set(removed),{r["ticker"] for r in rows})
+        self.assertEqual(eligible_universe_tickers(filtered),{"WFC"})
+        self.assertEqual(set(candidates(filtered,now)),{"WFC"})
+        self.assertEqual(cohort([*rows,common,preferred],as_of=now),["WFC"])
+        self.assertEqual(exclude_verified_funds(rows,date(2026,12,23))[1],{})
+        self.assertEqual(exclude_verified_funds(rows,date(2027,3,10))[1],{})
+        for row in rows:
+            self.assertTrue(verified_fund_identity(row["ticker"],{**row,"exchange":"NYQ"},now))
+            for change in ({"name":"Other issuer"},{"business_summary":"Other issuer"},{"exchange":"XNAS"},
+                           {"currency":"CAD"},{"quote_type":"PREFERRED"},{"region":"Canada"}):
+                other={**row,**change}
+                self.assertFalse(verified_fund_identity(row["ticker"],other,now))
+                self.assertEqual(exclude_verified_funds([row,other],now)[1],{})
+
     def test_dec13_cef_batch_is_exact_prospective_and_usd_listed(self):
         names={"AOD":"Aberdeen Total Dynamic Dividend","BGB":"Blackstone / GSO Strategic Cred",
                "BGR":"BlackRock Energy and Resources ","BGY":"Blackrock Enhanced Internationa",

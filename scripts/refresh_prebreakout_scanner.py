@@ -821,7 +821,7 @@ def eligible_universe_tickers(stocks: list[dict])->set[str]:
         ticker=str(stock.get("ticker") or "").strip().upper()
         qt=str(stock.get("quote_type") or "").upper()
         cap=stock.get("market_cap")
-        if ticker and qt not in ("ETF","FUND","MUTUALFUND","CRYPTO") and isinstance(cap,(int,float)) and math.isfinite(cap) and cap>=300_000_000:
+        if ticker and qt not in ("ETF","FUND","MUTUALFUND","CRYPTO","PREFERRED") and isinstance(cap,(int,float)) and math.isfinite(cap) and cap>=300_000_000:
             tickers.add(ticker)
     return tickers
 
@@ -1103,7 +1103,7 @@ def candidates(stocks: list[dict], when: date, slot: int = 0, watch: list[str]|N
         ticker=str(s.get("ticker") or "").strip().upper()
         qt=str(s.get("quote_type") or "").upper()
         cap=s.get("market_cap")
-        if not ticker or qt in ("ETF","FUND","MUTUALFUND","CRYPTO") or not isinstance(cap,(int,float)) or not math.isfinite(cap) or cap<300_000_000:
+        if not ticker or qt in ("ETF","FUND","MUTUALFUND","CRYPTO","PREFERRED") or not isinstance(cap,(int,float)) or not math.isfinite(cap) or cap<300_000_000:
             continue
         universe[ticker]=max(cap,universe.get(ticker,0))
     ordered=sorted(universe,key=lambda t:(-universe[t],t))
@@ -1906,7 +1906,7 @@ def safe_quote_currency(provider, ticker, *, chart_observations=None):
     return currency
 
 
-def batch_has_no_usable_close(data, group):
+def batch_has_no_usable_close(data, group, *, close_field="Close"):
     """Detect a provider-wide empty/NaN response, not missing individual tickers.
 
     A successful HTTP/download return does not mean Yahoo supplied valid
@@ -1918,7 +1918,7 @@ def batch_has_no_usable_close(data, group):
     for ticker in group:
         try:
             frame = single_ticker_ohlcv_frame(data, ticker)
-            closes = frame["Close"]
+            closes = frame[close_field]
             for value in closes:
                 try:
                     if not isinstance(value, bool) and math.isfinite(float(value)) and float(value) > 0:
@@ -1930,7 +1930,7 @@ def batch_has_no_usable_close(data, group):
     return True
 
 
-def fetch_ohlcv_batch(provider, group):
+def fetch_ohlcv_batch(provider, group, *, same_response_exact=False):
     """Retry provider-wide empty/NaN data as well as raised exceptions.
 
     After two failures mark the *batch unobserved*, never a technical rejection.
@@ -1940,8 +1940,9 @@ def fetch_ohlcv_batch(provider, group):
     for attempt in range(2):
         try:
             data=provider.download(group,period="18mo",interval="1d",group_by="ticker",
-                                   auto_adjust=True,threads=False,progress=False,timeout=25)
-            if batch_has_no_usable_close(data, group):
+                                   auto_adjust=not same_response_exact,threads=False,progress=False,timeout=25,
+                                   **({"repair":False} if same_response_exact else {}))
+            if batch_has_no_usable_close(data, group, close_field="Adj Close" if same_response_exact else "Close"):
                 failures.append("provider_batch_without_usable_close")
                 continue
             return data,len(failures)
@@ -1949,7 +1950,7 @@ def fetch_ohlcv_batch(provider, group):
             failures.append(type(exc).__name__)
     raise RuntimeError('ohlcv_batch_failed_after_retry:'+','.join(failures))
 
-def recover_independent_history(provider, ticker, bars, today, audit):
+def recover_independent_history(provider, ticker, bars, today, audit, *, same_response_exact=False):
     """Try separate single-symbol history path if batch download cannot recover.
     
     Both routes use the same adjusted daily price basis. Acceptance still
@@ -1958,13 +1959,18 @@ def recover_independent_history(provider, ticker, bars, today, audit):
     for route in ("download", "ticker_history"):
         try:
             if route == "download":
-                data,_=fetch_ohlcv_batch(provider,[ticker])
+                data,_=fetch_ohlcv_batch(provider,[ticker],same_response_exact=same_response_exact)
                 frame=single_ticker_ohlcv_frame(data,ticker)
             else:
                 frame=provider.Ticker(ticker).history(
-                    period="18mo",interval="1d",auto_adjust=True,
+                    period="18mo",interval="1d",auto_adjust=not same_response_exact,
                     repair=False,timeout=10)
-            replacement=completed_sessions(dataframe_bars(frame),today)
+            if same_response_exact:
+                from same_response_ohlcv import adjusted_from_raw_bars
+                rows,_=adjusted_from_raw_bars(dataframe_bars(frame,include_reported_adjusted_close=True))
+            else:
+                rows=dataframe_bars(frame)
+            replacement=completed_sessions(rows,today)
             replacement,_=trim_leading_provider_padding(replacement)
             replacement,_=trim_trailing_provider_padding(replacement)
             result=verified_standalone_recovery(bars,replacement,today,audit=audit)
@@ -3003,11 +3009,13 @@ def main(*, capture_daily_transition_research=False):
     # Stage only normalized bars, not provider frames: count gap demand
     # before spending the shared bounded retries on exact roundoff proof.
     prepared=[]
+    same_response_corrections={}
+    same_response_recovered=[]
     session_bars={}  # No current bar enters completed OHLCV history.
     for group in batches:
         batch_attempted+=1
         try:
-            data,retries=fetch_ohlcv_batch(yf,group)
+            data,retries=fetch_ohlcv_batch(yf,group,same_response_exact=True) if capture_daily_transition_research else fetch_ohlcv_batch(yf,group)
             batch_retries+=retries
         except RuntimeError as exc:
             batch_failed+=1
@@ -3017,13 +3025,30 @@ def main(*, capture_daily_transition_research=False):
         for ticker in group:
             try:
                 frame=single_ticker_ohlcv_frame(data,ticker)
-                raw_bars=dataframe_bars(frame,include_open=True)
+                if capture_daily_transition_research:
+                    from same_response_ohlcv import adjusted_from_raw_bars
+                    raw_bars,corrections=adjusted_from_raw_bars(
+                        dataframe_bars(frame,include_reported_adjusted_close=True,include_open=True))
+                    # Count only completed bars; the partial current session
+                    # can veto a touched pivot but is never a historical signal.
+                    corrections=[c for c in corrections if c["date"]<now.date().isoformat()]
+                    if corrections:same_response_corrections[ticker]=corrections
+                else:
+                    raw_bars=dataframe_bars(frame,include_open=True)
                 session_bars[ticker]=raw_bars[-8:]
                 bars=completed_sessions(raw_bars,now.date())
                 # Only batch-alignment padding before the first observed bar
                 # can be removed. Gaps inside actual trading history remain fatal.
                 bars,trimmed=trim_leading_provider_padding(bars)
                 bars,trailing_trimmed=trim_trailing_provider_padding(bars)
+                if ticker in same_response_corrections and evaluable_recheck(bars,now.date()):
+                    # Reconstruct the unnormalized adjusted endpoint exactly:
+                    # the only changed value was one ULP beyond the unchanged
+                    # reported adjusted close. This is a same-input comparison.
+                    fields={(x["date"],x["field"]) for x in same_response_corrections[ticker]}
+                    baseline=[{**b,**{k:math.nextafter(b["close"],d)
+                        for k,d in (("low",math.inf),("high",-math.inf)) if (b["date"],k) in fields}} for b in bars]
+                    if not evaluable_recheck(baseline,now.date()):same_response_recovered.append(ticker)
                 gap_profile=interior_all_null_gap_diagnostic(bars)
                 terminal_unpriced=bool(bars and all(bars[-1].get(k) is None
                     for k in ("close","high","low")))
@@ -3048,7 +3073,8 @@ def main(*, capture_daily_transition_research=False):
                     recovery_attempted+=1
                     recovery_trace={}
                     try:
-                        verified=recover_independent_history(yf,ticker,bars,now.date(),recovery_trace)
+                        verified=(recover_independent_history(yf,ticker,bars,now.date(),recovery_trace,same_response_exact=True)
+                                  if capture_daily_transition_research else recover_independent_history(yf,ticker,bars,now.date(),recovery_trace))
                     except (RuntimeError,ValueError,TypeError,KeyError) as exc:
                         verified=None
                         recovery_trace["rejection_reason"]="standalone_exception_"+type(exc).__name__
@@ -3077,7 +3103,10 @@ def main(*, capture_daily_transition_research=False):
                     bar.pop("_close_is_missing",None)
                 if ohlc_roundoff_candidates(bars):
                     roundoff_recovery_needed+=1
-                    if len(roundoff_recovery_attempts)<roundoff_recovery_budget:
+                    # Same-response raw evidence has already adjudicated the
+                    # exact endpoint. Never shop a revised response to repair
+                    # an originally inconsistent range.
+                    if not capture_daily_transition_research and len(roundoff_recovery_attempts)<roundoff_recovery_budget:
                         roundoff_audit={"ticker":ticker}
                         roundoff_recovery_attempts.append(roundoff_audit)
                         repaired=recover_ohlc_adjustment_roundoff(
@@ -3282,7 +3311,8 @@ def main(*, capture_daily_transition_research=False):
                         if capture_daily_transition_research and stage in ("approaching_sma150","fresh_sma150_reclaim"):
                             from daily_geometry_transition_research import field_digests, selection_input
                             daily_transition_anchor_fields[ticker]=field_digests(chart_bars,geometry_first_case["base_sessions"])
-                            daily_transition_selection_inputs[ticker]=selection_input(chart_bars,geometry_first_case)
+                            from same_response_ohlcv import POLICY as SAME_RESPONSE_POLICY
+                            daily_transition_selection_inputs[ticker]=selection_input(chart_bars,geometry_first_case,normalization_policy=SAME_RESPONSE_POLICY)
                         geometry_first_stages[stage]=geometry_first_stages.get(stage,0)+1
                 geometry_reason=geometry_audit["reason"]
                 geometry_first_rejections[geometry_reason]=geometry_first_rejections.get(geometry_reason,0)+1
@@ -3548,6 +3578,17 @@ def main(*, capture_daily_transition_research=False):
                  "attempted":len(partial_close_attempts),
                  "verified":sum(row.get("verified") is True for row in partial_close_attempts),
                  "observations":partial_close_attempts,"no_imputation":True},
+             **({"same_response_adjustment_audit":{
+                 "policy":"same_response_exact_endpoint_v1",
+                 "scope":"daily_independent_collection_only",
+                 "tickers_with_proved_endpoints":len(same_response_corrections),
+                 "endpoints":sum(len(c) for c in same_response_corrections.values()),
+                 "observations":same_response_corrections,
+                 "same_input_canonical_recovered_tickers":sorted(same_response_recovered),
+                 "daily_chart_evaluable_recovered_tickers":sorted(set(same_response_recovered)&
+                    {r["ticker"] for r in research_rows if r.get("daily_chart_evaluable") is True}),
+                 "no_additional_provider_calls":True,"no_imputation":True}}
+                 if capture_daily_transition_research else {}),
              "ohlc_adjustment_roundoff_audit":{
                  "method":"exact_provider_raw_endpoint_equals_raw_close",
                  "needed":roundoff_recovery_needed,"max_per_slot":roundoff_recovery_budget,

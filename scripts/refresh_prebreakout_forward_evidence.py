@@ -102,12 +102,29 @@ def geometry_history(cases, downloader, today, end, geometry_downloads, *, full_
         start_date=(case["selection_input"]["first_session"]
                     if full_selection and case.get("selection_input")
                     else (anchor_date-timedelta(days=430)).isoformat())
-        key=ticker,anchor_date,start_date
+        from same_response_ohlcv import POLICY as SAME_RESPONSE_POLICY
+        policy=(case.get("selection_input") or {}).get("normalization_policy") if full_selection else None
+        exact=policy==SAME_RESPONSE_POLICY
+        # A normalized new daily series must never borrow the legacy adjusted
+        # cache. Older immutable captures retain their original route and hashes.
+        key=(ticker,anchor_date,start_date,policy) if exact else (ticker,anchor_date,start_date)
         if key not in geometry_downloads:
             try:
                 frame=downloader(ticker,start=start_date,end=end,
-                    auto_adjust=True,progress=False,threads=False,multi_level_index=False)
-                ohlcv=completed_ohlcv(frame,today)
+                    auto_adjust=not exact,progress=False,threads=False,multi_level_index=False,
+                    **({"repair":False} if exact else {}))
+                if exact:
+                    from refresh_prebreakout_scanner import dataframe_bars,completed_sessions
+                    from same_response_ohlcv import adjusted_from_raw_bars
+                    rows,_=adjusted_from_raw_bars(dataframe_bars(frame,include_reported_adjusted_close=True))
+                    rows=completed_sessions(rows,today)
+                    dates=[b["date"] for b in rows]
+                    ohlcv=(rows if rows and dates==sorted(set(dates))
+                        and all(date.fromisoformat(d).isoformat()==d for d in dates)
+                        and all(type(b[k]) in (int,float) and math.isfinite(b[k]) for b in rows for k in ("close","high","low","volume"))
+                        and all(0<b["low"]<=b["close"]<=b["high"] and b["volume"]>0 for b in rows) else None)
+                else:
+                    ohlcv=completed_ohlcv(frame,today)
                 geometry_downloads[key]=(ohlcv,None if ohlcv is not None else "incomplete_adjusted_ohlcv")
             except Exception as exc:
                 geometry_downloads[key]=(None,type(exc).__name__)

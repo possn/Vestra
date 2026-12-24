@@ -183,6 +183,7 @@ jobs:
               "fresh_rows_with_evidence": fresh,
               "carried_rows_excluded_from_preview": len(chart["rows"]) - len(fresh),
               "provider_telemetry": scan.get("scan_slot_telemetry"),
+              "same_response_adjustment_audit": scan.get("same_response_adjustment_audit"),
               "heartbeat_geometry_first_research": scan.get("heartbeat_geometry_first_research"),
               "heartbeat_geometry_first_watch": {
                   **scan.get("heartbeat_geometry_first_watch", {}),

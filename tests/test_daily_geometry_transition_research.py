@@ -107,6 +107,21 @@ class DailyResearchTests(unittest.TestCase):
         self.assertEqual(summary["horizons"]["5"]["certified_paired_mature"],0)
         self.assertEqual(summary["horizons"]["5"]["displayed_watch_observed_mature"],1)
         self.assertEqual(summary["horizons"]["5"]["displayed_watch_full_selection_input_mature"],1)
+    def test_new_normalization_policy_keeps_exact_hashes_and_legacy_archive(self):
+        from same_response_ohlcv import POLICY
+        row=self.capture()["rows"][0]
+        case={**row,"published_at":self.now.isoformat(),"displayed":True}
+        legacy=copy.deepcopy(case)
+        case["selection_input"]=selection_input(self.bars,case["initial"],normalization_policy=POLICY)
+        self.assertNotIn("normalization_policy",legacy["selection_input"])
+        self.assertEqual(case["selection_input"]["field_sha256"],legacy["selection_input"]["field_sha256"])
+        self.assertEqual(evaluate(case,self.bars)["selection_input_status"],"exact_full_selection_input_reconciled")
+        changed=copy.deepcopy(self.bars);changed[0]["close"]+=.01
+        self.assertEqual(evaluate(case,changed)["selection_input_status"],"frozen_selection_input_mismatch")
+        bad=copy.deepcopy(case);bad["selection_input"]["normalization_policy"]="unknown"
+        self.assertEqual(evaluate(bad,self.bars)["selection_input_status"],"invalid_captured_selection_input")
+        self.assertEqual(evaluate(legacy,self.bars)["selection_input_status"],"exact_full_selection_input_reconciled")
+
     def test_change_outside_selected_base_cannot_validate_transition(self):
         row=self.capture()["rows"][0]
         case={**row,"published_at":self.now.isoformat(),"displayed":True}
