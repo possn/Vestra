@@ -194,7 +194,48 @@ _DEC23_CEF_IDENTITIES={
             "https://www.franklintempleton.com/press-releases/closed-end-funds/2026/fund-announcement/01-27-2026-western-asset-diversified-income-fund-nyse-wdi-announces-portfolio-management-team-update"),
 }
 
+# Dec 24: all 14 closed-end fund identities in the actual 16:32 full scan
+# with explicit closed-end company descriptions in the pinned canonical index.
+# SEC N-CEN/N-CEN-A establishes class; the exact common-share names and NYSE
+# listings independently matched Nasdaq Trader otherlisted.txt 2026-12-24 11:01 ET.
+# Index SHA-256 a8af8428a4b006670ffe3d65fe3d50b7a6f432a95a0d9b23bdd7274aa14c18fb.
+# Directory SHA-256 855d8b7c1a8827c37f0f05239e89da3f1fee854faec40b51e50d8a10d592df6e.
+# PDT N-CEN references ARCD; the current directory and SEC issuer profile
+# explicitly resolve the common share to NYSE, not a preferred share.
+_DEC24_CEF_REVIEWED=date(2026,12,24)
+_DEC24_CEF_IDENTITIES={
+    'AVK': ('Advent Claymore Convertible Sec', 'Advent Convertible and Income Fund is a closed-ended fixed income mutual fund launched and managed by…', "XNYS",
+            "https://www.sec.gov/Archives/edgar/data/1219120/000091318126000006/primary_doc.xml"),
+    'BTT': ('BlackRock Municipal 2030 Target', 'Blackrock Municipal 2030 Target Term Trust is a closed end fixed income mutual fund launched by…', "XNYS",
+            "https://www.sec.gov/Archives/edgar/data/1528437/000141036826103682/primary_doc.xml"),
+    'FFA': ('First Trust Enhanced Equity Inc', 'First Trust Enhanced Equity Income Fund is a closed-ended equity mutual fund launched and managed by…', "XNYS",
+            "https://www.sec.gov/Archives/edgar/data/1291334/000094040026009784/primary_doc.xml"),
+    'GUT': ('The Gabelli Utility Trust', 'The Gabelli Utility Trust is a closed-ended equity mutual fund launched by GAMCO Investors, Inc.', "XNYS",
+            "https://www.sec.gov/Archives/edgar/data/1080720/000094040026009897/primary_doc.xml"),
+    'IGD': ('Voya Global Equity Dividend and', 'Voya Global Equity Dividend and Premium Opportunity Fund is a closed-ended equity mutual fund…', "XNYS",
+            "https://www.sec.gov/Archives/edgar/data/1285890/000094040026015970/primary_doc.xml"),
+    'NFJ': ('AllianzGI NFJ Dividend, Interes', 'Virtus Dividend, Interest & Premium Strategy Fund is a closed ended equity mutual fund launched and…', "XNYS",
+            "https://www.sec.gov/Archives/edgar/data/1260563/000094040026012983/primary_doc.xml"),
+    'PDT': ('John Hancock Premium Dividend F', 'John Hancock Premium Dividend Fund is a closed ended equity mutual fund launched and managed by John…', "XNYS",
+            "https://www.sec.gov/Archives/edgar/data/855886/000119312526008415/primary_doc.xml"),
+    'TY': ('Tri Continental Corporation', 'Tri-Continental Corporation is a closed ended equity mutual fund launched and managed by Columbia…', "XNYS",
+            "https://www.sec.gov/Archives/edgar/data/99614/000141036826022554/primary_doc.xml"),
+    'TYG': ('Tortoise Energy Infrastructure Corporation', 'Tortoise Energy Infrastructure Corporation is a closed ended equity mutual fund launched and managed…', "XNYS",
+            "https://www.sec.gov/Archives/edgar/data/1268533/000089418926003668/primary_doc.xml"),
+    'VCV': ('Invesco California Value Munici', 'Invesco California Value Municipal Income Trust is a closed-ended fixed income mutual fund launched…', "XNYS",
+            "https://www.sec.gov/Archives/edgar/data/895531/000089553126000025/primary_doc.xml"),
+    'VGM': ('Invesco Trust for Investment Gr', 'Invesco Trust for Investment Grade Municipals is a closed-ended fixed income mutual fund launched by…', "XNYS",
+            "https://www.sec.gov/Archives/edgar/data/880892/000088089226000016/primary_doc.xml"),
+    'VKQ': ('Invesco Municipal Trust', 'Invesco Municipal Trust is a closed-ended fixed income mutual fund launched by Invesco Ltd.', "XNYS",
+            "https://www.sec.gov/Archives/edgar/data/877463/000087746326000027/primary_doc.xml"),
+    'VMO': ('Invesco Municipal Opportunity Trust', 'Invesco Municipal Opportunity Trust is a closed ended fixed income mutual fund launched by Invesco Ltd.', "XNYS",
+            "https://www.sec.gov/Archives/edgar/data/884152/000088415226000025/primary_doc.xml"),
+    'WIW': ('Western Asset Inflation-Linked', 'Western Asset/Claymore Inflation-Linked Opportunities & Income Fund is a closed-ended fixed income…', "XNYS",
+            "https://www.sec.gov/Archives/edgar/data/1267902/000094040026003030/primary_doc.xml"),
+}
+
 CONFIRMED_FUND_IDENTITIES={
+    **{symbol:(name,source) for symbol,(name,_,_,source) in _DEC24_CEF_IDENTITIES.items()},
     **{symbol:(name,source) for symbol,(name,_,_,source) in _DEC23_CEF_IDENTITIES.items()},
     **{symbol:(name,source) for symbol,(name,_,_,source) in _DEC22_LSE_FUND_IDENTITIES.items()},
     **{symbol:(name,source) for symbol,(name,_,_,source) in _DEC21_CEF_IDENTITIES.items()},
@@ -319,9 +360,14 @@ def _fund_identity_source(symbol,row,as_of):
                     or reported.strip().upper()!=isin):
                 return None
         return source if _DEC22_LSE_FUND_REVIEWED<=as_of<FUND_IDENTITY_REVIEW_BY else None
-    if symbol in _DEC21_CEF_IDENTITIES or symbol in _DEC23_CEF_IDENTITIES:
-        recent=symbol in _DEC23_CEF_IDENTITIES
-        _, summary, venue, _=(_DEC23_CEF_IDENTITIES if recent else _DEC21_CEF_IDENTITIES)[symbol]
+    if symbol in _DEC21_CEF_IDENTITIES or symbol in _DEC23_CEF_IDENTITIES or symbol in _DEC24_CEF_IDENTITIES:
+        if symbol in _DEC24_CEF_IDENTITIES:
+            batch,reviewed=_DEC24_CEF_IDENTITIES,_DEC24_CEF_REVIEWED
+        elif symbol in _DEC23_CEF_IDENTITIES:
+            batch,reviewed=_DEC23_CEF_IDENTITIES,_DEC23_CEF_REVIEWED
+        else:
+            batch,reviewed=_DEC21_CEF_IDENTITIES,_DEC21_CEF_REVIEWED
+        _, summary, venue, _=batch[symbol]
         if ((row.get("region"),row.get("currency"),row.get("quote_type"))
                 !=("United States","USD","EQUITY") or row.get("business_summary")!=summary):
             return None
@@ -330,7 +376,6 @@ def _fund_identity_source(symbol,row,as_of):
             if reported is not None and (not isinstance(reported,str)
                     or reported.strip().upper() not in _DEC21_KNOWN_VENUES[venue]):
                 return None
-        reviewed=_DEC23_CEF_REVIEWED if recent else _DEC21_CEF_REVIEWED
     if symbol in _DEC17_FUND_IDENTITIES:
         if (row.get("region"),row.get("currency"),row.get("quote_type"))!=("United States","USD","EQUITY"):
             return None
