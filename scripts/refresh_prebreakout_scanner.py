@@ -2917,6 +2917,7 @@ def main(*, capture_daily_transition_research=False):
     geometry_first_rejections={}
     daily_transition_anchor_fields={}
     daily_transition_selection_inputs={}
+    daily_transition_raw_basis_proofs={}
     geometry_first_stages={}
     transition_rejections={}
     recovery_funnel={k:{"observed":0,"accepted":0,"first_rejection_counts":{},"window_rejection_counts":{}} for k in ("small_caps","mid_large_caps","unknown_cap")}
@@ -3010,6 +3011,7 @@ def main(*, capture_daily_transition_research=False):
     # before spending the shared bounded retries on exact roundoff proof.
     prepared=[]
     same_response_corrections={}
+    same_response_original={}
     same_response_recovered=[]
     session_bars={}  # No current bar enters completed OHLCV history.
     for group in batches:
@@ -3027,8 +3029,11 @@ def main(*, capture_daily_transition_research=False):
                 frame=single_ticker_ohlcv_frame(data,ticker)
                 if capture_daily_transition_research:
                     from same_response_ohlcv import adjusted_from_raw_bars
-                    raw_bars,corrections=adjusted_from_raw_bars(
-                        dataframe_bars(frame,include_reported_adjusted_close=True,include_open=True))
+                    original=dataframe_bars(frame,include_reported_adjusted_close=True,include_open=True)
+                    raw_bars,corrections=adjusted_from_raw_bars(original)
+                    # Only the bounded original selection tail is retained in
+                    # memory; the archive receives hashes solely for near cases.
+                    same_response_original[ticker]=completed_sessions(original,now.date())[-320:]
                     # Count only completed bars; the partial current session
                     # can veto a touched pivot but is never a historical signal.
                     corrections=[c for c in corrections if c["date"]<now.date().isoformat()]
@@ -3068,6 +3073,7 @@ def main(*, capture_daily_transition_research=False):
                              for row in prepared)
     if prepared:
         for ticker,bars,trimmed,trailing_trimmed,gap_profile,needs_recovery in prepared:
+            original_raw=same_response_original.pop(ticker,())
             try:
                 if needs_recovery and recovery_attempted<recovery_budget:
                     recovery_attempted+=1
@@ -3311,8 +3317,10 @@ def main(*, capture_daily_transition_research=False):
                         if capture_daily_transition_research and stage in ("approaching_sma150","fresh_sma150_reclaim"):
                             from daily_geometry_transition_research import field_digests, selection_input
                             daily_transition_anchor_fields[ticker]=field_digests(chart_bars,geometry_first_case["base_sessions"])
-                            from same_response_ohlcv import POLICY as SAME_RESPONSE_POLICY
-                            daily_transition_selection_inputs[ticker]=selection_input(chart_bars,geometry_first_case,normalization_policy=SAME_RESPONSE_POLICY)
+                            from same_response_ohlcv import POLICY as SAME_RESPONSE_POLICY, raw_basis_proof
+                            selection=selection_input(chart_bars,geometry_first_case,normalization_policy=SAME_RESPONSE_POLICY)
+                            daily_transition_selection_inputs[ticker]=selection
+                            daily_transition_raw_basis_proofs[ticker]=raw_basis_proof(original_raw,chart_bars,selection)
                         geometry_first_stages[stage]=geometry_first_stages.get(stage,0)+1
                 geometry_reason=geometry_audit["reason"]
                 geometry_first_rejections[geometry_reason]=geometry_first_rejections.get(geometry_reason,0)+1
@@ -3515,7 +3523,7 @@ def main(*, capture_daily_transition_research=False):
             geometry_watch,benchmark_identity_rows,chart_observations,fx,now,
             lambda ticker:observe_geometry_watch_quote(yf,ticker,chart_observations),
             anchor_fields=daily_transition_anchor_fields,selection_inputs=daily_transition_selection_inputs,
-            directory_rows=listing_directory._rows)
+            directory_rows=listing_directory._rows,raw_basis_proofs=daily_transition_raw_basis_proofs)
     payload={"schema":"vestra_prebreakout_v1","generated_at":now.isoformat(),
               "chart_session_policy":chart_session_policy,
              "early_setup_policy_version":EARLY_SETUP_POLICY_VERSION,

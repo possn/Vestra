@@ -122,6 +122,31 @@ class DailyResearchTests(unittest.TestCase):
         self.assertEqual(evaluate(bad,self.bars)["selection_input_status"],"invalid_captured_selection_input")
         self.assertEqual(evaluate(legacy,self.bars)["selection_input_status"],"exact_full_selection_input_reconciled")
 
+    def test_raw_basis_diagnostic_never_overrides_adjusted_hash_mismatch(self):
+        from same_response_ohlcv import POLICY,raw_basis_proof,adjusted_from_raw_bars
+        row=self.capture()["rows"][0]
+        case={**row,"published_at":self.now.isoformat(),"displayed":True}
+        initial=case["initial"]
+        raw=[{**r,"reported_adjusted_close":r["close"]} for r in self.bars]
+        case["selection_input"]=selection_input(self.bars,initial,normalization_policy=POLICY)
+        proof=raw_basis_proof(raw,self.bars,case["selection_input"])
+        self.assertIsNotNone(proof)
+        case["provider_basis_proof"]=proof
+        self.assertEqual(evaluate(case,self.bars,replay_basis=proof)["provider_basis_comparison"]["status"],
+                         "exact_raw_and_reported_adjustment_reconciled")
+        revised=copy.deepcopy(raw);revised[0]["reported_adjusted_close"]*=1.001
+        adjusted,_=adjusted_from_raw_bars(revised)
+        replay=raw_basis_proof(revised,adjusted,case["selection_input"])
+        r=evaluate(case,adjusted,replay_basis=replay)
+        self.assertEqual(r["provider_basis_comparison"]["status"],"raw_ohlcv_reconciled_reported_adjustment_changed")
+        self.assertEqual(r["selection_input_status"],"frozen_selection_input_mismatch")
+        self.assertTrue(all(o["status"]=="unknown" for o in r["outcomes"].values()))
+        # A supplied malformed proof cannot be published, but legacy rows
+        # without the diagnostic stay compatible.
+        capture_block=self.capture()
+        bad=copy.deepcopy(capture_block);bad["rows"][0]["provider_basis_proof"]={**proof,"sessions":1}
+        with self.assertRaises(ValueError):validate_rows(bad,list(self.canonical),self.now.isoformat(),self.watch_block)
+
     def test_change_outside_selected_base_cannot_validate_transition(self):
         row=self.capture()["rows"][0]
         case={**row,"published_at":self.now.isoformat(),"displayed":True}

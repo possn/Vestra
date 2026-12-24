@@ -108,7 +108,7 @@ def valid_selection_input(proof, initial):
         return False
 
 
-def capture(cases, watch, canonical, charts, fx, now, quote_check, *, anchor_fields, selection_inputs, directory_rows=None):
+def capture(cases, watch, canonical, charts, fx, now, quote_check, *, anchor_fields, selection_inputs, directory_rows=None,raw_basis_proofs=None):
     """Use only the leftover existing four-lookup budget after production watch."""
     from refresh_prebreakout_scanner import (geometry_first_watch_kind, verified_usd_liquidity,
         GEOMETRY_FIRST_MAX_IDENTITY_CHECKS)
@@ -138,12 +138,19 @@ def capture(cases, watch, canonical, charts, fx, now, quote_check, *, anchor_fie
                "liquidity_verified": usd is not None and floor is not None and usd >= floor,
                "watch_qualified": qualified, "anchor_field_sha256": anchor_fields.get(ticker),
                "selection_input":selection_inputs.get(ticker),
+               **({"provider_basis_proof":raw_basis_proofs.get(ticker)} if raw_basis_proofs is not None else {}),
                "directory_evidence": (directory_rows or {}).get(ticker) if quote_verified else None}
         row["arm"] = classify(row)
         rows.append(row)
     return {"policy": POLICY, "selection_input_policy":SELECTION_INPUT_POLICY, "captured_at": now.isoformat(), "research_only": True,
             "probability_calibrated": False, "watch_identity_checks": checks,
             "additional_control_checks": extra, "rows": rows}
+
+
+def raw_basis_envelope_valid(row):
+    from same_response_ohlcv import valid_raw_basis_proof
+    proof=row.get("provider_basis_proof")
+    return proof is None or valid_raw_basis_proof(proof,row.get("selection_input"))
 
 
 def validate_rows(block, roster, stamp, watch):
@@ -163,6 +170,7 @@ def validate_rows(block, roster, stamp, watch):
                 or a.get("verified_at") != stamp or a.get("stage") not in STAGES
                 or not valid_anchor(a, stamp) or not valid_field_digests(r.get("anchor_field_sha256"))
                 or not valid_selection_input(r.get("selection_input"),a)
+                or not raw_basis_envelope_valid(r)
                 or r.get("watch_qualified") is not (ticker in published)
                 or (ticker in published and a != published[ticker])
                 or r.get("quote_verified") is not quote_matches(ticker, r.get("canonical_identity"), r.get("provider_quote"))
@@ -291,6 +299,7 @@ def select(archive, as_of, limit=PRICE_BUDGET):
                       or (snap.get("selection_input_policy")==SELECTION_INPUT_POLICY and
                           not valid_selection_input(r.get("selection_input"),a))
                       or (r.get("selection_input") is not None and not valid_selection_input(r.get("selection_input"),a))
+                      or not raw_basis_envelope_valid(r)
                       or classify(r)!=r["arm"] or
                       r.get("quote_verified") is not quote_matches(ticker,r.get("canonical_identity"),r.get("provider_quote"))):
                     continue
@@ -353,12 +362,14 @@ def select(archive, as_of, limit=PRICE_BUDGET):
                             "unique_unverified_or_not_displayed_observations":len(unavailable),"matched_pairs":len(pairs)}
 
 
-def evaluate(case, bars):
+def evaluate(case, bars, *, replay_basis=None):
+    from same_response_ohlcv import compare_raw_basis
     from refresh_prebreakout_scanner import watch_base_evidence
     from prebreakout_forward_events import breakout_event
     from nyse_arca_core_calendar import core_sessions
     r={**case,"anchor_status":"missing_or_changed_ohlcv","endpoint_listing_continuity_verified":False,
        "selection_input_status":"legacy_selection_input_not_captured" if case.get("selection_input") is None else "unverified",
+       "provider_basis_comparison":compare_raw_basis(case.get("provider_basis_proof"),replay_basis,case.get("selection_input")),
        "outcomes":{str(h):{"status":"unknown"} for h in HORIZONS}}
     if not bars:return r
     a=case["initial"]
@@ -432,8 +443,8 @@ def ma50_slope_state(initial):
     return "unknown"
 
 
-def report(cases,pairs,counts,prices):
-    records=[evaluate(c,prices.get(c["ticker"])) for c in cases]
+def report(cases,pairs,counts,prices, *, replay_basis=None):
+    records=[evaluate(c,prices.get(c["ticker"]),replay_basis=(replay_basis or {}).get(c["ticker"])) for c in cases]
     by={r["ticker"]:r for r in records}
     horizons={}
     from refresh_prebreakout_scanner import geometry_first_watch_timing
@@ -475,4 +486,6 @@ def report(cases,pairs,counts,prices):
             "pair_requires_same_capture_directory_common_stock_declaration_not_legal_or_endpoint_certification":True,
             "unmatched_control_policy":"remaining_budget_full_capture_directory_and_selection_input_observational_only_no_lift",
             "price_budget":PRICE_BUDGET,"selected_count":len(cases),"counts":counts,
-            "selected_pairs":pairs,"horizons":horizons,"records":records}
+            "selected_pairs":pairs,"horizons":horizons,"records":records,
+            "provider_basis_diagnostic_only":True,
+            "provider_basis_comparison_counts":dict(Counter(r["provider_basis_comparison"]["status"] for r in records))}
