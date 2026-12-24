@@ -305,7 +305,7 @@ test('iPhone/WebKit: Home calendar excludes past earnings and reserves space for
   expect((await status.boundingBox()).width).toBeGreaterThan(200);
 });
 
-for(const watchSource of ['slot','full daily','first close','follow-up']){
+for(const watchSource of ['slot','full daily','first close','follow-up','pending MM50']){
 test('iPhone/WebKit: geometry-first research watch visible on Home and Market · '+watchSource, async ({page})=>{
   const stamp='2026-12-22T12:00:00Z',day='2026-12-21',ticker='AAPL';
   const proof={schema:'vestra_watch_pre_pivot_evidence_v1',research_only:true,basis:'yahoo_auto_adjusted_daily_ohlcv_at_capture',
@@ -326,7 +326,9 @@ test('iPhone/WebKit: geometry-first research watch visible on Home and Market ·
     watch_base_evidence:proof};
   if(watchSource==='first close'||watchSource==='follow-up')Object.assign(item,{stage:'fresh_sma150_reclaim',ma150:99,ma150_distance_pct:1.0101,sma150_cross_age_sessions:watchSource==='first close'?0:3});
   const invalid={...item,ticker:'BROKE',canonical_identity:{...item.canonical_identity,ticker:'BROKE'},same_session_pivot_evidence:{...item.same_session_pivot_evidence,adjusted_high:108}};
-  const fullDaily=watchSource==='full daily';
+  const pending=watchSource==='pending MM50';
+  const fullDaily=watchSource==='full daily'||pending;
+  if(pending){Object.assign(item,{stage:'fresh_sma150_reclaim',ma150:99,ma150_distance_pct:1.0101,sma150_cross_age_sessions:0,ma50_slope5_pct:-.11,prior_ma50_slope5_pct:-.49});item.maturity.ma50_rising=false;}
   const fullStamp='2026-12-22T12:03:00Z';
   let reobserved=false;
   await page.clock.install({time:new Date(fullDaily?'2026-12-22T12:05:00Z':'2026-12-22T12:01:00Z')});
@@ -340,20 +342,46 @@ test('iPhone/WebKit: geometry-first research watch visible on Home and Market ·
       research_observations:{rows:[{ticker:reobserved?'AAPL':'OTHER',evaluable:false}]},
       heartbeat_geometry_first_watch:watchBlock(scanStamp,fullDaily?[]:[item,invalid])}});
   });
-  await page.route('**/data/heartbeat-geometry-watch.json*',route=>fullDaily?route.fulfill({json:{
+  const dailyFixture={
     schema:'vestra_heartbeat_geometry_watch_daily_v1',chart_session_policy:'known_us_core_session_continuity_v1',generated_at:fullStamp,
     source_commit:'a'.repeat(40),source_index_sha256:'b'.repeat(64),eligible_ticker_set_sha256:'c'.repeat(64),
     publication_membership_reverified:true,publication_index_sha256:'d'.repeat(64),
     coverage:{eligible:1928,attempted:1928,distinct:1928,with_ohlcv:1926,daily_chart_evaluable:1796,all_partitions_verified:true},
     partition_captured_at:[stamp,'2026-12-22T12:01:00Z','2026-12-22T12:02:00Z',fullStamp],
-    heartbeat_geometry_first_watch:watchBlock(fullStamp,[{...item,daily_partition:0},{...invalid,daily_partition:0}])
-  }}):route.fulfill({status:404}));
+    heartbeat_geometry_first_watch:{...watchBlock(fullStamp,pending?[]:[{...item,daily_partition:0},{...invalid,daily_partition:0}]),fresh_verified_count:pending?0:2}
+  };
+  await page.route('**/data/heartbeat-geometry-watch.json*',route=>fullDaily?route.fulfill({json:dailyFixture}):route.fulfill({status:404}));
+  if(pending)await page.route('**/data/heartbeat-daily-research/2026-12-22.json*',route=>route.fulfill({json:{...dailyFixture,
+    schema:'vestra_daily_geometry_transition_archive_v1',scope:'complete_same_daily_run_near_transition_cases',policy:'daily_geometry_transition_capture_v1',
+    research_only:true,probability_calibrated:false,selection_input_policy:'complete_geometry_selection_input_v1',
+    rows:[{ticker,initial:item,arm:'control',displayed:false,watch_qualified:false,quote_verified:true,liquidity_verified:true,
+      usd_turnover20:item.usd_turnover20,canonical_identity:item.canonical_identity,provider_quote:{symbol:ticker,currency:'USD',instrumentType:'EQUITY',exchangeName:'NMS'},
+      daily_partition:0,selection_input:{policy:'complete_geometry_selection_input_v1',sessions:item.history_sessions_available,last_session:day,
+      field_sha256:Object.fromEntries(['date','close','high','low','volume'].map(k=>[k,'f'.repeat(64)]))}}]}}));
   await page.route('**/data/smallcap-research-summary.json*',route=>route.fulfill({json:{
     schema:'vestra_smallcap_research_summary_v1',chart_session_policy:'known_us_core_session_continuity_v1',generated_at:stamp,heartbeat_sma150_transition:{
       policy:'heartbeat_sma150_transition_v1',captured_at:stamp,probability_calibrated:false,rows:[]}}}));
   await page.goto('/index.html');
   const rail=page.getByRole('complementary',{name:'Radar pré-breakout'});
   const action=rail.getByRole('button',{name:'Abrir dossier pré-breakout de AAPL'});
+  if(pending){
+    await expect(action).toHaveCount(0);
+    await page.route(url=>url.pathname==='/market'&&url.searchParams.get('ticker')===ticker,route=>
+      route.fulfill({headers:{'access-control-allow-origin':'*'},json:{ticker,provider_symbol:ticker,exchange:'NMS',currency:'USD',
+        quote_type:'EQUITY',price_history_1y:[{date:'2026-12-18',close:98},{date:day,close:100}]}}));
+    await page.locator('#navMarket').click();
+    await page.locator('#viewMarket [data-vestra-lens="breakout"]').click();
+    const panel=page.locator('#marketPrimary .vestra-anticipatory-base');
+    const row=panel.locator('[data-market-ticker="AAPL"]');
+    await expect(panel).toContainText('A aguardar confirmação · não elegíveis');
+    await expect(row).toBeVisible();
+    await expect(row).toContainText('MM50 ainda descendente');
+    await row.click();
+    const sheet=page.locator('#marketSheet');
+    await expect(sheet).toHaveAttribute('data-ticker',ticker);
+    await expect(sheet.getByRole('figure',{name:'Gráfico histórico de AAPL'})).toBeInViewport();
+    return;
+  }
   if(watchSource==='follow-up'){
     await expect(page.locator('[data-vi-prebreakout-spotlight]')).toContainText('Sem candidato canónico validado');
     await expect(action).toHaveCount(0);
@@ -363,7 +391,8 @@ test('iPhone/WebKit: geometry-first research watch visible on Home and Market ·
     const followup=panel.locator('details');
     await expect(followup.locator('summary')).toContainText('não são primeiros fechos');
     await expect(panel.locator(':scope > [data-market-ticker="AAPL"]')).toHaveCount(0);
-    await followup.locator('summary').click();
+    await expect(followup).toHaveAttribute('open','');
+    await expect(followup.locator('[data-market-ticker="AAPL"]')).toBeVisible();
     await expect(followup.locator('[data-market-ticker="AAPL"]')).toContainText('MM150 recuperada há 3 sessões');
     return;
   }
