@@ -165,6 +165,17 @@
     if(row?.stage==='fresh_sma150_reclaim'&&Number.isInteger(age)&&age>=0&&age<=9)return age===0?'first_close':'follow_up';
     return null;
   }
+  const CYCLE_REQUIRED_FROM=Date.parse('2026-12-25T00:00:00Z'),CYCLE_POLICY='heartbeat_prior_cycle_v1';
+  function initialCycleVerified(a){
+    const c=a?.structural_cycle_context,p=a?.watch_base_evidence,id=a?.canonical_identity;
+    return c?.policy===CYCLE_POLICY&&['no_elevated_prior_breakout','reset_observed'].includes(c.state)&&
+      c.anchor_verified===true&&c.anchor_sha256===p?.closed_bar_sha256&&c.ticker===a.ticker&&
+      c.base_start_session===p?.base_start_session&&c.last_session===a.last_session&&
+      c.provider_currency===id?.currency&&typeof c.provider_exchange==='string'&&!!c.provider_exchange&&c.provider_instrument_type==='EQUITY'&&
+      c.lookback_sessions===252&&c.prebase_search_sessions===504&&c.follow_through_sessions===60&&c.reset_sessions===80&&
+      Number.isInteger(c.context_sessions)&&c.context_sessions>=756+a.base_sessions&&/^[a-f0-9]{64}$/.test(c.context_sha256??'')&&
+      c.prior_breakout==null&&(c.state!=='reset_observed'||(typeof c.reset_evidence?.reset_end_session==='string'&&c.reset_evidence.reset_end_session<c.base_start_session));
+  }
   function dailyGeometryStatus(attempt,daily,now=Date.now(),slot=null){
     const sameDay=stamp=>Number.isFinite(stamp)&&stamp<=now&&
       new Date(stamp).toISOString().slice(0,10)===new Date(now).toISOString().slice(0,10);
@@ -195,6 +206,8 @@
         (verifiedMissing?'. '+missing+' históricos com sessões americanas em falta':'')+
         '. Dados insuficientes para concluir que não há candidatos.'};
     }
+    if(validComplete&&complete>=CYCLE_REQUIRED_FROM&&daily.heartbeat_geometry_first_watch?.structural_cycle_policy!==CYCLE_POLICY)
+      return {incomplete:true,text:'A revalidar o ciclo histórico das empresas. A base recente não basta para confirmar um pré-breakout.'};
     if(validComplete&&Array.isArray(daily.heartbeat_geometry_first_watch?.rows)&&
        daily.heartbeat_geometry_first_watch.captured_at===daily.generated_at&&
        daily.heartbeat_geometry_first_watch.probability_calibrated===false&&
@@ -215,13 +228,15 @@
     if(block?.policy!=='heartbeat_geometry_first_watch_v1'||block.captured_at!==payload.generated_at||
        block.probability_calibrated!==false||block.scope!=='observed_recent_same_day_research_only'||!Array.isArray(block.rows))return [];
     const seen=new Set(),publication=Date.parse(payload.generated_at);
-    if(!Number.isFinite(publication)||publication>now)return [];
+    if(!Number.isFinite(publication)||publication>now||
+       (publication>=CYCLE_REQUIRED_FROM&&block.structural_cycle_policy!==CYCLE_POLICY))return [];
     return block.rows.filter(a=>{
       const stamp=Date.parse(a?.verified_at),session=Date.parse(String(a?.last_session||'')+'T23:59:59Z');
       const id=a?.canonical_identity,m=a?.maturity,i=a?.same_session_pivot_evidence;
       if(a?.policy!=='heartbeat_geometry_first_research_v1'||a.research_only!==true||a.probability!==null||
          a.unbroken_recent_pivot!==true||a.source!=='yahoo:daily_ohlcv'||!dailyChartHistoryValid(a)||
          !dailyChartGeometryValid(a)||watchBaseState(a,true)!=='verified'||
+         (publication>=CYCLE_REQUIRED_FROM&&!initialCycleVerified(a))||
          !/^[A-Z0-9.^-]{1,18}$/.test(String(a.ticker??''))||seen.has(a.ticker)||
          !(stamp<=publication&&now<geometryWatchExpiry(a)&&session<stamp&&now-session<4*86400000)||
          id?.ticker!==a.ticker||id.quote_type!=='EQUITY'||typeof id.name!=='string'||!id.name||

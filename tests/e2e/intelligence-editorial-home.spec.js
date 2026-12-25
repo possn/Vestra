@@ -429,6 +429,30 @@ test('iPhone/WebKit: geometry-first research watch visible on Home and Market ·
   const turnLabel=fullDaily?'ascendente nos dois períodos':'Inflexão recente da MM50';
   await expect(action).toContainText(turnLabel);
   if(datedSwing)await expect(action).toContainText('resistência anterior intacta');
+  if(datedSwing){
+    // Historical fixtures exercise old captures; current initial rows require
+    // a separately bound five-year structural-cycle observation.
+    const result=await page.evaluate(item=>{
+      const w=globalThis.VestraHeartbeatGeometryWatch,stamp='2026-12-25T12:00:00Z',session='2026-12-24';
+      const row={...item,verified_at:stamp,last_session:session,
+        same_session_pivot_evidence:{...item.same_session_pivot_evidence,session:'2026-12-25'},
+        watch_base_evidence:{...item.watch_base_evidence,observed_session:session}};
+      const block={policy:'heartbeat_geometry_first_watch_v1',captured_at:stamp,scope:'observed_recent_same_day_research_only',
+        probability_calibrated:false,rows:[row]};
+      const payload={schema:'vestra_prebreakout_v1',chart_session_policy:'known_us_core_session_continuity_v1',generated_at:stamp,heartbeat_geometry_first_watch:block};
+      const now=Date.parse('2026-12-25T12:01:00Z'),missing=w.rows(payload,now).length;
+      block.structural_cycle_policy='heartbeat_prior_cycle_v1';
+      row.structural_cycle_context={policy:'heartbeat_prior_cycle_v1',state:'no_elevated_prior_breakout',anchor_verified:true,
+        anchor_sha256:row.watch_base_evidence.closed_bar_sha256,ticker:row.ticker,provider_currency:row.canonical_identity.currency,
+        provider_exchange:'NMS',provider_instrument_type:'EQUITY',last_session:session,
+        base_start_session:row.watch_base_evidence.base_start_session,lookback_sessions:252,prebase_search_sessions:504,
+        follow_through_sessions:60,reset_sessions:80,context_sessions:756+row.base_sessions,context_sha256:'a'.repeat(64)};
+      const valid=w.rows(payload,now).length;
+      row.structural_cycle_context.state='continuation';
+      return {missing,valid,continuation:w.rows(payload,now).length};
+    },item);
+    expect(result).toEqual({missing:0,valid:1,continuation:0});
+  }
   await expect(rail).toContainText('não é uma previsão');
   await expect(rail.getByRole('button',{name:'Abrir dossier pré-breakout de BROKE'})).toHaveCount(0);
   await page.route(url=>url.pathname==='/market'&&url.searchParams.get('ticker')===ticker,route=>

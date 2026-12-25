@@ -24,6 +24,7 @@ class IncompleteChartCoverage(ValueError):
         super().__init__("daily chart coverage below 75%")
         self.status=status
 from daily_geometry_transition_research import validate_rows,make_archive
+from prebreakout_structural_cycle import POLICY as CYCLE_POLICY, verified_initial_context
 from prebreakout_session_integrity import POLICY as CHART_SESSION_POLICY,publication_policy_valid,verified_us_capture_has_latest_session
 
 
@@ -50,6 +51,8 @@ def aggregate(parts, now=None, *, require_research=False):
     if type(n) is not int or n<=0:raise ValueError("invalid eligible denominator")
     memberships=[];stamps=[];fresh=[];fresh_names=set();seen=set()
     session_counts={}
+    require_cycle=now.date().isoformat()>="2026-12-25"
+    cycle_checks=0
     ohlcv=0;evals=0;checks=0;fresh_total=0;research_rows=[]
     for p in parts:
         if (p.get("purpose")!=PURPOSE or p.get("commit")!=commit or p.get("universe_sha256")!=index_hash
@@ -86,6 +89,12 @@ def aggregate(parts, now=None, *, require_research=False):
                 or watch.get("probability_calibrated") is not False or
                 watch.get("scope")!="observed_recent_same_day_research_only" or not isinstance(watch.get("rows"),list)):
             raise ValueError("partition watch envelope invalid")
+        if require_cycle:
+            cycle_count=watch.get("structural_cycle_checks")
+            if (watch.get("structural_cycle_policy")!=CYCLE_POLICY or watch.get("structural_cycle_check_budget")!=4
+                    or type(cycle_count) is not int or not 0<=cycle_count<=4):
+                raise ValueError("unverified structural cycle check budget or policy")
+            cycle_checks+=cycle_count
         check=watch.get("identity_checks")
         if type(check) is not int or not 0<=check<=4:raise ValueError("identity budget violated")
         checks+=check
@@ -97,7 +106,8 @@ def aggregate(parts, now=None, *, require_research=False):
             t=row.get("ticker");kind=geometry_first_watch_kind(row)
             if (t not in roster or t in fresh_names or row.get("verified_at")!=p["generated_at"]
                     or kind is None or kind!=row.get("watch_kind")
-                    or row.get("quote_identity_verified") is not True or row.get("liquidity_floor_met") is not True):
+                    or row.get("quote_identity_verified") is not True or row.get("liquidity_floor_met") is not True
+                    or (require_cycle and not verified_initial_context(row))):
                 raise ValueError("invalid watch row or carried preview")
             usd=row.get("usd_turnover20");group=row.get("cap_group_index_units")
             if group not in ("small_caps","mid_large_caps") or type(usd) not in (int,float) or not math.isfinite(usd) or usd<(1e6 if group=="small_caps" else 5e6):
@@ -145,6 +155,7 @@ def aggregate(parts, now=None, *, require_research=False):
             "heartbeat_geometry_first_watch":{"policy":GEOMETRY_FIRST_WATCH_POLICY,
                 "captured_at":publication,"scope":"observed_recent_same_day_research_only",
                 "probability_calibrated":False,"identity_checks":checks,"identity_check_budget":4*count,
+                **({"structural_cycle_policy":CYCLE_POLICY,"structural_cycle_checks":cycle_checks,"structural_cycle_check_budget":4*count} if require_cycle else {}),
                 "fresh_verified_count":fresh_total,"rows":sorted(fresh,key=geometry_first_watch_rank)[:12]}}
     if require_research:
         result["daily_transition_archive"]=make_archive(result,research_rows)

@@ -2754,7 +2754,7 @@ def geometry_first_watch_rank(row):
             0 if row.get("watch_kind")=="compression_and_accumulation" else 1,
             abs(row["ma150_distance_pct"]),row["distance_pct"],row["ticker"])
 
-def build_geometry_first_watch(cases,previous,attempted,eligible,canonical,charts,fx,now,quote_check):
+def build_geometry_first_watch(cases,previous,attempted,eligible,canonical,charts,fx,now,quote_check,*,require_structural_cycle=False):
     """Bounded identity checks for the few ready research rows, not full universe.
     Keep only same UTC day, recent, previously observed-below-pivot carry. Any
     re-observation, even failed acquisition, removes the prior watch.
@@ -2768,6 +2768,7 @@ def build_geometry_first_watch(cases,previous,attempted,eligible,canonical,chart
         kind=geometry_first_watch_kind(row)
         if kind is not None and row.get("ticker") in eligible:
             ready.append({**row,"watch_kind":kind})
+    from prebreakout_structural_cycle import POLICY as CYCLE_POLICY, verified_initial_context
     checks=0; observed={}; rejection_counts={}
     def reject(reason):
         rejection_counts[reason]=rejection_counts.get(reason,0)+1
@@ -2793,8 +2794,12 @@ def build_geometry_first_watch(cases,previous,attempted,eligible,canonical,chart
         if usd is None or usd<minimum:
             reject("usd_liquidity_unverified" if usd is None else "usd_liquidity_below_floor")
             continue
-        observed[ticker]={**row,"quote_identity_verified":True,"liquidity_floor_met":True,
-                          "usd_turnover20":round(usd,2),"canonical_identity":identity}
+        verified={**row,"quote_identity_verified":True,"liquidity_floor_met":True,
+                  "usd_turnover20":round(usd,2),"canonical_identity":identity}
+        if require_structural_cycle and not verified_initial_context(verified):
+            reject("prior_structural_cycle_"+str((row.get("structural_cycle_context") or {}).get("state","unknown")))
+            continue
+        observed[ticker]=verified
     prior=previous.get("heartbeat_geometry_first_watch",{})
     if prior.get("policy")==GEOMETRY_FIRST_WATCH_POLICY and isinstance(prior.get("rows"),list):
         for row in prior["rows"]:
@@ -2806,7 +2811,8 @@ def build_geometry_first_watch(cases,previous,attempted,eligible,canonical,chart
                         or row.get("same_session_pivot_evidence",{}).get("state")!="observed_below_pivot"
                         or row.get("same_session_pivot_evidence",{}).get("session")!=now.date().isoformat()
                         or row.get("quote_identity_verified") is not True or row.get("liquidity_floor_met") is not True
-                        or geometry_first_watch_kind(row)!=row.get("watch_kind")):
+                        or geometry_first_watch_kind(row)!=row.get("watch_kind")
+                        or (require_structural_cycle and not verified_initial_context(row))):
                     continue
                 observed[ticker]=row
             except (TypeError,ValueError,KeyError):continue
@@ -2814,8 +2820,66 @@ def build_geometry_first_watch(cases,previous,attempted,eligible,canonical,chart
             "scope":"observed_recent_same_day_research_only","probability_calibrated":False,
             "identity_checks":checks,"identity_check_budget":GEOMETRY_FIRST_MAX_IDENTITY_CHECKS,
             "identity_rejection_counts":rejection_counts,
+            **({"structural_cycle_policy":CYCLE_POLICY} if require_structural_cycle else {}),
             "fresh_verified_count":sum(row["verified_at"]==now.isoformat() for row in observed.values()),
             "rows":sorted(observed.values(),key=geometry_first_watch_rank)[:12]}
+
+
+def observe_structural_cycle(provider,row,canonical,now):
+    """At most one 5-year same-response request per shortlisted name.
+
+    Do not merge a revised input into the original capture. Positive
+    endorsement requires exact frozen active-base proof; conflicting data
+    is explicitly unknown, even when it suggests a continuation.
+    """
+    from prebreakout_structural_cycle import POLICY, classify
+    from same_response_ohlcv import adjusted_from_raw_bars
+    ticker=row["ticker"]
+    proof=row["watch_base_evidence"]
+    unknown={"policy":POLICY,"state":"unknown","ticker":ticker,
+             "last_session":row["last_session"],"base_start_session":proof["base_start_session"]}
+    try:
+        instrument=provider.Ticker(ticker)
+        frame=instrument.history(period="5y",interval="1d",auto_adjust=False,repair=False,timeout=15)
+        quote=instrument.get_history_metadata()
+        if (quote.get("symbol")!=ticker or quote.get("currency")!=canonical.get("currency")
+                or quote.get("instrumentType")!="EQUITY" or not quote.get("exchangeName")):
+            return {**unknown,"reason":"unverified_long_history_identity"}
+        raw=dataframe_bars(frame,include_reported_adjusted_close=True)
+        adj,_=adjusted_from_raw_bars(raw)
+        closed=completed_sessions(adj,now.date())
+        outcome=classify(closed,proof["base_start_session"],row["last_session"])
+        same=watch_base_evidence(closed,row,now.date())==proof
+        if not same:return {**unknown,"reason":"frozen_base_anchor_mismatch",
+                            "observed_context_state":outcome["state"]}
+        return {**outcome,"ticker":ticker,"provider_currency":quote["currency"],
+                "provider_exchange":quote["exchangeName"],"provider_instrument_type":quote["instrumentType"],
+                "anchor_verified":True,"anchor_sha256":proof["closed_bar_sha256"]}
+    except (KeyError,ValueError,TypeError,AttributeError,RuntimeError,IndexError):
+        return {**unknown,"reason":"long_history_unavailable"}
+    except Exception:
+        return {**unknown,"reason":"provider_long_history_unavailable"}
+
+
+def attach_structural_cycles(cases,provider,canonical,now,limit=4):
+    """Budget at most four long histories per ordinary/daily partition.
+
+    Ready geometry-first cases have priority; near-control cases may use
+    spare slots to distinguish false negatives from post-breakout cycles.
+    """
+    from prebreakout_structural_cycle import POLICY
+    near=[r for r in cases if geometry_first_watch_timing(r) is not None]
+    near.sort(key=lambda r:(geometry_first_watch_kind(r) is None,
+                            geometry_first_watch_rank(r)))
+    attempted=0
+    for row in near:
+        ticker=row["ticker"]
+        if attempted<limit and canonical.get(ticker,{}).get("quote_type")=="EQUITY":
+            attempted+=1
+            row["structural_cycle_context"]=observe_structural_cycle(provider,row,canonical[ticker],now)
+        else:
+            row["structural_cycle_context"]={"policy":POLICY,"state":"unknown","reason":"cycle_check_budget_or_identity"}
+    return attempted
 
 
 def daily_geometry_watch_rechecks(now,previous,eligible,path=ROOT/"data/heartbeat-geometry-watch.json"):
@@ -3573,10 +3637,13 @@ def main(*, capture_daily_transition_research=False):
     joint_identity_capture=freeze_joint_outcome_benchmark_identities(
         research_rows,benchmark_identity_rows,chart_observations,universe_provenance["source_index_sha256"],
         now,directory=listing_directory)
+    geometry_cases=[r["heartbeat_geometry_first_research"] for r in research_rows if r.get("heartbeat_geometry_first_research")]
+    cycle_checks=attach_structural_cycles(geometry_cases,yf,benchmark_identity_rows,now)
     geometry_watch=build_geometry_first_watch(
-        [r["heartbeat_geometry_first_research"] for r in research_rows if r.get("heartbeat_geometry_first_research")],
-        watch_previous,set(tickers),eligible_universe_tickers(stocks),benchmark_identity_rows,chart_observations,fx,now,
-        lambda ticker:observe_geometry_watch_quote(yf,ticker,chart_observations))
+        geometry_cases,watch_previous,set(tickers),eligible_universe_tickers(stocks),benchmark_identity_rows,chart_observations,fx,now,
+        lambda ticker:observe_geometry_watch_quote(yf,ticker,chart_observations),require_structural_cycle=True)
+    geometry_watch["structural_cycle_checks"]=cycle_checks
+    geometry_watch["structural_cycle_check_budget"]=4
     transition_research=None
     if capture_daily_transition_research:
         from daily_geometry_transition_research import capture
