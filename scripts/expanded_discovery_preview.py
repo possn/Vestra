@@ -6,7 +6,7 @@ any promising row still needs canonical issuer/type/cap enrichment, listing
 identity and calendar/source verification before the user sees it in the app.
 """
 import argparse
-from datetime import datetime,timezone
+from datetime import date,datetime,timedelta,timezone
 import hashlib
 import json
 import math
@@ -15,6 +15,7 @@ import subprocess
 from listed_equity_discovery import collect as collect_us, VENUES as US_VENUES
 from euronext_listed_discovery import collect as collect_eu
 from daily_geometry_watch_due import partition_count
+from nyse_arca_core_calendar import core_sessions
 from equity_fund_identity import exclude_verified_funds,exclude_verified_warrants
 import refresh_prebreakout_scanner as scanner
 
@@ -50,19 +51,50 @@ def research_index(canonical,sources,now):
             "generated_at":now.isoformat(),"canonical_index_count":len(existing),
             "stocks":sorted(stocks,key=lambda r:r["ticker"])}
 
-def plan(out):
-    import yfinance as yf
+# Dates on which ALL six Euronext cash-equity markets are closed.
+# This is only an aggregate scheduling guard; it does not certify price
+# continuity for any individual European venue or session.
+EURONEXT_CASH_SOURCE="https://live.euronext.com/en/resources/trading-hours-holidays"
+EURONEXT_ALL_CLOSED=frozenset(map(date.fromisoformat,(
+    "2026-01-01","2026-04-03","2026-04-06","2026-05-01","2026-12-25",
+    "2027-01-01","2027-03-26","2027-03-29",
+)))
+
+def scheduled_due(now):
+    if now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("timezone-aware scheduling clock required")
+    utc_day=now.astimezone(timezone.utc).date()
+    preceding=utc_day-timedelta(days=1)
+    if not date(2026,1,1)<=preceding<date(2028,1,1):
+        raise ValueError("official discovery scheduling calendar exhausted")
+    return preceding.weekday()<5 and (
+        bool(core_sessions(preceding,utc_day)) or preceding not in EURONEXT_ALL_CLOSED
+    )
+
+def plan(out,scheduled=False):
     now=datetime.now(timezone.utc)
+    out.mkdir(parents=True,exist_ok=True)
+    if scheduled and not scheduled_due(now):
+        (out/"status.json").write_text(json.dumps({
+            "policy":POLICY,"research_only":True,"generated_at":now.isoformat(),
+            "status":"no_new_completed_market_session","calendar_source":EURONEXT_CASH_SOURCE}))
+        return []
+    import yfinance as yf
     canonical=json.loads(scanner.INDEX.read_text())
     sources=(collect_us(yf,now),collect_eu(yf,now))
     out.mkdir(parents=True,exist_ok=True)
     index=research_index(canonical,sources,now)
     expected=sorted(scanner.eligible_universe_tickers(index["stocks"]))
-    if not expected:raise RuntimeError("no additional source observations")
-    count=partition_count(len(expected))
     (out/"research-index.json").write_text(json.dumps(index,separators=(",",":")))
     (out/"source-proof.json").write_text(json.dumps(sources,separators=(",",":")))
-    return list(range(count))
+    if not expected:
+        # Both independent sources returned complete observations but their
+        # exact eligible research listings are already in the canonical index.
+        (out/"status.json").write_text(json.dumps({
+            "policy":POLICY,"research_only":True,"generated_at":now.isoformat(),
+            "status":"no_additional_source_observations"}))
+        return []
+    return list(range(partition_count(len(expected))))
 
 def run(out,source,partition,count):
     now=datetime.now(timezone.utc)
@@ -109,6 +141,7 @@ if __name__=="__main__":
     args.add_argument("--source",type=Path)
     args.add_argument("--partition",type=int)
     args.add_argument("--count",type=int)
+    args.add_argument("--scheduled",action="store_true")
     a=args.parse_args()
-    if a.mode=="plan":print(json.dumps(plan(a.output)))
+    if a.mode=="plan":print(json.dumps(plan(a.output,scheduled=a.scheduled)))
     else:run(a.output,a.source,a.partition,a.count)
