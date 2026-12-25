@@ -2195,6 +2195,61 @@ def watch_base_evidence(bars, watch, closed_before):
             "corporate_action_adjustment_verified":False}
 
 
+def dated_internal_swing_proof(bars, watch, proof):
+    """Distinguish a 20-day internal swing from a break of an already dated cap.
+
+    Only useful for a fresh first SMA150 close. Never excuse a 40-day move
+    after cap establishment, a volume-confirmed break, or a cap inferred
+    retrospectively after the internal swing.
+    """
+    try:
+        if (proof["state"]!="verified_pre_pivot" or proof["prior_breakout_history_complete"] is not True
+                or proof["confirmed_breakout_sessions"]!=[] or not proof["initial_watch_price_breakouts"]):
+            return None
+        span=watch["base_sessions"]
+        clean=[{**b,"day":date.fromisoformat(b["date"])} for b in bars[-(span+41):]]
+        base=clean[41:]
+        pivot=watch["pivot"]
+        cap=next(b for b in base[:-20] if b["high"]==pivot)
+        after_cap=closed_range_breakouts(clean,clean.index(cap)+1,len(clean))
+        recent=proof["initial_watch_price_breakouts"]
+        if (not after_cap or not all(r["reference_sessions"]==20 and
+                cap["date"]<r["session"] and 0<r["resistance"]<r["adjusted_close"]<pivot for r in after_cap)
+                or not all(r in after_cap for r in recent)):
+            return None
+        return {"policy":"dated_cap_internal_20day_swing_v1","cap_session":cap["date"],
+                "adjusted_cap":pivot,"after_cap_price_breakouts":after_cap,"research_only":True}
+    except (KeyError,ValueError,TypeError,StopIteration,IndexError):
+        return None
+
+
+def geometry_first_lineage_valid(row):
+    """Old strict proof unchanged; dated internal swings only at a true first turn."""
+    proof=row.get("watch_base_evidence") or {}
+    if proof.get("state")!="verified_pre_pivot" or proof.get("prior_breakout_history_complete") is not True or proof.get("confirmed_breakout_sessions")!=[]:
+        return False
+    recent=proof.get("initial_watch_price_breakouts")
+    minor=row.get("dated_internal_swing_proof")
+    if recent==[]:return minor is None
+    if not isinstance(recent,list) or not recent or not isinstance(minor,dict):return False
+    try:
+        cap=date.fromisoformat(minor["cap_session"]);base=date.fromisoformat(proof["base_start_session"]);last=date.fromisoformat(row["last_session"])
+        after=minor["after_cap_price_breakouts"]; pivot=row["pivot"]
+        mat=row["maturity"]
+        prior=row["prior_ma50_slope5_pct"]
+        return (minor["policy"]=="dated_cap_internal_20day_swing_v1" and minor["research_only"] is True
+                and base<=cap<last and minor["adjusted_cap"]==pivot
+                and isinstance(after,list) and bool(after) and all(r in after for r in recent)
+                and all(r["reference_sessions"]==20 and cap<date.fromisoformat(r["session"])<=last
+                    and 0<r["resistance"]<r["adjusted_close"]<pivot for r in after)
+                and row["stage"]=="fresh_sma150_reclaim" and type(row["sma150_cross_age_sessions"]) is int
+                and row["sma150_cross_age_sessions"]==0 and type(prior) in (float,int) and math.isfinite(prior) and prior<=0
+                and row["ma50_slope5_pct"]>0 and mat["ma50_rising"] is True
+                and (mat["ma150_rising"] is True or mat["ma150_improving"] is True)
+                and mat["volatility_contracting"] is True and mat["accumulation"] is True)
+    except (KeyError,ValueError,TypeError,AttributeError):return False
+
+
 def select_geometry_watch_base(bars, watch, closed_before):
     """Prefer the original longest base; allow only a verified distinct reset."""
     proof=watch_base_evidence(bars,watch,closed_before)
@@ -2587,8 +2642,12 @@ def daily_chart_structure(bars, cutoff, *, audit=None, session_bars=None, geomet
     if not daily_chart_geometry_valid(row):return reject("geometry_evidence_invalid")
     proof=watch_base_evidence(bars,row,cutoff)
     if (proof["state"]!="verified_pre_pivot" or proof.get("prior_breakout_history_complete") is not True
-            or proof.get("confirmed_breakout_sessions") != [] or proof.get("initial_watch_price_breakouts") != []):
+            or proof.get("confirmed_breakout_sessions") != []):
         return reject("prior_breakout_or_incomplete_lineage")
+    if proof.get("initial_watch_price_breakouts") != []:
+        minor=dated_internal_swing_proof(bars,row,proof) if geometry_first else None
+        if minor is None:return reject("prior_breakout_or_incomplete_lineage")
+        row["dated_internal_swing_proof"]=minor
     if audit is not None:audit["reason"]="geometry_pass"
     return {**row,"watch_base_evidence":proof}
 
@@ -2639,6 +2698,9 @@ def heartbeat_geometry_first(bars, technical, cutoff, *, audit=None, session_bar
          "sma150_cross_age_sessions":cross_age,"heartbeat_turns":heartbeat_turns_for_geometry(bars[-geometry["base_sessions"]:]),
          "atr_ratio":atr,"realized_vol_ratio":rv,"volume_ratio":vr,"obv":obv,"cmf":cmf,
          "directional_volume_evidence":directional}
+    if not geometry_first_lineage_valid(row):
+        if audit is not None:audit["reason"]="prior_breakout_or_incomplete_lineage"
+        return None
     return row
 
 
@@ -2663,7 +2725,7 @@ def geometry_first_watch_kind(row):
             or row.get("unbroken_recent_pivot") is not True or not daily_chart_history_valid(row)
             or not daily_chart_geometry_valid(row) or proof.get("state")!="verified_pre_pivot"
             or proof.get("prior_breakout_history_complete") is not True
-            or proof.get("confirmed_breakout_sessions")!=[] or proof.get("initial_watch_price_breakouts")!=[]
+            or not geometry_first_lineage_valid(row)
             or proof.get("adjusted_close")!=row.get("close") or proof.get("adjusted_pivot")!=row.get("pivot")
             or proof.get("observed_session")!=row.get("last_session")
             or intraday.get("state") not in ("observed_below_pivot","unverified")):

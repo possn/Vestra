@@ -48,7 +48,19 @@
       Number(b.stage==='first_close_above_sma150')-Number(a.stage==='first_close_above_sma150')||
       Math.abs(a.ma150_distance_pct)-Math.abs(b.ma150_distance_pct)||a.ticker.localeCompare(b.ticker));
   }
-  function watchBaseState(watch){
+  function datedInternalSwingValid(a,e){
+    const p=a?.dated_internal_swing_proof,m=a?.maturity,cap=p?.cap_session,recent=e.initial_watch_price_breakouts,after=p?.after_cap_price_breakouts;
+    const validDate=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d));
+    const validBreak=r=>r?.reference_sessions===20&&validDate(r.session)&&cap<r.session&&r.session<=a.last_session&&
+      [r.resistance,r.adjusted_close].every(Number.isFinite)&&0<r.resistance&&r.resistance<r.adjusted_close&&r.adjusted_close<a.pivot;
+    return p?.policy==='dated_cap_internal_20day_swing_v1'&&p.research_only===true&&p.adjusted_cap===a.pivot&&validDate(cap)&&
+       validDate(e.base_start_session)&&e.base_start_session<=cap&&cap<a.last_session&&
+       Array.isArray(recent)&&recent.length>0&&Array.isArray(after)&&after.length>0&&after.every(validBreak)&&
+       recent.every(r=>after.some(x=>x.session===r.session&&x.reference_sessions===r.reference_sessions&&x.adjusted_close===r.adjusted_close&&x.resistance===r.resistance))&&
+       a.stage==='fresh_sma150_reclaim'&&a.sma150_cross_age_sessions===0&&Number.isFinite(a.prior_ma50_slope5_pct)&&a.prior_ma50_slope5_pct<=0&&a.ma50_slope5_pct>0&&
+       m?.ma50_rising===true&&(m.ma150_rising===true||m.ma150_improving===true)&&m.volatility_contracting===true&&m.accumulation===true;
+  }
+  function watchBaseState(watch,allowDatedInternalSwing=false){
     const evidence=watch?.watch_base_evidence;
     if(evidence==null||watch.new_base_after_confirmed_breakout!=null)return 'blocked';
     if(evidence.schema!=='vestra_watch_pre_pivot_evidence_v1'||evidence.research_only!==true||
@@ -58,7 +70,8 @@
        !/^[a-f0-9]{64}$/.test(evidence.closed_bar_sha256??'')||
        !Array.isArray(evidence.confirmed_breakout_sessions)||evidence.confirmed_breakout_sessions.length||
        evidence.initial_watch_lineage_policy!=='no_recent_closed_range_break_v1'||
-       !Array.isArray(evidence.initial_watch_price_breakouts)||evidence.initial_watch_price_breakouts.length)return 'blocked';
+       !Array.isArray(evidence.initial_watch_price_breakouts)||
+       (evidence.initial_watch_price_breakouts.length>0?!(allowDatedInternalSwing&&datedInternalSwingValid(watch,evidence)):watch.dated_internal_swing_proof!=null))return 'blocked';
     if(evidence.state==='verified_pre_pivot'&&evidence.prior_breakout_history_complete===true&&
        evidence.reference_lookback_sessions===40&&Number.isInteger(evidence.history_sessions)&&
        evidence.history_sessions===watch.base_sessions+41)return 'verified';
@@ -208,7 +221,7 @@
       const id=a?.canonical_identity,m=a?.maturity,i=a?.same_session_pivot_evidence;
       if(a?.policy!=='heartbeat_geometry_first_research_v1'||a.research_only!==true||a.probability!==null||
          a.unbroken_recent_pivot!==true||a.source!=='yahoo:daily_ohlcv'||!dailyChartHistoryValid(a)||
-         !dailyChartGeometryValid(a)||watchBaseState(a)!=='verified'||
+         !dailyChartGeometryValid(a)||watchBaseState(a,true)!=='verified'||
          !/^[A-Z0-9.^-]{1,18}$/.test(String(a.ticker??''))||seen.has(a.ticker)||
          !(stamp<=publication&&now<geometryWatchExpiry(a)&&session<stamp&&now-session<4*86400000)||
          id?.ticker!==a.ticker||id.quote_type!=='EQUITY'||typeof id.name!=='string'||!id.name||
@@ -294,7 +307,7 @@
     const turn=Number.isFinite(prior)&&Number.isFinite(current)&&current>0
       ?prior<=0?'Inflexão recente da MM50':'MM50 ascendente nos dois períodos'
       :'Inflexão da MM50 por verificar';
-    return turn+' · '+trend+' · '+(a.watch_kind==='compression_and_accumulation'?'Compressão e acumulação observadas · '+(a.maturity?.volume_drying_or_seller_asymmetry===true?'volume favorável':'volume por confirmar'):'Pressão vendedora em redução · acumulação/compressão por confirmar');
+    return turn+' · '+trend+(a.dated_internal_swing_proof?' · Oscilações internas de 20 sessões, resistência anterior intacta':'')+' · '+(a.watch_kind==='compression_and_accumulation'?'Compressão e acumulação observadas · '+(a.maturity?.volume_drying_or_seller_asymmetry===true?'volume favorável':'volume por confirmar'):'Pressão vendedora em redução · acumulação/compressão por confirmar');
   }
   function combineGeometryWatch(slot,daily,now=Date.now()){
     const ordinary=geometryWatchRows(slot,now);
