@@ -191,6 +191,7 @@ jobs:
               "heartbeat_geometry_first_research": scan.get("heartbeat_geometry_first_research"),
               "heartbeat_first_ignition_research": scan.get("heartbeat_first_ignition_research"),
               "heartbeat_early_cycle_stage": scan.get("heartbeat_early_cycle_stage"),
+              "heartbeat_local_base_watch": scan.get("heartbeat_local_base_watch"),
               "heartbeat_geometry_first_watch": {
                   **scan.get("heartbeat_geometry_first_watch", {}),
                   "rows": [r for r in scan.get("heartbeat_geometry_first_watch", {}).get("rows", [])
@@ -225,6 +226,10 @@ jobs:
           assert len({row["ticker"] for row in ignition["rows"]}) == len(ignition["rows"])
           assert all(row["status"] == "synchronized_transition_measured" and row["research_only"] is True
                      and row["ticker"] in chosen for row in ignition["rows"]) if partition >= 0 else True
+          local = summary["heartbeat_local_base_watch"]
+          assert local["research_only"] is True and local["no_eligibility_effect"] is True
+          assert local["probability_calibrated"] is False
+          assert all(row["ticker"] in chosen for row in local["rows"]) if partition >= 0 else True
           (output / "summary.json").write_text(json.dumps(summary, indent=2))
           print(json.dumps(summary, indent=2))
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:

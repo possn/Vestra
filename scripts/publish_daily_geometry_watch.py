@@ -24,7 +24,7 @@ class IncompleteChartCoverage(ValueError):
         super().__init__("daily chart coverage below 75%")
         self.status=status
 from daily_geometry_transition_research import validate_rows,make_archive
-from prebreakout_structural_cycle import POLICY as CYCLE_POLICY, verified_initial_context
+from prebreakout_structural_cycle import POLICY as CYCLE_POLICY, verified_initial_context, LOCAL_BASE_POLICY, local_base_watch_valid
 from prebreakout_session_integrity import POLICY as CHART_SESSION_POLICY,publication_policy_valid,verified_us_capture_has_latest_session
 
 
@@ -53,7 +53,7 @@ def aggregate(parts, now=None, *, require_research=False):
     session_counts={}
     require_cycle=now.date().isoformat()>="2026-12-25"
     cycle_checks=0
-    ohlcv=0;evals=0;checks=0;fresh_total=0;research_rows=[]
+    ohlcv=0;evals=0;checks=0;fresh_total=0;research_rows=[];local_rows=[];local_partitions=0
     for p in parts:
         if (p.get("purpose")!=PURPOSE or p.get("commit")!=commit or p.get("universe_sha256")!=index_hash
                 or p.get("eligible_ticker_set_sha256")!=set_hash or p.get("eligible_universe")!=n
@@ -116,6 +116,25 @@ def aggregate(parts, now=None, *, require_research=False):
             if identity.get("ticker")!=t or identity.get("quote_type")!="EQUITY" or not identity.get("currency") or not identity.get("name"):
                 raise ValueError("incomplete exact listing identity")
             fresh.append({**row,"daily_partition":p["partition"]});fresh_names.add(t)
+        local=p.get("heartbeat_local_base_watch")
+        if p.get("heartbeat_early_cycle_stage") is not None and local is None:
+            raise ValueError("missing local-base watch for measured stage")
+        if local is not None:
+            if (local.get("policy")!=LOCAL_BASE_POLICY or local.get("captured_at")!=p["generated_at"]
+                    or local.get("scope")!="observed_recent_same_day_research_only"
+                    or local.get("research_only") is not True or local.get("no_eligibility_effect") is not True
+                    or local.get("probability_calibrated") is not False or not isinstance(local.get("rows"),list)):
+                raise ValueError("invalid local-base watch envelope")
+            local_partitions+=1
+            names=set()
+            for row in local["rows"]:
+                t=row.get("ticker")
+                if (t not in roster or t in names or row.get("verified_at")!=p["generated_at"]
+                        or not local_base_watch_valid(row)
+                        or not stamp<=timestamp(row["source_read_at"])<=now
+                        or timestamp(row["source_read_at"]).date()!=stamp.date()):
+                    raise ValueError("invalid or carried local-base research row")
+                local_rows.append({**row,"daily_partition":p["partition"]});names.add(t)
         if require_research:
             block=p.get("daily_geometry_transition_capture") or {}
             captured=validate_rows(block,roster,p["generated_at"],watch)
@@ -128,6 +147,7 @@ def aggregate(parts, now=None, *, require_research=False):
                    for stage in ("approaching_sma150","fresh_sma150_reclaim")):
                 raise ValueError("incomplete near-transition research capture")
             research_rows.extend({**r,"daily_partition":p["partition"]} for r in captured)
+    if local_partitions not in (0,count):raise ValueError("incomplete local-base watch partitions")
     universe=sorted(seen)
     if len(universe)!=n or hashlib.sha256("\n".join(universe).encode()).hexdigest()!=set_hash:
         raise ValueError("incomplete eligible union")
@@ -157,6 +177,14 @@ def aggregate(parts, now=None, *, require_research=False):
                 "probability_calibrated":False,"identity_checks":checks,"identity_check_budget":4*count,
                 **({"structural_cycle_policy":CYCLE_POLICY,"structural_cycle_checks":cycle_checks,"structural_cycle_check_budget":4*count} if require_cycle else {}),
                 "fresh_verified_count":fresh_total,"rows":sorted(fresh,key=geometry_first_watch_rank)[:12]}}
+    if local_partitions==count:
+        # Keep the canonical daily watch distinct. One chart per ticker;
+        # never promote a research row to a strict VCP signal.
+        local_rows=[r for r in local_rows if r["ticker"] not in fresh_names]
+        local_rows.sort(key=lambda r:(r["local_base_evidence"]["gap_pct"],r["local_base_evidence"]["median_span_pct"],r["ticker"]))
+        result["heartbeat_local_base_watch"]={"policy":LOCAL_BASE_POLICY,"scope":"observed_recent_same_day_research_only",
+            "captured_at":publication,"research_only":True,"probability_calibrated":False,"no_eligibility_effect":True,
+            "rows":local_rows[:4]}
     if require_research:
         result["daily_transition_archive"]=make_archive(result,research_rows)
     return result
@@ -186,7 +214,10 @@ def validate_current_index(feed, source_bytes, current_bytes, now=None):
                 ticker=stock["ticker"]
                 by[ticker]=stock if ticker not in by else None
         snapshots.append(by)
-    for row in feed["heartbeat_geometry_first_watch"]["rows"]:
+    local_rows=feed.get("heartbeat_local_base_watch",{}).get("rows",[])
+    for row in local_rows:
+        if not local_base_watch_valid(row):raise ValueError("invalid local-base watch at publish")
+    for row in [*feed["heartbeat_geometry_first_watch"]["rows"],*local_rows]:
         ticker=row["ticker"]
         for by in snapshots:
             record=by.get(ticker)

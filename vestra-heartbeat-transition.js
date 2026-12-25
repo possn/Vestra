@@ -345,7 +345,78 @@
     return [...rows.values()].sort((a,b)=>timing(a)-timing(b)||rank(a)-rank(b)||Math.abs(a.ma150_distance_pct)-Math.abs(b.ma150_distance_pct)||
       a.distance_pct-b.distance_pct||a.ticker.localeCompare(b.ticker));
   }
-  globalThis.VestraHeartbeatGeometryWatch=Object.freeze({rows:(payload,now)=>geometryWatchRows(payload,now),pendingMA50:pendingMA50Rows,combine:combineGeometryWatch,expiry:geometryWatchExpiry,label:geometryWatchLabel,condition:geometryWatchCondition,status:dailyGeometryStatus,timing:geometryWatchTiming});
+  const LOCAL_BASE_POLICY='heartbeat_local_base_preparation_v1';
+  function localBaseRowValid(r,publication,now){
+    const s=r?.stage_evidence,l=r?.local_base_evidence,c=r?.long_context,id=r?.canonical_identity,q=r?.provider_quote,i=r?.same_session_pivot_evidence;
+    const day=x=>new Date(x).toISOString().slice(0,10),stamp=Date.parse(r?.verified_at),read=Date.parse(r?.source_read_at);
+    if(!Number.isFinite(stamp)||!Number.isFinite(read)||!Number.isFinite(publication)||stamp>publication||stamp>read||read>now||day(stamp)!==day(now)||day(read)!==day(stamp))return false;
+    const hash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
+    const finite=(...x)=>x.every(Number.isFinite);
+    const f=s?.features;
+    if(r?.policy!==LOCAL_BASE_POLICY||r.research_only!==true||r.no_eligibility_effect!==true||r.probability_calibrated!==false||
+       !['frozen_original','independent_long_response'].includes(r.basis)||! /^[A-Z0-9.^-]{1,18}$/.test(String(r.ticker??''))||
+       id?.ticker!==r.ticker||id.quote_type!=='EQUITY'||typeof id.name!=='string'||!id.name||
+       q?.symbol!==r.ticker||q.currency!==id.currency||q.instrumentType!=='EQUITY'||!q.exchangeName||
+       !((r.session_integrity==='known_us_sessions_complete'&&q.currency==='USD'&&['NYQ','ASE','PCX','NMS','NGM','NCM'].includes(q.exchangeName))||
+         (r.session_integrity==='known_bme_sessions_complete'&&q.currency==='EUR'&&q.exchangeName==='MCE'))||
+       !['small_caps','mid_large_caps'].includes(r.cap_group_index_units)||!finite(r.usd_turnover20)||r.usd_turnover20<(r.cap_group_index_units==='small_caps'?1000000:5000000)||
+       s?.policy!=='heartbeat_early_cycle_stage_research_v1'||s.status!=='observed_stage'||!['approach','synchronized_reclaim'].includes(s.stage)||
+       s.research_only!==true||s.no_eligibility_effect!==true||s.probability_calibrated!==false||
+       !hash(s.anchor_sha256)||l?.policy!==LOCAL_BASE_POLICY||l.stage_anchor_sha256!==s.anchor_sha256||!hash(l.local_anchor_sha256)||
+       c?.policy!==CYCLE_POLICY||c.anchor_verified!==true||c.anchor_sha256!==s.anchor_sha256||c.initial_cycle_context_state!=='initial_context_observed'||
+       !['no_elevated_prior_breakout','reset_observed'].includes(c.state)||!['no_confirmed_inner_breakout','reset_observed'].includes(c.inner_cycle_context?.state)||
+       c.base_start_session!==s.base_start_session||c.last_session!==s.last_session||c.inner_cycle_context?.first_transition_session!==s.first_transition_session||
+       c.inner_cycle_context?.base_start_session!==s.base_start_session||c.inner_cycle_context?.last_session!==s.last_session||
+       !hash(c.context_sha256)||!Number.isInteger(c.context_sessions)||!Number.isInteger(s.anchor_sessions)||c.context_sessions<756+s.anchor_sessions||
+       c.follow_retest_window_sessions!==80||c.lookback_sessions!==252||c.prebase_search_sessions!==504||c.follow_through_sessions!==60||c.reset_sessions!==80||
+       l.last_session!==r.last_session||s.last_session!==r.last_session||!/^\d{4}-\d{2}-\d{2}$/.test(r.last_session)||r.last_session>=day(stamp)||now-Date.parse(r.last_session+'T23:59:59Z')>=4*86400000||
+       l.first_transition_session!==s.first_transition_session||!(s.base_start_session<=l.start_session&&l.start_session<=l.cap_session&&l.cap_session<=l.pretransition_end&&l.pretransition_end<l.first_transition_session&&l.first_transition_session<=r.last_session)||
+       ![80,100,120,150,180,220,240].includes(l.span)||!Number.isInteger(l.local_anchor_sessions)||l.local_anchor_sessions<l.span+1||l.local_anchor_sessions>l.span+19||
+       !finite(l.pivot,l.floor,l.close,l.width_pct,l.gap_pct,l.position,l.median_span_pct,l.between_contact_min_low_ratio,s.price,s.prior_high_cap,s.ma150,s.ma50_slope5_pct,s.ma50_slope_before_actual_turn,s.ma150_slope10_pct,s.ma150_previous_slope10_pct,s.ma150_distance_pct,f?.atr14_to_prior46,f?.realized_vol10_to_vol40,f?.normalized_obv_change20,f?.chaikin_money_flow20)||
+       !(s.prior_high_cap>=l.pivot&&l.pivot>l.close&&l.close>l.floor&&l.floor>0&&l.close===s.price&&l.cap_intact_since_transition===true&&l.gap_pct>0&&l.gap_pct<=12&&l.width_pct>0&&l.width_pct<=35&&l.position>=.70&&l.position<1&&l.between_contact_min_low_ratio>0&&l.between_contact_min_low_ratio<=.93)||
+       Math.abs(l.gap_pct-100*(l.pivot/l.close-1))>1e-6||Math.abs(l.width_pct-100*(l.pivot/l.floor-1))>1e-6||Math.abs(l.position-(l.close-l.floor)/(l.pivot-l.floor))>1e-6||
+       !Number.isInteger(l.contacts)||l.contacts<2||!Number.isInteger(l.turns)||l.turns<3||!Number.isInteger(l.first_contact_offset)||!Number.isInteger(l.last_contact_offset)||l.first_contact_offset<0||l.last_contact_offset>=l.span||l.last_contact_offset-l.first_contact_offset<15||l.contacts>l.last_contact_offset-l.first_contact_offset+1||
+       !Array.isArray(l.quarterly_medians)||l.quarterly_medians.length!==4||!finite(...l.quarterly_medians)||Math.min(...l.quarterly_medians)<=0||
+       Math.abs(l.median_span_pct-100*(Math.max(...l.quarterly_medians)/Math.min(...l.quarterly_medians)-1))>1e-6||
+       !(s.ma150>0&&s.ma50_slope5_pct>0&&s.ma50_slope_before_actual_turn<=0&&(s.ma150_slope10_pct>0||s.ma150_slope10_pct>s.ma150_previous_slope10_pct))||
+       Math.abs(s.ma150_distance_pct-100*(s.price/s.ma150-1))>1e-6||
+       !(f.atr14_to_prior46>0&&f.atr14_to_prior46<=1.1&&f.realized_vol10_to_vol40>0&&f.realized_vol10_to_vol40<=1.1&&Math.min(f.atr14_to_prior46,f.realized_vol10_to_vol40)<=.8&&Math.max(f.normalized_obv_change20,f.chaikin_money_flow20)>=.05&&Math.min(f.normalized_obv_change20,f.chaikin_money_flow20)>=-.05)||
+       !Number.isInteger(s.ma50_turn_age_sessions)||s.ma50_turn_age_sessions<0||s.ma50_turn_age_sessions>18||
+       i?.session!==day(stamp)||!['observed_below_pivot','unverified'].includes(i.state))return false;
+    if(s.stage==='approach'){
+      if(!(s.ma150_distance_pct>=-5&&s.ma150_distance_pct<0&&s.ma50_turn_age_sessions<=9&&s.reclaim_age_sessions==null&&s.first_transition_session===s.first_ma50_turn_session))return false;
+    }else if(!(s.ma150_distance_pct>0&&Number.isInteger(s.reclaim_age_sessions)&&s.reclaim_age_sessions>=0&&s.reclaim_age_sessions<=9&&Math.abs(s.reclaim_age_sessions-s.ma50_turn_age_sessions)<=9&&s.first_transition_session===[s.first_ma50_turn_session,s.first_sma150_reclaim_session].sort()[0]))return false;
+    return i.state!=='observed_below_pivot'||(finite(i.adjusted_close,i.adjusted_high)&&0<i.adjusted_close&&i.adjusted_close<=i.adjusted_high&&i.adjusted_high<l.pivot);
+  }
+  function localBaseRows(slot,daily,attempt,now=Date.now()){
+    if(!validDailyGeometry(daily)||dailyGeometryStatus(attempt,daily,now,slot)?.incomplete)return [];
+    const block=daily.heartbeat_local_base_watch,complete=Date.parse(daily.generated_at);
+    const validBlock=(b,p)=>b?.policy===LOCAL_BASE_POLICY&&b.scope==='observed_recent_same_day_research_only'&&b.captured_at===p.generated_at&&
+      b.research_only===true&&b.no_eligibility_effect===true&&b.probability_calibrated===false&&Array.isArray(b.rows);
+    if(!validBlock(block,daily)||block.rows.length>4)return [];
+    const attempted=new Set((Array.isArray(slot?.research_observations?.rows)?slot.research_observations.rows:[]).map(r=>r?.ticker));
+    const ordinary=slot?.heartbeat_local_base_watch,slotTime=Date.parse(slot?.generated_at);
+    const seen=new Set(),out=[];
+    for(const row of block.rows){
+      if(seen.has(row?.ticker)||!Number.isInteger(row?.daily_partition)||row.daily_partition<0||row.daily_partition>=daily.partition_captured_at.length||
+         row.verified_at!==daily.partition_captured_at[row.daily_partition]||!localBaseRowValid(row,complete,now))continue;
+      let current=row;
+      if(slotTime>Date.parse(row.verified_at)&&attempted.has(row.ticker)){
+        if(!chartSessionPolicyValid(slot)||!validBlock(ordinary,slot))continue;
+        const fresh=ordinary.rows.find(x=>x.ticker===row.ticker);
+        if(!fresh||fresh.verified_at!==slot.generated_at||!localBaseRowValid(fresh,slotTime,now)||
+           !['ticker','name','currency','quote_type'].every(k=>fresh.canonical_identity[k]===row.canonical_identity[k]))continue;
+        current=fresh;
+      }
+      seen.add(row.ticker);out.push(current);
+    }
+    return out.sort((a,b)=>a.local_base_evidence.gap_pct-b.local_base_evidence.gap_pct||a.local_base_evidence.median_span_pct-b.local_base_evidence.median_span_pct||a.ticker.localeCompare(b.ticker));
+  }
+  function localBaseCondition(row){
+    const s=row.stage_evidence,l=row.local_base_evidence;
+    return 'Base de '+l.span+' sessões · MM50 a subir · '+(s.ma150_slope10_pct>0?'MM150 ascendente':'MM150 ainda descendente, a melhorar')+' · Compressão e acumulação observadas';
+  }
+  globalThis.VestraHeartbeatGeometryWatch=Object.freeze({rows:(payload,now)=>geometryWatchRows(payload,now),pendingMA50:pendingMA50Rows,localBase:localBaseRows,localBaseCondition,combine:combineGeometryWatch,expiry:geometryWatchExpiry,label:geometryWatchLabel,condition:geometryWatchCondition,status:dailyGeometryStatus,timing:geometryWatchTiming});
   globalThis.VestraDailyChartReview = Object.freeze({rows:dailyChartReviewRows});
   globalThis.VestraHeartbeatTransition = Object.freeze({verified,rank,publicationValid:chartSessionPolicyValid});
 })();
