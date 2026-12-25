@@ -1,12 +1,14 @@
 """Decide whether an automatic daily Heartbeat collection is still due.
 
 The workflow-level main concurrency lock serializes the decision and the
-publisher. A verified same-day feed AND immutable archive suppress duplicates; a recent
+publisher. A verified same-day feed AND immutable archive suppress duplicates
+unless the current eligible membership has actually changed; a recent
 verified incomplete attempt imposes a two-hour cooldown. No provider requests here.
 """
 from datetime import datetime, time, timezone, timedelta
 from pathlib import Path
 import json
+import hashlib
 import re
 from prebreakout_session_integrity import publication_policy_valid
 
@@ -25,13 +27,32 @@ def partition_count(eligible):
     return max(4,(eligible+499)//500)
 
 
-def plan_partitions(index, as_of):
+def eligible_tickers(index, as_of):
     from refresh_prebreakout_scanner import eligible_universe_tickers
     from equity_fund_identity import exclude_verified_funds,exclude_verified_warrants
     stocks=json.loads(Path(index).read_text(encoding="utf-8"))["stocks"]
     stocks,_=exclude_verified_funds(stocks,as_of)
     stocks,_=exclude_verified_warrants(stocks,as_of)
-    return list(range(partition_count(len(eligible_universe_tickers(stocks)))))
+    return sorted(eligible_universe_tickers(stocks))
+
+
+def plan_partitions(index, as_of):
+    return list(range(partition_count(len(eligible_tickers(index, as_of)))))
+
+
+def current_membership_changed(root, watch_path, now):
+    """Revisit a completed day only when verified eligible membership changes.
+
+    Index byte changes alone (earnings, prices, enrichment) are not a new scan.
+    A missing or unreadable roster does not itself justify more provider calls.
+    """
+    try:
+        names=eligible_tickers(root/"data/stocks-index.json",now.date())
+        partition_count(len(names))
+        fingerprint=hashlib.sha256("\n".join(names).encode("utf-8")).hexdigest()
+        return json.loads(watch_path.read_text(encoding="utf-8"))["eligible_ticker_set_sha256"]!=fingerprint
+    except (OSError,ValueError,TypeError,KeyError,AttributeError):
+        return False
 
 
 
@@ -113,11 +134,13 @@ def due(root,event,now):
         return True
     if now.weekday()>=5 or now.time()<(RECOVERY if event=="workflow_run" else PRIMARY):
         return False
-    return not (
-        completed_publication(root/"data/heartbeat-geometry-watch.json",
+    watch_path=root/"data/heartbeat-geometry-watch.json"
+    complete=(
+        completed_publication(watch_path,
                               "vestra_heartbeat_geometry_watch_daily_v1",now)
         and any(completed_publication(root/"data/heartbeat-daily-research"/(now.date().isoformat()+suffix+".json"),
                                   "vestra_daily_geometry_transition_archive_v1",now) for suffix in ("","-session-verified")))
+    return not complete or current_membership_changed(root,watch_path,now)
 
 
 if __name__=="__main__":

@@ -16,8 +16,10 @@ on:
   workflow_run:
     # These independent successful workflows supply a clock when the main
     # scheduled scan or its usual recovery clocks do not materialize.
-    # The existing same-day archive/cooldown gate still deduplicates all runs.
-    workflows: ['Small Caps pre-breakout research', 'Update dashboard news', 'Recover stale smallcap publication', 'Update AAII sentiment']
+    # Market publication is also a clock: only a changed eligible membership
+    # reopens an already-completed day; price and earnings-only writes do not.
+    # The same-day archive/cooldown gate deduplicates all runs.
+    workflows: ['Small Caps pre-breakout research', 'Update dashboard news', 'Recover stale smallcap publication', 'Update AAII sentiment', 'Update market data']
     types: [completed]
     branches: [main]
   push:
