@@ -12,6 +12,7 @@ on:
       - 'scripts/uk_canada_listed_discovery.py'
       - 'scripts/nordic_listed_discovery.py'
       - 'scripts/swiss_listed_discovery.py'
+      - 'scripts/prebreakout_priority_universe.py'
   workflow_dispatch:
   # The scanner uses completed daily bars strictly before the UTC date.
   schedule:
@@ -28,6 +29,8 @@ jobs:
     timeout-minutes: 12
     outputs:
       partitions: ${{ steps.plan.outputs.partitions }}
+      priority: ${{ steps.plan.outputs.priority }}
+      complement: ${{ steps.plan.outputs.complement }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -44,21 +47,65 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == "schedule" ]]; then flags+=(--scheduled); fi
           partitions=$(python scripts/expanded_discovery_preview.py plan --output "$RUNNER_TEMP/expanded-discovery" "${flags[@]}")
           echo "partitions=$partitions" >> "$GITHUB_OUTPUT"
+          if [[ "$partitions" == "[]" ]]; then
+            echo "priority=[]" >> "$GITHUB_OUTPUT"
+            echo "complement=[]" >> "$GITHUB_OUTPUT"
+          else
+            python -c 'import json,sys; p=json.load(open(sys.argv[1])); print("priority="+json.dumps(p["priority"],separators=(",",":"))); print("complement="+json.dumps(p["complement"],separators=(",",":")))' "$RUNNER_TEMP/expanded-discovery/partition-plan.json" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/upload-artifact@v7
         with:
           name: expanded-discovery-source
           path: ${{ runner.temp }}/expanded-discovery/
           retention-days: 7
-  scan:
+  scan-priority:
     needs: plan
-    if: needs.plan.result == 'success' && needs.plan.outputs.partitions != '[]'
+    if: needs.plan.result == 'success' && needs.plan.outputs.priority != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 18
     strategy:
       fail-fast: false
       max-parallel: 2
       matrix:
-        partition: ${{ fromJSON(needs.plan.outputs.partitions) }}
+        partition: ${{ fromJSON(needs.plan.outputs.priority) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install 'yfinance>=0.2.65' pandas openpyxl
+      - uses: actions/download-artifact@v8
+        with:
+          name: expanded-discovery-source
+          path: ${{ runner.temp }}/expanded-discovery
+      - name: Review additional source charts
+        env:
+          PARTITION: ${{ matrix.partition }}
+          PARTITIONS: ${{ needs.plan.outputs.partitions }}
+        run: |
+          set -euo pipefail
+          count=$(python -c 'import json,os; print(len(json.loads(os.environ["PARTITIONS"])))')
+          python scripts/expanded_discovery_preview.py run --source "$RUNNER_TEMP/expanded-discovery" --output "$RUNNER_TEMP/expanded-chart-research" --partition "$PARTITION" --count "$count"
+          test -z "$(git status --porcelain --untracked-files=no)"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: expanded-discovery-chart-${{ matrix.partition }}
+          path: ${{ runner.temp }}/expanded-chart-research/
+          retention-days: 7
+  scan:
+    needs: [plan, scan-priority]
+    if: always() && needs.plan.result == 'success' && needs.scan-priority.result != 'cancelled' && needs.plan.outputs.complement != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        partition: ${{ fromJSON(needs.plan.outputs.complement) }}
     steps:
       - uses: actions/checkout@v7
         with:

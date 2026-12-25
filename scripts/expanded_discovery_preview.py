@@ -18,7 +18,7 @@ from euronext_listed_discovery import collect as collect_eu
 from uk_canada_listed_discovery import collect_additional, POLICY as UK_CA_POLICY
 from nordic_listed_discovery import collect as collect_nordic, POLICY as NORDIC_POLICY, VENUES as NORDIC_VENUES, FX_URL as NORDIC_FX_URL
 from swiss_listed_discovery import collect as collect_swiss, POLICY as SWISS_POLICY
-from daily_geometry_watch_due import partition_count
+from prebreakout_priority_universe import collect_spy, priority_proof, partition_roster
 from nyse_arca_core_calendar import core_sessions
 from equity_fund_identity import exclude_verified_funds,exclude_verified_warrants
 import refresh_prebreakout_scanner as scanner
@@ -173,6 +173,14 @@ def plan(out,scheduled=False):
     out.mkdir(parents=True,exist_ok=True)
     index=research_index(canonical,sources,now)
     expected=sorted(scanner.eligible_universe_tickers(index["stocks"]))
+    # The priority proof affects only research scheduling, never score or eligibility.
+    spy=collect_spy(now)
+    canonical_stocks,_=exclude_verified_funds(canonical["stocks"],now.date())
+    canonical_stocks,_=exclude_verified_warrants(canonical_stocks,now.date())
+    focus=priority_proof(spy,sources[0],scanner.eligible_universe_tickers(canonical_stocks),set(expected))
+    index["priority_research"]=focus
+    partitions=partition_roster(set(expected),focus["priority_research_tickers"]) if expected else []
+    (out/"partition-plan.json").write_text(json.dumps({"priority":[i for i,p in enumerate(partitions) if p["lane"]=="priority"],"complement":[i for i,p in enumerate(partitions) if p["lane"]=="complement"],"count":len(partitions)},separators=(",",":")))
     (out/"research-index.json").write_text(json.dumps(index,separators=(",",":")))
     (out/"source-proof.json").write_text(json.dumps(sources,separators=(",",":")))
     if not expected:
@@ -182,7 +190,7 @@ def plan(out,scheduled=False):
             "policy":POLICY,"research_only":True,"generated_at":now.isoformat(),
             "status":"no_additional_source_observations"}))
         return []
-    return list(range(partition_count(len(expected))))
+    return list(range(len(partitions)))
 
 def run(out,source,partition,count):
     now=datetime.now(timezone.utc)
@@ -197,10 +205,12 @@ def run(out,source,partition,count):
     chosen=[]
     def select(stocks,*args,**kwargs):
         if "recently_verified" not in kwargs:return original(stocks,*args,**kwargs)
-        symbols=sorted(scanner.eligible_universe_tickers(stocks))
-        if count!=partition_count(len(symbols)) or not 0<=partition<count:
+        symbols=scanner.eligible_universe_tickers(stocks)
+        focus=payload.get("priority_research") or {}
+        partitions=partition_roster(symbols,focus.get("priority_research_tickers",[]))
+        if count!=len(partitions) or not 0<=partition<count:
             raise ValueError("research membership changed")
-        chosen[:]=symbols[partition::count]
+        chosen[:]=partitions[partition]["tickers"]
         if len(chosen)>500:raise ValueError("preview partition exceeds bounded capacity")
         return list(chosen)
     scanner.candidates=select
@@ -210,6 +220,7 @@ def run(out,source,partition,count):
     assert scan["attempted"]==len(chosen) and actual==set(chosen)
     summary={"policy":POLICY,"research_only":True,"no_eligibility_effect":True,
              "probability_calibrated":False,"partition":partition,"partition_count":count,
+             "research_priority_lane":partition_roster(scanner.eligible_universe_tickers(payload["stocks"]),payload["priority_research"]["priority_research_tickers"])[partition]["lane"],
              "source_sha256":hashlib.sha256(index.read_bytes()).hexdigest(),
              "source_commit":subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip(),
              "attempted":scan["attempted"],"with_ohlcv":scan["with_ohlcv"],
