@@ -48,9 +48,9 @@ def parse_fx(raw,now):
     return {'reference_date':stamp.isoformat(),'source':FX_URL,'dkk_per_100':{k:rates[k] for k in sorted(expected)},'usd_per_native':usd}
 
 def report_rows(raw,typ,report,now):
-    import openpyxl
     asof=date.fromisoformat(report['asof'])
     if not 0<=(now.date()-asof).days<=45:raise ValueError('official monthly report expired')
+    import openpyxl
     b=openpyxl.load_workbook(BytesIO(raw),read_only=True,data_only=True)
     try:
         fn=typ=='first_north'; d=list(b['Instrument Trading Details'].values);c=list(b['Company Trading ' if fn else 'Company Trading'].values);contents=list(b['Contents'].values)
