@@ -5,6 +5,7 @@ issuer identity or historical trading eligibility. Half-days remain sessions.
 No venue inference from ticker suffix and no calendar extrapolation.
 """
 from datetime import date,timedelta
+from collections.abc import Mapping
 
 EURONEXT_SOURCE='https://live.euronext.com/en/resources/trading-hours-holidays'
 TMX_SOURCE='https://www.tsx.com/en/trading/calendars-and-trading-hours/calendar?lang=en'
@@ -62,7 +63,7 @@ def expected_sessions(venue,start,cutoff):
 
 def exact_quote_calendar(bars,quote,cutoff,window=320):
     """Date check on an independently identified source response only."""
-    if not isinstance(quote,dict) or quote.get('instrumentType')!='EQUITY':return {'state':'calendar_not_verified'}
+    if not isinstance(quote,Mapping) or quote.get('instrumentType')!='EQUITY':return {'state':'calendar_not_verified'}
     venue=quote.get('exchangeName');currency=quote.get('currency')
     group='euronext' if venue in EURONEXT_VENUES and currency=='EUR' else 'tmx' if venue in TMX_VENUES and currency=='CAD' else 'nordic' if NORDIC_CURRENCIES.get(venue)==currency and venue in NORDIC_CURRENCIES else 'swiss' if venue=='EBS' and currency=='CHF' else None
     if group is None or type(cutoff) is not date or not FIRST<cutoff<=END:return {'state':'calendar_not_verified'}

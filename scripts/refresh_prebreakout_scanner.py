@@ -1950,7 +1950,7 @@ def fetch_ohlcv_batch(provider, group, *, same_response_exact=False):
             failures.append(type(exc).__name__)
     raise RuntimeError('ohlcv_batch_failed_after_retry:'+','.join(failures))
 
-def recover_independent_history(provider, ticker, bars, today, audit, *, same_response_exact=False):
+def recover_independent_history(provider, ticker, bars, today, audit, *, same_response_exact=False, listing_start=None):
     """Try separate single-symbol history path if batch download cannot recover.
     
     Both routes use the same adjusted daily price basis. Acceptance still
@@ -1971,6 +1971,7 @@ def recover_independent_history(provider, ticker, bars, today, audit, *, same_re
             else:
                 rows=dataframe_bars(frame)
             replacement=completed_sessions(rows,today)
+            if listing_start is not None:replacement=[bar for bar in replacement if bar["date"]>=listing_start]
             replacement,_=trim_leading_provider_padding(replacement)
             replacement,_=trim_trailing_provider_padding(replacement)
             result=verified_standalone_recovery(bars,replacement,today,audit=audit)
@@ -2829,6 +2830,7 @@ def cycle_history_observation(provider,ticker,currency,now,cache=None):
     """Reuse one same-response long read per ticker and currency in this scan.
     Cache failures too, for an actual bounded request budget."""
     from same_response_ohlcv import adjusted_from_raw_bars
+    from prebreakout_listing_class import reviewed_quote_history_boundary,at_or_after_history_boundary
     key=(ticker,currency)
     if cache is not None and key in cache:return cache[key]
     result={"reason":"long_history_identity_unverified"}
@@ -2839,6 +2841,8 @@ def cycle_history_observation(provider,ticker,currency,now,cache=None):
         if (quote.get("symbol")==ticker and quote.get("currency")==currency
                 and quote.get("instrumentType")=="EQUITY" and quote.get("exchangeName")):
             raw=dataframe_bars(frame,include_reported_adjusted_close=True)
+            boundary=reviewed_quote_history_boundary(ticker,quote,now.date())
+            raw=at_or_after_history_boundary(raw,boundary)
             adj,_=adjusted_from_raw_bars(raw)
             result={"closed":completed_sessions(adj,now.date()),"quote":quote,"adjusted":adj,
                     "source_read_at":datetime.now(timezone.utc).isoformat()}
@@ -2856,6 +2860,7 @@ def observe_structural_cycle(provider,row,canonical,now,cache=None):
     is explicitly unknown, even when it suggests a continuation.
     """
     from prebreakout_structural_cycle import POLICY, classify
+    from prebreakout_listing_class import reviewed_history_boundary,at_or_after_history_boundary
     ticker=row["ticker"]
     proof=row["watch_base_evidence"]
     unknown={"policy":POLICY,"state":"unknown","ticker":ticker,
@@ -2864,6 +2869,7 @@ def observe_structural_cycle(provider,row,canonical,now,cache=None):
         observed=cycle_history_observation(provider,ticker,canonical.get("currency"),now,cache)
         if "reason" in observed:return {**unknown,"reason":observed["reason"]}
         closed,quote=observed["closed"],observed["quote"]
+        closed=at_or_after_history_boundary(closed,reviewed_history_boundary(ticker,canonical,now.date()))
         outcome=classify(closed,proof["base_start_session"],row["last_session"])
         same=watch_base_evidence(closed,row,now.date())==proof
         if not same:return {**unknown,"reason":"frozen_base_anchor_mismatch",
@@ -2877,12 +2883,14 @@ def observe_structural_cycle(provider,row,canonical,now,cache=None):
         return {**unknown,"reason":"provider_long_history_unavailable"}
 
 
-def observe_ignition_context(provider,row,now,cache=None):
+def observe_ignition_context(provider,row,now,cache=None,*,canonical=None):
     from prebreakout_structural_cycle import ignition_long_context
+    from prebreakout_listing_class import reviewed_history_boundary,at_or_after_history_boundary
     try:
         observed=cycle_history_observation(provider,row["ticker"],row["canonical_currency"],now,cache)
         if "reason" in observed:return {"state":"unknown","reason":observed["reason"]}
         closed,quote=observed["closed"],observed["quote"]
+        closed=at_or_after_history_boundary(closed,reviewed_history_boundary(row["ticker"],canonical,now.date()))
         result=ignition_long_context(closed,row)
         return {**result,"provider_symbol":quote["symbol"],"provider_currency":quote["currency"],
             "provider_type":quote["instrumentType"],"provider_exchange":quote["exchangeName"]}
@@ -2898,12 +2906,17 @@ def independent_long_stage_capture(observed,row,canonical,fx,directory,now):
     from prebreakout_structural_cycle import observe_stage, ignition_long_context, local_base_evidence, bme_local_session_integrity
     from prebreakout_session_integrity import session_integrity
     from extended_cash_calendar import exact_quote_calendar
+    from prebreakout_listing_class import reviewed_history_boundary,at_or_after_history_boundary
     unknown={"research_only":True,"no_eligibility_effect":True,"probability_calibrated":False}
     try:
         if not observed or "reason" in observed:
             return {**unknown,"status":"long_response_unavailable"}
         closed,quote,adjusted=observed["closed"],observed["quote"],observed["adjusted"]
         ticker=row["ticker"]
+        boundary=reviewed_history_boundary(ticker,canonical,now.date())
+        closed=at_or_after_history_boundary(closed,boundary)
+        adjusted=at_or_after_history_boundary(adjusted,boundary)
+        if not closed:return {**unknown,"status":"no_current_listing_history"}
         if (quote.get("symbol")!=ticker or quote.get("currency")!=canonical.get("currency")
                 or quote.get("instrumentType")!="EQUITY" or canonical.get("quote_type")!="EQUITY"
                 or not quote.get("exchangeName") or closed[-1]["date"]!=row["last_session"]):
@@ -3114,6 +3127,7 @@ def main(*, capture_daily_transition_research=False):
     from equity_fund_identity import exclude_verified_funds, exclude_verified_warrants
     from prebreakout_session_integrity import POLICY as chart_session_policy, session_integrity, publication_policy_valid
     from extended_cash_calendar import source_research_nordic_calendar, source_research_swiss_calendar
+    from prebreakout_listing_class import reviewed_history_boundary,at_or_after_history_boundary
     import yfinance as yf
     from prebreakout_structural_cycle import measure_ignition, IGNITION_POLICY, observe_stage, STAGE_POLICY, local_base_evidence, LOCAL_BASE_POLICY, local_base_watch_valid
     now=datetime.now(timezone.utc)
@@ -3237,6 +3251,7 @@ def main(*, capture_daily_transition_research=False):
     same_response_original={}
     same_response_recovered=[]
     session_bars={}  # No current bar enters completed OHLCV history.
+    history_boundaries={}  # Exact current issuer, not a bare ticker guess.
     for group in batches:
         batch_attempted+=1
         try:
@@ -3250,9 +3265,12 @@ def main(*, capture_daily_transition_research=False):
         for ticker in group:
             try:
                 frame=single_ticker_ohlcv_frame(data,ticker)
+                boundary=reviewed_history_boundary(ticker,benchmark_identity_rows.get(ticker),now.date())
+                if boundary:history_boundaries[ticker]=boundary
                 if capture_daily_transition_research:
                     from same_response_ohlcv import adjusted_from_raw_bars
                     original=dataframe_bars(frame,include_reported_adjusted_close=True,include_open=True)
+                    original=at_or_after_history_boundary(original,boundary)
                     raw_bars,corrections=adjusted_from_raw_bars(original)
                     # Only the bounded original selection tail is retained in
                     # memory; the archive receives hashes solely for near cases.
@@ -3262,7 +3280,7 @@ def main(*, capture_daily_transition_research=False):
                     corrections=[c for c in corrections if c["date"]<now.date().isoformat()]
                     if corrections:same_response_corrections[ticker]=corrections
                 else:
-                    raw_bars=dataframe_bars(frame,include_open=True)
+                    raw_bars=at_or_after_history_boundary(dataframe_bars(frame,include_open=True),boundary)
                 session_bars[ticker]=raw_bars[-8:]
                 bars=completed_sessions(raw_bars,now.date())
                 # Only batch-alignment padding before the first observed bar
@@ -3280,7 +3298,7 @@ def main(*, capture_daily_transition_research=False):
                 gap_profile=interior_all_null_gap_diagnostic(bars)
                 terminal_unpriced=bool(bars and all(bars[-1].get(k) is None
                     for k in ("close","high","low")))
-                needs_recovery=bool(gap_profile["gap_runs"] or terminal_unpriced) and not evaluable_recheck(bars,now.date())
+                needs_recovery=bool(gap_profile["gap_runs"] or terminal_unpriced) and not evaluable_recheck(bars,now.date()) and (boundary is None or len(bars)>=160)
                 prepared.append((ticker,bars,trimmed,trailing_trimmed,gap_profile,needs_recovery))
             except (KeyError,ValueError,TypeError) as exc:
                 row_failed+=1
@@ -3298,12 +3316,14 @@ def main(*, capture_daily_transition_research=False):
         for ticker,bars,trimmed,trailing_trimmed,gap_profile,needs_recovery in prepared:
             original_raw=same_response_original.pop(ticker,())
             try:
+                boundary=history_boundaries.get(ticker)
                 if needs_recovery and recovery_attempted<recovery_budget:
                     recovery_attempted+=1
                     recovery_trace={}
                     try:
-                        verified=(recover_independent_history(yf,ticker,bars,now.date(),recovery_trace,same_response_exact=True)
-                                  if capture_daily_transition_research else recover_independent_history(yf,ticker,bars,now.date(),recovery_trace))
+                        recovery_options={"listing_start":boundary["first_session"]} if boundary else {}
+                        verified=(recover_independent_history(yf,ticker,bars,now.date(),recovery_trace,same_response_exact=True,**recovery_options)
+                                  if capture_daily_transition_research else recover_independent_history(yf,ticker,bars,now.date(),recovery_trace,**recovery_options))
                     except (RuntimeError,ValueError,TypeError,KeyError) as exc:
                         verified=None
                         recovery_trace["rejection_reason"]="standalone_exception_"+type(exc).__name__
@@ -3318,11 +3338,11 @@ def main(*, capture_daily_transition_research=False):
                         reason=recovery_trace.get("rejection_reason","unclassified_rejection")
                         recovery_rejection_reasons[reason]=recovery_rejection_reasons.get(reason,0)+1
                 if (not needs_recovery and len(partial_close_attempts)<remaining_partial_close_budget
-                        and isolated_missing_close_index(bars) is not None):
+                        and (boundary is None or len(bars)>=160) and isolated_missing_close_index(bars) is not None):
                     partial_trace={"ticker":ticker}
                     partial_close_attempts.append(partial_trace)
                     repaired=recover_isolated_close(yf,ticker,quote_currencies.get(ticker),
-                                                   bars,now.date(),partial_trace)
+                                                   bars,now.date(),partial_trace,**({"observed_window_only":True} if boundary else {}))
                     if repaired is not None:
                         bars=repaired
                 # Open is transient corroboration only, not a new feature or
@@ -3330,7 +3350,7 @@ def main(*, capture_daily_transition_research=False):
                 for bar in bars:
                     bar.pop("open",None)
                     bar.pop("_close_is_missing",None)
-                if ohlc_roundoff_candidates(bars):
+                if (boundary is None or len(bars)>=160) and ohlc_roundoff_candidates(bars):
                     roundoff_recovery_needed+=1
                     # Same-response raw evidence has already adjudicated the
                     # exact endpoint. Never shop a revised response to repair
@@ -3344,6 +3364,8 @@ def main(*, capture_daily_transition_research=False):
                         )
                         if repaired is not None:
                             bars=repaired
+                # A standalone recovery must never bring predecessor bars back.
+                bars=at_or_after_history_boundary(bars,history_boundaries.get(ticker))
                 remaining_gap_profile=interior_all_null_gap_diagnostic(bars)
                 tickers_with_remaining_interior_gaps+=int(remaining_gap_profile["gap_runs"]>0)
                 for key,value in remaining_gap_profile.items():
@@ -3591,6 +3613,7 @@ def main(*, capture_daily_transition_research=False):
                         geometry_watch["watch_base_evidence"]=proof
                 research_rows.append({"ticker":ticker,"evaluable":evaluable,
                     **({"research_source_calendar_evidence":research_calendar} if research_calendar is not None else {}),
+                    **({"reviewed_history_boundary":history_boundaries[ticker]} if ticker in history_boundaries else {}),
                     "watch_base_audit":watch_base_audit or None,
                     "geometry_watch":geometry_watch,
                     "daily_chart_setup":chart_review,
@@ -3795,7 +3818,7 @@ def main(*, capture_daily_transition_research=False):
             if not reused:
                 if lane=="ignition":ignition_checks+=1
                 else:stage_checks+=1
-            row["long_context"]=observe_ignition_context(yf,row,now,long_cache)
+            row["long_context"]=observe_ignition_context(yf,row,now,long_cache,canonical=benchmark_identity_rows.get(row["ticker"]))
             row["shared_long_response_reused"]=reused
             if lane=="stage" and (row.get("local_base_evidence") or row["long_context"].get("reason")=="frozen_ignition_anchor_mismatch"):
                 row["independent_long_response"]=independent_long_stage_capture(

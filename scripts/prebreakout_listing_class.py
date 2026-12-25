@@ -208,3 +208,47 @@ def verified_directory_calendar_listing(proof,ticker,exchange,observed):
         return _in_time(datetime.fromisoformat(proof["source_created_at"]),observed)
     except (ValueError,TypeError,KeyError):
         return False
+
+# These are prospective vetoes on *unproved* predecessor history, not claims
+# that all prior bars are wrong. CASK was previously issued by a different CIK;
+# the new CASK's legitimate MGPI predecessor would require an independently
+# reconciled dated identity+adjustment bridge. AOMC's completed merger changed
+# its economic structure. The provider reports old histories under both symbols.
+_REVIEWED_HISTORY_BOUNDARIES={
+    "AOMC":{"names":("American Ocean Minerals Corporation","American Ocean Minerals Corpora"),
+            "venue":"NCM","first_session":"2026-12-10","reviewed_from":"2026-12-26",
+            "source":"https://www.sec.gov/Archives/edgar/data/798528/000119312526493784/d191698d8k.htm",
+            "reason":"combined_company_after_merger"},
+    "CASK":{"names":("Sempreon, Inc.","Sempreon Inc."),
+            "venue":"NMS","first_session":"2026-11-02","reviewed_from":"2026-12-26",
+            "source":"https://www.sec.gov/Archives/edgar/data/835011/000114036126047859/xslSCHEDULE_13D_X02/primary_doc.xml",
+            "prior_ticker_identity":"https://www.sec.gov/Archives/edgar/data/1788230/000178823025000153/cask-20250918.htm",
+            "reason":"reused_ticker_predecessor_unreconciled"},
+}
+
+def reviewed_history_boundary(ticker,row,as_of):
+    """Match only the reviewed issuer/type/currency; unknown names do not promote."""
+    from datetime import date
+    entry=_REVIEWED_HISTORY_BOUNDARIES.get(ticker)
+    if entry is None or not isinstance(row,dict) or type(as_of) is not date:return None
+    if as_of.isoformat()<entry["reviewed_from"] or row.get("ticker")!=ticker or row.get("currency")!="USD" or row.get("quote_type")!="EQUITY" or row.get("name") not in entry["names"]:return None
+    if row.get("region")!="United States":return None
+    source=row.get("source_quote")
+    if source is not None and (not isinstance(source,dict) or source.get("ticker")!=ticker or source.get("currency")!="USD" or source.get("quote_type")!="EQUITY" or source.get("exchange")!=entry["venue"]):return None
+    return {k:v for k,v in entry.items() if k!="names"}
+
+def reviewed_quote_history_boundary(ticker,quote,as_of):
+    from collections.abc import Mapping
+    if not isinstance(quote,Mapping) or quote.get("symbol")!=ticker:return None
+    row={"ticker":ticker,"currency":quote.get("currency"),"quote_type":quote.get("instrumentType"),
+         "region":"United States","source_quote":{"ticker":ticker,"currency":quote.get("currency"),
+             "quote_type":quote.get("instrumentType"),"exchange":quote.get("exchangeName")}}
+    for field in ("longName","shortName"):
+        proof=reviewed_history_boundary(ticker,{**row,"name":quote.get(field)},as_of)
+        if proof:return proof
+    return None
+
+def at_or_after_history_boundary(bars,boundary):
+    """Only omit earlier dates. Never add, rewrite or infer a candle."""
+    if not boundary:return bars
+    return [bar for bar in bars if isinstance(bar.get("date"),str) and bar["date"]>=boundary["first_session"]]

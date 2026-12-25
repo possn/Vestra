@@ -54,8 +54,11 @@ _REVIEWED_LISTING_START_IDENTITIES={
 }
 
 
-def current_listing_start(ticker, row):
+def current_listing_start(ticker, row, as_of=None):
     from scripts.ticker_successors import successor_for
+    from scripts.prebreakout_listing_class import reviewed_history_boundary
+    boundary=reviewed_history_boundary(ticker,row,as_of)
+    if boundary:return boundary["first_session"]
 
     actual=tuple(row.get(field) for field in ("name","region","currency","quote_type"))
     for identity,listing_start in _REVIEWED_LISTING_START_IDENTITIES.items():
@@ -852,7 +855,7 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
     heartbeat_cap_by_ticker={str(row.get("ticker") or "").strip().upper():row.get("market_cap")
                              for row in rows if isinstance(row,dict) and row.get("currency")=="USD"}
     listing_start_by_ticker={str(row.get("ticker") or "").strip().upper(): current_listing_start(
-        str(row.get("ticker") or "").strip().upper(),row) for row in rows if isinstance(row,dict)}
+        str(row.get("ticker") or "").strip().upper(),row,checked_at.astimezone(timezone.utc).date()) for row in rows if isinstance(row,dict)}
     # Resolve currency independently before fetching prices. Parallelise only
     # metadata; yfinance.download has shared state in older supported versions.
     from concurrent.futures import ThreadPoolExecutor
