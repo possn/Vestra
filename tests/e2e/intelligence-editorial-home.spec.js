@@ -305,7 +305,7 @@ test('iPhone/WebKit: Home calendar excludes past earnings and reserves space for
   expect((await status.boundingBox()).width).toBeGreaterThan(200);
 });
 
-for(const watchSource of ['slot','full daily','first close','follow-up','pending MM50','pending MM50 refreshed','daily follow-up expiry']){
+for(const watchSource of ['slot','full daily','first close','dated internal 20-day','follow-up','pending MM50','pending MM50 refreshed','daily follow-up expiry']){
 test('iPhone/WebKit: geometry-first research watch visible on Home and Market · '+watchSource, async ({page})=>{
   const stamp='2026-12-22T12:00:00Z',day='2026-12-21',ticker='AAPL';
   const proof={schema:'vestra_watch_pre_pivot_evidence_v1',research_only:true,basis:'yahoo_auto_adjusted_daily_ohlcv_at_capture',
@@ -324,8 +324,20 @@ test('iPhone/WebKit: geometry-first research watch visible on Home and Market ·
     atr_ratio:.75,realized_vol_ratio:.81,obv:.12,cmf:.02,volume_ratio:1.04,
     same_session_pivot_evidence:{state:'observed_below_pivot',session:'2026-12-22',adjusted_high:102,adjusted_close:101},
     watch_base_evidence:proof};
-  if(watchSource==='first close'||watchSource==='follow-up'||watchSource==='daily follow-up expiry')Object.assign(item,{stage:'fresh_sma150_reclaim',ma150:99,ma150_distance_pct:1.0101,sma150_cross_age_sessions:watchSource==='first close'?0:3});
+  const datedSwing=watchSource==='dated internal 20-day',firstClose=watchSource==='first close'||datedSwing;
+  if(firstClose||watchSource==='follow-up'||watchSource==='daily follow-up expiry')Object.assign(item,{stage:'fresh_sma150_reclaim',ma150:99,ma150_distance_pct:1.0101,sma150_cross_age_sessions:firstClose?0:3});
+  if(datedSwing){
+    const minor={session:'2026-11-02',adjusted_close:99,resistance:97,reference_sessions:20};
+    item.watch_base_evidence={...proof,base_start_session:'2026-07-01',initial_watch_price_breakouts:[minor]};
+    item.dated_internal_swing_proof={policy:'dated_cap_internal_20day_swing_v1',cap_session:'2026-09-10',adjusted_cap:108,after_cap_price_breakouts:[minor],research_only:true};
+  }
   const invalid={...item,ticker:'BROKE',canonical_identity:{...item.canonical_identity,ticker:'BROKE'},same_session_pivot_evidence:{...item.same_session_pivot_evidence,adjusted_high:108}};
+  if(datedSwing){ // A 40-day break must be rejected even with a valid present-session observation.
+    invalid.same_session_pivot_evidence=item.same_session_pivot_evidence;
+    const broken={...item.watch_base_evidence.initial_watch_price_breakouts[0],reference_sessions:40};
+    invalid.watch_base_evidence={...item.watch_base_evidence,initial_watch_price_breakouts:[broken]};
+    invalid.dated_internal_swing_proof={...item.dated_internal_swing_proof,after_cap_price_breakouts:[broken]};
+  }
   const refreshed=watchSource==='pending MM50 refreshed';
   const pending=watchSource==='pending MM50'||refreshed;
   const expiryCase=watchSource==='daily follow-up expiry';
@@ -413,9 +425,10 @@ test('iPhone/WebKit: geometry-first research watch visible on Home and Market ·
   }
   await expect(action).toBeInViewport();
   await expect(action).toContainText('Vigilância');
-  await expect(action).toContainText(watchSource==='first close'?'Primeiro fecho acima da MM150':'A aproximar-se da MM150');
+  await expect(action).toContainText(firstClose?'Primeiro fecho acima da MM150':'A aproximar-se da MM150');
   const turnLabel=fullDaily?'ascendente nos dois períodos':'Inflexão recente da MM50';
   await expect(action).toContainText(turnLabel);
+  if(datedSwing)await expect(action).toContainText('resistência anterior intacta');
   await expect(rail).toContainText('não é uma previsão');
   await expect(rail.getByRole('button',{name:'Abrir dossier pré-breakout de BROKE'})).toHaveCount(0);
   await page.route(url=>url.pathname==='/market'&&url.searchParams.get('ticker')===ticker,route=>

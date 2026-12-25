@@ -190,6 +190,7 @@ def validate_rows(block, roster, stamp, watch):
 
 def valid_anchor(a, stamp):
     from prebreakout_anticipatory_forward import _verified_watch_base
+    from refresh_prebreakout_scanner import geometry_first_lineage_valid
     try:
         captured = datetime.fromisoformat(stamp)
         proof = a["watch_base_evidence"]
@@ -199,7 +200,7 @@ def valid_anchor(a, stamp):
                 and a["stage"] in STAGES and 0 < (captured.date()-date.fromisoformat(a["last_session"])).days <= 4
                 and 0 < a["close"] < a["pivot"] and _verified_watch_base(a)
                 and proof.get("initial_watch_lineage_policy") == "no_recent_closed_range_break_v1"
-                and proof.get("initial_watch_price_breakouts") == []
+                and geometry_first_lineage_valid(a)
                 and a["same_session_pivot_evidence"]["state"] in ("observed_below_pivot", "unverified"))
     except (TypeError, KeyError, ValueError, AttributeError):
         return False
@@ -425,7 +426,7 @@ def basis_diagnostic_report(cases, prices, replay_basis, failures, *, primary_co
 
 def evaluate(case, bars, *, replay_basis=None):
     from same_response_ohlcv import compare_raw_basis
-    from refresh_prebreakout_scanner import watch_base_evidence
+    from refresh_prebreakout_scanner import watch_base_evidence, dated_internal_swing_proof
     from prebreakout_forward_events import breakout_event
     from nyse_arca_core_calendar import core_sessions
     r={**case,"anchor_status":"missing_or_changed_ohlcv","endpoint_listing_continuity_verified":False,
@@ -448,6 +449,9 @@ def evaluate(case, bars, *, replay_basis=None):
                 if valid_field_digests(frozen):
                     replay_fields=field_digests(bars[:i+1],a["base_sessions"])
                     r["changed_anchor_fields"]=[k for k in frozen if frozen[k]!=replay_fields[k]]
+            return r
+        if a.get("dated_internal_swing_proof") is not None and dated_internal_swing_proof(bars[:i+1],a,proof)!=a["dated_internal_swing_proof"]:
+            r["anchor_status"]="dated_internal_swing_proof_conflict"
             return r
         if valid_field_digests(frozen) and field_digests(bars[:i+1],a["base_sessions"])!=frozen:
             r["anchor_status"]="frozen_field_hash_conflict"

@@ -91,6 +91,44 @@ class WatchBaseEvidenceTests(unittest.TestCase):
             {"session":bars[80]["date"],"adjusted_close":106.0,"resistance":105.0,"reference_sessions":20}
         ])
 
+    def test_dated_cap_internal_20day_swing_requires_first_sma150_inflection(self):
+        bars,watch,cutoff=self.make_rows()
+        bars[55].update(high=110.0)
+        bars[80].update(close=106.0,high=107.0,volume=100_000)
+        watch["pivot"]=110.0
+        proof=mod.watch_base_evidence(bars,watch,cutoff)
+        minor=mod.dated_internal_swing_proof(bars,watch,proof)
+        self.assertIsNotNone(minor)
+        self.assertEqual(minor["cap_session"],bars[55]["date"])
+        self.assertEqual(minor["after_cap_price_breakouts"],proof["initial_watch_price_breakouts"])
+        a={**watch,"watch_base_evidence":proof,"dated_internal_swing_proof":minor,
+           "stage":"fresh_sma150_reclaim","sma150_cross_age_sessions":0,"prior_ma50_slope5_pct":-.2,
+           "ma50_slope5_pct":.1,"maturity":{"ma50_rising":True,"ma150_rising":True,
+                                           "volatility_contracting":True,"accumulation":True}}
+        self.assertTrue(mod.geometry_first_lineage_valid(a))
+        for changed in ({"sma150_cross_age_sessions":1},{"stage":"approaching_sma150"},
+                        {"prior_ma50_slope5_pct":.01},{"dated_internal_swing_proof":None}):
+            self.assertFalse(mod.geometry_first_lineage_valid({**a,**changed}))
+        self.assertFalse(mod.geometry_first_lineage_valid({**a,"maturity":{**a["maturity"],"accumulation":False}}))
+
+    def test_internal_swing_never_uses_future_cap_or_forgives_prior_40day_break(self):
+        bars,watch,cutoff=self.make_rows()
+        bars[80].update(close=106.0,high=107.0,volume=100_000)
+        bars[90].update(high=110.0)
+        watch["pivot"]=110.0
+        proof=mod.watch_base_evidence(bars,watch,cutoff)
+        self.assertIsNone(mod.dated_internal_swing_proof(bars,watch,proof))
+        # Cap was established first, but the rolling 40-day range had
+        # subsequently been breached. No volume confirmation needed to veto.
+        bars[45].update(high=110.0)
+        bars[90].update(high=105.0)
+        bars[96].update(close=108.0,high=109.0,volume=50_000)
+        proof=mod.watch_base_evidence(bars,watch,cutoff)
+        self.assertIsNone(mod.dated_internal_swing_proof(bars,watch,proof))
+        bars[96].update(volume=200_000)
+        proof=mod.watch_base_evidence(bars,watch,cutoff)
+        self.assertIsNone(mod.dated_internal_swing_proof(bars,watch,proof))
+
     def test_missing_lookback_or_volume_is_not_an_unbroken_verdict(self):
         bars,watch,cutoff=self.make_rows()
         self.assertEqual(mod.watch_base_evidence(bars[1:],watch,cutoff)["state"],
