@@ -14,6 +14,7 @@ from pathlib import Path
 import math
 import re
 from urllib.request import Request, urlopen
+from zoneinfo import ZoneInfo
 
 log=logging.getLogger(__name__)
 POLICY="euronext_exact_eur_equity_discovery_v1"
@@ -57,7 +58,13 @@ def parse_export(data,now):
     if len(rows)<4 or rows[0]["Name"]!="European Equities":
         raise ValueError("unrecognized Euronext export title")
     stamp=datetime.strptime(rows[1]["Name"],"%d %b %Y").date()
-    if not 0<=(now.date()-stamp).days<=4:
+    # The export header is a European local calendar date, not a quote
+    # timestamp or US trading-session date. At 23 UTC in winter it already
+    # rolls over to the next date in Paris.
+    if now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("timezone-aware Euronext observation required")
+    export_today=now.astimezone(ZoneInfo("Europe/Paris")).date()
+    if not 0<=(export_today-stamp).days<=4:
         raise ValueError("Euronext export is not current")
     exact={}
     names={market for _,_,market in MARKETS.values()}

@@ -215,6 +215,10 @@ def verified_directory_calendar_listing(proof,ticker,exchange,observed):
 # reconciled dated identity+adjustment bridge. AOMC's completed merger changed
 # its economic structure. The provider reports old histories under both symbols.
 _REVIEWED_HISTORY_BOUNDARIES={
+    "PSQL":{"names":("Pasqal Holding SA",),
+            "venue":"NGM","first_session":"2026-08-28","reviewed_from":"2026-12-26",
+            "source":"https://www.sec.gov/Archives/edgar/data/2119292/000121390026094393/ea0303667-6k_pasqal.htm",
+            "reason":"combined_company_after_merger"},
     "AOMC":{"names":("American Ocean Minerals Corporation","American Ocean Minerals Corpora"),
             "venue":"NCM","first_session":"2026-12-10","reviewed_from":"2026-12-26",
             "source":"https://www.sec.gov/Archives/edgar/data/798528/000119312526493784/d191698d8k.htm",

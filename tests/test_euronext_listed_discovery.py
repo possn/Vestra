@@ -36,6 +36,17 @@ class EuronextDiscoveryTests(unittest.TestCase):
     def test_stale_export_and_wrong_schema_rejected(self):
         for data in (export("Example;FR0013341781;ONE;Euronext Paris;EUR",day="19 Dec 2026"),b"html"):
             with self.assertRaises(ValueError):m.parse_export(data,NOW)
+    def test_export_header_uses_paris_date_not_utc(self):
+        row="Example;FR0013341781;ONE;Euronext Paris;EUR"
+        winter=datetime(2026,12,25,23,7,tzinfo=timezone.utc)
+        summer=datetime(2026,7,10,22,10,tzinfo=timezone.utc)
+        for now,label in ((winter,"26 Dec 2026"),(summer,"11 Jul 2026")):
+            data=export(row,day=label)
+            self.assertEqual(m.parse_export(data,now)[1],now.astimezone(m.ZoneInfo("Europe/Paris")).date().isoformat())
+            with self.assertRaises(ValueError):m.parse_export(data,now.replace(hour=21))
+            with self.assertRaises(ValueError):m.parse_export(data,now.replace(tzinfo=None))
+        with self.assertRaises(ValueError):m.parse_export(export(row,day="27 Dec 2026"),winter)
+        with self.assertRaises(ValueError):m.parse_export(export(row,day="21 Dec 2026"),winter)
     def test_provider_failure_keeps_complete_cache(self):
         data=export("Example;FR0013341781;ONE;Euronext Paris;EUR")
         p=Provider({"fr":[quote("ONE.PA")]})
