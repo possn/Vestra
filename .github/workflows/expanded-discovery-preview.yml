@@ -1,0 +1,80 @@
+name: Expanded discovery chart research
+# No repository writes or app publication. This isolates newly discovered
+# symbols from the canonical stock index while assessing the same chart model.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - '.github/workflows/expanded-discovery-preview.yml'
+      - 'scripts/expanded_discovery_preview.py'
+      - 'scripts/listed_equity_discovery.py'
+      - 'scripts/euronext_listed_discovery.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: expanded-discovery-preview-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  plan:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    outputs:
+      partitions: ${{ steps.plan.outputs.partitions }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install 'yfinance>=0.2.65' pandas
+      - id: plan
+        run: |
+          set -euo pipefail
+          partitions=$(python scripts/expanded_discovery_preview.py plan --output "$RUNNER_TEMP/expanded-discovery")
+          echo "partitions=$partitions" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: expanded-discovery-source
+          path: ${{ runner.temp }}/expanded-discovery/
+          retention-days: 7
+  scan:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        partition: ${{ fromJSON(needs.plan.outputs.partitions) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install 'yfinance>=0.2.65' pandas
+      - uses: actions/download-artifact@v8
+        with:
+          name: expanded-discovery-source
+          path: ${{ runner.temp }}/expanded-discovery
+      - name: Review additional source charts
+        env:
+          PARTITION: ${{ matrix.partition }}
+          PARTITIONS: ${{ needs.plan.outputs.partitions }}
+        run: |
+          set -euo pipefail
+          count=$(python -c 'import json,os; print(len(json.loads(os.environ["PARTITIONS"])))')
+          python scripts/expanded_discovery_preview.py run --source "$RUNNER_TEMP/expanded-discovery" --output "$RUNNER_TEMP/expanded-chart-research" --partition "$PARTITION" --count "$count"
+          test -z "$(git status --porcelain --untracked-files=no)"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: expanded-discovery-chart-${{ matrix.partition }}
+          path: ${{ runner.temp }}/expanded-chart-research/
+          retention-days: 7

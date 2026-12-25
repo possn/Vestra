@@ -24,6 +24,13 @@ import pandas as pd
 import requests
 import yfinance as yf
 
+try:
+    from .listed_equity_discovery import listed_us_equities
+    from .euronext_listed_discovery import listed_euronext_equities
+except ImportError:
+    from listed_equity_discovery import listed_us_equities
+    from euronext_listed_discovery import listed_euronext_equities
+
 # Logging is configured centrally by run.py (so all module logs land in
 # the committed data/pipeline_log.txt). When this module is run directly
 # in isolation, output falls back to Python's default "no handlers"
@@ -380,6 +387,7 @@ EQUITY_REGION_BY_SUFFIX: dict[str, str] = {
     ".HE": "Finland",
     ".VI": "Austria",
     ".BR": "Belgium",
+    ".IR": "Ireland",
 }
 
 
@@ -713,12 +721,12 @@ def build_universe() -> dict[str, list[str]]:
     """Returns {market_code: [tickers]}. Each leg is independent — one
     source failing does not block the others."""
     universe = {
-        "US": sorted(set(us_small_micro_cap()) | set(sp500_constituents()) | set(us_mid_large_cap())),
+        "US": sorted(set(us_small_micro_cap()) | set(sp500_constituents()) | set(us_mid_large_cap()) | set(listed_us_equities(yf))),
     }
     time.sleep(1)
     universe["UK"] = ftse_constituents()
     time.sleep(1)
-    universe["EU"] = europe_constituents()
+    universe["EU"] = sorted(set(europe_constituents()) | set(listed_euronext_equities(yf)))
     universe["ETF"] = sorted(ETF_UNIVERSE.keys())  # v0.98: enrich the complete tracked ETF catalogue every run
     universe["DISCOVERY"] = sorted(STOCK_DISCOVERY_CATALOG)
     universe["EXTRA"] = extra_portfolio_tickers()
