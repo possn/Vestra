@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import json
+import hashlib
 import sys
 import unittest
 
@@ -53,11 +54,40 @@ class DailyWatchDueTests(unittest.TestCase):
             j=json.loads(path.read_text())
             j["coverage"].update(eligible=2044,attempted=2044,distinct=2044,with_ohlcv=2044)
             j["partition_captured_at"].append(j["generated_at"])
+            j["eligible_ticker_set_sha256"]=hashlib.sha256("\n".join(f"T{i:04d}" for i in range(2044)).encode()).hexdigest()
             path.write_text(json.dumps(j))
         self.assertFalse(due(self.root,"workflow_run",self.now))
         j=json.loads(self.watch.read_text());j["partition_captured_at"].pop()
         self.watch.write_text(json.dumps(j))
         self.assertTrue(due(self.root,"workflow_run",self.now))
+
+    def test_current_membership_change_after_valid_publication(self):
+        self.publish()
+        index=self.root/"data/stocks-index.json"
+        rows=[{"ticker":f"T{i:04d}","market_cap":3e9,"quote_type":"EQUITY"} for i in range(1922)]
+        initial=hashlib.sha256("\n".join(r["ticker"] for r in rows).encode()).hexdigest()
+        for path in (self.watch,self.archive):
+            value=json.loads(path.read_text());value["eligible_ticker_set_sha256"]=initial;path.write_text(json.dumps(value))
+        index.write_text(json.dumps({"stocks":rows}))
+        self.assertFalse(due(self.root,"workflow_run",self.now))
+        rows[0]["current_price"]=17
+        index.write_text(json.dumps({"stocks":rows}))
+        self.assertFalse(due(self.root,"workflow_run",self.now))
+        rows[0]["ticker"]="ZNEW"
+        index.write_text(json.dumps({"stocks":rows}))
+        self.assertTrue(due(self.root,"workflow_run",self.now))
+        rows[0]["ticker"]="T0000"
+        rows.append({"ticker":"NEW","market_cap":3e9,"quote_type":"EQUITY"})
+        index.write_text(json.dumps({"stocks":rows}))
+        self.assertTrue(due(self.root,"workflow_run",self.now))
+        current_hash=hashlib.sha256("\n".join(sorted(r["ticker"] for r in rows)).encode()).hexdigest()
+        value=json.loads(self.watch.read_text());value["eligible_ticker_set_sha256"]=current_hash
+        value["coverage"].update(eligible=1923,attempted=1923,distinct=1923,with_ohlcv=1921)
+        self.watch.write_text(json.dumps(value))
+        self.assertFalse(due(self.root,"workflow_run",self.now))
+        self.assertNotEqual(json.loads(self.archive.read_text())["eligible_ticker_set_sha256"],current_hash)
+        index.write_text("{bad")
+        self.assertFalse(due(self.root,"workflow_run",self.now))
 
     def test_primary_and_recovery_boundaries_and_weekend(self):
         dt=lambda h,m: self.now.replace(hour=h,minute=m)
@@ -121,7 +151,7 @@ class DailyWatchDueTests(unittest.TestCase):
 
     def test_workflow_uses_same_lock_and_pinned_plan_for_recovery(self):
         s=(ROOT/".github/workflows/prebreakout-live-preview.yml").read_text()
-        self.assertIn("workflows: ['Small Caps pre-breakout research', 'Update dashboard news', 'Recover stale smallcap publication', 'Update AAII sentiment']",s)
+        self.assertIn("workflows: ['Small Caps pre-breakout research', 'Update dashboard news', 'Recover stale smallcap publication', 'Update AAII sentiment', 'Update market data']",s)
         self.assertIn("github.event.workflow_run.head_repository.full_name == github.repository",s)
         self.assertIn("github.event.workflow_run.head_branch == 'main'",s)
         self.assertIn("github.event.workflow_run.conclusion == 'success'",s)
