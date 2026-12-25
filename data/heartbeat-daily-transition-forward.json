@@ -1,7 +1,7 @@
 {
   "schema": "vestra_daily_geometry_transition_forward_v1",
-  "generated_at": "2026-12-24T22:00:55.221488+00:00",
-  "completed_before_utc_date": "2026-12-24",
+  "generated_at": "2026-12-25T00:22:58.509625+00:00",
+  "completed_before_utc_date": "2026-12-25",
   "full_evaluation_status": "full_evaluation_available",
   "daily_geometry_transition_forward": {
     "policy": "daily_geometry_transition_capture_v1",
@@ -529,6 +529,10 @@
         "anchor_status": "frozen_ohlcv_hash_mismatch",
         "endpoint_listing_continuity_verified": false,
         "selection_input_status": "legacy_selection_input_not_captured",
+        "provider_basis_comparison": {
+          "status": "not_captured",
+          "changed_fields": []
+        },
         "outcomes": {
           "5": {
             "status": "unknown"
@@ -659,6 +663,10 @@
         "anchor_status": "frozen_ohlcv_hash_mismatch",
         "endpoint_listing_continuity_verified": false,
         "selection_input_status": "legacy_selection_input_not_captured",
+        "provider_basis_comparison": {
+          "status": "not_captured",
+          "changed_fields": []
+        },
         "outcomes": {
           "5": {
             "status": "unknown"
@@ -815,6 +823,10 @@
         "anchor_status": "frozen_ohlcv_hash_mismatch",
         "endpoint_listing_continuity_verified": false,
         "selection_input_status": "unverified",
+        "provider_basis_comparison": {
+          "status": "not_captured",
+          "changed_fields": []
+        },
         "outcomes": {
           "5": {
             "status": "unknown"
@@ -836,6 +848,24 @@
         ]
       }
     ],
-    "download_failures": {}
+    "provider_basis_diagnostic_only": true,
+    "provider_basis_comparison_counts": {
+      "not_captured": 3
+    },
+    "download_failures": {},
+    "raw_basis_diagnostics": {
+      "policy": "first_raw_basis_per_ticker_unused_daily_slots_v1",
+      "source_diagnostic_only": true,
+      "not_an_outcome_cohort": true,
+      "no_endpoint_listing_continuity_proof": true,
+      "not_predictive_validation": true,
+      "price_budget": 8,
+      "primary_request_slots": 3,
+      "available_additional_proofs": 0,
+      "selected_additional_proofs": 0,
+      "total_request_slots": 3,
+      "comparison_counts": {},
+      "records": []
+    }
   }
 }
