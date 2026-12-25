@@ -19,7 +19,7 @@ class LazyMarketOpportunitySuiteTests(unittest.TestCase):
         start = LOADER.index("function ensureOpportunitySuite()")
         end = LOADER.index("\n  function ensureMarketCompanions()", start)
         block = LOADER[start:end]
-        base = block.index("'market-opportunities.js?v=1.28-current-heartbeat'")
+        base = block.index("'market-opportunities.js?v=1.28-current-heartbeat&cycle=20261225-ignition'")
         lenses = block.index("'market-opportunity-lenses.js?v=3.3'")
         self.assertLess(base, lenses)
         self.assertIn("if (!base) return null;", block)
