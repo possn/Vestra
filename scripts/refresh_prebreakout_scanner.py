@@ -2925,7 +2925,7 @@ def independent_long_stage_capture(observed,row,canonical,fx,directory,now):
                     or expected_quote.get("quote_type")!="EQUITY"):
                 return {**unknown,"status":"source_quote_identity_mismatch"}
             extended_calendar=exact_quote_calendar(closed,quote,now.date())
-            if extended_calendar["state"] in ("known_euronext_sessions_incomplete","known_tmx_sessions_incomplete"):
+            if extended_calendar["state"] in ("known_euronext_sessions_incomplete","known_tmx_sessions_incomplete","known_nordic_sessions_incomplete"):
                 return {**unknown,"status":extended_calendar["state"],"extended_calendar_evidence":extended_calendar}
         if integrity in ("known_us_sessions_incomplete","known_bme_sessions_incomplete"):
             return {**unknown,"status":integrity}
@@ -3113,6 +3113,7 @@ def main(*, capture_daily_transition_research=False):
         heartbeat_pre_cross_setup, HEARTBEAT_PRE_CROSS_POLICY)
     from equity_fund_identity import exclude_verified_funds, exclude_verified_warrants
     from prebreakout_session_integrity import POLICY as chart_session_policy, session_integrity, publication_policy_valid
+    from extended_cash_calendar import source_research_nordic_calendar
     import yfinance as yf
     from prebreakout_structural_cycle import measure_ignition, IGNITION_POLICY, observe_stage, STAGE_POLICY, local_base_evidence, LOCAL_BASE_POLICY, local_base_watch_valid
     now=datetime.now(timezone.utc)
@@ -3364,14 +3365,17 @@ def main(*, capture_daily_transition_research=False):
                 row_missing_ohlcv+=int(not bool(bars))
                 session_status=session_integrity(bars,ticker,benchmark_identity_rows.get(ticker),listing_directory,now)
                 session_integrity_counts[session_status]=session_integrity_counts.get(session_status,0)+1
-                missing_session=session_status=="known_us_sessions_incomplete"
+                research_calendar=source_research_nordic_calendar(bars,ticker,benchmark_identity_rows.get(ticker),now.date())
+                research_session_veto=(research_calendar is not None and research_calendar.get("state")!="known_nordic_sessions_complete")
+                missing_session=session_status=="known_us_sessions_incomplete" or research_session_veto
+                missing_reason="research_source_session_incomplete" if research_session_veto else "known_us_sessions_incomplete"
                 if missing_session:missing_us_sessions.add(ticker)
                 evaluable=not missing_session and evaluable_recheck(bars,now.date())
                 if evaluable:successful.append(ticker)
                 trace={}
                 if missing_session:
                     signal=None
-                    trace["first_rejection"]="known_us_sessions_incomplete"
+                    trace["first_rejection"]=missing_reason
                 else:
                     signal=scan_bars(ticker,bars,now.date(),liquidity_floor=0,audit=trace)
                 first=trace.get('first_rejection','unresolved')
@@ -3493,7 +3497,7 @@ def main(*, capture_daily_transition_research=False):
                         if identity is not None:
                             geometry_watch["benchmark_identity"]=identity
                 chart_review=None
-                chart_bars,chart_scope=(None,"known_us_sessions_incomplete") if missing_session else daily_chart_input(bars,validated if evaluable else None,now.date())
+                chart_bars,chart_scope=(None,missing_reason) if missing_session else daily_chart_input(bars,validated if evaluable else None,now.date())
                 chart_features=(trace.get("technical_evidence_shadow",{}) if chart_scope=="canonical_220_plus"
                     else technical_evidence_shadow(chart_bars) if chart_bars else None)
                 chart_audit={"reason":chart_scope if not chart_bars else "unknown_cap"}
@@ -3585,6 +3589,7 @@ def main(*, capture_daily_transition_research=False):
                     else:
                         geometry_watch["watch_base_evidence"]=proof
                 research_rows.append({"ticker":ticker,"evaluable":evaluable,
+                    **({"research_source_calendar_evidence":research_calendar} if research_calendar is not None else {}),
                     "watch_base_audit":watch_base_audit or None,
                     "geometry_watch":geometry_watch,
                     "daily_chart_setup":chart_review,
