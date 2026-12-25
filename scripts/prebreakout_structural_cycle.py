@@ -348,9 +348,147 @@ def observe_stage(bars,features,cutoff):
             'ma50_turn_age_sessions':turn,'first_sma150_reclaim_session':days[-1-reclaim] if stage=='synchronized_reclaim' else None,
             'reclaim_age_sessions':reclaim if stage=='synchronized_reclaim' else None,
             'ma50_slope5_pct':slope(50),'ma50_slope_before_actual_turn':slope(50,turn+1),'ma150_slope10_pct':slope(150,0,10),
-            'ma150_previous_slope10_pct':slope(150,10,10),'price':c[-1],'ma150_distance_pct':100*(c[-1]/ma(150)-1),
+            'ma150_previous_slope10_pct':slope(150,10,10),'price':c[-1],'ma150':ma(150),'ma50':ma(50),'ma150_distance_pct':100*(c[-1]/ma(150)-1),
             'prior_close_cap':cc,'prior_high_cap':hc,'cap_gap_close_pct':100*(cc/c[-1]-1),
             'cap_gap_high_pct':100*(hc/c[-1]-1) if high_verified else None,
             'prebase_252_median_span_pct':100*(max(med)/min(med)-1),'quarterly_medians':med,
             'features':f,'anchor_sessions':len(bars[end-252:]),
             'anchor_sha256':ignition_anchor(bars[end-252:]) if high_verified else None}
+
+# Distinct local-base research watch: not the canonical strict VCP signal.
+LOCAL_BASE_POLICY="heartbeat_local_base_preparation_v1"
+
+def local_base_evidence(bars,stage):
+    if __package__:
+        from .prebreakout_recovery_setup import heartbeat_turns
+    else:
+        from prebreakout_recovery_setup import heartbeat_turns
+    import statistics
+    try:
+        dates=[b["date"] for b in bars]
+        if dates!=sorted(set(dates)) or dates[-1]!=stage["last_session"]:return None
+        end=dates.index(stage["first_transition_session"]);c=bars[-1]["close"]
+        choices=[]
+        for span in (80,100,120,150,180,220,240):
+            if end<span:continue
+            base=bars[end-span:end]
+            if not all(valid(b) for b in base+bars[end:]):continue
+            pivot=max(b["high"] for b in base);floor=min(b["low"] for b in base)
+            if not 0<floor<pivot or pivot/floor-1>.35:continue
+            contacts=[i for i,b in enumerate(base) if b["high"]>=.97*pivot]
+            if len(contacts)<2 or contacts[-1]-contacts[0]<15:continue
+            dip=min(b["low"] for b in base[contacts[0]:contacts[-1]+1])
+            turns=heartbeat_turns(base,.045)
+            if dip>.93*pivot or turns<3:continue
+            if any(b["high"]>=pivot for b in bars[end:]):continue
+            gap=100*(pivot/c-1);position=(c-floor)/(pivot-floor)
+            if not 0<gap<=12 or position<.70:continue
+            quart=[statistics.median(b["close"] for b in base[i*span//4:(i+1)*span//4]) for i in range(4)]
+            choices.append({"policy":LOCAL_BASE_POLICY,"span":span,"start_session":base[0]["date"],
+                "cap_session":next(b["date"] for b in base if b["high"]==pivot),
+                "pretransition_end":base[-1]["date"],"first_transition_session":stage["first_transition_session"],
+                "last_session":stage["last_session"],"pivot":pivot,"floor":floor,"close":c,
+                "width_pct":100*(pivot/floor-1),"gap_pct":gap,"position":position,
+                "contacts":len(contacts),"first_contact_offset":contacts[0],"last_contact_offset":contacts[-1],
+                "between_contact_min_low_ratio":dip/pivot,"turns":turns,
+                "quarterly_medians":quart,"median_span_pct":100*(max(quart)/min(quart)-1),
+                "stage_anchor_sha256":stage["anchor_sha256"],"local_anchor_sha256":ignition_anchor(bars[end-span:]),
+                "local_anchor_sessions":len(bars[end-span:]),"cap_intact_since_transition":True})
+        return choices[-1] if choices else None
+    except (ValueError,TypeError,KeyError,IndexError,ZeroDivisionError):return None
+
+
+def bme_local_session_integrity(bars,quote,cutoff):
+    """Official BME 2026–27 equity core-session calendar, for MCE/EUR only.
+    https://www.bolsasymercados.es/es/sala-de-comunicacion/notas-de-prensa/2025/calendario-de-2026-en-los-mercados-financieros-espanoles.html
+    https://www.bolsasymercados.es/es/sala-de-comunicacion/notas-de-prensa/2026/calendario-de-2027-en-los-mercados-financieros-espanoles.html
+    Dec24 and Dec31 are completed half sessions, not holidays.
+    No claim for other venues or unverified future calendars."""
+    from datetime import timedelta
+    if quote.get("exchangeName")!="MCE" or quote.get("currency")!="EUR" or quote.get("instrumentType")!="EQUITY":
+        return "calendar_not_verified"
+    first=date(2026,1,1);end=date(2028,1,1)
+    if not first<cutoff<=end:return "calendar_not_verified"
+    holidays={date(2026,1,1),date(2026,4,3),date(2026,4,6),date(2026,5,1),date(2026,12,25),
+              date(2027,1,1),date(2027,3,26),date(2027,3,29)}
+    try:
+        dates=[date.fromisoformat(b["date"]) for b in bars[-320:]]
+        if not dates or dates[-1]<first:return "known_bme_sessions_incomplete"
+        start=max(first,dates[0])
+        expected=[start+timedelta(days=i) for i in range((cutoff-start).days)
+                  if (start+timedelta(days=i)).weekday()<5 and start+timedelta(days=i) not in holidays]
+        return "known_bme_sessions_complete" if expected and [d for d in dates if d>=first]==expected else "known_bme_sessions_incomplete"
+    except (ValueError,TypeError,KeyError):return "known_bme_sessions_incomplete"
+
+
+def local_base_watch_valid(row):
+    """Fail closed on independent research evidence. This is a technical watch,
+    never a calibrated entry or a substitute for the canonical strict signal."""
+    import re
+    try:
+        s=row["stage_evidence"];l=row["local_base_evidence"];c=row["long_context"];id=row["canonical_identity"];q=row["provider_quote"]
+        i=row["same_session_pivot_evidence"];span=l["span"]
+        finite=lambda *v:all(type(x) in (float,int) and math.isfinite(x) for x in v)
+        hash_ok=lambda x: isinstance(x,str) and re.fullmatch(r"[a-f0-9]{64}",x) is not None
+        f=s["features"];atr,rv,obv,cmf=(f[k] for k in ("atr14_to_prior46","realized_vol10_to_vol40","normalized_obv_change20","chaikin_money_flow20"))
+        if not (row["policy"]==LOCAL_BASE_POLICY and row["research_only"] is True and row["no_eligibility_effect"] is True
+                and row["probability_calibrated"] is False and row["basis"] in ("frozen_original","independent_long_response")
+                and s["policy"]==STAGE_POLICY and s["status"]=="observed_stage"
+                and s["stage"] in ("approach","synchronized_reclaim") and s["research_only"] is True
+                and s["last_session"]==row["last_session"]==l["last_session"]
+                and l["policy"]==LOCAL_BASE_POLICY and span in (80,100,120,150,180,220,240)
+                and l["cap_intact_since_transition"] is True and l["stage_anchor_sha256"]==s["anchor_sha256"]
+                and hash_ok(s["anchor_sha256"]) and hash_ok(l["local_anchor_sha256"]) and c["anchor_sha256"]==s["anchor_sha256"]
+                and c["anchor_verified"] is True and c["initial_cycle_context_state"]=="initial_context_observed"
+                and c["policy"]==POLICY and c["state"] in ("no_elevated_prior_breakout","reset_observed")
+                and c["inner_cycle_context"]["state"] in ("no_confirmed_inner_breakout","reset_observed")
+                and c["inner_cycle_context"]["base_start_session"]==s["base_start_session"]
+                and c["inner_cycle_context"]["first_transition_session"]==s["first_transition_session"]
+                and c["inner_cycle_context"]["last_session"]==s["last_session"]
+                and c["base_start_session"]==s["base_start_session"] and c["last_session"]==s["last_session"]
+                and hash_ok(c["context_sha256"]) and type(c["context_sessions"]) is int
+                and c["context_sessions"]>=REFERENCE+CONTEXT+s["anchor_sessions"]
+                and c["lookback_sessions"]==REFERENCE and c["prebase_search_sessions"]==CONTEXT
+                and c["follow_through_sessions"]==FOLLOW and c["follow_retest_window_sessions"]==RESET and c["reset_sessions"]==RESET
+                and l["first_transition_session"]==s["first_transition_session"] and l["pretransition_end"]<l["first_transition_session"]
+                and l["start_session"]<=l["cap_session"]<=l["pretransition_end"]
+                and s["base_start_session"]<=l["start_session"]<s["first_transition_session"]<=s["last_session"]
+                and s["prior_high_cap"]>=l["pivot"]>s["price"]>0
+                and type(s["ma50_turn_age_sessions"]) is int and 0<=s["ma50_turn_age_sessions"]<=18
+                and s["first_ma50_turn_session"]<=s["last_session"]
+                and ((s["stage"]=="approach" and -5<=s["ma150_distance_pct"]<0 and s["reclaim_age_sessions"] is None
+                      and s["ma50_turn_age_sessions"]<=9 and s["first_transition_session"]==s["first_ma50_turn_session"])
+                     or (s["stage"]=="synchronized_reclaim" and s["ma150_distance_pct"]>0
+                         and type(s["reclaim_age_sessions"]) is int and 0<=s["reclaim_age_sessions"]<=9
+                         and abs(s["ma50_turn_age_sessions"]-s["reclaim_age_sessions"])<=9
+                         and s["first_transition_session"]==min(s["first_ma50_turn_session"],s["first_sma150_reclaim_session"])))
+                and l["local_anchor_sessions"]>=span+1 and l["local_anchor_sessions"]<=span+19
+                and finite(l["pivot"],l["floor"],l["close"],l["width_pct"],l["gap_pct"],l["position"],l["median_span_pct"],l["between_contact_min_low_ratio"],
+                    s["ma50_slope5_pct"],s["ma50_slope_before_actual_turn"],s["ma150_slope10_pct"],s["ma150_previous_slope10_pct"],atr,rv,obv,cmf,row["usd_turnover20"])
+                and l["floor"]<l["close"]<l["pivot"] and l["floor"]>0 and l["close"]==s["price"]
+                and 0<l["gap_pct"]<=12 and 0<l["width_pct"]<=35 and .70<=l["position"]<1 and 0<l["between_contact_min_low_ratio"]<=.93
+                and abs(l["gap_pct"]-100*(l["pivot"]/l["close"]-1))<1e-6 and abs(l["width_pct"]-100*(l["pivot"]/l["floor"]-1))<1e-6
+                and abs(l["position"]-(l["close"]-l["floor"])/(l["pivot"]-l["floor"]))<1e-6
+                and type(l["contacts"]) is int and l["contacts"]>=2 and type(l["turns"]) is int and l["turns"]>=3
+                and type(l["first_contact_offset"]) is int and type(l["last_contact_offset"]) is int
+                and 0<=l["first_contact_offset"]<=l["last_contact_offset"]<span and l["last_contact_offset"]-l["first_contact_offset"]>=15
+                and l["contacts"]<=l["last_contact_offset"]-l["first_contact_offset"]+1
+                and isinstance(l["quarterly_medians"],list) and len(l["quarterly_medians"])==4
+                and finite(*l["quarterly_medians"]) and min(l["quarterly_medians"])>0
+                and abs(l["median_span_pct"]-100*(max(l["quarterly_medians"])/min(l["quarterly_medians"])-1))<1e-6
+                and finite(s["ma150"],s["ma50"],s["ma150_distance_pct"]) and s["ma150"]>0 and s["ma50"]>0
+                and abs(s["ma150_distance_pct"]-100*(s["price"]/s["ma150"]-1))<1e-6
+                and s["ma50_slope5_pct"]>0>=s["ma50_slope_before_actual_turn"]
+                and (s["ma150_slope10_pct"]>0 or s["ma150_slope10_pct"]>s["ma150_previous_slope10_pct"])
+                and 0<atr<=1.1 and 0<rv<=1.1 and min(atr,rv)<=.8 and max(obv,cmf)>=.05 and min(obv,cmf)>=-.05
+                and q["symbol"]==id["ticker"]==row["ticker"] and q["currency"]==id["currency"] and q["instrumentType"]==id["quote_type"]=="EQUITY"
+                and isinstance(id["name"],str) and bool(id["name"]) and bool(q["exchangeName"])
+                and ((row["session_integrity"]=="known_us_sessions_complete" and q["currency"]=="USD" and q["exchangeName"] in ("NYQ","ASE","PCX","NMS","NGM","NCM"))
+                     or (row["session_integrity"]=="known_bme_sessions_complete" and q["currency"]=="EUR" and q["exchangeName"]=="MCE"))
+                and row["cap_group_index_units"] in ("small_caps","mid_large_caps")
+                and row["usd_turnover20"]>=(1e6 if row["cap_group_index_units"]=="small_caps" else 5e6)
+                and i["session"]==row["verified_at"][:10] and i["state"] in ("observed_below_pivot","unverified")):
+            return False
+        if i["state"]=="observed_below_pivot" and not (finite(i["adjusted_high"],i["adjusted_close"]) and 0<i["adjusted_close"]<=i["adjusted_high"]<l["pivot"]):return False
+        return True
+    except (KeyError,TypeError,ValueError,IndexError,ZeroDivisionError):return False

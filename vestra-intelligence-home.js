@@ -528,15 +528,22 @@
       const links=element('div');
       for (const candidate of candidates) {
         const research=candidate.policy==='heartbeat_geometry_first_research_v1';
+        const local=candidate.policy==='heartbeat_local_base_preparation_v1';
         const watch=globalThis.VestraHeartbeatGeometryWatch;
         const action=element('button','vi-pb-action',candidate.ticker+
-          (research?' · Vigilância · '+watch.label(candidate):candidate.stage==='first_close_above_sma150'?' · Primeiro fecho':' · A aproximar-se')+' · Ver gráfico →');
+          (local?' · Em preparação':research?' · Vigilância · '+watch.label(candidate):candidate.stage==='first_close_above_sma150'?' · Primeiro fecho':' · A aproximar-se')+' · Ver gráfico →');
         action.type='button';
         action.dataset.vestraGo='market';
         action.dataset.vestraTicker=candidate.ticker;
         action.dataset.vestraHeartbeatSession=candidate.last_session;
         action.setAttribute('aria-label','Abrir dossier pré-breakout de '+candidate.ticker+', no gráfico');
         const price=x=>x.toLocaleString('pt-PT',{maximumFractionDigits:4});
+        if(local){
+          const l=candidate.local_base_evidence,s=candidate.stage_evidence;
+          action.append(element('small','','Fecho '+price(l.close)+' · Resistência local ajustada '+price(l.pivot)+' · '+l.gap_pct.toFixed(2).replace('.',',')+'% · '+candidate.last_session+' · '+watch.localBaseCondition(candidate)));
+          links.append(action);
+          continue;
+        }
         action.append(element('small','','Fecho '+price(candidate.close)+' · MM150 '+price(candidate.ma150)+
             ' · Resistência '+price(research?candidate.pivot:candidate.resistance)+' · '+candidate.last_session+
             (research?' · MM50 a subir · '+watch.condition(candidate)+' · '+(Number.isInteger(candidate.daily_partition)?'pesquisa diária integral · ':'')+
@@ -641,8 +648,11 @@
       const geometry=allGeometry.filter(row=>!seen.has(row.ticker)&&watch.timing(row)!=='follow_up');
       for(const row of allGeometry)nextExpiry=Math.min(nextExpiry,watch.expiry(row));
       const status=watch?.status(dailyGeometryAttempt,dailyGeometryPublication,now,geometryPublication);
-      if(status)nextExpiry=Math.min(nextExpiry,Date.parse(new Date(now).toISOString().slice(0,10)+'T00:00:00Z')+86400000);
-      renderOpeningRadar([...strict,...geometry].slice(0,4),status);
+      const geometryNames=new Set([...strict,...geometry].map(r=>r.ticker));
+      const local=(watch?.localBase(geometryPublication,geometrySlotSettled?dailyGeometryPublication:null,dailyGeometryAttempt,now)||[]).filter(r=>!geometryNames.has(r.ticker));
+      if(status||local.length)nextExpiry=Math.min(nextExpiry,Date.parse(new Date(now).toISOString().slice(0,10)+'T00:00:00Z')+86400000);
+      const displayStatus=local.length&&status&&!status.incomplete?{...status,text:status.text.replace('Sem aproximações ou primeiros fechos elegíveis nesta lista.','Sem propostas no filtro estrito. Bases em preparação abaixo.')}:status;
+      renderOpeningRadar([...strict,...geometry,...local].slice(0,4),displayStatus);
       if(Number.isFinite(nextExpiry))panel.heartbeatTransitionExpiry=setTimeout(showTransitions,Math.max(1,nextExpiry-now));
     };
     // These are independent first-party observations. A General outage does

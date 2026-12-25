@@ -2895,7 +2895,7 @@ def independent_long_stage_capture(observed,row,canonical,fx,directory,now):
     The separate later read must independently reproduce the stage and all
     recent session, listing, liquidity and structural evidence on its own basis.
     """
-    from prebreakout_structural_cycle import observe_stage, ignition_long_context
+    from prebreakout_structural_cycle import observe_stage, ignition_long_context, local_base_evidence, bme_local_session_integrity
     from prebreakout_session_integrity import session_integrity
     unknown={"research_only":True,"no_eligibility_effect":True,"probability_calibrated":False}
     try:
@@ -2908,7 +2908,9 @@ def independent_long_stage_capture(observed,row,canonical,fx,directory,now):
                 or not quote.get("exchangeName") or closed[-1]["date"]!=row["last_session"]):
             return {**unknown,"status":"identity_or_latest_session_mismatch"}
         integrity=session_integrity(closed,ticker,canonical,directory,now)
-        if integrity=="known_us_sessions_incomplete":
+        if integrity=="calendar_not_verified":
+            integrity=bme_local_session_integrity(closed,quote,now.date())
+        if integrity in ("known_us_sessions_incomplete","known_bme_sessions_incomplete"):
             return {**unknown,"status":integrity}
         fresh=observe_stage(closed[-320:],technical_evidence_shadow(closed[-252:]),now.date())
         if fresh["status"]!="observed_stage":
@@ -2918,11 +2920,15 @@ def independent_long_stage_capture(observed,row,canonical,fx,directory,now):
         floor=1_000_000 if row["cap_group_index_units"]=="small_caps" else 5_000_000
         intraday=observed_session_pivot(adjusted,closed[-1],fresh["prior_high_cap"],now.date())
         context=ignition_long_context(closed,fresh)
+        local=local_base_evidence(closed[-320:],fresh)
+        local_intraday=observed_session_pivot(adjusted,closed[-1],local["pivot"],now.date()) if local else None
         return {**unknown,"status":"independent_stage_observed","identity_verified":True,
+            "local_base_evidence":local,"local_same_session_pivot_evidence":local_intraday,
             "source":"same_five_year_adjusted_response","observed_at":observed["source_read_at"],
             "session_cutoff":now.date().isoformat(),
             "old_anchor_sha256":row.get("anchor_sha256"),"fresh_stage":fresh,
             "provider_symbol":ticker,"provider_currency":quote["currency"],"provider_exchange":quote["exchangeName"],
+            "provider_type":quote["instrumentType"],
             "session_integrity":integrity,"usd_turnover20":usd,"liquidity_floor_met":usd is not None and usd>=floor,
             "same_session_pivot_evidence":intraday,"long_context":context}
     except (KeyError,ValueError,TypeError,IndexError,AttributeError):
@@ -2942,9 +2948,12 @@ def attach_structural_cycles(cases,provider,canonical,now,limit=4,cache=None):
     attempted=0
     for row in near:
         ticker=row["ticker"]
-        if attempted<limit and canonical.get(ticker,{}).get("quote_type")=="EQUITY":
-            attempted+=1
-            row["structural_cycle_context"]=observe_structural_cycle(provider,row,canonical[ticker],now,cache)
+        identity=canonical.get(ticker) or {}
+        key=(ticker,identity.get("currency"))
+        reused=cache is not None and key in cache
+        if (attempted<limit or reused) and identity.get("quote_type")=="EQUITY":
+            if not reused:attempted+=1
+            row["structural_cycle_context"]=observe_structural_cycle(provider,row,identity,now,cache)
         else:
             row["structural_cycle_context"]={"policy":POLICY,"state":"unknown","reason":"cycle_check_budget_or_identity"}
     return attempted
@@ -3087,7 +3096,7 @@ def main(*, capture_daily_transition_research=False):
     from equity_fund_identity import exclude_verified_funds, exclude_verified_warrants
     from prebreakout_session_integrity import POLICY as chart_session_policy, session_integrity, publication_policy_valid
     import yfinance as yf
-    from prebreakout_structural_cycle import measure_ignition, IGNITION_POLICY, observe_stage, STAGE_POLICY
+    from prebreakout_structural_cycle import measure_ignition, IGNITION_POLICY, observe_stage, STAGE_POLICY, local_base_evidence, LOCAL_BASE_POLICY, local_base_watch_valid
     now=datetime.now(timezone.utc)
     from prebreakout_listing_class import ListingDirectory, POLICY as listing_identity_policy
     listing_directory=ListingDirectory(now)
@@ -3493,6 +3502,8 @@ def main(*, capture_daily_transition_research=False):
                     chart_review_window_rejections[reason]=chart_review_window_rejections.get(reason,0)+count
                 ignition=measure_ignition(chart_bars,chart_features or {},now.date()) if chart_bars else {"status":"chart_unavailable"}
                 early_stage=observe_stage(chart_bars,chart_features or {},now.date()) if chart_bars else {"status":"chart_unavailable"}
+                if early_stage["status"]=="observed_stage":
+                    early_stage["local_base_evidence"]=local_base_evidence(chart_bars,early_stage)
                 # Measure the exact-first lane and a separate chronological
                 # approach/reclaim window from the same existing chart.
                 for observed_row,ready in ((ignition,"synchronized_transition_measured"),(early_stage,"observed_stage")):
@@ -3725,7 +3736,9 @@ def main(*, capture_daily_transition_research=False):
         now,directory=listing_directory)
     geometry_cases=[r["heartbeat_geometry_first_research"] for r in research_rows if r.get("heartbeat_geometry_first_research")]
     long_cache={}
-    cycle_checks=attach_structural_cycles(geometry_cases,yf,benchmark_identity_rows,now,cache=long_cache)
+    ready_geometry=[r for r in geometry_cases if geometry_first_watch_kind(r) is not None]
+    controls=[r for r in geometry_cases if geometry_first_watch_kind(r) is None]
+    cycle_checks=attach_structural_cycles(ready_geometry,yf,benchmark_identity_rows,now,cache=long_cache)
     # Share the pre-existing maximum four unique long reads across all observed
     # research rows. A ticker seen in both lanes gets one same-response read.
     ignition_status={};ignition_rows=[];stage_status={};stage_rows=[]
@@ -3741,7 +3754,11 @@ def main(*, capture_daily_transition_research=False):
     # research stays independently measured even if the expanded lane overlaps.
     lanes=[(r,"ignition",r["high_cap_gap_pct"]) for r in ignition_rows]
     lanes.extend((r,"stage",r["cap_gap_high_pct"]) for r in stage_rows)
-    for row,lane,gap in sorted(lanes,key=lambda item:(item[0].get("liquidity_floor_met") is not True,item[2],item[0]["ticker"],item[1])):
+    def research_priority(item):
+        r,lane,gap=item;local=r.get("local_base_evidence") if lane=="stage" else None
+        return (r.get("liquidity_floor_met") is not True,local is None,
+                local["median_span_pct"] if local else float("inf"),local["gap_pct"] if local else gap,r["ticker"],lane)
+    for row,lane,gap in sorted(lanes,key=research_priority):
         key=(row["ticker"],row["canonical_currency"])
         if row.get("liquidity_floor_met") is not True:
             row["long_context"]={"state":"unknown","reason":"liquidity_below_floor_or_unverified"}
@@ -3756,9 +3773,33 @@ def main(*, capture_daily_transition_research=False):
                 else:stage_checks+=1
             row["long_context"]=observe_ignition_context(yf,row,now,long_cache)
             row["shared_long_response_reused"]=reused
-            if lane=="stage" and row["long_context"].get("reason")=="frozen_ignition_anchor_mismatch":
+            if lane=="stage" and (row.get("local_base_evidence") or row["long_context"].get("reason")=="frozen_ignition_anchor_mismatch"):
                 row["independent_long_response"]=independent_long_stage_capture(
                     long_cache.get(key),row,benchmark_identity_rows.get(row["ticker"]) or {},fx,listing_directory,now)
+    cycle_checks+=attach_structural_cycles(controls,yf,benchmark_identity_rows,now,
+        limit=max(0,4-cycle_checks-ignition_checks-stage_checks),cache=long_cache)
+    # A local-base watch uses the fresh independent same-response observation
+    # only; never splice changed fields from the former frozen stage.
+    local_rows=[]
+    for row in stage_rows:
+        ind=row.get("independent_long_response") or {}
+        if ind.get("status")!="independent_stage_observed" or not ind.get("local_base_evidence"):continue
+        ticker=row["ticker"];identity=benchmark_identity_rows.get(ticker) or {}
+        watch={"policy":LOCAL_BASE_POLICY,"research_only":True,"no_eligibility_effect":True,
+            "probability_calibrated":False,"ticker":ticker,"verified_at":now.isoformat(),
+            "source_read_at":ind.get("observed_at"),"last_session":ind["fresh_stage"]["last_session"],
+            "basis":"frozen_original" if ind["fresh_stage"]["anchor_sha256"]==row["anchor_sha256"] else "independent_long_response",
+            "canonical_identity":{k:identity.get(k) for k in ("ticker","name","currency","quote_type")},
+            "provider_quote":{"symbol":ind.get("provider_symbol"),"currency":ind.get("provider_currency"),
+                "exchangeName":ind.get("provider_exchange"),"instrumentType":ind.get("provider_type")},
+            "session_integrity":ind.get("session_integrity"),"cap_group_index_units":row["cap_group_index_units"],
+            "usd_turnover20":ind.get("usd_turnover20"),"stage_evidence":ind["fresh_stage"],
+            "local_base_evidence":ind["local_base_evidence"],"long_context":ind["long_context"],
+            "same_session_pivot_evidence":ind["local_same_session_pivot_evidence"]}
+        if local_base_watch_valid(watch):local_rows.append(watch)
+    local_watch={"policy":LOCAL_BASE_POLICY,"scope":"observed_recent_same_day_research_only",
+        "captured_at":now.isoformat(),"research_only":True,"probability_calibrated":False,
+        "no_eligibility_effect":True,"rows":local_rows}
     ignition_research={"policy":IGNITION_POLICY,"research_only":True,"probability_calibrated":False,
         "no_eligibility_effect":True,"captured_at":now.isoformat(),"status_counts":ignition_status,
         "shared_long_history_checks":ignition_checks,"rows":ignition_rows}
@@ -3796,6 +3837,7 @@ def main(*, capture_daily_transition_research=False):
              "heartbeat_geometry_first_watch":geometry_watch,
              "heartbeat_first_ignition_research":ignition_research,
              "heartbeat_early_cycle_stage":stage_research,
+             "heartbeat_local_base_watch":local_watch,
              **({"daily_geometry_transition_capture":transition_research} if transition_research is not None else {}),
              "daily_chart_review":{**daily_chart_review(watch_previous,chart_review_rows,set(tickers),eligible_universe_tickers(stocks),now),
                  "slot_adjudication":{"scope":"current_slot_processed_tickers_only",
