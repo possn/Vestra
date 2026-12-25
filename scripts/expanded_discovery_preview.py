@@ -17,6 +17,7 @@ from listed_equity_discovery import collect as collect_us, VENUES as US_VENUES
 from euronext_listed_discovery import collect as collect_eu
 from uk_canada_listed_discovery import collect_additional, POLICY as UK_CA_POLICY
 from nordic_listed_discovery import collect as collect_nordic, POLICY as NORDIC_POLICY, VENUES as NORDIC_VENUES, FX_URL as NORDIC_FX_URL
+from swiss_listed_discovery import collect as collect_swiss, POLICY as SWISS_POLICY
 from daily_geometry_watch_due import partition_count
 from nyse_arca_core_calendar import core_sessions
 from equity_fund_identity import exclude_verified_funds,exclude_verified_warrants
@@ -28,16 +29,17 @@ POLICY="expanded_source_discovery_preview_v1"
 LISTING_REGIONS={**{(v,"USD"):"United States" for v in US_VENUES},
     ("PAR","EUR"):"France",("MIL","EUR"):"Italy",("AMS","EUR"):"Netherlands",
     ("BRU","EUR"):"Belgium",("LIS","EUR"):"Portugal",("ISE","EUR"):"Ireland",
-    ("TOR","CAD"):"Canada",("VAN","CAD"):"Canada",("LSE","GBp"):"United Kingdom",
+    ("TOR","CAD"):"Canada",("VAN","CAD"):"Canada",("LSE","GBp"):"United Kingdom",("EBS","CHF"):"Switzerland",
     **{(venue,row[0]):row[1] for venue,row in NORDIC_VENUES.items()}}
 
 def verified_source_cap(q,source,now):
     policy=source.get("policy")
     native=q.get("observed_cap")
     if type(native) not in (int,float) or not math.isfinite(native) or native<=0:return None
-    if policy==NORDIC_POLICY:
+    if policy in (NORDIC_POLICY,SWISS_POLICY):
         venue=q.get("exchange");currency=q.get("currency")
-        if venue not in NORDIC_VENUES or NORDIC_VENUES[venue][0]!=currency or q.get("cap_currency")!=currency:return None
+        official_currency=(NORDIC_VENUES.get(venue,(None,))[0] if policy==NORDIC_POLICY else ('CHF' if venue=='EBS' else None))
+        if currency is None or official_currency!=currency or q.get("cap_currency")!=currency:return None
         usd=q.get("observed_cap_usd");ratio=q.get("cap_unit_ratio");fx=q.get("usd_per_native")
         price=q.get("observed_price");shares=q.get("observed_shares")
         reference=source.get("fx") or {};rates=reference.get("dkk_per_100") or {}
@@ -93,7 +95,7 @@ def canonical_cap_gap(records,source,record,q):
     policy=source.get("policy")
     if policy=="us_listed_common_stock_discovery_v1":official=record.get("security_name")
     elif policy=="euronext_exact_eur_equity_discovery_v1":official=record.get("name")
-    elif policy in (UK_CA_POLICY+"_canada",UK_CA_POLICY+"_uk",NORDIC_POLICY):official=record.get("official_issuer")
+    elif policy in (UK_CA_POLICY+"_canada",UK_CA_POLICY+"_uk",NORDIC_POLICY,SWISS_POLICY):official=record.get("official_issuer")
     else:return False
     observed={_exact_name(official),_exact_name(q.get("name"))}-{ "" }
     label=current.get("name")
@@ -167,7 +169,7 @@ def plan(out,scheduled=False):
         return []
     import yfinance as yf
     canonical=json.loads(scanner.INDEX.read_text())
-    sources=(collect_us(yf,now),collect_eu(yf,now),*collect_additional(yf,now),collect_nordic(yf,now,canonical))
+    sources=(collect_us(yf,now),collect_eu(yf,now),*collect_additional(yf,now),collect_nordic(yf,now,canonical),collect_swiss(yf,now,canonical))
     out.mkdir(parents=True,exist_ok=True)
     index=research_index(canonical,sources,now)
     expected=sorted(scanner.eligible_universe_tickers(index["stocks"]))

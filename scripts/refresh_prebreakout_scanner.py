@@ -2925,7 +2925,7 @@ def independent_long_stage_capture(observed,row,canonical,fx,directory,now):
                     or expected_quote.get("quote_type")!="EQUITY"):
                 return {**unknown,"status":"source_quote_identity_mismatch"}
             extended_calendar=exact_quote_calendar(closed,quote,now.date())
-            if extended_calendar["state"] in ("known_euronext_sessions_incomplete","known_tmx_sessions_incomplete","known_nordic_sessions_incomplete"):
+            if extended_calendar["state"] in ("known_euronext_sessions_incomplete","known_tmx_sessions_incomplete","known_nordic_sessions_incomplete","known_swiss_sessions_incomplete"):
                 return {**unknown,"status":extended_calendar["state"],"extended_calendar_evidence":extended_calendar}
         if integrity in ("known_us_sessions_incomplete","known_bme_sessions_incomplete"):
             return {**unknown,"status":integrity}
@@ -3113,7 +3113,7 @@ def main(*, capture_daily_transition_research=False):
         heartbeat_pre_cross_setup, HEARTBEAT_PRE_CROSS_POLICY)
     from equity_fund_identity import exclude_verified_funds, exclude_verified_warrants
     from prebreakout_session_integrity import POLICY as chart_session_policy, session_integrity, publication_policy_valid
-    from extended_cash_calendar import source_research_nordic_calendar
+    from extended_cash_calendar import source_research_nordic_calendar, source_research_swiss_calendar
     import yfinance as yf
     from prebreakout_structural_cycle import measure_ignition, IGNITION_POLICY, observe_stage, STAGE_POLICY, local_base_evidence, LOCAL_BASE_POLICY, local_base_watch_valid
     now=datetime.now(timezone.utc)
@@ -3365,8 +3365,9 @@ def main(*, capture_daily_transition_research=False):
                 row_missing_ohlcv+=int(not bool(bars))
                 session_status=session_integrity(bars,ticker,benchmark_identity_rows.get(ticker),listing_directory,now)
                 session_integrity_counts[session_status]=session_integrity_counts.get(session_status,0)+1
-                research_calendar=source_research_nordic_calendar(bars,ticker,benchmark_identity_rows.get(ticker),now.date())
-                research_session_veto=(research_calendar is not None and research_calendar.get("state")!="known_nordic_sessions_complete")
+                research_calendar=(source_research_nordic_calendar(bars,ticker,benchmark_identity_rows.get(ticker),now.date())
+                                   or source_research_swiss_calendar(bars,ticker,benchmark_identity_rows.get(ticker),now.date()))
+                research_session_veto=(research_calendar is not None and research_calendar.get("state") not in ("known_nordic_sessions_complete","known_swiss_sessions_complete"))
                 missing_session=session_status=="known_us_sessions_incomplete" or research_session_veto
                 missing_reason="research_source_session_incomplete" if research_session_veto else "known_us_sessions_incomplete"
                 if missing_session:missing_us_sessions.add(ticker)
