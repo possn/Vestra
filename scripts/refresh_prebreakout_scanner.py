@@ -2897,6 +2897,7 @@ def independent_long_stage_capture(observed,row,canonical,fx,directory,now):
     """
     from prebreakout_structural_cycle import observe_stage, ignition_long_context, local_base_evidence, bme_local_session_integrity
     from prebreakout_session_integrity import session_integrity
+    from extended_cash_calendar import exact_quote_calendar
     unknown={"research_only":True,"no_eligibility_effect":True,"probability_calibrated":False}
     try:
         if not observed or "reason" in observed:
@@ -2910,6 +2911,22 @@ def independent_long_stage_capture(observed,row,canonical,fx,directory,now):
         integrity=session_integrity(closed,ticker,canonical,directory,now)
         if integrity=="calendar_not_verified":
             integrity=bme_local_session_integrity(closed,quote,now.date())
+        # A further exact venue calendar can veto missing/extra dates on this
+        # independent response, but cannot confer canonical watch eligibility.
+        # Preserve the detailed result separately until the UI and USD cap
+        # proof contracts support the new venues.
+        extended_calendar=None
+        if integrity=="calendar_not_verified":
+            expected_quote=canonical.get("source_quote")
+            if expected_quote is not None and (not isinstance(expected_quote,dict)
+                    or expected_quote.get("ticker")!=ticker
+                    or expected_quote.get("exchange")!=quote.get("exchangeName")
+                    or expected_quote.get("currency")!=quote.get("currency")
+                    or expected_quote.get("quote_type")!="EQUITY"):
+                return {**unknown,"status":"source_quote_identity_mismatch"}
+            extended_calendar=exact_quote_calendar(closed,quote,now.date())
+            if extended_calendar["state"] in ("known_euronext_sessions_incomplete","known_tmx_sessions_incomplete"):
+                return {**unknown,"status":extended_calendar["state"],"extended_calendar_evidence":extended_calendar}
         if integrity in ("known_us_sessions_incomplete","known_bme_sessions_incomplete"):
             return {**unknown,"status":integrity}
         fresh=observe_stage(closed[-320:],technical_evidence_shadow(closed[-252:]),now.date())
@@ -2929,7 +2946,8 @@ def independent_long_stage_capture(observed,row,canonical,fx,directory,now):
             "old_anchor_sha256":row.get("anchor_sha256"),"fresh_stage":fresh,
             "provider_symbol":ticker,"provider_currency":quote["currency"],"provider_exchange":quote["exchangeName"],
             "provider_type":quote["instrumentType"],
-            "session_integrity":integrity,"usd_turnover20":usd,"liquidity_floor_met":usd is not None and usd>=floor,
+            "session_integrity":integrity,"extended_calendar_evidence":extended_calendar,
+            "usd_turnover20":usd,"liquidity_floor_met":usd is not None and usd>=floor,
             "same_session_pivot_evidence":intraday,"long_context":context}
     except (KeyError,ValueError,TypeError,IndexError,AttributeError):
         return {**unknown,"status":"independent_observation_invalid"}

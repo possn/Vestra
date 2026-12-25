@@ -1,4 +1,4 @@
-"""Isolated OHLCV review of source-discovered symbols absent from canonical index.
+"""Isolated OHLCV review of verified source symbols outside canonical eligibility.
 
 Temporary preview rows contain only observed listing/cap data. They are NOT
 canonical market data. The scanner output remains an artifact, not a feed, and
@@ -10,6 +10,7 @@ from datetime import date,datetime,timedelta,timezone
 import hashlib
 import json
 import math
+import re
 from pathlib import Path
 import subprocess
 from listed_equity_discovery import collect as collect_us, VENUES as US_VENUES
@@ -55,8 +56,41 @@ def verified_source_cap(q,source,now):
         or reference.get("source")!=q["fx_source"] or reference.get("reference_date")!=q["fx_reference_date"]):return None
     return usd,"verified_source_quote_cap_usd"
 
+def _exact_name(value):
+    return "".join(c for c in value.casefold() if c.isalnum()) if isinstance(value,str) else ""
+
+
+def canonical_cap_gap(records,source,record,q):
+    """An existing listing is not covered if its canonical cap is missing or low.
+
+    This grants chart research only, not canonical market-cap correction. A
+    duplicate, uncertain identity, explicit non-equity or currency mismatch
+    remains excluded; an already eligible canonical listing is never repeated.
+    """
+    if len(records)!=1:return False
+    current=records[0]
+    if current.get("quote_type")!="EQUITY" or current.get("currency")!=q.get("currency"):return False
+    if scanner.eligible_universe_tickers(records):return False
+    cap=current.get("market_cap")
+    if cap is not None and (type(cap) not in (int,float) or not math.isfinite(cap) or cap<0 or cap>=300_000_000):return False
+    policy=source.get("policy")
+    if policy=="us_listed_common_stock_discovery_v1":official=record.get("security_name")
+    elif policy=="euronext_exact_eur_equity_discovery_v1":official=record.get("name")
+    elif policy in (UK_CA_POLICY+"_canada",UK_CA_POLICY+"_uk"):official=record.get("official_issuer")
+    else:return False
+    observed={_exact_name(official),_exact_name(q.get("name"))}-{ "" }
+    label=current.get("name")
+    if not observed or not _exact_name(label):return False
+    if _exact_name(label) in observed:return True
+    if q.get("exchange")=="LSE" and isinstance(label,str):
+        parts=re.split(r"\bORD\b",label,maxsplit=1,flags=re.I)
+        return len(parts)==2 and _exact_name(parts[0]) in observed
+    return False
+
+
 def research_index(canonical,sources,now):
-    existing={r.get("ticker") for r in canonical["stocks"]}
+    existing={}
+    for r in canonical["stocks"]:existing.setdefault(r.get("ticker"),[]).append(r)
     result={}
     for source in sources:
         for record in source["rows"]:
@@ -64,22 +98,25 @@ def research_index(canonical,sources,now):
             ticker=record.get("ticker")
             verified=verified_source_cap(q,source,now)
             cap,basis=verified if verified else (None,None)
-            if (ticker in existing or ticker in result or not isinstance(ticker,str)
+            if (ticker in result or not isinstance(ticker,str)
                 or q.get("ticker")!=ticker or q.get("quote_type")!="EQUITY"
                 or q.get("exchange")!=record.get("exchange")
                 or (q.get("exchange"),q.get("currency")) not in LISTING_REGIONS
                 or type(cap) not in (int,float) or not math.isfinite(cap) or cap<300_000_000
                 or not isinstance(q.get("name"),str) or not q["name"].strip()):
                 continue
+            gap=ticker in existing
+            if gap and not canonical_cap_gap(existing[ticker],source,record,q):continue
             result[ticker]={"ticker":ticker,"name":q["name"],"quote_type":"EQUITY",
                 "currency":q["currency"],"market_cap":cap,"region":LISTING_REGIONS[(q["exchange"],q["currency"])],
                 "discovery_only":True,"score":None,"data_confidence":"metadata_only",
-                "research_cap_basis":basis,
+                "research_cap_basis":basis,"research_intake":"canonical_cap_gap" if gap else "outside_canonical",
                 "source_quote":q,"discovery_source_policy":source["policy"]}
     stocks,removed=exclude_verified_funds(list(result.values()),now.date())
     stocks,warrants=exclude_verified_warrants(stocks,now.date())
     return {"schema":POLICY,"research_only":True,"no_eligibility_effect":True,
             "generated_at":now.isoformat(),"canonical_index_count":len(existing),
+            "canonical_cap_gap_count":sum(r.get("research_intake")=="canonical_cap_gap" for r in stocks),
             "source_observations":[{"policy":s["policy"],"status":s.get("status","observed"),"rows":len(s["rows"])} for s in sources],
             "stocks":sorted(stocks,key=lambda r:r["ticker"])}
 

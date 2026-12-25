@@ -226,7 +226,7 @@ def main() -> None:
         "source_agreement_method": SOURCE_AGREEMENT_METHOD,
         "rows_changed": changed,
     }
-    STOCKS.write_text(json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    STOCKS.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n", encoding="utf-8")
     print(f"Provenance normalized: {changed} rows changed")
 
 

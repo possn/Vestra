@@ -328,12 +328,51 @@ def _reviewed_sec_source(symbol,row,as_of):
     return None
 
 
+@lru_cache(maxsize=1)
+def _source_sec_reviews():
+    """Positive exact issuer reviews from a pinned, noncanonical source roster."""
+    try:
+        raw=Path(__file__).with_name("sec_cef_source_reviewed.json").read_bytes()
+        if len(raw)>256_000:return {}
+        review=json.loads(raw);entries=review.get("entries")
+        if (review.get("schema")!="vestra_sec_cef_source_review_v1" or not isinstance(entries,dict)
+                or len(entries)>256 or not all(re.fullmatch(r"[a-f0-9]{64}",str(review.get(k) or ""))
+                for k in ("source_index_sha256","source_proof_sha256","sec_ticker_map_sha256"))):return {}
+        return entries
+    except (OSError,ValueError,TypeError,AttributeError):return {}
+
+
+def _reviewed_source_sec_fund(symbol,row,as_of):
+    evidence=_source_sec_reviews().get(symbol)
+    if not isinstance(evidence,dict) or not isinstance(row,dict):return None
+    if (evidence.get("ticker")!=symbol or row.get("ticker")!=symbol or evidence.get("mic")!="XNYS"
+            or row.get("name")!=evidence.get("source_name")
+            or (row.get("region"),row.get("currency"),row.get("quote_type"))!=("United States","USD","EQUITY")):
+        return None
+    # Refuse a conflicting listing venue, including the observed source quote.
+    for key in ("exchange","venue","mic"):
+        value=row.get(key)
+        if value is not None and (not isinstance(value,str) or value.strip().upper() not in _DEC21_KNOWN_VENUES["XNYS"]):return None
+    quote=row.get("source_quote")
+    if quote is not None and (not isinstance(quote,dict) or quote.get("ticker")!=symbol
+            or quote.get("exchange")!="NYQ" or quote.get("currency")!="USD"
+            or quote.get("quote_type")!="EQUITY" or quote.get("name")!=evidence["source_name"]):return None
+    try:
+        source=evidence["source_url"];cik=evidence["cik"];acc=evidence["accession"]
+        if (date.fromisoformat(evidence["effective_on"])<=as_of<date.fromisoformat(evidence["review_by"])
+                and re.fullmatch(r"\d{10}",cik) and re.fullmatch(r"\d{18}",acc)
+                and source==f"https://www.sec.gov/Archives/edgar/data/{int(cik)}/{acc}/primary_doc.xml"
+                and re.fullmatch(r"[a-f0-9]{64}",evidence["xml_sha256"])):return source
+    except (KeyError,ValueError,TypeError):pass
+    return None
+
+
 def verified_fund_identity(symbol,row,as_of):
     return _fund_identity_source(symbol,row,as_of) is not None
 
 
 def _fund_identity_source(symbol,row,as_of):
-    source=_reviewed_sec_source(symbol,row,as_of)
+    source=_reviewed_sec_source(symbol,row,as_of) or _reviewed_source_sec_fund(symbol,row,as_of)
     if source is not None:
         return source
     evidence=CONFIRMED_FUND_IDENTITIES.get(symbol)

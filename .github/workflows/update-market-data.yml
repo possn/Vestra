@@ -181,6 +181,9 @@ jobs:
           git config user.name "vestra-data-bot"
           git config user.email "actions@users.noreply.github.com"
           git add data/
+          # Avoid deterministic remote GH001 failures and useless push retries.
+          # This measures the exact staged Git blobs; it never trims market data.
+          python scripts/check_staged_data_blob_budget.py
           if git diff --cached --quiet; then
             echo "Sem alterações nos dados — nada para gravar."
           else
