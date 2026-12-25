@@ -1,8 +1,8 @@
 {
   "schema": "vestra_daily_geometry_transition_forward_v1",
-  "generated_at": "2026-12-25T01:56:05.630189+00:00",
+  "generated_at": "2026-12-25T03:07:02.163454+00:00",
   "completed_before_utc_date": "2026-12-25",
-  "full_evaluation_status": "benchmark_spy_unavailable_full_report_unchanged",
+  "full_evaluation_status": "full_evaluation_available",
   "daily_geometry_transition_forward": {
     "policy": "daily_geometry_transition_capture_v1",
     "research_only": true,
@@ -526,7 +526,7 @@
         "published_at": "2026-12-22T19:07:17.948509+00:00",
         "source_commit": "9385d7c04653f55cbdf3cf3e548d7889e0b9f363",
         "chart_session_policy": null,
-        "anchor_status": "missing_or_changed_ohlcv",
+        "anchor_status": "frozen_ohlcv_hash_mismatch",
         "endpoint_listing_continuity_verified": false,
         "selection_input_status": "legacy_selection_input_not_captured",
         "provider_basis_comparison": {
@@ -660,7 +660,7 @@
         "published_at": "2026-12-22T19:07:17.948509+00:00",
         "source_commit": "9385d7c04653f55cbdf3cf3e548d7889e0b9f363",
         "chart_session_policy": null,
-        "anchor_status": "missing_or_changed_ohlcv",
+        "anchor_status": "frozen_ohlcv_hash_mismatch",
         "endpoint_listing_continuity_verified": false,
         "selection_input_status": "legacy_selection_input_not_captured",
         "provider_basis_comparison": {
@@ -820,7 +820,7 @@
         "source_commit": "9def53b49822dff891639443cb93b285aba9ef63",
         "chart_session_policy": "known_us_core_session_continuity_v1",
         "unmatched_observational_control": true,
-        "anchor_status": "missing_or_changed_ohlcv",
+        "anchor_status": "frozen_ohlcv_hash_mismatch",
         "endpoint_listing_continuity_verified": false,
         "selection_input_status": "unverified",
         "provider_basis_comparison": {
@@ -840,7 +840,12 @@
           "60": {
             "status": "unknown"
           }
-        }
+        },
+        "changed_anchor_fields": [
+          "close",
+          "high",
+          "low"
+        ]
       },
       {
         "ticker": "NMFC",
@@ -1000,8 +1005,14 @@
         "endpoint_listing_continuity_verified": false,
         "selection_input_status": "unverified",
         "provider_basis_comparison": {
-          "status": "unavailable",
-          "changed_fields": []
+          "status": "raw_observations_changed",
+          "changed_fields": [
+            "close",
+            "high",
+            "volume",
+            "reported_adjusted_close",
+            "adjustment_ratio"
+          ]
         },
         "outcomes": {
           "5": {
@@ -1172,12 +1183,16 @@
         "source_commit": "6e93e2d9472ebc3c5b53d0343ed993a5f70babc0",
         "chart_session_policy": "known_us_core_session_continuity_v1",
         "unmatched_observational_control": true,
-        "anchor_status": "missing_or_changed_ohlcv",
+        "anchor_status": "frozen_ohlcv_hash_mismatch",
         "endpoint_listing_continuity_verified": false,
         "selection_input_status": "unverified",
         "provider_basis_comparison": {
-          "status": "unavailable",
-          "changed_fields": []
+          "status": "raw_observations_changed",
+          "changed_fields": [
+            "high",
+            "low",
+            "volume"
+          ]
         },
         "outcomes": {
           "5": {
@@ -1192,21 +1207,20 @@
           "60": {
             "status": "unknown"
           }
-        }
+        },
+        "changed_anchor_fields": [
+          "high",
+          "low",
+          "volume"
+        ]
       }
     ],
     "provider_basis_diagnostic_only": true,
     "provider_basis_comparison_counts": {
       "not_captured": 3,
-      "unavailable": 2
+      "raw_observations_changed": 2
     },
-    "download_failures": {
-      "BSX": "incomplete_adjusted_ohlcv",
-      "EQIX": "incomplete_adjusted_ohlcv",
-      "PH": "incomplete_adjusted_ohlcv",
-      "NMFC": "incomplete_adjusted_ohlcv",
-      "RVMD": "incomplete_adjusted_ohlcv"
-    },
+    "download_failures": {},
     "raw_basis_diagnostics": {
       "policy": "first_raw_basis_per_ticker_unused_daily_slots_v1",
       "source_diagnostic_only": true,
@@ -1219,7 +1233,7 @@
       "selected_additional_proofs": 3,
       "total_request_slots": 8,
       "comparison_counts": {
-        "unavailable": 3
+        "raw_observations_changed": 3
       },
       "records": [
         {
@@ -1228,11 +1242,15 @@
           "published_at": "2026-12-25T00:26:33.489279+00:00",
           "last_session": "2026-12-24",
           "provider_basis_comparison": {
-            "status": "unavailable",
-            "changed_fields": []
+            "status": "raw_observations_changed",
+            "changed_fields": [
+              "volume",
+              "reported_adjusted_close",
+              "adjustment_ratio"
+            ]
           },
-          "adjusted_selection_status": "unavailable",
-          "download_error": "incomplete_adjusted_ohlcv"
+          "adjusted_selection_status": "mismatch",
+          "download_error": null
         },
         {
           "ticker": "PH",
@@ -1240,11 +1258,17 @@
           "published_at": "2026-12-25T00:26:33.489279+00:00",
           "last_session": "2026-12-24",
           "provider_basis_comparison": {
-            "status": "unavailable",
-            "changed_fields": []
+            "status": "raw_observations_changed",
+            "changed_fields": [
+              "high",
+              "low",
+              "volume",
+              "reported_adjusted_close",
+              "adjustment_ratio"
+            ]
           },
-          "adjusted_selection_status": "unavailable",
-          "download_error": "incomplete_adjusted_ohlcv"
+          "adjusted_selection_status": "mismatch",
+          "download_error": null
         },
         {
           "ticker": "SCHW",
@@ -1252,11 +1276,16 @@
           "published_at": "2026-12-25T00:26:33.489279+00:00",
           "last_session": "2026-12-24",
           "provider_basis_comparison": {
-            "status": "unavailable",
-            "changed_fields": []
+            "status": "raw_observations_changed",
+            "changed_fields": [
+              "high",
+              "volume",
+              "reported_adjusted_close",
+              "adjustment_ratio"
+            ]
           },
-          "adjusted_selection_status": "unavailable",
-          "download_error": "incomplete_adjusted_ohlcv"
+          "adjusted_selection_status": "mismatch",
+          "download_error": null
         }
       ]
     }
