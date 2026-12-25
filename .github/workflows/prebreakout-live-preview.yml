@@ -190,6 +190,7 @@ jobs:
               "same_response_adjustment_audit": scan.get("same_response_adjustment_audit"),
               "heartbeat_geometry_first_research": scan.get("heartbeat_geometry_first_research"),
               "heartbeat_first_ignition_research": scan.get("heartbeat_first_ignition_research"),
+              "heartbeat_early_cycle_stage": scan.get("heartbeat_early_cycle_stage"),
               "heartbeat_geometry_first_watch": {
                   **scan.get("heartbeat_geometry_first_watch", {}),
                   "rows": [r for r in scan.get("heartbeat_geometry_first_watch", {}).get("rows", [])
@@ -211,7 +212,16 @@ jobs:
           assert ignition["probability_calibrated"] is False
           assert sum(ignition["status_counts"].values()) == scan["attempted"]
           assert ignition["status_counts"].get("synchronized_transition_measured", 0) == len(ignition["rows"])
-          assert 0 <= ignition["shared_long_history_checks"] + summary["heartbeat_geometry_first_watch"]["structural_cycle_checks"] <= 4
+          stage = summary["heartbeat_early_cycle_stage"]
+          assert stage["research_only"] is True and stage["no_eligibility_effect"] is True
+          assert stage["probability_calibrated"] is False
+          assert sum(stage["status_counts"].values()) == scan["attempted"]
+          assert stage["status_counts"].get("observed_stage", 0) == len(stage["rows"])
+          assert len({row["ticker"] for row in stage["rows"]}) == len(stage["rows"])
+          assert all(row["status"] == "observed_stage" and row["research_only"] is True
+                     and row["stage"] in ("approach","synchronized_reclaim") and row["ticker"] in chosen
+                     for row in stage["rows"]) if partition >= 0 else True
+          assert 0 <= ignition["shared_long_history_checks"] + stage["shared_long_history_checks"] + summary["heartbeat_geometry_first_watch"]["structural_cycle_checks"] <= 4
           assert len({row["ticker"] for row in ignition["rows"]}) == len(ignition["rows"])
           assert all(row["status"] == "synchronized_transition_measured" and row["research_only"] is True
                      and row["ticker"] in chosen for row in ignition["rows"]) if partition >= 0 else True

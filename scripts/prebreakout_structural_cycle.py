@@ -1,7 +1,8 @@
 """Conservative long-cycle screen, before presenting an initial pre-breakout.
 
 This is observed context, not a probability or retrospective outcome. A
-252-session cap followed by 60 closes above it and an entirely elevated
+252-session cap followed by 60 consecutive closes above it (or 60 of an
+80-session fully observed retest window, with final close above) and an entirely elevated
 active base demonstrates a continuation. A verified 80-session reset below
 that cap invalidates the old veto. An incomplete history cannot prove absence.
 """
@@ -10,7 +11,7 @@ import hashlib
 import json
 import math
 
-POLICY="heartbeat_prior_cycle_v1"
+POLICY="heartbeat_prior_cycle_v2"
 REFERENCE=252
 CONTEXT=504
 FOLLOW=60
@@ -44,23 +45,32 @@ def classify(bars,base_start,last_session):
         proof_hash=hashlib.sha256(json.dumps([[b.get(k) for k in ("date","close","high","low","volume")] for b in bars[begin:]],separators=(",",":"),allow_nan=False).encode()).hexdigest()
         evidence={**unknown,"context_first_session":days[begin],"context_sessions":len(bars)-begin,
                   "active_base_floor":floor,"context_sha256":proof_hash,"lookback_sessions":REFERENCE,
-                  "prebase_search_sessions":CONTEXT,"follow_through_sessions":FOLLOW,"reset_sessions":RESET}
+                  "prebase_search_sessions":CONTEXT,"follow_through_sessions":FOLLOW,"reset_sessions":RESET,
+                  "follow_retest_window_sessions":RESET}
         resets=[]
         for i in range(first,min(start,len(bars)-FOLLOW)):
             window=bars[i-REFERENCE:i+FOLLOW+1]
             if not all(valid(b) for b in window):continue
             ref=bars[i-REFERENCE:i]
             pivot=max(b["high"] for b in ref)
-            if not (bars[i-1]["close"]<=pivot and bars[i]["close"]>pivot*1.005 ):continue
-            if not all(b["close"]>pivot for b in bars[i+1:i+1+FOLLOW]):continue
+            if not bars[i-1]["close"]<=pivot<bars[i]["close"]:continue
+            strict=bars[i]["close"]>pivot*1.005 and all(b["close"]>pivot for b in bars[i+1:i+1+FOLLOW])
+            n=FOLLOW if strict else RESET
+            follow=bars[i+1:i+n+1]
+            if len(follow)!=n or not all(valid(b) for b in follow):continue
+            above=sum(b["close"]>pivot for b in follow)
+            if (not strict and (above<FOLLOW or follow[-1]["close"]<=pivot
+                    or max(b["close"] for b in bars[i:i+n+1])<=pivot*1.005)):continue
             streak=0;reset=None
-            for b in bars[i+FOLLOW+1:start]:
+            for b in bars[i+n+1:start]:
                 streak=streak+1 if valid(b) and b["close"]<=pivot else 0
                 if streak==RESET:
                     reset=b["date"];break
             record={"breakout_session":days[i],"adjusted_prior_cap":pivot,
                     "cap_session":next(b["date"] for b in ref if b["high"]==pivot),
-                    "breakout_close":bars[i]["close"],"follow_through_end":days[i+FOLLOW]}
+                    "breakout_close":bars[i]["close"],"follow_through_end":days[i+n],
+                    "follow_observed_sessions":n,"follow_above_sessions":above,
+                    "retest_sessions":[b["date"] for b in follow if b["close"]<=pivot]}
             if reset is not None:
                 resets.append({**record,"reset_end_session":reset});continue
             if floor<=pivot:continue
@@ -89,6 +99,7 @@ def verified_initial_context(row):
                 and bool(p["provider_exchange"]) and p["provider_instrument_type"]=="EQUITY"
                 and p["lookback_sessions"]==REFERENCE and p["prebase_search_sessions"]==CONTEXT
                 and p["follow_through_sessions"]==FOLLOW and p["reset_sessions"]==RESET
+                and p["follow_retest_window_sessions"]==RESET
                 and type(p["context_sessions"]) is int and p["context_sessions"]>=REFERENCE+CONTEXT+row["base_sessions"]
                 and re.fullmatch(r"[a-f0-9]{64}",p["context_sha256"]) is not None
                 and "prior_breakout" not in p and
@@ -183,6 +194,66 @@ def measure_ignition(bars, features, cutoff):
             "anchor_sha256":ignition_anchor(bars[end-REFERENCE:]) if high_verified else None}
 
 
+def classify_inner_cycle(bars,base_start,first_transition,last_session):
+    """Check a completed structural rise *inside* the frozen pre-transition year.
+    A reset before the base is insufficient if a second old cycle already
+    occurred within it. Use the same 252-cap/60-follow/80-retest/reset windows.
+    No forward bar after the measured transition can confirm an earlier event.
+    """
+    unknown={"policy":"heartbeat_inner_structural_cycle_v1","state":"unknown",
+             "base_start_session":base_start,"first_transition_session":first_transition,"last_session":last_session}
+    try:
+        days=[b["date"] for b in bars]
+        if days!=sorted(set(days)) or days[-1]!=last_session:return {**unknown,"reason":"invalid_sessions"}
+        start=days.index(base_start);end=days.index(first_transition)
+        if start<REFERENCE or end-start!=REFERENCE:return {**unknown,"reason":"incomplete_prior_cap_history"}
+        resets=[];lost=[];pending=[]
+        for i in range(start,end):
+            ref=bars[i-REFERENCE:i]
+            if not all(valid(b) for b in ref) or not valid(bars[i]):continue
+            cap=max(b["high"] for b in ref)
+            if not bars[i-1]["close"]<=cap<bars[i]["close"]:continue
+            pretransition=bars[i:end]
+            if not all(valid(b) for b in pretransition) or max(b["close"] for b in pretransition[:RESET+1])<=cap*1.005:continue
+            strict=i+FOLLOW<end and bars[i]["close"]>cap*1.005 and all(b["close"]>cap for b in bars[i+1:i+FOLLOW+1])
+            n=FOLLOW if strict else RESET
+            w=bars[i+1:min(i+n+1,end)]
+            above=sum(b["close"]>cap for b in w)
+            confirmed=strict or (len(w)==RESET and above>=FOLLOW and w[-1]["close"]>cap)
+            if not confirmed:
+                streak=0;reset=None
+                for item in pretransition[1:]:
+                    streak=streak+1 if item["close"]<=cap else 0
+                    if streak==RESET:reset=item["date"];break
+                if reset:resets.append({"breakout_session":days[i],"adjusted_prior_cap":cap,"reset_end_session":reset})
+                else:pending.append({"breakout_session":days[i],"adjusted_prior_cap":cap,
+                                     "follow_observed_sessions":len(w),"follow_above_sessions":above})
+                continue
+            if not all(valid(b) for b in bars[i:]):continue
+            rec={"breakout_session":days[i],"adjusted_prior_cap":cap,
+                 "cap_session":next(b["date"] for b in ref if b["high"]==cap),
+                 "breakout_close":bars[i]["close"],"follow_through_end":days[i+n],
+                 "follow_observed_sessions":n,"follow_above_sessions":above,
+                 "retest_sessions":[b["date"] for b in w if b["close"]<=cap]}
+            streak=0;reset=None
+            for b in bars[i+n+1:end]:
+                streak=streak+1 if b["close"]<=cap else 0
+                if streak==RESET:reset=b["date"];break
+            if reset:resets.append({**rec,"reset_end_session":reset});continue
+            if bars[-1]["close"]>cap:
+                return {**unknown,"state":"prior_breakout_unreset","prior_breakout":rec,
+                        "current_close":bars[-1]["close"],"no_independent_reset_before_transition":True}
+            lost.append(rec)
+        if lost:return {**unknown,"state":"prior_breakout_lost_reset_unconfirmed","prior_breakout":lost[-1]}
+        if pending:return {**unknown,"state":"prior_breakout_confirmation_pending","prior_breakout":pending[-1]}
+        if not all(valid(b) for b in bars[start-REFERENCE:]):
+            return {**unknown,"reason":"incomplete_inner_context"}
+        if resets:return {**unknown,"state":"reset_observed","reset_evidence":resets[-1]}
+        return {**unknown,"state":"no_confirmed_inner_breakout"}
+    except (KeyError,ValueError,TypeError,IndexError):
+        return {**unknown,"reason":"invalid_inner_context"}
+
+
 def ignition_long_context(bars,row):
     """Only independent long context with the identical frozen current input.
     Close-cap and high-cap evidence are never substituted for each other.
@@ -200,7 +271,14 @@ def ignition_long_context(bars,row):
         result=classify(bars,row["base_start_session"],row["last_session"])
         result["anchor_verified"]=True
         result["anchor_sha256"]=row["anchor_sha256"]
-        end=days.index(row["first_reclaim_session"])
+        transition=row.get("first_transition_session") or row["first_reclaim_session"]
+        end=days.index(transition)
+        inner=classify_inner_cycle(bars,row["base_start_session"],transition,row["last_session"])
+        result["inner_cycle_context"]=inner
+        result["initial_cycle_context_state"]=(
+            "continuation" if result["state"]=="continuation" or inner["state"]=="prior_breakout_unreset" else
+            "initial_context_observed" if result["state"] in ("reset_observed","no_elevated_prior_breakout")
+                and inner["state"] in ("reset_observed","no_confirmed_inner_breakout") else "unknown")
         prior=bars[end-504:end] if end>=504 else []
         if len(prior)==504 and all(type(b.get("close")) in (int,float) and math.isfinite(b["close"]) and b["close"]>0 for b in prior):
             med=[statistics.median(b["close"] for b in prior[i:i+63]) for i in range(0,504,63)]
@@ -208,3 +286,71 @@ def ignition_long_context(bars,row):
         return result
     except (KeyError,ValueError,TypeError,IndexError):
         return {**unknown,"reason":"invalid_long_history"}
+
+
+STAGE_POLICY="heartbeat_early_cycle_stage_research_v1"
+
+def observe_stage(bars,features,cutoff):
+    import statistics
+    if not bars or len(bars)<272:return {'status':'insufficient_history'}
+    bars=bars[-320:];c=[b.get('close') for b in bars]
+    if not all(type(v) in (float,int) and math.isfinite(v) and v>0 for v in c):
+        return {'status':'invalid_close_history'}
+    recent=bars[-60:]
+    if not all(valid({**b,"volume":1.0}) and type(b.get("volume")) in (int,float)
+               and math.isfinite(b["volume"]) and b["volume"]>=0 for b in recent):
+        return {'status':'invalid_recent_ohlcv'}
+    if any(b["volume"]==0 for b in recent):
+        return {'status':'zero_volume_recent_history'}
+    days=[b['date'] for b in bars]
+    try:
+        if days!=sorted(set(days)) or not 0<(cutoff-date.fromisoformat(days[-1])).days<=4:
+            return {'status':'stale_or_unclosed_history'}
+    except (TypeError,ValueError):return {'status':'invalid_dates'}
+    def ma(n,o=0):
+        end=len(c)-o;return sum(c[end-n:end])/n
+    def slope(n,o=0,lookback=5):return 100*(ma(n,o)/ma(n,o+lookback)-1)
+    turn=next((o for o in range(19) if slope(50,o)>0 and slope(50,o+1)<=0 and all(slope(50,k)>0 for k in range(o+1))),None)
+    reclaim=next((o for o in range(10) if c[-1-o]>ma(150,o) and c[-2-o]<=ma(150,o+1)),None)
+    gap=100*(ma(150)/c[-1]-1)
+    if c[-1]<=ma(150):
+        stage='approach'
+        if not 0<=gap<=5 or c[-1]<=ma(50):return {'status':'not_approaching'}
+        if turn is None or turn>9:return {'status':'no_recent_true_ma50_turn'}
+        if any(c[-1-o]>ma(150,o) for o in range(turn+1)):return {'status':'reclaim_lost_after_turn'}
+        first_age=turn
+    else:
+        stage='synchronized_reclaim'
+        if reclaim is None or any(c[-1-o]<=ma(150,o) for o in range(reclaim+1)):
+            return {'status':'no_continuous_fresh_reclaim'}
+        if turn is None or abs(turn-reclaim)>9:return {'status':'no_synchronized_true_turn'}
+        first_age=max(turn,reclaim)
+    if not(slope(150,0,10)>0 or slope(150,0,10)>slope(150,10,10)):
+        return {'status':'ma150_not_improving'}
+    end=len(c)-first_age-1;ref=bars[end-252:end]
+    if len(ref)!=252:return {'status':'insufficient_prior_cap'}
+    cc=max(b['close'] for b in ref)
+    high_verified=all(valid(b) for b in ref)
+    hc=max(b['high'] for b in ref) if high_verified else None
+    if any(b['close']>=cc for b in bars[end:]) or (high_verified and any(b['high']>=hc for b in bars[end:])):
+        return {'status':'prior_cap_touched'}
+    keys=('atr14_to_prior46','realized_vol10_to_vol40','normalized_obv_change20','chaikin_money_flow20','volume9_to_prior40')
+    f={k:features.get(k) for k in keys}
+    if not all(type(v) in (int,float) and math.isfinite(v) for v in f.values()):return {'status':'contraction_accumulation_unmeasured'}
+    a,rv,o,m,vr=(f[k] for k in keys)
+    if not(0<a<=1.1 and 0<rv<=1.1 and min(a,rv)<=.8 and max(o,m)>=.05 and min(o,m)>=-.05):
+        return {'status':'contraction_or_accumulation_missing'}
+    med=[statistics.median(c[i:i+63]) for i in range(end-252,end,63)]
+    return {'status':'observed_stage' if high_verified else 'close_only_stage_high_cap_unverified',
+            'stage':stage,'policy':STAGE_POLICY,'research_only':True,'no_eligibility_effect':True,'probability_calibrated':False,
+            'last_session':days[-1],'base_start_session':ref[0]['date'],'prior_cap_last_session':ref[-1]['date'],
+            'first_transition_session':days[end],'first_ma50_turn_session':days[-1-turn],
+            'ma50_turn_age_sessions':turn,'first_sma150_reclaim_session':days[-1-reclaim] if stage=='synchronized_reclaim' else None,
+            'reclaim_age_sessions':reclaim if stage=='synchronized_reclaim' else None,
+            'ma50_slope5_pct':slope(50),'ma50_slope_before_actual_turn':slope(50,turn+1),'ma150_slope10_pct':slope(150,0,10),
+            'ma150_previous_slope10_pct':slope(150,10,10),'price':c[-1],'ma150_distance_pct':100*(c[-1]/ma(150)-1),
+            'prior_close_cap':cc,'prior_high_cap':hc,'cap_gap_close_pct':100*(cc/c[-1]-1),
+            'cap_gap_high_pct':100*(hc/c[-1]-1) if high_verified else None,
+            'prebase_252_median_span_pct':100*(max(med)/min(med)-1),'quarterly_medians':med,
+            'features':f,'anchor_sessions':len(bars[end-252:]),
+            'anchor_sha256':ignition_anchor(bars[end-252:]) if high_verified else None}
