@@ -355,7 +355,7 @@ def main() -> None:
     }
 
     with open(STOCKS_PATH, "w", encoding="utf-8") as fh:
-        json.dump(payload, fh, ensure_ascii=False, indent=2, allow_nan=False)
+        json.dump(payload, fh, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
         fh.write("\n")
 
     print(

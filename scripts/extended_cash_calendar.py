@@ -1,0 +1,56 @@
+"""Cash-equity core-session dates from official Euronext and TMX schedules.
+
+Calendar checks cover dates only, not auction timestamps, price adjustment,
+issuer identity or historical trading eligibility. Half-days remain sessions.
+No venue inference from ticker suffix and no calendar extrapolation.
+"""
+from datetime import date,timedelta
+
+EURONEXT_SOURCE='https://live.euronext.com/en/resources/trading-hours-holidays'
+TMX_SOURCE='https://www.tsx.com/en/trading/calendars-and-trading-hours/calendar?lang=en'
+TMX_2025_SOURCE='https://www.tsx.com/en/resource/3243/'
+FIRST=date(2025,1,1)
+END=date(2028,1,1)
+EURONEXT_VENUES=frozenset(('AMS','BRU','ISE','LIS','MIL','PAR'))
+TMX_VENUES=frozenset(('TOR','VAN'))
+
+def days(text):return frozenset(date.fromisoformat(x) for x in text.split())
+
+EURONEXT_ALL=days('''2025-01-01 2025-04-18 2025-04-21 2025-05-01 2025-12-25 2025-12-26
+2026-01-01 2026-04-03 2026-04-06 2026-05-01 2026-12-25
+2027-01-01 2027-03-26 2027-03-29''')
+EURONEXT_DUBLIN=days('2025-05-05 2026-05-04 2026-12-28 2027-05-03 2027-12-27 2027-12-28')
+EURONEXT_MILAN=days('2025-12-24 2025-12-31 2026-12-24 2026-12-31')
+TMX_CLOSED=days('''2025-01-01 2025-02-17 2025-04-18 2025-05-19 2025-07-01 2025-08-04 2025-09-01 2025-10-13 2025-12-25 2025-12-26
+2026-01-01 2026-02-16 2026-04-03 2026-05-18 2026-07-01 2026-08-03 2026-09-07 2026-10-12 2026-12-25 2026-12-28
+2027-01-01 2027-02-15 2027-03-26 2027-05-24 2027-07-01 2027-08-02 2027-09-06 2027-10-11 2027-12-27 2027-12-28''')
+
+
+def expected_sessions(venue,start,cutoff):
+    if type(start) is not date or type(cutoff) is not date or not FIRST<=start<cutoff<=END:return None
+    if venue in EURONEXT_VENUES:
+        closed=EURONEXT_ALL | (EURONEXT_DUBLIN if venue=='ISE' else EURONEXT_MILAN if venue=='MIL' else frozenset())
+    elif venue in TMX_VENUES:closed=TMX_CLOSED
+    else:return None
+    return [day for n in range((cutoff-start).days) if (day:=start+timedelta(days=n)).weekday()<5 and day not in closed]
+
+
+def exact_quote_calendar(bars,quote,cutoff,window=320):
+    """Date check on an independently identified source response only."""
+    if not isinstance(quote,dict) or quote.get('instrumentType')!='EQUITY':return {'state':'calendar_not_verified'}
+    venue=quote.get('exchangeName');currency=quote.get('currency')
+    group='euronext' if venue in EURONEXT_VENUES and currency=='EUR' else 'tmx' if venue in TMX_VENUES and currency=='CAD' else None
+    if group is None or type(cutoff) is not date or not FIRST<cutoff<=END:return {'state':'calendar_not_verified'}
+    try:
+        observed_all=[date.fromisoformat(b['date']) for b in bars[-window:]]
+        if not observed_all or observed_all[-1]<FIRST:return {'state':'known_'+group+'_sessions_incomplete'}
+        start=max(FIRST,observed_all[0]); expected=expected_sessions(venue,start,cutoff)
+        observed=[day for day in observed_all if day>=FIRST]
+        if expected is None:return {'state':'calendar_not_verified'}
+        missing=sorted(set(expected)-set(observed));extra=sorted(set(observed)-set(expected))
+        return {'state':'known_'+group+'_sessions_'+('complete' if expected and observed==expected else 'incomplete'),
+                'venue':venue,'currency':currency,'first':start.isoformat(),'cutoff_exclusive':cutoff.isoformat(),
+                'source':EURONEXT_SOURCE if group=='euronext' else TMX_SOURCE,
+                'expected_count':len(expected),'observed_count':len(observed),'missing':[d.isoformat() for d in missing],
+                'extra':[d.isoformat() for d in extra]}
+    except (ValueError,TypeError,KeyError,AttributeError):return {'state':'known_'+group+'_sessions_incomplete'}
