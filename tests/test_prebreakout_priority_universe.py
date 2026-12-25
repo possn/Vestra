@@ -7,14 +7,11 @@ import prebreakout_priority_universe as p
 NOW=datetime(2026,12,25,tzinfo=timezone.utc)
 
 def sheet(date='23-Dec-2026',extra=()):
-    import openpyxl
-    book=openpyxl.Workbook();w=book.active;w.title='holdings'
-    for r in [('Fund Name:','State Street SPDR S&P 500 ETF Trust'),('Ticker Symbol:','SPY'),('Holdings:','As of '+date),(),('Name','Ticker','Identifier','SEDOL','Weight','Sector','Shares Held','Local Currency')]:w.append(r)
+    rows=[('Fund Name:','State Street SPDR S&P 500 ETF Trust'),('Ticker Symbol:','SPY'),('Holdings:','As of '+date),(),('Name','Ticker','Identifier','SEDOL','Weight','Sector','Shares Held','Local Currency')]
     for i in range(500):
         ticker='X'+''.join(chr(65+n) for n in (i//676,(i//26)%26,i%26))
-        w.append(['Issuer '+ticker,ticker,'000000001','-',.2,'-',100,'USD'])
-    for r in extra:w.append(r)
-    b=BytesIO();book.save(b);return b.getvalue()
+        rows.append(['Issuer '+ticker,ticker,'000000001','-',.2,'-',100,'USD'])
+    return rows+list(extra)
 
 def us(name,venue='NMS',currency='USD',typ='EQUITY'):
     return {'ticker':name,'exchange':venue,'source_quote':{'ticker':name,'exchange':venue,'currency':currency,'quote_type':typ}}
@@ -22,9 +19,9 @@ def us(name,venue='NMS',currency='USD',typ='EQUITY'):
 class FocusTests(unittest.TestCase):
     def test_spy_proxy_not_cash_or_merger_receivables(self):
         raw=sheet(extra=[('Cash','-',None,None,1,'-',100,'USD'),('Contingent','2602335D','123456789','-',.00001,'-',30,'USD'),('Class B','BRK.B','084670702','-',1,'-',20,'USD')])
-        d=p.parse_spy(raw,NOW);self.assertEqual(d['as_of'],'2026-12-23');self.assertEqual(len(d['tickers']),501);self.assertIn('BRK-B',d['tickers']);self.assertNotIn('-',d['tickers'])
-        with self.assertRaises(ValueError):p.parse_spy(sheet(date='01-Dec-2026'),NOW)
-        with self.assertRaises(ValueError):p.parse_spy(sheet(extra=[('Duplicate','XAAA','000000001','-',1,'-',20,'USD')]),NOW)
+        d=p.parse_spy_rows(raw,NOW,'0'*64);self.assertEqual(d['as_of'],'2026-12-23');self.assertEqual(len(d['tickers']),501);self.assertIn('BRK-B',d['tickers']);self.assertNotIn('-',d['tickers'])
+        with self.assertRaises(ValueError):p.parse_spy_rows(sheet(date='01-Dec-2026'),NOW,'0'*64)
+        with self.assertRaises(ValueError):p.parse_spy_rows(sheet(extra=[('Duplicate','XAAA','000000001','-',1,'-',20,'USD')]),NOW,'0'*64)
     def test_exact_nasdaq_and_overlap_proof(self):
         source={'policy':p.US_SOURCE,'rows':[us('NVDA'),us('ABC','NCM'),us('XYZ','NGM'),us('NYSE','NYQ'),us('BAD','NMS','EUR'),us('ETF','NMS','USD','ETF')]}
         spy={'status':'observed','tickers':['NVDA','NYSE','MISSING']}

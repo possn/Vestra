@@ -15,7 +15,10 @@ def parse_spy(raw,now):
     import openpyxl
     book=openpyxl.load_workbook(BytesIO(raw),read_only=True,data_only=True)
     if book.sheetnames!=['holdings']:raise ValueError('unexpected SPY workbook')
-    rows=iter(book.active.values)
+    return parse_spy_rows(book.active.values,now,sha256(raw).hexdigest())
+
+def parse_spy_rows(rows,now,source_sha256):
+    rows=iter(rows)
     fund,ticker,stamp,_,header=(next(rows) for _ in range(5))
     if (fund[0]!='Fund Name:' or 'S&P 500' not in fund[1] or ticker[:2]!=('Ticker Symbol:','SPY')
         or stamp[0]!='Holdings:' or header[:8]!=('Name','Ticker','Identifier','SEDOL','Weight','Sector','Shares Held','Local Currency')):raise ValueError('incorrect SPY identity or schema')
@@ -30,7 +33,7 @@ def parse_spy(raw,now):
             or not all(type(v) in (int,float) and math.isfinite(v) and v>0 for v in (weight,shares))):continue
         symbols.append(ticker.replace('.','-'))
     if len(symbols)!=len(set(symbols)) or not 450<=len(symbols)<=550:raise ValueError('incomplete or ambiguous physical SPY holdings')
-    return {'policy':'dated_physical_spy_holdings_proxy_v1','status':'observed','source':SPY_SOURCE,'as_of':day.isoformat(),'source_sha256':sha256(raw).hexdigest(),'tickers':sorted(symbols)}
+    return {'policy':'dated_physical_spy_holdings_proxy_v1','status':'observed','source':SPY_SOURCE,'as_of':day.isoformat(),'source_sha256':source_sha256,'tickers':sorted(symbols)}
 
 def collect_spy(now):
     try:
