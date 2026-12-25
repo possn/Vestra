@@ -61,13 +61,16 @@ class DailyWatchPublicationTests(unittest.TestCase):
         for p in parts:
             p["heartbeat_geometry_first_watch"].update(structural_cycle_policy="heartbeat_prior_cycle_v1",
                 structural_cycle_check_budget=4,structural_cycle_checks=1)
+        with self.assertRaisesRegex(ValueError,"structural cycle"):aggregate(parts,now)
+        for p in parts:p["heartbeat_geometry_first_watch"]["structural_cycle_policy"]="heartbeat_prior_cycle_v2"
         with self.assertRaisesRegex(ValueError,"invalid watch row"):aggregate(parts,now)
         row=parts[0]["heartbeat_geometry_first_watch"]["rows"][0]
-        row["structural_cycle_context"]={"policy":"heartbeat_prior_cycle_v1","state":"no_elevated_prior_breakout",
+        row["structural_cycle_context"]={"policy":"heartbeat_prior_cycle_v2","state":"no_elevated_prior_breakout",
             "anchor_verified":True,"anchor_sha256":row["watch_base_evidence"]["closed_bar_sha256"],
             "base_start_session":row["watch_base_evidence"]["base_start_session"],"last_session":row["last_session"],
             "ticker":"AAA","provider_currency":"USD","provider_exchange":"NYQ","provider_instrument_type":"EQUITY",
             "lookback_sessions":252,"prebase_search_sessions":504,"follow_through_sessions":60,"reset_sessions":80,
+            "follow_retest_window_sessions":80,
             "context_sessions":756+row["base_sessions"],"context_sha256":"a"*64}
         result=aggregate(parts,now)
         self.assertEqual(result["heartbeat_geometry_first_watch"]["structural_cycle_checks"],4)

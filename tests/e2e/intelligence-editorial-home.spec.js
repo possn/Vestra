@@ -447,11 +447,15 @@ test('iPhone/WebKit: geometry-first research watch visible on Home and Market ·
         provider_exchange:'NMS',provider_instrument_type:'EQUITY',last_session:session,
         base_start_session:row.watch_base_evidence.base_start_session,lookback_sessions:252,prebase_search_sessions:504,
         follow_through_sessions:60,reset_sessions:80,context_sessions:756+row.base_sessions,context_sha256:'a'.repeat(64)};
+      const obsolete=w.rows(payload,now).length;
+      block.structural_cycle_policy='heartbeat_prior_cycle_v2';
+      row.structural_cycle_context.policy='heartbeat_prior_cycle_v2';
+      row.structural_cycle_context.follow_retest_window_sessions=80;
       const valid=w.rows(payload,now).length;
       row.structural_cycle_context.state='continuation';
-      return {missing,valid,continuation:w.rows(payload,now).length};
+      return {missing,obsolete,valid,continuation:w.rows(payload,now).length};
     },item);
-    expect(result).toEqual({missing:0,valid:1,continuation:0});
+    expect(result).toEqual({missing:0,obsolete:0,valid:1,continuation:0});
   }
   await expect(rail).toContainText('não é uma previsão');
   await expect(rail.getByRole('button',{name:'Abrir dossier pré-breakout de BROKE'})).toHaveCount(0);
