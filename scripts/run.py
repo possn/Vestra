@@ -259,6 +259,20 @@ def _select_nonpriority_refresh(tickers, previous_rows, budget, *, today=None, s
 
 
 
+def _canonical_dossier_request_tickers(universe_tickers, previous_rows, fresh_rows,
+                                     portfolio_tickers, stock_catalog, etf_catalog):
+    """Keep source-only discovery out of the expensive canonical dossier lanes.
+
+    The research scanner deliberately reviews the remaining source roster in
+    bounded independent partitions. A newly discovered listing joins normal
+    dossier requests once successfully enriched, or when explicitly tracked.
+    Existing canonical rows retain their current coverage and refresh lifecycle.
+    """
+    supported = (set(previous_rows) | set(fresh_rows) | set(portfolio_tickers)
+                 | set(stock_catalog) | set(etf_catalog))
+    return sorted((set(universe_tickers) & supported) | set(etf_catalog))
+
+
 def _stage_timer(name: str):
     """Return a monotonic start time and emit a canonical stage marker."""
     log.info("PIPELINE_STAGE start %s", name)
@@ -630,10 +644,18 @@ def main():
                             for ticker in insider_not_observed})
         congress_map = congress_future.result()
     _stage_done("post_score_intelligence", _stage)
-    # v0.97: price history is dossier infrastructure, not only an insider helper.
-    # Fetch weekly 1y histories in Yahoo batches for the live universe + complete ETF catalogue.
+    # Dossier observations are separate from newly discovered chart-only names.
+    # Preserve the full source roster for bounded fundamental rotation and the
+    # independent expanded research workflow, but do not request weekly/daily
+    # history or news for thousands of un-enriched, non-publishable identities.
     _stage = _stage_timer("price_history")
-    price_history_tickers = sorted(set(all_tickers) | set(ETF_UNIVERSE.keys()))
+    price_history_tickers = _canonical_dossier_request_tickers(
+        all_tickers, previous_rows, raw_by_symbol, portfolio_set,
+        STOCK_DISCOVERY_CATALOG, ETF_UNIVERSE,
+    )
+    log.info("Canonical dossier request roster: %d / %d source symbols; %d deferred to research/enrichment",
+             len(price_history_tickers), len(set(all_tickers) | set(ETF_UNIVERSE)),
+             len(set(all_tickers) - set(price_history_tickers)))
     insider_price_map = fetch_insider_prices(price_history_tickers)
     daily_return_map = fetch_daily_returns(price_history_tickers, workers=2)
     from sector_relative_diagnostics import exclusion_summary
@@ -1068,7 +1090,7 @@ def main():
     thesis_history_mod.save(thesis_history, THESIS_HISTORY_PATH)
 
     news_payload = _timed_pipeline_task(
-        "news", fetch_news_for_universe, all_tickers,
+        "news", fetch_news_for_universe, price_history_tickers,
         {str(r.get("ticker") or ""): str(r.get("name") or "") for r in rows})
     with open(NEWS_PATH, "w") as f:
         json.dump(_json_safe(news_payload), f, separators=(",", ":"))

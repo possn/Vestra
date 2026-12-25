@@ -9,6 +9,7 @@ on:
       - 'scripts/expanded_discovery_preview.py'
       - 'scripts/listed_equity_discovery.py'
       - 'scripts/euronext_listed_discovery.py'
+      - 'scripts/uk_canada_listed_discovery.py'
   workflow_dispatch:
   # The scanner uses completed daily bars strictly before the UTC date.
   schedule:
@@ -22,7 +23,7 @@ jobs:
   plan:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     outputs:
       partitions: ${{ steps.plan.outputs.partitions }}
     steps:
@@ -33,7 +34,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - run: pip install 'yfinance>=0.2.65' pandas
+      - run: pip install 'yfinance>=0.2.65' pandas openpyxl
       - id: plan
         run: |
           set -euo pipefail
@@ -64,7 +65,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - run: pip install 'yfinance>=0.2.65' pandas
+      - run: pip install 'yfinance>=0.2.65' pandas openpyxl
       - uses: actions/download-artifact@v8
         with:
           name: expanded-discovery-source
