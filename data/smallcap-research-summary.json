@@ -1,20 +1,20 @@
 {
   "schema": "vestra_smallcap_research_summary_v1",
-  "generated_at": "2026-12-24T21:40:08.701681+00:00",
+  "generated_at": "2026-12-25T00:22:38.610080+00:00",
   "universe": 1623,
   "fresh_attempts": 96,
   "fresh_attempt_status_counts": {
-    "evaluable_ohlcv": 52,
-    "invalid_ohlcv": 9,
-    "zero_volume_interrupted_history": 35
+    "evaluable_ohlcv": 44,
+    "invalid_ohlcv": 10,
+    "zero_volume_interrupted_history": 42
   },
   "chart_session_policy": "known_us_core_session_continuity_v1",
   "chart_session_integrity_counts": {
-    "calendar_not_verified": 5,
-    "chart_not_evaluable_before_calendar": 44,
-    "known_us_sessions_complete": 47
+    "calendar_not_verified": 1,
+    "chart_not_evaluable_before_calendar": 52,
+    "known_us_sessions_complete": 43
   },
-  "current_action_rows_excluded_missing_known_us_session": 243,
+  "current_action_rows_excluded_missing_known_us_session": 414,
   "quote_unit_allocation_audit": {
     "nominal_cap_roster": 1623,
     "eligible_for_provider_attempt": 1605,
@@ -29,25 +29,26 @@
     "fresh_attempts": 96,
     "provider_usd_quote_gate_unchanged": true
   },
-  "rolling_evaluable": 509,
-  "rolling_coverage_pct": 31.36,
+  "rolling_evaluable": 507,
+  "rolling_coverage_pct": 31.24,
   "verified_prebreakout_setups": 0,
   "heartbeat_sma150_transition": {
     "policy": "heartbeat_sma150_transition_v1",
-    "captured_at": "2026-12-24T21:40:08.701681+00:00",
+    "captured_at": "2026-12-25T00:22:38.610080+00:00",
     "probability_calibrated": false,
     "first_adjudication_counts": {
-      "not_approaching_sma150": 5,
-      "outside_independent_heartbeat_lane": 43,
-      "recent_sma150_touch_or_cross": 3,
-      "sma50_not_turning": 1
+      "not_approaching_sma150": 7,
+      "outside_independent_heartbeat_lane": 34,
+      "recent_sma150_touch_or_cross": 1,
+      "sma50_not_turning": 1,
+      "unverified_volatility_compression": 1
     },
     "rows": []
   },
   "technical_first_rejection_counts": {
-    "base_width": 35,
+    "base_width": 37,
     "below_1m_usd_turnover": 110,
-    "moving_average_structure": 362,
+    "moving_average_structure": 358,
     "prior_impulse_continuation": 1,
     "sequential_vcp_contractions": 1
   },
@@ -59,14 +60,12 @@
       "counts": {
         "near_0_8": 0,
         "early_8_15": 0,
-        "emerging_15_25": 1
+        "emerging_15_25": 0
       },
       "example_tickers": {
         "near_0_8": [],
         "early_8_15": [],
-        "emerging_15_25": [
-          "AGRO"
-        ]
+        "emerging_15_25": []
       },
       "fresh_rows": 96,
       "distance_only_hypothesis": true,
@@ -185,9 +184,7 @@
             }
           }
         },
-        "anchor_dispositions": {
-          "existing_episode": 1
-        },
+        "anchor_dispositions": {},
         "research_only_not_signal": true,
         "no_predictive_validation": true,
         "no_control_group_or_executable_entry_or_calendar_verification": true
@@ -197,33 +194,18 @@
           "0.8": {
             "near_0_8": 0,
             "early_8_15": 0,
-            "emerging_15_25": 1
+            "emerging_15_25": 0
           },
           "1.0": {
             "near_0_8": 0,
-            "early_8_15": 2,
-            "emerging_15_25": 1
+            "early_8_15": 0,
+            "emerging_15_25": 0
           }
         },
         "same_fresh_rows": 96,
         "strict_less_than": true,
         "research_only_not_signal": true,
-        "incremental_examples": [
-          {
-            "ticker": "ESEA",
-            "last_session": "2026-12-23",
-            "band": "early_8_15",
-            "atr_ratio": 0.891,
-            "distance_pct": 10.04
-          },
-          {
-            "ticker": "CSV",
-            "last_session": "2026-12-23",
-            "band": "early_8_15",
-            "atr_ratio": 0.865,
-            "distance_pct": 10.715
-          }
-        ],
+        "incremental_examples": [],
         "incremental_prospective": {
           "policy": "accumulation_atr_incremental_v1",
           "by_band": {
@@ -339,10 +321,7 @@
               }
             }
           },
-          "anchor_dispositions": {
-            "existing_episode": 1,
-            "new_episode": 1
-          },
+          "anchor_dispositions": {},
           "research_only_not_signal": true,
           "no_predictive_validation": true,
           "no_control_group_or_executable_entry_or_calendar_verification": true
@@ -462,9 +441,7 @@
               }
             }
           },
-          "anchor_dispositions": {
-            "existing_episode": 1
-          },
+          "anchor_dispositions": {},
           "research_only_not_signal": true,
           "no_predictive_validation": true,
           "no_control_group_or_executable_entry_or_calendar_verification": true
@@ -473,21 +450,22 @@
         "not_matched_or_causal": true
       },
       "extended_distance_first_rejections": {
-        "atr_compression": 13,
-        "obv_accumulation": 2,
-        "passed": 1,
-        "prior_breakout_before_base": 14
+        "prior_breakout_before_base": 14,
+        "atr_compression": 8,
+        "obv_accumulation": 3,
+        "prebase_impulse": 3,
+        "cmf_accumulation": 1
       },
       "research_only_not_signal": true,
       "no_forward_validation": true
     },
     "first_rejection_counts": {
       "atr_compression": 1,
-      "below_pivot_but_too_distant": 30,
-      "intraday_pivot_touched": 1,
-      "liquidity_below_floor": 13,
-      "ohlcv_not_evaluable": 44,
-      "prior_breakout_before_base": 2,
+      "below_pivot_but_too_distant": 29,
+      "liquidity_below_floor": 5,
+      "obv_accumulation": 1,
+      "ohlcv_not_evaluable": 52,
+      "prior_breakout_before_base": 3,
       "prior_breakout_in_base": 5
     },
     "anchor_disposition_counts": {},
@@ -683,5 +661,5 @@
   },
   "no_predictive_validation": true,
   "no_control_group_or_executable_entry": true,
-  "source_sha256": "ba31c5ece510f9b30c0486a0828f93b7b502fc333103dd9604fa2cf73be057ad"
+  "source_sha256": "47bb0291a32baf85f7b369ee14044a7d76860127f131b618a3f7f3d8099cb9dc"
 }
