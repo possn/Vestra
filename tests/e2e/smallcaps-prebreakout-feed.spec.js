@@ -74,6 +74,16 @@ test('iPhone: verified independent small-cap setup appears in the existing oppor
   await expect(experimental).toContainText('Risco fundamental por avaliar');
   await expect(experimental).toContainText('Força relativa por confirmar');
   await expect(experimental.locator('.ux453-entry')).toHaveCount(0);
+  // The legacy recent-base chart is not current-cycle proof. It must remain
+  // accessible, but never appear as an open initial pre-breakout proposal.
+  const legacy=early.locator('details').filter({hasText:'Outros padrões · ciclo longo não confirmado'});
+  await expect(legacy).toHaveCount(1);
+  await expect(experimental).not.toBeVisible();
+  await legacy.locator('summary').click();
+  await expect(experimental).toBeVisible();
+  await legacy.locator('summary').click();
+  await expect(experimental).not.toBeVisible();
+
   await expect(early).toContainText('Pré-pivot observado · Resistência ajustada 11');
   await expect(early).not.toContainText('BROKE');
   await expect(recovery.locator('[data-market-ticker]')).toHaveCount(0);
