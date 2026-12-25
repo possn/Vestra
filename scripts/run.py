@@ -512,12 +512,19 @@ def main():
     recovery_identities.update(previous_equities)
     recovery_identities.update({symbol: recent_records[symbol] for symbol in recent_refresh})
     ordinary_budget = nonpriority_budget - len(continuity_refresh)
-    remainder_refresh = _select_nonpriority_refresh(
-        remainder_tickers,
+    # A verified, fresh source-only US chart may request normal enrichment
+    # inside the existing quota; portfolio/continuity budgets are untouched.
+    from priority_research_intake import load_requests,allocate_requests
+    requested=load_requests(os.getenv("FINSCANNER_PRIORITY_RESEARCH_INTAKE"),now_utc)
+    source_priority=allocate_requests(requested,set(remainder_tickers)&set(universe.get("US",[])),ordinary_budget)
+    remaining_budget=ordinary_budget-len(source_priority)
+    remainder_refresh=source_priority+(_select_nonpriority_refresh(
+        [t for t in remainder_tickers if t not in source_priority],
         previous_rows,
-        ordinary_budget,
+        remaining_budget,
         shadow_priority_slots=min(30, nonpriority_budget//6),
-    )
+    ) if remaining_budget>0 else [])
+    log.info("Verified US pre-breakout enrichment requests: %d within nonpriority quota",len(source_priority))
     log.info(
         "Total universe: %d tickers (%d learned always-refresh, portfolio fundamentals %d/%d, "
         "non-priority fundamentals %d/%d)",
