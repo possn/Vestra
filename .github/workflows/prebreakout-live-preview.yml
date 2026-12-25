@@ -189,6 +189,7 @@ jobs:
               "provider_telemetry": scan.get("scan_slot_telemetry"),
               "same_response_adjustment_audit": scan.get("same_response_adjustment_audit"),
               "heartbeat_geometry_first_research": scan.get("heartbeat_geometry_first_research"),
+              "heartbeat_first_ignition_research": scan.get("heartbeat_first_ignition_research"),
               "heartbeat_geometry_first_watch": {
                   **scan.get("heartbeat_geometry_first_watch", {}),
                   "rows": [r for r in scan.get("heartbeat_geometry_first_watch", {}).get("rows", [])
@@ -205,6 +206,15 @@ jobs:
               "daily_geometry_transition_capture": scan.get("daily_geometry_transition_capture"),
               "probability_calibrated": False,
           }
+          ignition = summary["heartbeat_first_ignition_research"]
+          assert ignition["research_only"] is True and ignition["no_eligibility_effect"] is True
+          assert ignition["probability_calibrated"] is False
+          assert sum(ignition["status_counts"].values()) == scan["attempted"]
+          assert ignition["status_counts"].get("synchronized_transition_measured", 0) == len(ignition["rows"])
+          assert 0 <= ignition["shared_long_history_checks"] + summary["heartbeat_geometry_first_watch"]["structural_cycle_checks"] <= 4
+          assert len({row["ticker"] for row in ignition["rows"]}) == len(ignition["rows"])
+          assert all(row["status"] == "synchronized_transition_measured" and row["research_only"] is True
+                     and row["ticker"] in chosen for row in ignition["rows"]) if partition >= 0 else True
           (output / "summary.json").write_text(json.dumps(summary, indent=2))
           print(json.dumps(summary, indent=2))
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:

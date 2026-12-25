@@ -2861,6 +2861,25 @@ def observe_structural_cycle(provider,row,canonical,now):
         return {**unknown,"reason":"provider_long_history_unavailable"}
 
 
+def observe_ignition_context(provider,row,now):
+    from prebreakout_structural_cycle import ignition_long_context
+    from same_response_ohlcv import adjusted_from_raw_bars
+    try:
+        instrument=provider.Ticker(row["ticker"])
+        frame=instrument.history(period="5y",interval="1d",auto_adjust=False,repair=False,timeout=15)
+        quote=instrument.get_history_metadata()
+        if (quote.get("symbol")!=row["ticker"] or quote.get("currency")!=row["canonical_currency"]
+                or quote.get("instrumentType")!="EQUITY" or not quote.get("exchangeName")):
+            return {"state":"unknown","reason":"long_history_identity_unverified"}
+        raw=dataframe_bars(frame,include_reported_adjusted_close=True)
+        adj,_=adjusted_from_raw_bars(raw)
+        result=ignition_long_context(completed_sessions(adj,now.date()),row)
+        return {**result,"provider_symbol":quote["symbol"],"provider_currency":quote["currency"],
+            "provider_type":quote["instrumentType"],"provider_exchange":quote["exchangeName"]}
+    except Exception:
+        return {"state":"unknown","reason":"provider_long_history_unavailable"}
+
+
 def attach_structural_cycles(cases,provider,canonical,now,limit=4):
     """Budget at most four long histories per ordinary/daily partition.
 
@@ -3019,6 +3038,7 @@ def main(*, capture_daily_transition_research=False):
     from equity_fund_identity import exclude_verified_funds, exclude_verified_warrants
     from prebreakout_session_integrity import POLICY as chart_session_policy, session_integrity, publication_policy_valid
     import yfinance as yf
+    from prebreakout_structural_cycle import measure_ignition, IGNITION_POLICY
     now=datetime.now(timezone.utc)
     from prebreakout_listing_class import ListingDirectory, POLICY as listing_identity_policy
     listing_directory=ListingDirectory(now)
@@ -3422,6 +3442,17 @@ def main(*, capture_daily_transition_research=False):
                 chart_review_rejections[chart_reason]=chart_review_rejections.get(chart_reason,0)+1
                 for reason,count in chart_audit.get("window_rejections",{}).items():
                     chart_review_window_rejections[reason]=chart_review_window_rejections.get(reason,0)+count
+                ignition=measure_ignition(chart_bars,chart_features or {},now.date()) if chart_bars else {"status":"chart_unavailable"}
+                if ignition["status"]=="synchronized_transition_measured":
+                    canonical=benchmark_identity_rows.get(ticker) or {}
+                    currency=canonical.get("currency")
+                    turnover=sum(b["close"]*b["volume"] for b in chart_bars[-20:])/20
+                    usd=verified_usd_liquidity(turnover,currency,fx,now.date()) if cap_known and canonical.get("quote_type")=="EQUITY" else None
+                    intraday=observed_session_pivot(session_bars.get(ticker),chart_bars[-1],ignition["prior_high_cap"],now.date())
+                    ignition.update(ticker=ticker,local_turnover20=turnover,usd_turnover20=usd,
+                        cap_group_index_units=group,canonical_currency=currency,
+                        liquidity_floor_met=usd>=(1_000_000 if small else 5_000_000) if usd is not None else None,
+                        same_session_pivot_evidence=intraday)
                 geometry_first_case=None
                 geometry_audit={"reason":chart_scope if not chart_bars else "unknown_cap"}
                 if chart_bars and cap_known:
@@ -3476,6 +3507,7 @@ def main(*, capture_daily_transition_research=False):
                     "geometry_watch":geometry_watch,
                     "daily_chart_setup":chart_review,
                     "heartbeat_geometry_first_research":geometry_first_case,
+                    "heartbeat_first_ignition_research":ignition,
                     "heartbeat_geometry_first_adjudication":geometry_reason,
                     "daily_chart_evaluable":bool(chart_bars),
                     "daily_chart_history_scope":chart_scope,
@@ -3639,6 +3671,28 @@ def main(*, capture_daily_transition_research=False):
         now,directory=listing_directory)
     geometry_cases=[r["heartbeat_geometry_first_research"] for r in research_rows if r.get("heartbeat_geometry_first_research")]
     cycle_checks=attach_structural_cycles(geometry_cases,yf,benchmark_identity_rows,now)
+    # Share the existing four long-history requests, never add mass lookups.
+    ignition_status={};ignition_rows=[]
+    for observation in research_rows:
+        row=observation.get("heartbeat_first_ignition_research") or {"status":"chart_unavailable"}
+        status=row["status"]
+        ignition_status[status]=ignition_status.get(status,0)+1
+        if status=="synchronized_transition_measured":
+            ignition_rows.append(row)
+    ignition_checks=0
+    for row in sorted(ignition_rows,key=lambda r:(r.get("liquidity_floor_met") is not True,r["high_cap_gap_pct"],r["ticker"])):
+        if row.get("liquidity_floor_met") is not True:
+            row["long_context"]={"state":"unknown","reason":"liquidity_below_floor_or_unverified"}
+        elif row["same_session_pivot_evidence"]["state"]=="pivot_touched_or_breached":
+            row["long_context"]={"state":"unknown","reason":"same_session_pivot_touched"}
+        elif cycle_checks+ignition_checks>=4:
+            row["long_context"]={"state":"unknown","reason":"shared_long_history_budget_exhausted"}
+        else:
+            ignition_checks+=1
+            row["long_context"]=observe_ignition_context(yf,row,now)
+    ignition_research={"policy":IGNITION_POLICY,"research_only":True,"probability_calibrated":False,
+        "no_eligibility_effect":True,"captured_at":now.isoformat(),"status_counts":ignition_status,
+        "shared_long_history_checks":ignition_checks,"rows":ignition_rows}
     geometry_watch=build_geometry_first_watch(
         geometry_cases,watch_previous,set(tickers),eligible_universe_tickers(stocks),benchmark_identity_rows,chart_observations,fx,now,
         lambda ticker:observe_geometry_watch_quote(yf,ticker,chart_observations),require_structural_cycle=True)
@@ -3668,6 +3722,7 @@ def main(*, capture_daily_transition_research=False):
                  "first_adjudication_counts":geometry_first_rejections,"stage_counts":geometry_first_stages,
                  "research_only":True,"probability_calibrated":False,"no_canonical_eligibility_effect":True},
              "heartbeat_geometry_first_watch":geometry_watch,
+             "heartbeat_first_ignition_research":ignition_research,
              **({"daily_geometry_transition_capture":transition_research} if transition_research is not None else {}),
              "daily_chart_review":{**daily_chart_review(watch_previous,chart_review_rows,set(tickers),eligible_universe_tickers(stocks),now),
                  "slot_adjudication":{"scope":"current_slot_processed_tickers_only",

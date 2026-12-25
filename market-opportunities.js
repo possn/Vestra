@@ -1253,7 +1253,11 @@
     const rows=isBreakout?qualifiedRows.filter(s=>!demandTickers.has(t(s.ticker).toUpperCase())):qualifiedRows;
     const eligibleEarly=isBreakout&&prebreakoutFeedStatus==='ready'?anticipatoryRows.filter(r=>!demandTickers.has(r.ticker)&&!qualifiedRows.some(s=>t(s.ticker).toUpperCase()===r.ticker)&&(r.anticipatory_base.policy!=='daily_chart_review_v1'||Date.now()-Date.parse(r.anticipatory_base.verified_at)<18*3600000)&&(r.anticipatory_base.policy!=='heartbeat_geometry_first_research_v1'||Date.now()<globalThis.VestraHeartbeatGeometryWatch?.expiry(r.anticipatory_base))&&(activeLens!=='smallcap_breakout'||r.anticipatory_base.cap_group_index_units==='small_caps')&&(sec==='all'||universe.some(s=>t(s.ticker).toUpperCase()===r.ticker&&t(s.sector)===sec))):[];
     const followup=r=>r.anticipatory_base.policy==='heartbeat_geometry_first_research_v1'&&globalThis.VestraHeartbeatGeometryWatch?.timing(r.anticipatory_base)==='follow_up';
-    const early=eligibleEarly.filter(r=>!followup(r)).slice(0,12);
+    // Legacy recent-base observations are not evidence of the beginning of a
+    // longer structural cycle. Keep their charts available as secondary research.
+    const needsCycle=Date.now()>=Date.parse('2026-12-25T00:00:00Z');
+    const unresolvedCycle=needsCycle?eligibleEarly.filter(r=>r.anticipatory_base.policy!=='heartbeat_geometry_first_research_v1').slice(0,12):[];
+    const early=eligibleEarly.filter(r=>!followup(r)&&(!needsCycle||r.anticipatory_base.policy==='heartbeat_geometry_first_research_v1')).slice(0,12);
     const followupRows=eligibleEarly.filter(followup).slice(0,12);
     const pending=activeLens==='breakout'&&prebreakoutFeedStatus==='ready'?pendingMA50Rows.filter(r=>
       Date.now()<globalThis.VestraHeartbeatGeometryWatch?.expiry(r.anticipatory_base)&&
@@ -1298,7 +1302,7 @@
     }
     section.querySelectorAll('.vestra-anticipatory-base').forEach(el=>el.remove());
     const dailyStatus=activeLens==='breakout'?globalThis.VestraHeartbeatGeometryWatch?.status(dailyGeometryAttempt,dailyGeometryPublication,Date.now(),dailyGeometrySlot):null;
-    if(isBreakout&&(dailyStatus||early.length||followupRows.length||pending.length)){
+    if(isBreakout&&(dailyStatus||early.length||followupRows.length||pending.length||unresolvedCycle.length)){
       const panel=document.createElement('div');
       panel.className='vestra-anticipatory-base';
       const renderRadarRow=r=>{const a=r.anticipatory_base;
@@ -1311,7 +1315,7 @@
         const a=r.anticipatory_base,watch=globalThis.VestraHeartbeatGeometryWatch;
         return '<div class="market-row ux453-opp" data-market-ticker="'+esc(r.ticker)+'" data-market-heartbeat-session="'+esc(a.last_session)+'" tabindex="0"><div class="ux453-opp-body"><div class="market-row__title">'+esc(r.ticker)+' · '+esc(a.canonical_identity.name)+'</div><div class="market-row__description">'+esc(watch.label(a))+' · Compressão e acumulação</div><div class="ux453-opportunity-type">MM50 ainda descendente, a melhorar ('+esc(a.prior_ma50_slope5_pct.toFixed(2))+'% → '+esc(a.ma50_slope5_pct.toFixed(2))+'%). Não elegível.</div><div class="ux453-opportunity-type">'+esc(a.distance_pct)+'% até à resistência intacta · Dados '+esc(a.last_session)+' · Abrir gráfico</div></div></div>';
       }).join(''):'';
-      panel.innerHTML='<h4>Radar pré-breakout · Analisar gráfico</h4>'+(dailyStatus?'<p class="vestra-radar-status" role="status">'+esc(dailyStatus.text)+'</p>':'')+((early.length||followupRows.length||pending.length)?'<p class="vestra-radar-note">Observações para investigação, não sinais de entrada. Resistência intacta nos dados de fecho; sem probabilidade calibrada.</p>':'')+early.map(renderRadarRow).join('')+pendingHTML+(followupRows.length?'<details class="vestra-rejected-research"'+(!early.length?' open':'')+'><summary>Seguimento · MM150 já recuperada (não são primeiros fechos)</summary>'+followupRows.map(renderRadarRow).join('')+'</details>':'');
+      panel.innerHTML='<h4>Radar pré-breakout · Analisar gráfico</h4>'+(dailyStatus?'<p class="vestra-radar-status" role="status">'+esc(dailyStatus.text)+'</p>':'')+((early.length||followupRows.length||pending.length||unresolvedCycle.length)?'<p class="vestra-radar-note">Observações para investigação, não sinais de entrada. Resistência intacta nos dados de fecho; sem probabilidade calibrada.</p>':'')+early.map(renderRadarRow).join('')+pendingHTML+(followupRows.length?'<details class="vestra-rejected-research"'+(!early.length?' open':'')+'><summary>Seguimento · MM150 já recuperada (não são primeiros fechos)</summary>'+followupRows.map(renderRadarRow).join('')+'</details>':'')+(unresolvedCycle.length?'<details class="vestra-rejected-research"><summary>Outros padrões · ciclo longo não confirmado</summary><p>Não são propostas de pré-breakout. Falta comprovar o início do ciclo estrutural.</p>'+unresolvedCycle.map(renderRadarRow).join('')+'</details>':'');
       list.insertAdjacentElement('beforebegin',panel);
     }
     if(activeLens==='smallcap_breakout'&&!qualifiedRows.length){
