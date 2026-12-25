@@ -21,6 +21,8 @@ ACTIVE_WORKFLOWS = {
     'refresh-weekly-earnings.yml',
     'refresh-prebreakout-scanner.yml',
     'prebreakout-live-preview.yml',
+    # Permanent, bounded read-only research for source-only listings.
+    'expanded-discovery-preview.yml',
     'smallcap-prebreakout-research.yml',
     'smallcap-publication-health.yml',
     'refresh-prebreakout-forward-evidence.yml',
