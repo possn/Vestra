@@ -90,7 +90,7 @@ def completed_ohlcv(frame,today,*,start=None,end=None):
         result.append({"date":day.isoformat(),"close":close,"high":high,"low":low,"volume":volume})
     return sorted(result,key=lambda x:x["date"]) if result else None
 
-def geometry_history(cases, downloader, today, end, geometry_downloads, *, full_selection=False):
+def geometry_history(cases, downloader, today, end, geometry_downloads, *, full_selection=False,replay_basis=None):
     output={}; failed={}
     for case in cases:
         ticker=case["ticker"]
@@ -115,9 +115,10 @@ def geometry_history(cases, downloader, today, end, geometry_downloads, *, full_
                     **({"repair":False} if exact else {}))
                 if exact:
                     from refresh_prebreakout_scanner import dataframe_bars,completed_sessions
-                    from same_response_ohlcv import adjusted_from_raw_bars
-                    rows,_=adjusted_from_raw_bars(dataframe_bars(frame,include_reported_adjusted_close=True))
-                    rows=completed_sessions(rows,today)
+                    from same_response_ohlcv import adjusted_from_raw_bars,raw_basis_proof
+                    raw=completed_sessions(dataframe_bars(frame,include_reported_adjusted_close=True),today)
+                    rows,_=adjusted_from_raw_bars(raw)
+                    basis=raw_basis_proof(raw,rows,case.get("selection_input") or {})
                     dates=[b["date"] for b in rows]
                     ohlcv=(rows if rows and dates==sorted(set(dates))
                         and all(date.fromisoformat(d).isoformat()==d for d in dates)
@@ -125,10 +126,13 @@ def geometry_history(cases, downloader, today, end, geometry_downloads, *, full_
                         and all(0<b["low"]<=b["close"]<=b["high"] and b["volume"]>0 for b in rows) else None)
                 else:
                     ohlcv=completed_ohlcv(frame,today)
-                geometry_downloads[key]=(ohlcv,None if ohlcv is not None else "incomplete_adjusted_ohlcv")
+                geometry_downloads[key]=(ohlcv,None if ohlcv is not None else "incomplete_adjusted_ohlcv",basis) if exact else (ohlcv,None if ohlcv is not None else "incomplete_adjusted_ohlcv")
             except Exception as exc:
                 geometry_downloads[key]=(None,type(exc).__name__)
-        series,error=geometry_downloads[key]
+        cached=geometry_downloads[key]
+        series,error=cached[:2]
+        if exact and replay_basis is not None and len(cached)==3:
+            replay_basis[ticker]=cached[2]
         if error is None:output[ticker]=series
         else:failed[ticker]=error
     return output,failed
@@ -423,13 +427,30 @@ def gather(archive:Path, downloader, now=None, *, require_core_calendar=False):
 
 def daily_transition_report(archive,downloader,today,cache=None):
     """Daily research has its own calendar and no SPY-relative return."""
-    from daily_geometry_transition_research import select,report
-    cases,pairs,counts=select(archive.parent/"heartbeat-daily-research",today)
-    prices,failures=geometry_history(cases,downloader,today,
-        (today+timedelta(days=1)).isoformat(),{} if cache is None else cache,
-        full_selection=True)
-    result=report(cases,pairs,counts,prices)
+    from daily_geometry_transition_research import select,report,select_basis_diagnostics,basis_diagnostic_report
+    basis_candidates={}
+    cases,pairs,counts=select(archive.parent/"heartbeat-daily-research",today,basis_candidates=basis_candidates)
+    source_basis={}
+    shared_cache={} if cache is None else cache
+    end=(today+timedelta(days=1)).isoformat()
+    prices,failures=geometry_history(cases,downloader,today,end,shared_cache,
+        full_selection=True,replay_basis=source_basis)
+    result=report(cases,pairs,counts,prices,**({"replay_basis":source_basis} if source_basis else {}))
     result["download_failures"]=failures
+    # Keep a separate price map: a later raw proof for the same ticker
+    # cannot overwrite the original outcome cohort's frozen history.
+    diagnostics,available=select_basis_diagnostics(basis_candidates,cases,today)
+    checked_basis={};diag_prices={};diag_failures={}
+    # These are source replays only: fetch exactly the captured window, not
+    # future observations. A short-window cache can never satisfy a forward
+    # outcome request, and the primary case already evaluated is excluded.
+    for case in diagnostics:
+        diag_end=(date.fromisoformat(case["selection_input"]["last_session"])+timedelta(days=1)).isoformat()
+        found,failed=geometry_history([case],downloader,today,diag_end,{},
+            full_selection=True,replay_basis=checked_basis)
+        diag_prices.update(found);diag_failures.update(failed)
+    result["raw_basis_diagnostics"]=basis_diagnostic_report(diagnostics,diag_prices,checked_basis,diag_failures,
+        primary_count=len(cases),available=available)
     return result
 
 

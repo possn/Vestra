@@ -7,7 +7,7 @@ import math
 import unittest
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
-from same_response_ohlcv import adjusted_from_raw_bars, POLICY
+from same_response_ohlcv import adjusted_from_raw_bars, POLICY, raw_basis_proof, valid_raw_basis_proof, compare_raw_basis
 from refresh_prebreakout_scanner import fetch_ohlcv_batch, evaluable_recheck
 from refresh_prebreakout_forward_evidence import geometry_history
 
@@ -77,6 +77,56 @@ class SameResponseTests(unittest.TestCase):
         provider=Mock();provider.download.return_value=RawFrame([{**self.raw,"reported_adjusted_close":None}])
         with self.assertRaises(RuntimeError):fetch_ohlcv_batch(provider,["VTRS"],same_response_exact=True)
         self.assertEqual(provider.download.call_count,2)
+    def test_source_basis_hashes_complete_same_response_and_classify_revision(self):
+        raw=[{"date":(date(2026,1,1)+timedelta(days=i)).isoformat(),
+              "close":10.0,"high":10.5,"low":9.5,"volume":100.0,
+              "reported_adjusted_close":9.0} for i in range(160)]
+        bars,_=adjusted_from_raw_bars(raw)
+        selection={"normalization_policy":POLICY,"sessions":160,
+                   "first_session":raw[0]["date"],"last_session":raw[-1]["date"]}
+        proof=raw_basis_proof(raw,bars,selection)
+        self.assertTrue(valid_raw_basis_proof(proof,selection))
+        self.assertEqual(compare_raw_basis(proof,proof,selection)["status"],"exact_raw_and_reported_adjustment_reconciled")
+        revised=[dict(r) for r in raw];revised[0]["reported_adjusted_close"]=9.001
+        new,_=adjusted_from_raw_bars(revised)
+        report=compare_raw_basis(proof,raw_basis_proof(revised,new,selection),selection)
+        self.assertEqual(report,{"status":"raw_ohlcv_reconciled_reported_adjustment_changed",
+                                 "changed_fields":["reported_adjusted_close","adjustment_ratio"]})
+        revised[0]["volume"]+=1
+        new,_=adjusted_from_raw_bars(revised)
+        report=compare_raw_basis(proof,raw_basis_proof(revised,new,selection),selection)
+        self.assertEqual(report["status"],"raw_observations_changed")
+        self.assertIn("volume",report["changed_fields"])
+        self.assertIsNone(raw_basis_proof(raw[1:],bars,selection))
+        self.assertIsNone(raw_basis_proof(revised,bars,selection))
+        invalid={**proof,"sessions":159}
+        self.assertFalse(valid_raw_basis_proof(invalid,selection))
+        self.assertEqual(compare_raw_basis(proof,None,selection)["status"],"unavailable")
+        self.assertEqual(compare_raw_basis(None,proof,selection)["status"],"not_captured")
+        self.assertEqual(compare_raw_basis(invalid,proof,selection)["status"],"invalid_capture_proof")
+
+    def test_forward_basis_uses_existing_raw_history_even_if_future_incomplete(self):
+        raw=[{"date":(date(2026,1,1)+timedelta(days=i)).isoformat(),
+              "close":10.0,"high":10.5,"low":9.5,"volume":100.0,
+              "reported_adjusted_close":9.0} for i in range(160)]
+        bars,_=adjusted_from_raw_bars(raw)
+        selection={"normalization_policy":POLICY,"sessions":160,
+                   "first_session":raw[0]["date"],"last_session":raw[-1]["date"]}
+        proof=raw_basis_proof(raw,bars,selection)
+        case={"ticker":"TEST","initial":{"last_session":raw[-1]["date"]},
+              "selection_input":selection,"provider_basis_proof":proof}
+        future={**raw[-1],"date":(date.fromisoformat(raw[-1]["date"])+timedelta(days=1)).isoformat(),
+                "reported_adjusted_close":None}
+        provider=Mock(return_value=RawFrame([*raw,future]));cache={};replay={}
+        rows,errors=geometry_history([case],provider,date(2026,12,24),"2026-12-25",cache,full_selection=True,replay_basis=replay)
+        self.assertEqual(rows,{})
+        self.assertEqual(errors,{"TEST":"incomplete_adjusted_ohlcv"})
+        self.assertEqual(replay,{"TEST":proof})
+        self.assertEqual(provider.call_count,1)
+        replay2={}
+        geometry_history([case],provider,date(2026,12,24),"2026-12-25",cache,full_selection=True,replay_basis=replay2)
+        self.assertEqual(replay2,replay);self.assertEqual(provider.call_count,1)
+
     def test_full_selection_route_separate_cache_and_forward_exact_endpoint(self):
         case={"ticker":"VTRS","initial":{"last_session":"2026-08-18"},"selection_input":{
             "first_session":"2026-08-18","normalization_policy":POLICY}}

@@ -4,7 +4,7 @@ import sys
 import tempfile
 import unittest
 from datetime import date,datetime,timezone,timedelta
-from unittest.mock import patch
+from unittest.mock import patch, Mock
 from pathlib import Path
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
@@ -330,8 +330,39 @@ class ForwardPriceRefreshTests(unittest.TestCase):
             self.assertTrue(all(k["start"]=="2026-01-02" for _,k in calls[2:]))
             self.assertEqual(sidecar["daily_geometry_transition_forward"]["download_failures"],
                              {c["ticker"]:"incomplete_adjusted_ohlcv" for c in cases})
-            select.assert_called_once_with(archive.parent/"heartbeat-daily-research",now.date())
+            select.assert_called_once_with(archive.parent/"heartbeat-daily-research",now.date(),basis_candidates={})
+            diag=sidecar["daily_geometry_transition_forward"]["raw_basis_diagnostics"]
+            self.assertEqual(diag["total_request_slots"],8)
+            self.assertEqual(diag["selected_additional_proofs"],0)
             report.assert_called_once_with(cases,[],{},{})
+
+    def test_raw_basis_replay_uses_only_spare_slots_and_anchor_window(self):
+        from refresh_prebreakout_forward_evidence import daily_transition_report
+        from same_response_ohlcv import POLICY
+        today=date(2026,12,25)
+        primary={"ticker":"AAA","source_commit":"a"*40,"published_at":"2026-12-22T11:00:00+00:00",
+                 "initial":{"last_session":"2026-12-21"}}
+        diagnostic={"ticker":"AAA","source_commit":"b"*40,"published_at":"2026-12-24T11:00:00+00:00",
+                    "initial":{"last_session":"2026-12-23"},"selection_input":{"normalization_policy":POLICY,
+                        "first_session":"2026-01-02","last_session":"2026-12-23"},"provider_basis_proof":{"policy":"proof"}}
+        old_prices={"AAA":[{"date":"2026-12-21","close":10.}]}
+        new_prices={"AAA":[{"date":"2026-12-23","close":12.}]}
+        def select_with_basis(_archive,_asof,*,basis_candidates):
+            basis_candidates["AAA"]=diagnostic
+            return [primary],[],{}
+        cache={"legacy":"existing"};downloader=Mock()
+        with patch("daily_geometry_transition_research.select",side_effect=select_with_basis), \
+             patch("daily_geometry_transition_research.report",return_value={"research_only":True}) as report, \
+             patch("daily_geometry_transition_research.basis_diagnostic_report",return_value={"not_an_outcome_cohort":True}) as basis_report, \
+             patch("refresh_prebreakout_forward_evidence.geometry_history",side_effect=[(old_prices,{}),(new_prices,{})]) as history:
+            actual=daily_transition_report(Path("/tmp/prebreakout-history"),downloader,today,cache)
+        report.assert_called_once_with([primary],[],{},old_prices)
+        basis_report.assert_called_once_with([diagnostic],new_prices,{},{},primary_count=1,available=1)
+        self.assertEqual(history.call_args_list[0].args[3],"2026-12-26")
+        self.assertIs(history.call_args_list[0].args[4],cache)
+        self.assertEqual(history.call_args_list[1].args[3],"2026-12-24")
+        self.assertEqual(history.call_args_list[1].args[4],{})
+        self.assertEqual(actual["raw_basis_diagnostics"],{"not_an_outcome_cohort":True})
 
     def test_main_writes_independent_sidecar_without_touching_last_good_report(self):
         import types
