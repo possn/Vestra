@@ -14,6 +14,7 @@ from pathlib import Path
 import subprocess
 from listed_equity_discovery import collect as collect_us, VENUES as US_VENUES
 from euronext_listed_discovery import collect as collect_eu
+from uk_canada_listed_discovery import collect_additional, POLICY as UK_CA_POLICY
 from daily_geometry_watch_due import partition_count
 from nyse_arca_core_calendar import core_sessions
 from equity_fund_identity import exclude_verified_funds,exclude_verified_warrants
@@ -24,7 +25,35 @@ POLICY="expanded_source_discovery_preview_v1"
 # pure and independent of the network-dependent universe builder.
 LISTING_REGIONS={**{(v,"USD"):"United States" for v in US_VENUES},
     ("PAR","EUR"):"France",("MIL","EUR"):"Italy",("AMS","EUR"):"Netherlands",
-    ("BRU","EUR"):"Belgium",("LIS","EUR"):"Portugal",("ISE","EUR"):"Ireland"}
+    ("BRU","EUR"):"Belgium",("LIS","EUR"):"Portugal",("ISE","EUR"):"Ireland",
+    ("TOR","CAD"):"Canada",("VAN","CAD"):"Canada",("LSE","GBp"):"United Kingdom"}
+
+def verified_source_cap(q,source,now):
+    policy=source.get("policy")
+    native=q.get("observed_cap")
+    if type(native) not in (int,float) or not math.isfinite(native) or native<=0:return None
+    if policy not in (UK_CA_POLICY+"_canada",UK_CA_POLICY+"_uk"):
+        return (native,"source_index_units") if q.get("currency") in ("USD","EUR") else None
+    expected={("TOR","CAD"):"CAD",("VAN","CAD"):"CAD",("LSE","GBp"):"GBP"}.get((q.get("exchange"),q.get("currency")))
+    if expected is None or q.get("cap_currency")!=expected:return None
+    usd=q.get("observed_cap_usd");ratio=q.get("cap_unit_ratio");fx=q.get("usd_per_native")
+    price=q.get("observed_price");shares=q.get("observed_shares")
+    if not all(type(v) in (int,float) and math.isfinite(v) and v>0 for v in (usd,ratio,fx,price,shares)):return None
+    local_price=price/100 if expected=="GBP" else price
+    derived_ratio=native/(local_price*shares)
+    if not .9<=derived_ratio<=1.1 or not math.isclose(derived_ratio,ratio,rel_tol=1e-9):return None
+    # Bind the row to the dated FX proof collected alongside its listing.
+    reference=source.get("fx") or {}
+    rate=reference.get("usd_per_gbp") if expected=="GBP" else reference.get("cad_per_usd")
+    if type(rate) not in (int,float) or not math.isfinite(rate) or rate<=0:return None
+    expected_fx=rate if expected=="GBP" else 1/rate
+    if not math.isclose(expected_fx,fx,rel_tol=1e-9) or not math.isclose(native*fx,usd,rel_tol=1e-9):return None
+    try:day=date.fromisoformat(q["fx_reference_date"])
+    except (KeyError,ValueError,TypeError):return None
+    if not 0<=(now.date()-day).days<=7:return None
+    if (q.get("fx_source")!="Bank of Canada Valet FXUSDCAD and FXGBPCAD same date"
+        or reference.get("source")!=q["fx_source"] or reference.get("reference_date")!=q["fx_reference_date"]):return None
+    return usd,"verified_source_quote_cap_usd"
 
 def research_index(canonical,sources,now):
     existing={r.get("ticker") for r in canonical["stocks"]}
@@ -33,7 +62,8 @@ def research_index(canonical,sources,now):
         for record in source["rows"]:
             q=record.get("source_quote") or {}
             ticker=record.get("ticker")
-            cap=q.get("observed_cap")
+            verified=verified_source_cap(q,source,now)
+            cap,basis=verified if verified else (None,None)
             if (ticker in existing or ticker in result or not isinstance(ticker,str)
                 or q.get("ticker")!=ticker or q.get("quote_type")!="EQUITY"
                 or q.get("exchange")!=record.get("exchange")
@@ -44,11 +74,13 @@ def research_index(canonical,sources,now):
             result[ticker]={"ticker":ticker,"name":q["name"],"quote_type":"EQUITY",
                 "currency":q["currency"],"market_cap":cap,"region":LISTING_REGIONS[(q["exchange"],q["currency"])],
                 "discovery_only":True,"score":None,"data_confidence":"metadata_only",
+                "research_cap_basis":basis,
                 "source_quote":q,"discovery_source_policy":source["policy"]}
     stocks,removed=exclude_verified_funds(list(result.values()),now.date())
     stocks,warrants=exclude_verified_warrants(stocks,now.date())
     return {"schema":POLICY,"research_only":True,"no_eligibility_effect":True,
             "generated_at":now.isoformat(),"canonical_index_count":len(existing),
+            "source_observations":[{"policy":s["policy"],"status":s.get("status","observed"),"rows":len(s["rows"])} for s in sources],
             "stocks":sorted(stocks,key=lambda r:r["ticker"])}
 
 # Dates on which ALL six Euronext cash-equity markets are closed.
@@ -81,7 +113,7 @@ def plan(out,scheduled=False):
         return []
     import yfinance as yf
     canonical=json.loads(scanner.INDEX.read_text())
-    sources=(collect_us(yf,now),collect_eu(yf,now))
+    sources=(collect_us(yf,now),collect_eu(yf,now),*collect_additional(yf,now))
     out.mkdir(parents=True,exist_ok=True)
     index=research_index(canonical,sources,now)
     expected=sorted(scanner.eligible_universe_tickers(index["stocks"]))
@@ -129,7 +161,7 @@ def run(out,source,partition,count):
              "heartbeat_early_cycle_stage":scan["heartbeat_early_cycle_stage"],
              "heartbeat_local_base_watch":scan["heartbeat_local_base_watch"],
              "heartbeat_geometry_first_watch":scan["heartbeat_geometry_first_watch"],
-             "selected_tickers":chosen}
+             "selected_tickers":chosen,"source_observations":payload.get("source_observations",[])}
     (out/"summary.json").write_text(json.dumps(summary,indent=2))
     if scan["with_ohlcv"]<=0:raise RuntimeError("no live OHLCV observed")
     return summary
