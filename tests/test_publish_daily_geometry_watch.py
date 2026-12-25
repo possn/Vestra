@@ -47,6 +47,34 @@ class DailyWatchPublicationTests(unittest.TestCase):
         self.assertEqual(out["generated_at"],self.parts[3]["generated_at"])
         self.assertEqual(out["partition_captured_at"][0],self.parts[0]["generated_at"])
 
+    def test_new_publication_requires_long_cycle_evidence(self):
+        parts=copy.deepcopy(self.parts)
+        now=datetime(2026,12,25,9,10,tzinfo=timezone.utc)
+        for i,p in enumerate(parts):
+            stamp=(now-timedelta(minutes=4-i)).isoformat()
+            p["generated_at"]=stamp
+            p["chart_session_policy"]="known_us_core_session_continuity_v1"
+            p["slot_adjudication"]["chart_session_integrity_counts"]={"calendar_not_verified":1}
+            p["heartbeat_geometry_first_watch"]["captured_at"]=stamp
+            for row in p["heartbeat_geometry_first_watch"]["rows"]:row["verified_at"]=stamp
+        with self.assertRaisesRegex(ValueError,"structural cycle"):aggregate(parts,now)
+        for p in parts:
+            p["heartbeat_geometry_first_watch"].update(structural_cycle_policy="heartbeat_prior_cycle_v1",
+                structural_cycle_check_budget=4,structural_cycle_checks=1)
+        with self.assertRaisesRegex(ValueError,"invalid watch row"):aggregate(parts,now)
+        row=parts[0]["heartbeat_geometry_first_watch"]["rows"][0]
+        row["structural_cycle_context"]={"policy":"heartbeat_prior_cycle_v1","state":"no_elevated_prior_breakout",
+            "anchor_verified":True,"anchor_sha256":row["watch_base_evidence"]["closed_bar_sha256"],
+            "base_start_session":row["watch_base_evidence"]["base_start_session"],"last_session":row["last_session"],
+            "ticker":"AAA","provider_currency":"USD","provider_exchange":"NYQ","provider_instrument_type":"EQUITY",
+            "lookback_sessions":252,"prebase_search_sessions":504,"follow_through_sessions":60,"reset_sessions":80,
+            "context_sessions":756+row["base_sessions"],"context_sha256":"a"*64}
+        result=aggregate(parts,now)
+        self.assertEqual(result["heartbeat_geometry_first_watch"]["structural_cycle_checks"],4)
+        self.assertEqual(result["heartbeat_geometry_first_watch"]["fresh_verified_count"],1)
+        row["structural_cycle_context"]["state"]="continuation"
+        with self.assertRaisesRegex(ValueError,"invalid watch row"):aggregate(parts,now)
+
     def test_expanded_universe_requires_all_five_bounded_partitions(self):
         names=[f"T{i:04d}" for i in range(2044)]
         digest=hashlib.sha256("\n".join(names).encode()).hexdigest()
