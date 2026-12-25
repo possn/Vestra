@@ -4,8 +4,8 @@
   "calibrated_probability": false,
   "original_outcome_vintages_verified": false,
   "outcomes_append_only": true,
-  "total_matured_records": 2,
-  "timing_eligible_matured_records": 0,
+  "total_matured_records": 3,
+  "timing_eligible_matured_records": 1,
   "timing_excluded_immutable_outcomes": [
     {
       "observation_date": "2026-11-20",
@@ -24,7 +24,7 @@
     "counts_for_archived_forecasts_with_scores": {
       "legacy_preopen_start_without_freeze_proof": 4,
       "started_at_or_after_first_forward_session_open": 5,
-      "frozen_before_first_observed_forward_session_open": 4,
+      "frozen_before_first_observed_forward_session_open": 5,
       "next_observed_spy_session_unavailable": 1
     },
     "by_observation_date": {
@@ -41,7 +41,8 @@
       "2026-12-11": "frozen_before_first_observed_forward_session_open",
       "2026-12-16": "frozen_before_first_observed_forward_session_open",
       "2026-12-17": "frozen_before_first_observed_forward_session_open",
-      "2026-12-23": "next_observed_spy_session_unavailable"
+      "2026-12-23": "frozen_before_first_observed_forward_session_open",
+      "2026-12-24": "next_observed_spy_session_unavailable"
     }
   },
   "paired_research_summary_model_version": "l2_stress_conditional_10s_v2_matched_spy_sessions",
@@ -73,6 +74,33 @@
     }
   },
   "paired_research_summary_by_model_version": {
+    "l2_stress_conditional_10s_v1_frozen_20261121": {
+      "horizon_sessions": 10,
+      "pairing": "same_frozen_forecast_and_prevalence_baseline",
+      "selection": "first_chronological_closed_window_per_side_next_anchor_strictly_after_maturity",
+      "nonoverlap_proves_independent_episodes": false,
+      "predictive_validity_established": false,
+      "sides": {
+        "bottom": {
+          "raw_paired_windows": 1,
+          "nonoverlapping_paired_windows": 1,
+          "overlapping_windows_excluded": 0,
+          "observed_events_nonoverlapping": 1,
+          "model_mean_squared_error_descriptive": null,
+          "baseline_mean_squared_error_descriptive": null,
+          "status": "insufficient_nonoverlapping_outcomes"
+        },
+        "top": {
+          "raw_paired_windows": 0,
+          "nonoverlapping_paired_windows": 0,
+          "overlapping_windows_excluded": 0,
+          "observed_events_nonoverlapping": 0,
+          "model_mean_squared_error_descriptive": null,
+          "baseline_mean_squared_error_descriptive": null,
+          "status": "insufficient_nonoverlapping_outcomes"
+        }
+      }
+    },
     "l2_stress_conditional_10s_v2_matched_spy_sessions": {
       "horizon_sessions": 10,
       "pairing": "same_frozen_forecast_and_prevalence_baseline",
@@ -137,6 +165,25 @@
       "frozen_forecast_sha256": "faff38209947271bdde65f4ec857c5a5e1a02bab2b2c2ee0e576c3b5e4eef3ef",
       "outcome_provider": "yahoo_finance_adjusted_history",
       "outcome_retrieval_sha256": "2a375a8ee9b150a1654efa6bd95c34c7e07b941ea76dd9a29268797b47398a50",
+      "original_outcome_vintage_verified": false,
+      "research_only": true,
+      "calibrated_probability": false
+    },
+    {
+      "schema": "vestra_turning_frozen_outcome_v1",
+      "observation_date": "2026-12-10",
+      "matured_asof": "2026-12-24",
+      "sides": {
+        "bottom": {
+          "observed_event_label": 1,
+          "frozen_model_squared_error": 0.262947,
+          "frozen_baseline_squared_error": 0.337
+        }
+      },
+      "frozen_at": "2026-12-25T14:50:24.956194+00:00",
+      "frozen_forecast_sha256": "53840559be16298d9df15343b1e7c788575c5cc62957dc058816386061192977",
+      "outcome_provider": "yahoo_finance_adjusted_history",
+      "outcome_retrieval_sha256": "c32f8fcbdeeec896b473d71017e26010c76c2ae772b132bad93ef96df68bfee0",
       "original_outcome_vintage_verified": false,
       "research_only": true,
       "calibrated_probability": false
