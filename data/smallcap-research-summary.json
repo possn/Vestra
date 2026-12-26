@@ -1,21 +1,20 @@
 {
   "schema": "vestra_smallcap_research_summary_v1",
-  "generated_at": "2026-12-26T03:04:35.606258+00:00",
+  "generated_at": "2026-12-26T10:03:28.077440+00:00",
   "universe": 1671,
   "fresh_attempts": 96,
   "fresh_attempt_status_counts": {
-    "evaluable_ohlcv": 33,
-    "insufficient_ohlcv": 2,
-    "invalid_ohlcv": 9,
-    "zero_volume_interrupted_history": 52
+    "evaluable_ohlcv": 92,
+    "invalid_ohlcv": 2,
+    "zero_volume_interrupted_history": 2
   },
   "chart_session_policy": "known_us_core_session_continuity_v1",
   "chart_session_integrity_counts": {
-    "calendar_not_verified": 2,
-    "chart_not_evaluable_before_calendar": 63,
-    "known_us_sessions_complete": 31
+    "calendar_not_verified": 3,
+    "chart_not_evaluable_before_calendar": 4,
+    "known_us_sessions_complete": 89
   },
-  "current_action_rows_excluded_missing_known_us_session": 285,
+  "current_action_rows_excluded_missing_known_us_session": 202,
   "quote_unit_allocation_audit": {
     "nominal_cap_roster": 1671,
     "eligible_for_provider_attempt": 1638,
@@ -35,19 +34,20 @@
   "verified_prebreakout_setups": 0,
   "heartbeat_sma150_transition": {
     "policy": "heartbeat_sma150_transition_v1",
-    "captured_at": "2026-12-26T03:04:35.606258+00:00",
+    "captured_at": "2026-12-26T10:03:28.077440+00:00",
     "probability_calibrated": false,
     "first_adjudication_counts": {
-      "not_approaching_sma150": 2,
-      "outside_independent_heartbeat_lane": 28,
-      "recent_sma150_touch_or_cross": 3
+      "not_approaching_sma150": 12,
+      "outside_independent_heartbeat_lane": 73,
+      "recent_sma150_touch_or_cross": 6,
+      "sma50_not_turning": 1
     },
     "rows": []
   },
   "technical_first_rejection_counts": {
     "base_width": 39,
-    "below_1m_usd_turnover": 105,
-    "moving_average_structure": 391,
+    "below_1m_usd_turnover": 108,
+    "moving_average_structure": 388,
     "prior_impulse_continuation": 1,
     "sequential_vcp_contractions": 2
   },
@@ -64,10 +64,10 @@
       "example_tickers": {
         "near_0_8": [],
         "early_8_15": [
-          "AGRO"
+          "PKE"
         ],
         "emerging_15_25": [
-          "VITL"
+          "GHM"
         ]
       },
       "fresh_rows": 96,
@@ -188,8 +188,7 @@
           }
         },
         "anchor_dispositions": {
-          "new_episode": 1,
-          "existing_episode": 1
+          "existing_episode": 2
         },
         "research_only_not_signal": true,
         "no_predictive_validation": true,
@@ -203,7 +202,7 @@
             "emerging_15_25": 1
           },
           "1.0": {
-            "near_0_8": 3,
+            "near_0_8": 1,
             "early_8_15": 2,
             "emerging_15_25": 1
           }
@@ -213,32 +212,18 @@
         "research_only_not_signal": true,
         "incremental_examples": [
           {
-            "ticker": "NML",
-            "last_session": "2026-12-24",
-            "band": "near_0_8",
-            "atr_ratio": 0.92,
-            "distance_pct": 7.374
-          },
-          {
-            "ticker": "VZLA",
-            "last_session": "2026-12-24",
-            "band": "near_0_8",
-            "atr_ratio": 0.882,
-            "distance_pct": 7.704
-          },
-          {
-            "ticker": "SHEN",
-            "last_session": "2026-12-24",
-            "band": "near_0_8",
-            "atr_ratio": 0.845,
-            "distance_pct": 3.277
-          },
-          {
-            "ticker": "ESEA",
+            "ticker": "CMPS",
             "last_session": "2026-12-24",
             "band": "early_8_15",
-            "atr_ratio": 0.858,
-            "distance_pct": 10.58
+            "atr_ratio": 0.995,
+            "distance_pct": 8.601
+          },
+          {
+            "ticker": "FLNC",
+            "last_session": "2026-12-24",
+            "band": "near_0_8",
+            "atr_ratio": 0.993,
+            "distance_pct": 5.581
           }
         ],
         "incremental_prospective": {
@@ -357,8 +342,7 @@
             }
           },
           "anchor_dispositions": {
-            "new_episode": 1,
-            "existing_episode": 3
+            "existing_episode": 2
           },
           "research_only_not_signal": true,
           "no_predictive_validation": true,
@@ -479,7 +463,9 @@
               }
             }
           },
-          "anchor_dispositions": {},
+          "anchor_dispositions": {
+            "existing_episode": 1
+          },
           "research_only_not_signal": true,
           "no_predictive_validation": true,
           "no_control_group_or_executable_entry_or_calendar_verification": true
@@ -488,23 +474,25 @@
         "not_matched_or_causal": true
       },
       "extended_distance_first_rejections": {
-        "prior_breakout_before_base": 9,
-        "passed": 2,
-        "obv_accumulation": 1,
-        "atr_compression": 6,
-        "cmf_accumulation": 1
+        "obv_accumulation": 5,
+        "cmf_accumulation": 1,
+        "atr_compression": 13,
+        "prior_breakout_before_base": 26,
+        "prebase_impulse": 3,
+        "pivot_distance": 1,
+        "passed": 2
       },
       "research_only_not_signal": true,
       "no_forward_validation": true
     },
     "first_rejection_counts": {
-      "atr_compression": 4,
-      "below_pivot_but_too_distant": 19,
-      "close_at_or_above_pivot": 1,
-      "liquidity_below_floor": 7,
-      "ohlcv_not_evaluable": 63,
-      "prior_breakout_before_base": 1,
-      "prior_breakout_in_base": 1
+      "atr_compression": 7,
+      "below_pivot_but_too_distant": 51,
+      "liquidity_below_floor": 16,
+      "obv_accumulation": 1,
+      "ohlcv_not_evaluable": 4,
+      "prior_breakout_before_base": 3,
+      "prior_breakout_in_base": 14
     },
     "anchor_disposition_counts": {},
     "funnel_scope": "fresh_observations_only_first_exclusion_not_independent_gate_rates",
@@ -699,5 +687,5 @@
   },
   "no_predictive_validation": true,
   "no_control_group_or_executable_entry": true,
-  "source_sha256": "5f059331409ee9abdb9638b04ebe6b809e3d03ef89c68fa5748e200d4f835e1f"
+  "source_sha256": "755582a28ec0657532eccde01d14f88535543b4f6f1f29b0e9795761155b3b84"
 }
