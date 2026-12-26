@@ -71,6 +71,26 @@ def verified_nasdaq_common_shares_quote(proof,row,now):
         return None
     return _reconciled_share_quote(row,parts[0].strip(),"common_share")
 
+def verified_nasdaq_other_equity_share_quote(proof,row,now):
+    """Exact registered and subordinate voting share labels; no benchmark reclassification."""
+    if not isinstance(proof,dict) or not isinstance(row,dict):return None
+    t=row.get("symbol");venue=row.get("exchange");label=proof.get("security_name")
+    if (venue not in ("NMS","NGM","NCM") or proof.get("source")!="nasdaqlisted.txt"
+        or proof.get("directory_non_test_non_etf") is not True
+        or not verified_directory_calendar_listing(proof,t,venue,now)
+        or row.get("quoteType")!="EQUITY" or row.get("currency")!="USD"
+        or not isinstance(label,str)):return None
+    parts=label.split(" - ")
+    if len(parts)!=2 or not parts[0].strip():return None
+    # Deliberately exclude composite classes, depositary receipts, rights, units and debt.
+    descriptor=parts[1].strip()
+    if re.fullmatch(r"(?:class\s+[a-z0-9-]+\s+)?(?:common\s+)?subordinate voting shares?",descriptor,re.I):
+        share_label="subordinate_voting_share"
+    elif re.fullmatch(r"registered shares?",descriptor,re.I):
+        share_label="registered_share"
+    else:return None
+    return _reconciled_share_quote(row,parts[0].strip(),share_label)
+
 def _reconciled_share_quote(row,issuer,share_label):
     t=row.get("symbol");venue=row.get("exchange")
     name=next((row.get(k) for k in ("longName","shortName") if _name_key(row.get(k))==_name_key(issuer)),None)
@@ -176,7 +196,8 @@ def collect(provider, now, directory=None):
             common=verified_directory_common_stock_declaration(proof,ticker,row["exchange"],now)
             ordinary=None if common else verified_nasdaq_ordinary_quote(proof,row,now)
             common_share=None if common or ordinary else verified_nasdaq_common_shares_quote(proof,row,now)
-            if not common and ordinary is None and common_share is None:continue
+            other_share=None if common or ordinary or common_share else verified_nasdaq_other_equity_share_quote(proof,row,now)
+            if not common and ordinary is None and common_share is None and other_share is None:continue
             # A directory declaration is not legal/company classification.
             # Fundamental enrichment keeps authority over quote type/cap.
             accepted[ticker] = {"ticker":ticker,"exchange":row["exchange"],
@@ -184,9 +205,10 @@ def collect(provider, now, directory=None):
                 "directory_sha256":proof["source_sha256"],"directory_created_at":proof["source_created_at"],
                 "source_quote":{"ticker":ticker,"currency":"USD","quote_type":"EQUITY",
                                 "exchange":row["exchange"],"observed_cap":row["marketCap"],
-                                "name":row.get("longName") or row.get("shortName") or proof["security_name"]} if common else (ordinary or common_share),
+                                "name":row.get("longName") or row.get("shortName") or proof["security_name"]} if common else (ordinary or common_share or other_share),
                                 **({"directory_share_label":"ordinary_share"} if ordinary else
-                                   {"directory_share_label":"common_share"} if common_share else {})}
+                                   {"directory_share_label":"common_share"} if common_share else
+                                   {"directory_share_label":other_share["directory_security_class"].removesuffix("_label_not_legal_operating_proof")} if other_share else {})}
             count += 1
         band_counts.append({"minimum_cap_usd":low,"maximum_cap_usd":high,
                             "provider_rows":diagnostics["raw_rows"],"provider_distinct_symbols":len(seen)+len(diagnostics["quarantined_symbols"]),"page_route":route,
