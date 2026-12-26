@@ -1,21 +1,21 @@
 {
   "schema": "vestra_smallcap_research_summary_v1",
-  "generated_at": "2026-12-26T13:35:08.915655+00:00",
+  "generated_at": "2026-12-26T20:12:46.738178+00:00",
   "universe": 1611,
   "fresh_attempts": 96,
   "fresh_attempt_status_counts": {
-    "evaluable_ohlcv": 73,
-    "insufficient_ohlcv": 1,
-    "invalid_ohlcv": 5,
-    "zero_volume_interrupted_history": 17
+    "evaluable_ohlcv": 57,
+    "insufficient_ohlcv": 4,
+    "invalid_ohlcv": 13,
+    "zero_volume_interrupted_history": 22
   },
   "chart_session_policy": "known_us_core_session_continuity_v1",
   "chart_session_integrity_counts": {
-    "calendar_not_verified": 1,
-    "chart_not_evaluable_before_calendar": 23,
-    "known_us_sessions_complete": 72
+    "calendar_not_verified": 6,
+    "chart_not_evaluable_before_calendar": 39,
+    "known_us_sessions_complete": 51
   },
-  "current_action_rows_excluded_missing_known_us_session": 182,
+  "current_action_rows_excluded_missing_known_us_session": 167,
   "quote_unit_allocation_audit": {
     "nominal_cap_roster": 1611,
     "eligible_for_provider_attempt": 1566,
@@ -30,25 +30,24 @@
     "fresh_attempts": 96,
     "provider_usd_quote_gate_unchanged": true
   },
-  "rolling_evaluable": 566,
-  "rolling_coverage_pct": 35.13,
+  "rolling_evaluable": 594,
+  "rolling_coverage_pct": 36.87,
   "verified_prebreakout_setups": 0,
   "heartbeat_sma150_transition": {
     "policy": "heartbeat_sma150_transition_v1",
-    "captured_at": "2026-12-26T13:35:08.915655+00:00",
+    "captured_at": "2026-12-26T20:12:46.738178+00:00",
     "probability_calibrated": false,
     "first_adjudication_counts": {
-      "extended_sma150_cross": 1,
-      "not_approaching_sma150": 6,
-      "outside_independent_heartbeat_lane": 64,
-      "recent_sma150_touch_or_cross": 2
+      "not_approaching_sma150": 9,
+      "outside_independent_heartbeat_lane": 44,
+      "recent_sma150_touch_or_cross": 4
     },
     "rows": []
   },
   "technical_first_rejection_counts": {
     "base_width": 42,
-    "below_1m_usd_turnover": 102,
-    "moving_average_structure": 419,
+    "below_1m_usd_turnover": 103,
+    "moving_average_structure": 446,
     "prior_impulse_continuation": 1,
     "sequential_vcp_contractions": 2
   },
@@ -197,8 +196,8 @@
             "emerging_15_25": 0
           },
           "1.0": {
-            "near_0_8": 1,
-            "early_8_15": 1,
+            "near_0_8": 2,
+            "early_8_15": 0,
             "emerging_15_25": 0
           }
         },
@@ -207,18 +206,18 @@
         "research_only_not_signal": true,
         "incremental_examples": [
           {
-            "ticker": "PAHC",
-            "last_session": "2026-12-24",
-            "band": "early_8_15",
-            "atr_ratio": 0.938,
-            "distance_pct": 13.83
-          },
-          {
-            "ticker": "VISN",
+            "ticker": "BORR",
             "last_session": "2026-12-24",
             "band": "near_0_8",
-            "atr_ratio": 0.832,
-            "distance_pct": 6.519
+            "atr_ratio": 0.959,
+            "distance_pct": 7.193
+          },
+          {
+            "ticker": "CERS",
+            "last_session": "2026-12-24",
+            "band": "near_0_8",
+            "atr_ratio": 0.837,
+            "distance_pct": 7.317
           }
         ],
         "incremental_prospective": {
@@ -337,8 +336,7 @@
             }
           },
           "anchor_dispositions": {
-            "new_episode": 1,
-            "existing_episode": 1
+            "existing_episode": 2
           },
           "research_only_not_signal": true,
           "no_predictive_validation": true,
@@ -459,7 +457,9 @@
               }
             }
           },
-          "anchor_dispositions": {},
+          "anchor_dispositions": {
+            "existing_episode": 1
+          },
           "research_only_not_signal": true,
           "no_predictive_validation": true,
           "no_control_group_or_executable_entry_or_calendar_verification": true
@@ -468,25 +468,25 @@
         "not_matched_or_causal": true
       },
       "extended_distance_first_rejections": {
-        "cmf_accumulation": 4,
-        "prior_breakout_before_base": 28,
-        "obv_accumulation": 4,
-        "atr_compression": 16,
-        "prebase_impulse": 2,
+        "prior_breakout_before_base": 20,
+        "cmf_accumulation": 2,
+        "atr_compression": 9,
+        "prebase_impulse": 1,
+        "obv_accumulation": 1,
         "pivot_distance": 1
       },
       "research_only_not_signal": true,
       "no_forward_validation": true
     },
     "first_rejection_counts": {
-      "atr_compression": 2,
-      "below_pivot_but_too_distant": 55,
-      "close_at_or_above_pivot": 1,
-      "liquidity_below_floor": 2,
-      "obv_accumulation": 2,
-      "ohlcv_not_evaluable": 23,
-      "prior_breakout_before_base": 1,
-      "prior_breakout_in_base": 10
+      "atr_compression": 5,
+      "below_pivot_but_too_distant": 34,
+      "intraday_pivot_touched": 1,
+      "liquidity_below_floor": 11,
+      "ohlcv_not_evaluable": 39,
+      "pivot_already_touched_or_invalid": 1,
+      "prior_breakout_before_base": 2,
+      "prior_breakout_in_base": 3
     },
     "anchor_disposition_counts": {},
     "funnel_scope": "fresh_observations_only_first_exclusion_not_independent_gate_rates",
@@ -561,10 +561,10 @@
       "observed": 0,
       "median_excess_return_pct_points": null,
       "positive_excess_count": null,
-      "reference_close_observed": 22,
-      "median_reference_close_return_pct": -2.60445,
+      "reference_close_observed": 23,
+      "median_reference_close_return_pct": -2.8205,
       "capture_timing_counts": {
-        "at_or_after_first_observed_us_cash_open": 5,
+        "at_or_after_first_observed_us_cash_open": 6,
         "before_first_observed_us_cash_open": 9,
         "legacy_timing_not_verified": 8
       },
@@ -681,5 +681,5 @@
   },
   "no_predictive_validation": true,
   "no_control_group_or_executable_entry": true,
-  "source_sha256": "2ec4e9df60b3205b277117f5c88994cc51f2ea9aca57ebf8fa12f4f13e2d51f6"
+  "source_sha256": "e13038079552007a2f82550524eaab9e0338777f6c107ab5718b14ad1a7fc783"
 }
