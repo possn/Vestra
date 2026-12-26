@@ -3,7 +3,7 @@
 The legacy market-cap screeners prioritise small/OTC and the largest
 companies. The missing exchange-listed middle is independently paginated,
 without intraday-volume constraints. The official current directory must
-declare common stock or a verified Nasdaq ordinary-share label and agree
+declare common stock or a verified Nasdaq ordinary-share/common-share label and agree
 exactly with the provider's listing venue.
 A source snapshot is a research intake roster, never a quote or signal.
 """
@@ -54,7 +54,25 @@ def verified_nasdaq_ordinary_quote(proof,row,now):
         or " - " not in label):return None
     reviewed=_ORDINARY_SHELLS.get(t)
     if reviewed and label==reviewed[0] and "2026-12-26"<=now.date().isoformat()<"2027-01-26":return None
-    issuer=label.rsplit(" - ",1)[0].strip()
+    return _reconciled_share_quote(row,label.rsplit(" - ",1)[0].strip(),"ordinary_share")
+
+def verified_nasdaq_common_shares_quote(proof,row,now):
+    """Exact common-share listing label, separate from the benchmark class."""
+    if not isinstance(proof,dict) or not isinstance(row,dict):return None
+    t=row.get("symbol");venue=row.get("exchange");label=proof.get("security_name")
+    if (venue not in ("NMS","NGM","NCM") or proof.get("source")!="nasdaqlisted.txt"
+        or proof.get("directory_non_test_non_etf") is not True
+        or not verified_directory_calendar_listing(proof,t,venue,now)
+        or row.get("quoteType")!="EQUITY" or row.get("currency")!="USD"
+        or not isinstance(label,str)):return None
+    parts=label.split(" - ")
+    if (len(parts)!=2 or not parts[0].strip() or
+        re.fullmatch(r"(?:class\s+[a-z0-9-]+\s+)?common shares?(?:\s*[,]?\s+class\s+[a-z0-9-]+)?\s*",parts[1],re.I) is None):
+        return None
+    return _reconciled_share_quote(row,parts[0].strip(),"common_share")
+
+def _reconciled_share_quote(row,issuer,share_label):
+    t=row.get("symbol");venue=row.get("exchange")
     name=next((row.get(k) for k in ("longName","shortName") if _name_key(row.get(k))==_name_key(issuer)),None)
     cap,price,shares=(row.get(k) for k in ("marketCap","regularMarketPrice","sharesOutstanding"))
     if not name or not all(_number(v) and v>0 for v in (cap,price,shares)) or cap<300e6:return None
@@ -62,7 +80,7 @@ def verified_nasdaq_ordinary_quote(proof,row,now):
     if not .9<=ratio<=1.1:return None
     return {"ticker":t,"currency":"USD","quote_type":"EQUITY","exchange":venue,"observed_cap":cap,"name":name,
             "observed_price":price,"observed_shares":shares,"cap_currency":"USD","cap_unit_ratio":ratio,
-            "directory_security_class":"ordinary_share_label_not_legal_operating_proof"}
+            "directory_security_class":share_label+"_label_not_legal_operating_proof"}
 
 class ScreenerPageDrift(ValueError):
     """The provider changed its count or returned an incomplete page."""
@@ -157,7 +175,8 @@ def collect(provider, now, directory=None):
                 continue
             common=verified_directory_common_stock_declaration(proof,ticker,row["exchange"],now)
             ordinary=None if common else verified_nasdaq_ordinary_quote(proof,row,now)
-            if not common and ordinary is None:continue
+            common_share=None if common or ordinary else verified_nasdaq_common_shares_quote(proof,row,now)
+            if not common and ordinary is None and common_share is None:continue
             # A directory declaration is not legal/company classification.
             # Fundamental enrichment keeps authority over quote type/cap.
             accepted[ticker] = {"ticker":ticker,"exchange":row["exchange"],
@@ -165,8 +184,9 @@ def collect(provider, now, directory=None):
                 "directory_sha256":proof["source_sha256"],"directory_created_at":proof["source_created_at"],
                 "source_quote":{"ticker":ticker,"currency":"USD","quote_type":"EQUITY",
                                 "exchange":row["exchange"],"observed_cap":row["marketCap"],
-                                "name":row.get("longName") or row.get("shortName") or proof["security_name"]} if common else ordinary,
-                                **({"directory_share_label":"ordinary_share"} if ordinary else {})}
+                                "name":row.get("longName") or row.get("shortName") or proof["security_name"]} if common else (ordinary or common_share),
+                                **({"directory_share_label":"ordinary_share"} if ordinary else
+                                   {"directory_share_label":"common_share"} if common_share else {})}
             count += 1
         band_counts.append({"minimum_cap_usd":low,"maximum_cap_usd":high,
                             "provider_rows":diagnostics["raw_rows"],"provider_distinct_symbols":len(seen)+len(diagnostics["quarantined_symbols"]),"page_route":route,
