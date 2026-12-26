@@ -12,6 +12,8 @@ on:
         type: boolean
         default: false
   schedule:
+    # Earlier pre-open attempt; retain original clock as a fallback.
+    - cron: '47 7 * * 1-5'
     - cron: '12 9 * * 1-5'
   workflow_run:
     # These independent successful workflows supply a clock when the main

@@ -12,12 +12,13 @@ import hashlib
 import re
 from prebreakout_session_integrity import publication_policy_valid
 
-PRIMARY = time(9,12)
-# The 09:12 cron was absent on Dec 23–24; successful independent
-# recovery clocks at 10:06/10:27 were wasted by the 90-minute grace.
-# Every automatic run takes the same lock and rechecks completed
-# publication/cooldown, so a 30-minute grace cannot duplicate it.
-RECOVERY = time(9,42)
+# The previous 09:12 cron was absent/delayed on Dec 23–25. The actual
+# independent clock at 09:01 on Dec 24 was too early to recover it.
+# Start after normal 06:15 market refresh; keep 09:12 as a second clock.
+# Same-day immutable coverage, roster fingerprint and cooldown still
+# suppress duplicate downloads. No session or eligibility rule changes.
+PRIMARY = time(7,47)
+RECOVERY = time(8,17)
 INCOMPLETE_COOLDOWN = timedelta(hours=2)
 
 def partition_count(eligible):
