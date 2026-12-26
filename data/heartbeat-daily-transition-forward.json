@@ -1,7 +1,7 @@
 {
   "schema": "vestra_daily_geometry_transition_forward_v1",
-  "generated_at": "2026-12-25T22:32:20.643559+00:00",
-  "completed_before_utc_date": "2026-12-25",
+  "generated_at": "2026-12-26T01:52:15.799479+00:00",
+  "completed_before_utc_date": "2026-12-26",
   "full_evaluation_status": "full_evaluation_available",
   "daily_geometry_transition_forward": {
     "policy": "daily_geometry_transition_capture_v1",
@@ -660,7 +660,7 @@
         "published_at": "2026-12-22T19:07:17.948509+00:00",
         "source_commit": "9385d7c04653f55cbdf3cf3e548d7889e0b9f363",
         "chart_session_policy": null,
-        "anchor_status": "frozen_ohlcv_hash_mismatch",
+        "anchor_status": "exact_frozen_ohlcv_reconciled",
         "endpoint_listing_continuity_verified": false,
         "selection_input_status": "legacy_selection_input_not_captured",
         "provider_basis_comparison": {
@@ -669,16 +669,64 @@
         },
         "outcomes": {
           "5": {
-            "status": "unknown"
+            "status": "observational_only",
+            "event": {
+              "status": "pending",
+              "horizon_matured": false,
+              "observed_sessions": 2,
+              "event_date": null
+            },
+            "observed_windows_match_nyse_core_calendar": false,
+            "observed_session_dates": [
+              "2026-12-23",
+              "2026-12-24"
+            ],
+            "identity_continuity_unverified": true
           },
           "10": {
-            "status": "unknown"
+            "status": "observational_only",
+            "event": {
+              "status": "pending",
+              "horizon_matured": false,
+              "observed_sessions": 2,
+              "event_date": null
+            },
+            "observed_windows_match_nyse_core_calendar": false,
+            "observed_session_dates": [
+              "2026-12-23",
+              "2026-12-24"
+            ],
+            "identity_continuity_unverified": true
           },
           "20": {
-            "status": "unknown"
+            "status": "observational_only",
+            "event": {
+              "status": "pending",
+              "horizon_matured": false,
+              "observed_sessions": 2,
+              "event_date": null
+            },
+            "observed_windows_match_nyse_core_calendar": false,
+            "observed_session_dates": [
+              "2026-12-23",
+              "2026-12-24"
+            ],
+            "identity_continuity_unverified": true
           },
           "60": {
-            "status": "unknown"
+            "status": "observational_only",
+            "event": {
+              "status": "pending",
+              "horizon_matured": false,
+              "observed_sessions": 2,
+              "event_date": null
+            },
+            "observed_windows_match_nyse_core_calendar": false,
+            "observed_session_dates": [
+              "2026-12-23",
+              "2026-12-24"
+            ],
+            "identity_continuity_unverified": true
           }
         }
       },
@@ -820,7 +868,7 @@
         "source_commit": "9def53b49822dff891639443cb93b285aba9ef63",
         "chart_session_policy": "known_us_core_session_continuity_v1",
         "unmatched_observational_control": true,
-        "anchor_status": "frozen_ohlcv_hash_mismatch",
+        "anchor_status": "missing_or_changed_ohlcv",
         "endpoint_listing_continuity_verified": false,
         "selection_input_status": "unverified",
         "provider_basis_comparison": {
@@ -840,12 +888,7 @@
           "60": {
             "status": "unknown"
           }
-        },
-        "changed_anchor_fields": [
-          "close",
-          "high",
-          "low"
-        ]
+        }
       },
       {
         "ticker": "NMFC",
