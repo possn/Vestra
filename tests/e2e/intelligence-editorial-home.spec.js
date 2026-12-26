@@ -589,14 +589,35 @@ test('iPhone/WebKit: complete daily local-base preparation opens the chart in Ho
     const cases=['2026-12-26T12:05:00Z','2026-12-27T23:59:00Z','2026-12-28T00:00:00Z'];
     const later={schema:'vestra_prebreakout_v1',chart_session_policy:'known_us_core_session_continuity_v1',generated_at:'2026-12-26T10:00:00Z',research_observations:{rows:[{ticker:'AAPL',evaluable:false}]}};
     return {days:cases.map(t=>f.localBase(null,feed,null,Date.parse(t)).map(r=>[r.ticker,r.closed_market_archive===true])),
-      failedRecheck:f.localBase(later,feed,null,Date.parse(cases[0])).length};
+      failedRecheck:f.localBase(later,feed,null,Date.parse(cases[0])).length,
+      pending:f.status(null,feed,Date.parse(cases[2]),later)};
   },daily);
   expect(closed.days).toEqual([[['AAPL',true]],[['AAPL',true]],[]]);
   expect(closed.failedRecheck).toBe(0);
+  expect(closed.pending).toMatchObject({pending:true,incomplete:false});
+  expect(closed.pending.text).toContain('Nova avaliação integral pendente');
+  expect(closed.pending.text).toContain('1796/1928 gráficos avaliáveis nessa leitura');
   await page.clock.setFixedTime(new Date('2026-12-26T12:05:00Z'));
   await page.goto('/index.html');
   await expect(page.getByRole('complementary',{name:'Radar pré-breakout'}).getByRole('button',{name:'Abrir dossier pré-breakout de AAPL'})).toContainText('Última observação · mercado sem nova sessão');
   await page.locator('#navMarket').click();
   await page.locator('#viewMarket [data-vestra-lens="breakout"]').click();
   await expect(page.locator('#marketPrimary .vestra-anticipatory-base [data-market-ticker="AAPL"]')).toContainText('Última observação · mercado sem nova sessão');
+  // Monday's rotating report is fresh but the daily full census is not. The
+  // old candidate must expire; the status must not suggest today's census ran.
+  await page.unroute('**/data/prebreakout-signals.json*');
+  await page.route('**/data/prebreakout-signals.json*',route=>route.fulfill({json:{
+    schema:'vestra_prebreakout_v1',chart_session_policy:'known_us_core_session_continuity_v1',
+    early_setup_policy_version:'initial_base_lineage_v2',generated_at:'2026-12-28T06:00:00Z',attempted:500,with_ohlcv:450,signals:[],daily_focus:{status:'none'},
+    research_observations:{rows:[{ticker:'OTHER',evaluable:false}]},
+    heartbeat_geometry_first_watch:{...geometry,captured_at:'2026-12-28T06:00:00Z'}}}));
+  await page.clock.setFixedTime(new Date('2026-12-28T07:00:00Z'));
+  await page.goto('/index.html');
+  const pendingRail=page.getByRole('complementary',{name:'Radar pré-breakout'});
+  await expect(pendingRail).toContainText('Nova avaliação integral pendente');
+  await expect(pendingRail.getByRole('button',{name:'Abrir dossier pré-breakout de AAPL'})).toHaveCount(0);
+  await page.locator('#navMarket').click();
+  await page.locator('#viewMarket [data-vestra-lens="breakout"]').click();
+  await expect(page.locator('#marketPrimary .vestra-anticipatory-base')).toContainText('Nova avaliação integral pendente');
+  await expect(page.locator('#marketPrimary .vestra-anticipatory-base [data-market-ticker="AAPL"]')).toHaveCount(0);
 });
