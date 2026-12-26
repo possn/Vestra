@@ -68,7 +68,17 @@ ISSUER_CLASS={
 }
 
 
-def _classify(name):
+# The exact Nasdaq separator distinguishes the issuer from the security label.
+# Prospective only: Preferred Bank and Our Bond, Inc. are names, not share classes.
+_NASDAQ_ISSUER_LABEL_FROM=datetime(2026,12,26,16,40,tzinfo=timezone.utc)
+def _classify(name,source=None,observed=None):
+    if (source=="nasdaqlisted.txt" and observed is not None
+        and observed>=_NASDAQ_ISSUER_LABEL_FROM):
+        parts=name.split(" - ")
+        if (len(parts)==2 and parts[0].strip()
+            and re.fullmatch(r"(?:class\s+[a-z0-9-]+\s+)?common stock(?:\s*[,]?\s+class\s+[a-z0-9-]+)?\s*",parts[1],re.I)):
+            return "directory_declares_common_stock"
+
     if re.search(r"\b(depositary|depository|ADR|ADS)\b",name,re.I):
         return "depositary_receipt_or_share"
     if re.search(r"\b(warrants?|rights?|units?|preferred|convertible|notes?|debentures?|bonds?)\b",name,re.I):
@@ -125,7 +135,7 @@ def _file(source,data,observed):
         name=row["Security Name"]
         non_test_non_etf=(row["ETF"]=="N" and row["Test Issue"]=="N"
                           and row.get("NextShares","N")=="N")
-        security_class=_classify(name) if non_test_non_etf else "unverified"
+        security_class=_classify(name,source,observed) if non_test_non_etf else "unverified"
         rows[ticker]={"policy":POLICY,"ticker":ticker,"security_name":name,
                       "security_class":security_class,"exchange":exchange,
                       "directory_non_test_non_etf":non_test_non_etf,
@@ -171,7 +181,7 @@ def verified_directory_common_stock_declaration(proof,ticker,exchange,observed):
     name=proof.get("security_name")
     if (not isinstance(source,str) or exchange not in EXCHANGES.get(source,{}).values()
         or not isinstance(digest,str) or re.fullmatch(r"[a-f0-9]{64}",digest) is None
-        or not isinstance(name,str) or _classify(name)!="directory_declares_common_stock"):
+        or not isinstance(name,str) or _classify(name,source,observed)!="directory_declares_common_stock"):
         return False
     try:
         return _in_time(datetime.fromisoformat(proof["source_created_at"]),observed)
@@ -202,7 +212,8 @@ def verified_directory_calendar_listing(proof,ticker,exchange,observed):
     if (not isinstance(source,str) or exchange not in EXCHANGES.get(source,{}).values()
         or not isinstance(digest,str) or re.fullmatch(r"[a-f0-9]{64}",digest) is None
         or not isinstance(name,str) or not name.strip()
-        or proof.get("security_class")!=_classify(name)):
+        or proof.get("security_class") not in
+            (_classify(name,source,observed),_classify(name))):
         return False
     try:
         return _in_time(datetime.fromisoformat(proof["source_created_at"]),observed)
