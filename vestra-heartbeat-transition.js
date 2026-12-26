@@ -388,6 +388,25 @@
     }else if(!(s.ma150_distance_pct>0&&Number.isInteger(s.reclaim_age_sessions)&&s.reclaim_age_sessions>=0&&s.reclaim_age_sessions<=9&&Math.abs(s.reclaim_age_sessions-s.ma50_turn_age_sessions)<=9&&s.first_transition_session===[s.first_ma50_turn_session,s.first_sma150_reclaim_session].sort()[0]))return false;
     return i.state!=='observed_below_pivot'||(finite(i.adjusted_close,i.adjusted_high)&&0<i.adjusted_close&&i.adjusted_close<=i.adjusted_high&&i.adjusted_high<l.pivot);
   }
+  // The archival view is limited to verified US/BME cash sessions. Do not
+  // infer closures from provider candles or a weekend without the prior session.
+  // Official cash-market schedules, bounded to 2026–27:
+  // https://www.nyse.com/trade/hours-calendars
+  // https://www.nasdaq.com/market-activity/stock-market-holiday-schedule
+  // https://www.bolsasymercados.es/en/bme-exchange/trading/trading-calendar.html
+  const CLOSED_VIEW_US=new Set('2026-01-01 2026-01-19 2026-02-16 2026-04-03 2026-05-25 2026-06-19 2026-07-03 2026-09-07 2026-11-26 2026-12-25 2027-01-01 2027-01-18 2027-02-15 2027-03-26 2027-05-31 2027-06-18 2027-07-05 2027-09-06 2027-11-25 2027-12-24'.split(' '));
+  const CLOSED_VIEW_BME=new Set('2026-01-01 2026-04-03 2026-04-06 2026-05-01 2026-12-25 2027-01-01 2027-03-26 2027-03-29'.split(' '));
+  function localBaseClosedDays(row,now){
+    const q=row?.provider_quote,closed=row?.session_integrity==='known_us_sessions_complete'&&q?.currency==='USD'&&['NYQ','ASE','PCX','NMS','NGM','NCM'].includes(q.exchangeName)?CLOSED_VIEW_US:
+      row?.session_integrity==='known_bme_sessions_complete'&&q?.currency==='EUR'&&q.exchangeName==='MCE'?CLOSED_VIEW_BME:null;
+    const day=86400000,t0=Date.parse(row?.last_session+'T00:00:00Z'),today=Math.floor(now/day)*day;
+    if(!closed||!Number.isFinite(t0)||!Number.isFinite(today)||t0<Date.parse('2026-01-01T00:00:00Z')||
+       today>=Date.parse('2028-01-01T00:00:00Z')||today<=t0||today-t0>3*day)return false;
+    const nonSession=t=>{const d=new Date(t);return [0,6].includes(d.getUTCDay())||closed.has(d.toISOString().slice(0,10));};
+    if(nonSession(t0))return false;
+    for(let t=t0+day;t<=today;t+=day)if(!nonSession(t))return false;
+    return true;
+  }
   function localBaseRows(slot,daily,attempt,now=Date.now()){
     if(!validDailyGeometry(daily)||dailyGeometryStatus(attempt,daily,now,slot)?.incomplete)return [];
     const block=daily.heartbeat_local_base_watch,complete=Date.parse(daily.generated_at);
@@ -399,22 +418,29 @@
     const seen=new Set(),out=[];
     for(const row of block.rows){
       if(seen.has(row?.ticker)||!Number.isInteger(row?.daily_partition)||row.daily_partition<0||row.daily_partition>=daily.partition_captured_at.length||
-         row.verified_at!==daily.partition_captured_at[row.daily_partition]||!localBaseRowValid(row,complete,now))continue;
+         row.verified_at!==daily.partition_captured_at[row.daily_partition])continue;
+      const live=localBaseRowValid(row,complete,now);
+      // A closed-market archived view is not a new verification or a signal.
+      // Validate the original capture at its actual publication time; never
+      // carry beyond a new scheduled trading date or a later failed recheck.
+      const archived=!live&&complete<=now&&localBaseClosedDays(row,now)&&localBaseRowValid(row,complete,complete);
+      if(!live&&!archived)continue;
       let current=row;
       if(slotTime>Date.parse(row.verified_at)&&attempted.has(row.ticker)){
         if(!chartSessionPolicyValid(slot)||!validBlock(ordinary,slot))continue;
         const fresh=ordinary.rows.find(x=>x.ticker===row.ticker);
-        if(!fresh||fresh.verified_at!==slot.generated_at||!localBaseRowValid(fresh,slotTime,now)||
+        if(!fresh||fresh.verified_at!==slot.generated_at||!(localBaseRowValid(fresh,slotTime,now)||
+           (archived&&localBaseClosedDays(fresh,now)&&localBaseRowValid(fresh,slotTime,Math.max(slotTime,Date.parse(fresh.source_read_at)))&&fresh.last_session===row.last_session))||
            !['ticker','name','currency','quote_type'].every(k=>fresh.canonical_identity[k]===row.canonical_identity[k]))continue;
         current=fresh;
       }
-      seen.add(row.ticker);out.push(current);
+      seen.add(row.ticker);out.push(archived?{...current,closed_market_archive:true}:current);
     }
     return out.sort((a,b)=>a.local_base_evidence.gap_pct-b.local_base_evidence.gap_pct||a.local_base_evidence.median_span_pct-b.local_base_evidence.median_span_pct||a.ticker.localeCompare(b.ticker));
   }
   function localBaseCondition(row){
     const s=row.stage_evidence,l=row.local_base_evidence;
-    return 'Base de '+l.span+' sessões · MM50 a subir · '+(s.ma150_slope10_pct>0?'MM150 ascendente':'MM150 ainda descendente, a melhorar')+' · Compressão e acumulação observadas';
+    return (row.closed_market_archive?'Última observação · mercado sem nova sessão · ':'')+'Base de '+l.span+' sessões · MM50 a subir · '+(s.ma150_slope10_pct>0?'MM150 ascendente':'MM150 ainda descendente, a melhorar')+' · Compressão e acumulação observadas';
   }
   globalThis.VestraHeartbeatGeometryWatch=Object.freeze({rows:(payload,now)=>geometryWatchRows(payload,now),pendingMA50:pendingMA50Rows,localBase:localBaseRows,localBaseCondition,combine:combineGeometryWatch,expiry:geometryWatchExpiry,label:geometryWatchLabel,condition:geometryWatchCondition,status:dailyGeometryStatus,timing:geometryWatchTiming});
   globalThis.VestraDailyChartReview = Object.freeze({rows:dailyChartReviewRows});
