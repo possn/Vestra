@@ -1,6 +1,6 @@
 {
   "schema": "vestra_daily_geometry_transition_forward_v1",
-  "generated_at": "2026-12-26T03:00:39.993868+00:00",
+  "generated_at": "2026-12-26T14:17:44.742801+00:00",
   "completed_before_utc_date": "2026-12-26",
   "full_evaluation_status": "full_evaluation_available",
   "daily_geometry_transition_forward": {
@@ -820,9 +820,9 @@
         "source_commit": "9def53b49822dff891639443cb93b285aba9ef63",
         "chart_session_policy": "known_us_core_session_continuity_v1",
         "unmatched_observational_control": true,
-        "anchor_status": "missing_or_changed_ohlcv",
+        "anchor_status": "exact_frozen_ohlcv_reconciled",
         "endpoint_listing_continuity_verified": false,
-        "selection_input_status": "unverified",
+        "selection_input_status": "frozen_selection_input_mismatch",
         "provider_basis_comparison": {
           "status": "not_captured",
           "changed_fields": []
@@ -840,7 +840,12 @@
           "60": {
             "status": "unknown"
           }
-        }
+        },
+        "changed_selection_input_fields": [
+          "close",
+          "high",
+          "low"
+        ]
       },
       {
         "ticker": "NMFC",
