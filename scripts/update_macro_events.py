@@ -97,6 +97,55 @@ def bls_events(s: requests.Session) -> list[dict]:
     return out
 
 
+def bls_monthly_events(s: requests.Session, today: date, fetch_page=None) -> list[dict]:
+    """Bounded alternate official transport when the BLS subscription trails."""
+    fetch_page = fetch_page or fetch_text
+    month_start = today.replace(day=1)
+    next_month = (month_start + timedelta(days=32)).replace(day=1)
+    names = {
+        "Consumer Price Index": ("CPI EUA", "inflation", "high"),
+        "Producer Price Index": ("PPI EUA", "inflation", "high"),
+        "Employment Situation": ("NFP EUA", "labour", "critical"),
+        "Job Openings and Labor Turnover Survey": ("JOLTS", "labour", "high"),
+    }
+    out = []
+    for month in (month_start, next_month):
+        url = f"https://www.bls.gov/schedule/{month.year}/{month.month:02d}_sched_list.htm"
+        try:
+            page = html.fromstring(fetch_page(s, url))
+        except (requests.RequestException, ValueError, html.etree.ParserError):
+            continue
+        for row in page.xpath("//tr[td[@class='date-cell'] and td[@class='desc-cell']]"):
+            cells = {td.get("class"): " ".join(td.text_content().split()) for td in row.xpath("./td")}
+            strong = row.xpath("./td[@class='desc-cell']//strong")
+            name = " ".join(strong[0].text_content().split()) if len(strong) == 1 else ""
+            if name not in names:
+                continue
+            dm = re.fullmatch(r"[A-Za-z]+, ([A-Za-z]+) (\d{1,2}), (\d{4})", cells.get("date-cell", ""))
+            tm = re.fullmatch(r"(0?[1-9]|1[0-2]):([0-5]\d) (AM|PM)", cells.get("time-cell", ""))
+            if not dm or not tm:
+                continue
+            try:
+                released = date(int(dm[3]), MONTHS[dm[1]], int(dm[2]))
+            except (KeyError, ValueError):
+                continue
+            if released < today or released.replace(day=1) != month:
+                continue
+            short_title, category, importance = names[name]
+            ref = re.fullmatch(re.escape(name) + r" for ([A-Za-z]+ \d{4})", cells.get("desc-cell", ""))
+            title = "Payrolls / NFP EUA" if short_title == "NFP EUA" else short_title
+            if ref:
+                title += " · " + ref[1]
+            hour_24 = int(tm[1]) % 12 + (12 if tm[3] == "PM" else 0)
+            out.append({
+                "date": iso(released), "title": title, "short_title": short_title,
+                "category": category, "region": "EUA", "importance": importance, "source": "bls",
+                "time_local": f"{hour_24:02d}:{tm[2]} ET", "schedule_transport": "official_monthly",
+                "schedule_source_url": url,
+            })
+    return out
+
+
 def fed_events(s: requests.Session) -> list[dict]:
     page = fetch_text(s, SOURCES["fed"][1])
     txt = " ".join(html.fromstring(page).text_content().split())
@@ -161,39 +210,58 @@ def _table_rows(url: str) -> list[list[str]]:
     return rows
 
 
-def bea_events(_: requests.Session) -> list[dict]:
-    rows = _table_rows(SOURCES["bea"][1])
+def bea_events(s: requests.Session) -> list[dict]:
+    """Read official schedule tables using their explicit release year.
+
+    The current-year page may have no remaining table in December. The
+    next-year page is a separate official source; never roll old rows forward.
+    """
     out: list[dict] = []
     today = date.today()
-    for row in rows:
-        joined = " | ".join(row)
-        lower = joined.lower()
-        if "personal income and outlays" not in lower and "gdp" not in lower:
+    months = "|".join(MONTHS)
+    for year, url in (
+        (today.year, SOURCES["bea"][1]),
+        (today.year + 1, SOURCES["bea"][1] + "/next-year"),
+    ):
+        try:
+            page = html.fromstring(fetch_text(s, url))
+        except (requests.RequestException, ValueError, html.etree.ParserError):
             continue
-        date_m = re.search(r"\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2})\b", joined)
-        time_m = re.search(r"\b(\d{1,2}:\d{2})\s*(AM|PM)\b", joined, flags=re.I)
-        if not date_m:
-            continue
-        month = MONTHS[date_m.group(1)]
-        d = date(today.year, month, int(date_m.group(2)))
-        # Schedule page is year-scoped; around year-end future January belongs next year.
-        if d < today - timedelta(days=45):
-            d = date(today.year + 1, month, int(date_m.group(2)))
-        if "personal income and outlays" in lower:
-            short, category, importance = "PCE EUA", "inflation", "high"
-            ref = re.search(r"Personal Income and Outlays,\s*([^|]+)", joined, flags=re.I)
-            title = f"PCE EUA · {ref.group(1).strip()}" if ref else "PCE EUA"
-        else:
-            short, category, importance = "GDP EUA", "growth", "high"
-            ref = re.search(r"GDP[^,]*,?\s*([^|]+)", joined, flags=re.I)
-            title = f"GDP EUA · {ref.group(1).strip()}" if ref and len(ref.group(1).strip()) < 80 else "GDP EUA"
-        event = {
-            "date": iso(d), "title": title, "short_title": short, "category": category,
-            "region": "EUA", "importance": importance, "source": "bea",
-        }
-        if time_m:
-            event["time_local"] = f"{time_m.group(1)} {time_m.group(2).upper()} ET"
-        out.append(event)
+        for table in page.xpath("//table[@id='release-schedule-table']"):
+            headers = [" ".join(th.text_content().split()) for th in table.xpath("./thead/tr/th")]
+            if f"Year {year}" not in headers:
+                continue
+            for row in table.xpath("./tbody/tr"):
+                dates = row.xpath("./td[contains(concat(' ', normalize-space(@class), ' '), ' scheduled-date ')]/div[@class='release-date']")
+                times = row.xpath("./td[contains(concat(' ', normalize-space(@class), ' '), ' scheduled-date ')]/small")
+                titles = row.xpath("./td[contains(concat(' ', normalize-space(@class), ' '), ' release-title ')]")
+                if len(dates) != 1 or len(times) != 1 or len(titles) != 1:
+                    continue
+                release = " ".join(titles[0].text_content().split())
+                if re.match(r"^GDP \((?:Advance|Second|Third) Estimate\)", release):
+                    short, category = "GDP EUA", "growth"
+                    reference = release.removeprefix("GDP ")
+                elif release.startswith("Personal Income and Outlays,"):
+                    short, category = "PCE EUA", "inflation"
+                    reference = release.removeprefix("Personal Income and Outlays, ")
+                else:
+                    continue
+                dm = re.fullmatch(rf"({months}) (\d{{1,2}})", " ".join(dates[0].text_content().split()))
+                tm = re.fullmatch(r"(0?[1-9]|1[0-2]):([0-5]\d) (AM|PM)", " ".join(times[0].text_content().split()))
+                if not dm or not tm:
+                    continue
+                try:
+                    d = date(year, MONTHS[dm[1]], int(dm[2]))
+                except ValueError:
+                    continue
+                hour = int(tm[1]) % 12 + (12 if tm[3] == "PM" else 0)
+                out.append({
+                    "date": iso(d), "title": f"{short} · {reference}",
+                    "short_title": short, "category": category, "importance": "high",
+                    "region": "EUA", "source": "bea",
+                    "time_local": f"{hour:02d}:{tm[2]} ET",
+                    "schedule_source_url": url,
+                })
     return out
 
 
@@ -276,7 +344,11 @@ def main() -> int:
         try:
             fresh = validate_events(source, adapter(s), today)
             merged.extend(fresh)
-            statuses[source] = {"state": "fresh", "count": len(fresh)}
+            snapshot_stamps = {e.get("schedule_snapshot_read_at") for e in fresh if e.get("schedule_transport") == "official_monthly_snapshot"}
+            if snapshot_stamps:
+                statuses[source] = {"state": "fallback", "count": len(fresh), "transport": "official_monthly_snapshot", "source_read_at": min(snapshot_stamps)}
+            else:
+                statuses[source] = {"state": "fresh", "count": len(fresh)}
         except Exception as exc:
             fallback = [e for e in previous_events if e.get("source") == source]
             fallback = [e for e in fallback if str(e.get("date", "")) >= iso(today - timedelta(days=90))]
