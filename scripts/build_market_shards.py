@@ -34,12 +34,15 @@ FUND_FLOW_MAX_DAYS = 14
 # Keep both representations bounded: INDEX protects compatibility/fallback cost;
 # COLUMNAR_INDEX protects the normal iPhone/PWA startup path. The browser normally
 # uses COLUMNAR_INDEX, so a small legacy INDEX overage must not freeze all market
-# publication. Keep 7.5 MB as an advisory target, a 9 MB emergency hard cap, and
-# retain the relative ratio as a blocking guard.
+# publication. Keep 7.5 MB as an advisory target and 9 MB as the small-universe
+# hard floor. Above that, bound legacy bytes per listed asset and absolutely;
+# the independent compact startup budget and relative ratio remain blocking.
 # The first canonical production snapshot measured 1,958,111 bytes vs a
 # 6,595,930-byte index (29.7%).
 MAX_INDEX_BYTES = 7_500_000
-MAX_INDEX_HARD_BYTES = 9_000_000
+MAX_INDEX_HARD_BYTES = 12_000_000
+LEGACY_INDEX_BASE_HARD_BYTES = 9_000_000
+LEGACY_INDEX_MAX_BYTES_PER_ROW = 2_500
 MAX_INDEX_RATIO = 0.15
 MAX_COLUMNAR_BYTES = 2_250_000
 MAX_COLUMNAR_INDEX_RATIO = 0.35
@@ -577,18 +580,56 @@ def pack_index_payload(index_payload: dict) -> dict:
     return {**meta, "layout": "field_rows_v1", "fields": fields, "rows": packed_rows}
 
 
+def pack_null_mask_payload(packed: dict) -> dict:
+    """Lossless v3 wire codec for null-heavy v1/v2 row arrays.
+
+    Set bits correspond to non-null values in field order. The highest set bit
+    is the original trimmed row length, so every interior null and omission
+    is reconstructed exactly. Preserve the existing categorical dictionaries.
+    Only select the new layout when its real UTF-8 bytes are smaller.
+    """
+    if packed.get("layout") not in ("field_rows_v1", "field_rows_v2"):
+        return packed
+    fields=packed.get("fields") or [];rows=packed.get("rows") or []
+    encoded=[]
+    for row in rows:
+        if not isinstance(row,list) or len(row)>len(fields) or (row and row[-1] is None):return packed
+        bits=bytearray((len(row)+7)//8);values=[]
+        for idx,value in enumerate(row):
+            if value is not None:
+                bits[idx//8]|=1<<(idx%8);values.append(value)
+        encoded.append([bits.hex(),*values])
+    candidate={**packed,"layout":"field_rows_v3","rows":encoded,
+               "string_dictionaries":packed.get("string_dictionaries",{})}
+    size=lambda obj:len(json.dumps(obj,ensure_ascii=False,separators=(",",":")).encode("utf-8"))
+    return candidate if size(packed)-size(candidate)>256 else packed
+
+
+def _unmask_startup_row(row,field_count):
+    if (not isinstance(row,list) or not row or not isinstance(row[0],str)
+            or len(row[0])>2*((field_count+7)//8) or re.fullmatch(r"(?:[a-f0-9]{2})*",row[0]) is None):
+        raise ValueError("invalid startup null mask")
+    bits=bytes.fromhex(row[0]);positions=[idx for idx in range(len(bits)*8) if bits[idx//8] & (1<<(idx%8))]
+    if (bits and not bits[-1]) or (positions and positions[-1]>=field_count) or len(positions)!=len(row)-1 or any(v is None for v in row[1:]):
+        raise ValueError("invalid startup null-mask values")
+    values=[None]*(positions[-1]+1 if positions else 0)
+    for idx,value in zip(positions,row[1:]):values[idx]=value
+    return values
+
+
 def unpack_index_payload(packed: dict) -> dict:
-    """Reference decoder for both v1 and v2; browser mirrors this contract."""
+    """Reference decoder for v1–v3; browser mirrors this contract."""
     layout = packed.get("layout")
-    if layout not in {"field_rows_v1", "field_rows_v2"}:
+    if layout not in {"field_rows_v1", "field_rows_v2", "field_rows_v3"}:
         return packed
     fields = packed.get("fields") or []
     rows = packed.get("rows") or []
-    dictionaries = packed.get("string_dictionaries", {}) if layout == "field_rows_v2" else {}
+    dictionaries = packed.get("string_dictionaries", {}) if layout in ("field_rows_v2","field_rows_v3") else {}
     if not isinstance(dictionaries, dict):
         raise ValueError("invalid categorical string dictionaries")
     stocks = []
     for values in rows:
+        if layout=="field_rows_v3":values=_unmask_startup_row(values,len(fields))
         if not isinstance(values, list):
             continue
         out = {}
@@ -669,6 +710,13 @@ def choose_duplicate_ticker_row(previous: dict, incoming: dict) -> dict:
     old_type = str(previous.get("quote_type") or "").strip().upper()
     new_type = str(incoming.get("quote_type") or "").strip().upper()
     return previous if old_type and not new_type else incoming
+
+
+def legacy_index_hard_budget(row_count: int) -> int:
+    """Bound fallback growth without capping the number of researched listings."""
+    return min(MAX_INDEX_HARD_BYTES, max(
+        LEGACY_INDEX_BASE_HARD_BYTES, row_count * LEGACY_INDEX_MAX_BYTES_PER_ROW
+    ))
 
 
 def main() -> None:
@@ -771,7 +819,7 @@ def main() -> None:
     # Production startup representation. market-static-universe.js prefers this
     # field/rows payload and falls back to INDEX then SRC if it is unavailable or
     # invalid, so the compact file is now the normal transfer path on iPhone/PWA.
-    packed_payload = pack_index_payload(index_payload)
+    packed_payload = pack_null_mask_payload(pack_index_payload(index_payload))
     with open(COLUMNAR_INDEX, "w", encoding="utf-8") as f:
         json.dump(packed_payload, f, ensure_ascii=False, separators=(",", ":"))
 
@@ -833,9 +881,10 @@ def main() -> None:
         raise RuntimeError("Market shard manifest/index cardinality mismatch")
     if len(scanner_tickers) > len(index_rows):
         raise RuntimeError("Scanner payload cardinality exceeds market index")
-    if idx_size > MAX_INDEX_HARD_BYTES:
+    legacy_budget = legacy_index_hard_budget(len(index_rows))
+    if idx_size > legacy_budget:
         raise RuntimeError(
-            f"Market startup index exceeds hard absolute budget: {idx_size} > {MAX_INDEX_HARD_BYTES} bytes"
+            f"Market startup index exceeds hard absolute budget: {idx_size} > {legacy_budget} bytes for {len(index_rows)} rows"
         )
     if idx_size > MAX_INDEX_BYTES:
         print(

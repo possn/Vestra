@@ -93,6 +93,12 @@ assert.strictEqual(unpacked.rows, undefined);
 assert.strictEqual(unpacked.stocks[0].ticker, 'msft');
 assert.strictEqual(unpacked.stocks[0].score, 88);
 assert.strictEqual(unpacked.stocks[1].currency, 'EUR');
+const maskFixture = {schema_version:521, layout:'field_rows_v3', fields:['ticker','score','currency','zero','flag'], string_dictionaries:{'2':['EUR']}, rows:[['1d','X',0,0,false],['01','Y']]};
+const masked = api.unpackStartupPayload(maskFixture);
+assert.strictEqual(masked.stocks[0].ticker,'X'); assert.strictEqual(masked.stocks[0].score,null);
+assert.strictEqual(masked.stocks[0].currency,'EUR'); assert.strictEqual(masked.stocks[0].zero,0); assert.strictEqual(masked.stocks[0].flag,false);
+assert.strictEqual(Object.hasOwn(masked.stocks[1],'score'),false);
+for (const row of [['01'],['01',null],['00'],['80','outside'],['01','one','extra'],['zz',1],['0100','one']]) assert.strictEqual(api.unpackStartupPayload({...maskFixture,rows:[row]}),null);
 assert.strictEqual(api.unpackStartupPayload({layout:'unknown', fields:[], rows:[]}), null);
 
 (async () => {
@@ -114,6 +120,23 @@ assert.strictEqual(api.unpackStartupPayload({layout:'unknown', fields:[], rows:[
   assert.deepStrictEqual(events,[['before',false,2],['ready',true,true]]);
   assert.strictEqual(state.loading,null); assert.strictEqual(api.getStocks(),state.stocks);
   const callCount=calls.length; await loader.ensureLoaded(); assert.strictEqual(calls.length,callCount);
+
+  const maskCalls=[]; const maskState={loaded:false,loading:null,data:null,stocks:[],byTicker:new Map()};
+  const maskLoader=api.create({state:maskState,fetchImpl:async url=>{
+    maskCalls.push(url);return {ok:true,status:200,json:async()=>maskFixture};
+  }});
+  await maskLoader.ensureLoaded();
+  assert.deepStrictEqual(maskCalls,['data/stocks-startup.json']);
+  assert.strictEqual(maskState.byTicker.get('X').zero,0);
+  assert.strictEqual(maskState.byTicker.get('X').flag,false);
+  const corruptCalls=[]; const corruptState={loaded:false,loading:null,data:null,stocks:[],byTicker:new Map()};
+  const corruptLoader=api.create({state:corruptState,fetchImpl:async url=>{
+    corruptCalls.push(url);return {ok:true,status:200,json:async()=>url.endsWith('startup.json') ?
+      {...maskFixture,rows:[['01',null]]} : {stocks:[{ticker:'FALLBACK'}]}};
+  }});
+  await corruptLoader.ensureLoaded();
+  assert.deepStrictEqual(corruptCalls,['data/stocks-startup.json','data/stocks-index.json']);
+  assert.strictEqual(corruptState.stocks[0].ticker,'FALLBACK');
 
   const fallbackCalls=[]; const fallbackState={loaded:false,loading:null,data:null,stocks:[],byTicker:new Map()};
   const fallbackResponses=[{ok:false,status:404,json:async()=>({})},{ok:true,status:200,json:async()=>({stocks:[{ticker:'AAPL'}]})}];

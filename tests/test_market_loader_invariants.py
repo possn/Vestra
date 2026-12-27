@@ -71,7 +71,7 @@ class MarketLoaderInvariantTests(unittest.TestCase):
         self.assertIn("const etfReady = ensureMarketCompanions();", universe)
         self.assertNotIn("await etfReady;", universe)
         self.assertIn("Promise.resolve(etfReady).then(() =>", universe)
-        self.assertIn("market-static-universe.js?v=1.41-current-heartbeat", index)
+        self.assertIn("market-static-universe.js?v=1.42-null-mask", index)
 
     def test_dossier_hydration_requires_exact_ticker_identity(self):
         loader = read("market-data-loader.js")
