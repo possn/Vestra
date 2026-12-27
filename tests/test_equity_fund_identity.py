@@ -302,6 +302,35 @@ class EquityFundIdentityTests(unittest.TestCase):
                 self.assertFalse(verified_fund_identity(ticker,other,now))
                 self.assertEqual(exclude_verified_funds([row,other],now)[1],{})
 
+    def test_dec27_new_canonical_funds_are_excluded_only_prospectively(self):
+        names=[
+            ("BCAT","BlackRock Capital Allocation Term Trust",None),
+            ("BDJ","Blackrock Enhanced Equity Divid","BlackRock Enhanced Equity Dividend Trust is a closed-ended equity mutual fund launched by BlackRock, Inc."),
+            ("BPRE","Bluerock Private Real Estate Fund",None),
+            ("BTX","BlackRock Technology and Privat","BlackRock Technology and Private Equity Term Trust is a mutual fund launched by BlackRock, Inc."),
+        ]
+        rows=[dict(ticker=t,name=n,business_summary=s,region="United States",
+                   currency="USD",quote_type="EQUITY",market_cap=500e6) for t,n,s in names]
+        now=date(2026,12,28)
+        controls=[{**rows[0],"ticker":"BUR","name":"Burford Capital Limited"},
+                  {**rows[0],"ticker":"BGIN","name":"Bgin Blockchain Limited"}]
+        filtered,removed=exclude_verified_funds([*rows,*controls],now)
+        self.assertEqual(set(removed),{r["ticker"] for r in rows})
+        self.assertEqual(eligible_universe_tickers(filtered),{"BUR","BGIN"})
+        self.assertEqual(set(candidates(filtered,now)),{"BUR","BGIN"})
+        self.assertEqual(set(cohort([*rows,*controls],as_of=now)),{"BUR","BGIN"})
+        self.assertEqual(exclude_verified_funds(rows,date(2026,12,27))[1],{})
+        self.assertEqual(exclude_verified_funds(rows,date(2027,3,10))[1],{})
+        for row in rows:
+            ticker=row["ticker"]
+            self.assertTrue(verified_fund_identity(ticker,{**row,"exchange":"NYQ"},now))
+            for variant in ({"name":"Different issuer"},{"business_summary":"Different summary"},
+                            {"currency":"CAD"},{"quote_type":"ETF"},{"region":"Canada"},
+                            {"exchange":"NMS"}):
+                other={**row,**variant}
+                self.assertFalse(verified_fund_identity(ticker,other,now))
+                self.assertEqual(exclude_verified_funds([row,other],now)[1],{})
+
     def test_name_conflict_and_registry_expiry_cannot_exclude_operating_company(self):
         different={"ticker":"IFN","name":"Other Issuer","quote_type":"EQUITY","market_cap":500e6}
         filtered,removed=exclude_verified_funds([self.rows[0],different],self.as_of)
