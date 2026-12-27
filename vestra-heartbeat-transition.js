@@ -223,7 +223,7 @@
     // pending status distinct from a failed current attempt and from old rows.
     if(validDailyGeometry(daily)&&Number.isFinite(complete)&&complete<=now&&!sameDay(complete)){
       const date=new Date(complete).toLocaleDateString('pt-PT',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'Europe/Lisbon'});
-      return {incomplete:false,pending:true,text:'Nova avaliação integral pendente · última leitura '+date+' · '+
+      return {incomplete:false,pending:true,censusDate:date,evaluable:daily.coverage.daily_chart_evaluable,eligible:daily.coverage.eligible,text:'Nova avaliação integral pendente · última leitura '+date+' · '+
         daily.coverage.daily_chart_evaluable+'/'+daily.coverage.eligible+' gráficos avaliáveis nessa leitura.'};
     }
     return null;

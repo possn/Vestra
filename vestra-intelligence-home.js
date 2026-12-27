@@ -523,35 +523,59 @@
       rail.replaceChildren();
       rail.hidden = candidates.length === 0 && !status;
       if (rail.hidden) return;
-      rail.append(element('strong','vi-pb-eyebrow','HEARTBEAT · TRANSIÇÃO DA MM150'));
-      if(status)rail.append(element('small','',status.text));
-      const links=element('div');
+      const heading=element('div','vi-radar-heading');
+      heading.append(element('h3','','Radar pré-breakout'));
+      const archived=candidates.length>0&&candidates.every(row=>row.closed_market_archive===true);
+      const shortDate=iso=>typeof iso==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(iso)?iso.slice(8,10)+'/'+iso.slice(5,7):'';
+      const dates=[...new Set(candidates.map(row=>shortDate(row.last_session)).filter(Boolean))];
+      if(archived)heading.append(element('span','vi-radar-status','Mercado sem nova sessão'));
+      rail.append(heading);
+      if(status?.pending&&status.censusDate){
+        const date=status.censusDate;
+        const summary=(archived?'Último rastreio integral ':'Nova avaliação integral pendente · último rastreio ')+date+
+          ' · '+status.evaluable+'/'+status.eligible+' gráficos avaliados';
+        const note=element('p','vi-radar-status',summary);
+        note.title=status.text;
+        rail.append(note);
+      }else if(status)rail.append(element('p','vi-radar-status',status.text));
+      if(dates.length===1)rail.append(element('p','vi-radar-status','Dados de fecho de '+dates[0]));
+      const links=element('div','vi-radar-list');
       for (const candidate of candidates) {
         const research=candidate.policy==='heartbeat_geometry_first_research_v1';
         const local=candidate.policy==='heartbeat_local_base_preparation_v1';
         const watch=globalThis.VestraHeartbeatGeometryWatch;
-        const action=element('button','vi-pb-action',candidate.ticker+
-          (local?' · Em preparação':research?' · Vigilância · '+watch.label(candidate):candidate.stage==='first_close_above_sma150'?' · Primeiro fecho':' · A aproximar-se')+' · Ver gráfico →');
+        const stage=local?'Em preparação':research?'Vigilância · '+watch.label(candidate):candidate.stage==='first_close_above_sma150'?'Primeiro fecho':'A aproximar-se';
+        const action=element('button','vi-radar-link');
         action.type='button';
         action.dataset.vestraGo='market';
         action.dataset.vestraTicker=candidate.ticker;
         action.dataset.vestraHeartbeatSession=candidate.last_session;
         action.setAttribute('aria-label','Abrir dossier pré-breakout de '+candidate.ticker+', no gráfico');
         const price=x=>x.toLocaleString('pt-PT',{maximumFractionDigits:4});
+        const identity=element('span','vi-radar-identity');
+        identity.append(element('strong','vi-radar-ticker',candidate.ticker),element('span','vi-radar-stage',stage+(dates.length>1?' · '+shortDate(candidate.last_session):'')));
+        const metric=element('span','vi-radar-metric');
+        let gap,detail;
         if(local){
-          const l=candidate.local_base_evidence,s=candidate.stage_evidence;
-          action.append(element('small','','Fecho '+price(l.close)+' · Resistência local ajustada '+price(l.pivot)+' · '+l.gap_pct.toFixed(2).replace('.',',')+'% · '+candidate.last_session+' · '+watch.localBaseCondition(candidate)));
-          links.append(action);
-          continue;
+          const l=candidate.local_base_evidence;
+          gap=l.gap_pct;
+          detail='Fecho '+price(l.close)+' · Resistência local ajustada '+price(l.pivot)+' · '+candidate.last_session+' · '+watch.localBaseCondition(candidate);
+        }else{
+          const pivot=research?candidate.pivot:candidate.resistance;
+          gap=Number.isFinite(pivot)&&candidate.close>0?100*(pivot/candidate.close-1):null;
+          detail='Fecho '+price(candidate.close)+' · MM150 '+price(candidate.ma150)+' · Resistência '+price(pivot)+' · '+candidate.last_session+
+            (research?' · '+watch.condition(candidate):' · MM50 virou '+candidate.ma50_turn_session);
         }
-        action.append(element('small','','Fecho '+price(candidate.close)+' · MM150 '+price(candidate.ma150)+
-            ' · Resistência '+price(research?candidate.pivot:candidate.resistance)+' · '+candidate.last_session+
-            (research?' · MM50 a subir · '+watch.condition(candidate)+' · '+(Number.isInteger(candidate.daily_partition)?'pesquisa diária integral · ':'')+
-              (candidate.same_session_pivot_evidence?.state==='observed_below_pivot'?'abaixo da resistência na observação':'intradiário por verificar'):
-              ' · MM50 virou '+candidate.ma50_turn_session+(candidate.same_close_price_resistance_break?' · rutura no mesmo fecho':''))));
+        if(Number.isFinite(gap)&&gap>=0){
+          metric.append(element('span','',gap.toFixed(2).replace('.',',')+'% ↗'),element('small','','até resistência'));
+        }else metric.append(element('span','','Gráfico ↗'));
+        action.title=detail;
+        action.setAttribute('aria-description',detail);
+        action.append(identity,metric);
         links.append(action);
       }
-      if(candidates.length)rail.append(links,element('small','','Com base em fechos publicados · vigilância técnica não é uma previsão nem sinal de compra'));
+      if(candidates.length)rail.append(links,element('p','vi-radar-foot','Vigilância técnica · não é uma previsão nem sinal de compra'));
+
     };
     renderOpeningRadar([]);
     const render = (title, detail, evidence, active, pick=null, qualified=false) => {
