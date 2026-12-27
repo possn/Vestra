@@ -72,10 +72,23 @@ class CanonicalHomeTest(unittest.TestCase):
 
     def test_canonical_prebreakout_research_does_not_promote_watchlist(self):
         js = (ROOT / "vestra-intelligence-home.js").read_text(encoding="utf-8")
-        self.assertIn("updateResearchFocus(hasCanonicalFocus ? canonicalPick : null, stamp);", js)
-        self.assertIn("Sem candidato canónico válido nesta leitura", js)
-        self.assertIn("não é breakout confirmado nem recomendação.", js)
-        self.assertIn("card.removeAttribute('data-vestra-ticker')", js)
+        # Canonical abstention still cannot promote a legacy score leader.
+        self.assertIn("focus.status === 'research_candidate'", js)
+        self.assertIn("const pick = hasCanonicalFocus ? canonicalPick : qualified[0];", js)
+        self.assertIn("Sem candidato canónico validado", js)
+        self.assertIn("Sem substituição independente do sinal canónico.", js)
+        self.assertIn("Risco: breakout ainda não confirmado.", js)
+        # Prioridades is generic navigation; ticker-specific evidence belongs
+        # exclusively to the radar and its disclosure, never a second card.
+        generic = js.split("const updateResearchFocus = () => {", 1)[1].split("updateResearchFocus();", 1)[0]
+        self.assertIn("Explorar investigação no Mercado", generic)
+        self.assertIn("sem inferir recomendação.", generic)
+        self.assertIn("card.removeAttribute('data-vestra-ticker')", generic)
+        self.assertNotIn("pick.ticker", generic)
+        self.assertNotIn("canonicalPick", generic)
+        self.assertIn("legacyPick=qualified&&pick?pick:null", js)
+        self.assertIn("candidates=[...candidates,...canonical].slice(0,4);", js)
+        self.assertIn("Foco do rastreio rotativo nos detalhes.", js)
 
     def test_news_can_hydrate_without_legacy_dashboard(self):
         js = (ROOT / "vestra-intelligence-home.js").read_text(encoding="utf-8")
