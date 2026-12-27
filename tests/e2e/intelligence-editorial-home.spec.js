@@ -631,6 +631,27 @@ test('iPhone/WebKit: complete daily local-base preparation opens the chart in Ho
   await page.locator('#navMarket').click();
   await page.locator('#viewMarket [data-vestra-lens="breakout"]').click();
   await expect(page.locator('#marketPrimary .vestra-anticipatory-base [data-market-ticker="AAPL"]')).toContainText('Última observação · mercado sem nova sessão');
+  // A fresh rotating research focus must not duplicate itself in Priorities
+  // or erase the earlier archive's verified market-closure context.
+  await page.unroute('**/data/prebreakout-signals.json*');
+  const focusRow={ticker:'MAR',source:'yahoo:daily_ohlcv',early_setup_policy_version:'initial_base_lineage_v2',
+    date:'2026-12-24',stage:'pré-breakout',score:85,distancePct:2,breakoutExtensionPct:0,volumeDry:true,vcpConfirmed:true};
+  await page.route('**/data/prebreakout-signals.json*',route=>route.fulfill({json:{
+    schema:'vestra_prebreakout_v1',chart_session_policy:'known_us_core_session_continuity_v1',
+    early_setup_policy_version:'initial_base_lineage_v2',generated_at:'2026-12-26T11:00:00Z',attempted:500,with_ohlcv:450,
+    signals:[focusRow],daily_focus:{status:'research_candidate',ticker:'MAR',signal_date:focusRow.date},
+    research_observations:{rows:[{ticker:'OTHER',evaluable:false}]},
+    heartbeat_geometry_first_watch:{...geometry,captured_at:'2026-12-26T11:00:00Z'}}}));
+  await page.goto('/index.html');
+  const mixedRail=page.getByRole('complementary',{name:'Radar pré-breakout'});
+  await expect(mixedRail.locator('[data-vi-radar-summary] button[data-vestra-ticker="MAR"]')).toBeVisible();
+  await expect(mixedRail.locator('[data-vi-radar-summary] button[data-vestra-ticker="AAPL"]')).toContainText('última sessão');
+  await expect(mixedRail).toContainText('Último rastreio integral 25/12/2026');
+  await expect(mixedRail).toContainText('Dados de fecho de 24/12');
+  await expect(page.locator('.vi-priorities .vi-action[data-vestra-go="market"]')).toContainText('Explorar investigação no Mercado');
+  await expect(page.locator('.vi-priorities .vi-action[data-vestra-go="market"]')).not.toContainText('MAR');
+  await expect(mixedRail.locator('[data-vi-prebreakout-spotlight]')).not.toBeVisible();
+  await expect(page.getByRole('heading',{name:'Radar pré-breakout',exact:true})).toHaveCount(1);
   // Monday's rotating report is fresh but the daily full census is not. The
   // old candidate must expire; the status must not suggest today's census ran.
   await page.unroute('**/data/prebreakout-signals.json*');
@@ -649,3 +670,4 @@ test('iPhone/WebKit: complete daily local-base preparation opens the chart in Ho
   await expect(page.locator('#marketPrimary .vestra-anticipatory-base')).toContainText('Nova avaliação integral pendente');
   await expect(page.locator('#marketPrimary .vestra-anticipatory-base [data-market-ticker="AAPL"]')).toHaveCount(0);
 });
+

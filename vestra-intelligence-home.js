@@ -497,31 +497,19 @@
       if(value!==undefined) node.textContent=String(value);
       return node;
     };
-    // The research link mirrors the scanner's canonical focus; it never
-    // independently promotes a high-scoring watchlist entry to a candidate.
-    const updateResearchFocus = (pick, stamp) => {
+    // Priorities remains generic navigation. All ticker-specific research
+    // belongs to the single radar, including a canonical rotating focus.
+    const updateResearchFocus = () => {
       const card = host.querySelector('.vi-priorities .vi-action[data-vestra-go="market"]');
       if (!card) return;
       const title = card.querySelector('strong');
       const detail = card.querySelector('small');
       if (!title || !detail) return;
-      if (!pick) {
-        title.textContent = 'Explorar investigação no Mercado';
-        detail.textContent = 'Sem candidato canónico válido nesta leitura. Consultar o scanner sem inferir recomendação.';
-        card.removeAttribute('data-vestra-ticker');
-        return;
-      }
-      title.textContent = pick.ticker + ' · investigar pré-breakout';
-      detail.textContent = 'Distância à resistência ' + pick.distancePct.toFixed(2).replace('.', ',') +
-        '% · Score técnico ' + Math.round(pick.score) +
-        '/100 · OHLCV ' + pick.date + ' · leitura publicada ' +
-        new Date(stamp).toLocaleDateString('pt-PT') +
-        ' · não é breakout confirmado nem recomendação.';
-      // Keep the established Market navigation; detailed ticker navigation
-      // remains the responsibility of the scanner spotlight button.
+      title.textContent = 'Explorar investigação no Mercado';
+      detail.textContent = 'Consultar o scanner, as evidências e os gráficos sem inferir recomendação.';
       card.removeAttribute('data-vestra-ticker');
     };
-    updateResearchFocus(null, null);
+    updateResearchFocus();
     const dedupeRadarDetails=()=>{
       const main=new Set([...compact.querySelectorAll('button[data-vestra-ticker]')].map(b=>b.dataset.vestraTicker));
       for(const section of panel.querySelectorAll('.vi-pb-watch-options')){
@@ -538,7 +526,10 @@
       details.hidden = !hasLegacyReading;
       if (rail.hidden) return;
       const canonical=legacyPick&&!candidates.some(r=>r.ticker===legacyPick.ticker)?[{...legacyPick,canonical_focus:true,last_session:legacyPick.date}]:[];
-      candidates=[...canonical,...candidates].slice(0,4);
+      const censusArchived=candidates.length>0&&candidates.every(row=>row.closed_market_archive===true);
+      // Do not displace a Heartbeat row when the four compact slots are full;
+      // the canonical focus remains accessible in this radar's disclosure.
+      candidates=[...candidates,...canonical].slice(0,4);
       const heading=element('div','vi-radar-heading');
       heading.append(element('h3','','Radar pré-breakout'));
       const archived=candidates.length>0&&candidates.every(row=>row.closed_market_archive===true);
@@ -548,7 +539,7 @@
       compact.append(heading);
       if(status?.pending&&status.censusDate){
         const date=status.censusDate;
-        const summary=(archived?'Último rastreio integral ':'Nova avaliação integral pendente · último rastreio ')+date+
+        const summary=(censusArchived?'Último rastreio integral ':'Nova avaliação integral pendente · último rastreio ')+date+
           ' · '+status.evaluable+'/'+status.eligible+' gráficos avaliados';
         const note=element('p','vi-radar-status',summary);
         note.title=status.text;
@@ -570,7 +561,7 @@
         action.setAttribute('aria-label','Abrir dossier pré-breakout de '+candidate.ticker+', no gráfico');
         const price=x=>x.toLocaleString('pt-PT',{maximumFractionDigits:4});
         const identity=element('span','vi-radar-identity');
-        identity.append(element('strong','vi-radar-ticker',candidate.ticker),element('span','vi-radar-stage',stage+(dates.length>1?' · '+shortDate(candidate.last_session):'')));
+        identity.append(element('strong','vi-radar-ticker',candidate.ticker),element('span','vi-radar-stage',stage+(dates.length>1?' · '+shortDate(candidate.last_session):'')+(!archived&&candidate.closed_market_archive===true?' · última sessão':'')));
         const metric=element('span','vi-radar-metric');
         let gap,detail;
         if(candidate.canonical_focus){
@@ -595,6 +586,7 @@
         links.append(action);
       }
       if(candidates.length)compact.append(links,element('p','vi-radar-foot','Vigilância técnica · não é uma previsão nem sinal de compra'));
+      if(canonical.length&&!candidates.some(r=>r.canonical_focus))compact.append(element('p','vi-radar-status','Foco do rastreio rotativo nos detalhes.'));
       dedupeRadarDetails();
 
     };
@@ -887,7 +879,7 @@
         panel.append(section);
         dedupeRadarDetails();
       };
-      updateResearchFocus(hasCanonicalFocus ? canonicalPick : null, stamp);
+      updateResearchFocus();
       if (pick) {
         render(pick.ticker+(pick.stage === 'compressão' ? ' · Base em formação' : ' · Próximo do pivot'),
           'Score técnico '+Math.round(pick.score)+'/100 · '+pick.distancePct.toFixed(2).replace('.',',')+
@@ -1539,3 +1531,4 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, {once:true});
   else init();
 })();
+
