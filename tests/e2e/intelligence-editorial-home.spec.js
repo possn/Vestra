@@ -228,9 +228,11 @@ test('iPhone/WebKit: first-screen Heartbeat · '+mode, async ({page}) => {
     await expect(rail.getByRole('button',{name:'Abrir dossier pré-breakout de BROKE'})).toHaveCount(0);
     return;
   }
+  await action.scrollIntoViewIfNeeded();
   await expect(action).toBeInViewport();
   await expect(action).toContainText('Primeiro fecho');
-  await expect(action).toContainText('Resistência');
+  await expect(action).toContainText('até resistência');
+  await expect(action).toHaveAttribute('title',/Resistência/);
   await expect(rail.getByRole('button',{name:'Abrir dossier pré-breakout de BROKE'})).toHaveCount(0);
   await expect(rail.getByRole('button')).toHaveCount(1);
   if(mode==='existing historical chart'){
@@ -423,12 +425,13 @@ test('iPhone/WebKit: geometry-first research watch visible on Home and Market ·
     await expect(followup.locator('[data-market-ticker="AAPL"]')).toContainText('MM150 recuperada há 3 sessões');
     return;
   }
+  await action.scrollIntoViewIfNeeded();
   await expect(action).toBeInViewport();
   await expect(action).toContainText('Vigilância');
   await expect(action).toContainText(firstClose?'Primeiro fecho acima da MM150':'A aproximar-se da MM150');
   const turnLabel=fullDaily?'ascendente nos dois períodos':'Inflexão recente da MM50';
-  await expect(action).toContainText(turnLabel);
-  if(datedSwing)await expect(action).toContainText('resistência anterior intacta');
+  await expect(action).toHaveAttribute('title',new RegExp(turnLabel));
+  if(datedSwing)await expect(action).toHaveAttribute('title',/resistência anterior intacta/);
   if(datedSwing){
     // Historical fixtures exercise old captures; current initial rows require
     // a separately bound five-year structural-cycle observation.
@@ -555,10 +558,15 @@ test('iPhone/WebKit: complete daily local-base preparation opens the chart in Ho
   await page.goto('/index.html');
   const rail=page.getByRole('complementary',{name:'Radar pré-breakout'});
   const action=rail.getByRole('button',{name:'Abrir dossier pré-breakout de AAPL'});
+  await action.scrollIntoViewIfNeeded();
   await expect(action).toBeInViewport();
   await expect(action).toContainText('Em preparação');
-  await expect(action).toContainText('Resistência local ajustada 106');
-  await expect(action).toContainText('MM150 ainda descendente');
+  await expect(action).toHaveAttribute('title',/Resistência local ajustada 106/);
+  await expect(action).toHaveAttribute('title',/MM150 ainda descendente/);
+  expect(await rail.evaluate(el=>Boolean(el.previousElementSibling?.classList.contains('vi-home-overview')))).toBe(true);
+  expect((await action.boundingBox()).height).toBeLessThan(75);
+  expect((await rail.boundingBox()).height).toBeLessThan(180);
+  await expect(rail).toContainText('Dados de fecho de 24/12');
   await expect(rail.getByRole('button',{name:'Abrir dossier pré-breakout de BROKE'})).toHaveCount(0);
   await action.click();
   const sheet=page.locator('#marketSheet');
@@ -599,7 +607,11 @@ test('iPhone/WebKit: complete daily local-base preparation opens the chart in Ho
   expect(closed.pending.text).toContain('1796/1928 gráficos avaliáveis nessa leitura');
   await page.clock.setFixedTime(new Date('2026-12-26T12:05:00Z'));
   await page.goto('/index.html');
-  await expect(page.getByRole('complementary',{name:'Radar pré-breakout'}).getByRole('button',{name:'Abrir dossier pré-breakout de AAPL'})).toContainText('Última observação · mercado sem nova sessão');
+  const weekendRail=page.getByRole('complementary',{name:'Radar pré-breakout'});
+  await expect(weekendRail).toContainText('Mercado sem nova sessão');
+  await expect(weekendRail).toContainText('Último rastreio integral 25/12/2026');
+  await expect(weekendRail).toContainText('Dados de fecho de 24/12');
+  await expect(weekendRail.getByRole('button',{name:'Abrir dossier pré-breakout de AAPL'})).toHaveAttribute('title',/Última observação · mercado sem nova sessão/);
   await page.locator('#navMarket').click();
   await page.locator('#viewMarket [data-vestra-lens="breakout"]').click();
   await expect(page.locator('#marketPrimary .vestra-anticipatory-base [data-market-ticker="AAPL"]')).toContainText('Última observação · mercado sem nova sessão');

@@ -124,10 +124,10 @@
 <script defer="" src="app-financial-engine.js?v=1.2&amp;rev=20261219-dividend-projection"></script>
 <script defer="" fetchpriority="high" src="app.js?v=20260930v3&amp;rev=20261109-quote-refresh-truth&amp;divrev=20261219-dividend-draft"></script>
 <script defer="" src="quote-canonical-repair.js?v=2.6"></script>
-<script defer src="vestra-heartbeat-transition.js?v=13&amp;daily=20261226-pending-census"></script>
+<script defer src="vestra-heartbeat-transition.js?v=14&amp;daily=20261227-radar-date"></script>
 <script defer="" src="market-static-universe.js?v=1.41-current-heartbeat&amp;cycle=20261225-local-preparation"></script>
 <script defer="" src="market-runtime-loader.js?v=2.5-crypto-oi"></script>
-<script defer src="vestra-intelligence-home.js?v=38&amp;rev=20261216-terminal-prices&amp;opening=20261219&amp;agenda=20261223-compact&amp;heartbeat=20261225-local-preparation"></script>
+<script defer src="vestra-intelligence-home.js?v=39&amp;rev=20261216-terminal-prices&amp;opening=20261219&amp;agenda=20261223-compact&amp;heartbeat=20261227-editorial-radar"></script>
 </head>
 <body>
 <!-- Vestra launch mark — identity first, no progress chrome -->
@@ -223,7 +223,6 @@
       <div class="vi-brand"><span class="vi-symbol" aria-hidden="true">◇</span><div><strong>vestra</strong><small>INTELLIGENCE / 2.0</small></div></div>
       <span class="vi-preview-label"><span class="vi-live-dot" aria-hidden="true"></span> LEITURA ATUAL</span>
     </header>
-    <aside data-vi-opening-radar aria-label="Radar pré-breakout" hidden></aside>
     <section class="vi-home-overview" aria-label="Leitura do dia">
       <div class="vi-opening">
         <div class="vi-chapter-index"><span>01 / PANORAMA</span></div>
@@ -232,10 +231,21 @@
           <p class="vi-deck">Primeiro a leitura e a evidência. Depois, as decisões.</p>
           <style>
 /* Intelligence 2.0: mobile-first reading density, without changing financial engines. */
-#vestraIntelligenceHome [data-vi-opening-radar]:not([hidden]){display:grid;gap:4px;padding:8px 12px;border:1px solid currentColor;border-radius:12px}
-#vestraIntelligenceHome [data-vi-opening-radar] small{font-size:11px;opacity:.76}
-#vestraIntelligenceHome [data-vi-opening-radar]>div{display:flex;flex-wrap:wrap;gap:6px}
-#vestraIntelligenceHome [data-vi-opening-radar] button{min-height:44px;margin:0;padding:4px 10px}
+/* A restrained editorial list after the overview: never a full-width alert box. */
+#vestraIntelligenceHome [data-vi-opening-radar]:not([hidden]){display:grid;gap:6px;margin:12px 0 16px;padding:12px 0 6px;border-top:1px solid rgba(127,153,149,.28);color:inherit}
+#vestraIntelligenceHome [data-vi-opening-radar] .vi-radar-heading{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#vestraIntelligenceHome [data-vi-opening-radar] h3{margin:0;font:inherit;font-weight:650;font-size:17px;line-height:1.25;color:inherit}
+#vestraIntelligenceHome [data-vi-opening-radar] .vi-radar-status{margin:0;font-size:11px;line-height:1.4;opacity:.76;color:inherit}
+#vestraIntelligenceHome [data-vi-opening-radar] .vi-radar-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#vestraIntelligenceHome [data-vi-opening-radar] .vi-radar-link{appearance:none;-webkit-appearance:none;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;text-align:left;gap:8px;width:100%;min-height:54px;margin:0;padding:8px 10px;border:1px solid rgba(127,153,149,.22);border-radius:10px;background:rgba(127,153,149,.07);box-shadow:none;color:inherit;font:inherit;cursor:pointer}
+#vestraIntelligenceHome [data-vi-opening-radar] .vi-radar-link:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+#vestraIntelligenceHome [data-vi-opening-radar] .vi-radar-identity{display:grid;gap:2px;min-width:0}
+#vestraIntelligenceHome [data-vi-opening-radar] .vi-radar-ticker{font-size:14px;font-weight:700;line-height:1.15;overflow-wrap:anywhere}
+#vestraIntelligenceHome [data-vi-opening-radar] .vi-radar-stage{font-size:11px;line-height:1.3;opacity:.82}
+#vestraIntelligenceHome [data-vi-opening-radar] .vi-radar-metric{display:grid;justify-items:end;gap:2px;font-size:12px;font-weight:650;line-height:1.15;white-space:nowrap}
+#vestraIntelligenceHome [data-vi-opening-radar] .vi-radar-metric small{font-size:10px;font-weight:400;opacity:.7}
+#vestraIntelligenceHome [data-vi-opening-radar] .vi-radar-foot{font-size:10px;line-height:1.35;opacity:.65;margin:0}
+@media(max-width:600px){#vestraIntelligenceHome [data-vi-opening-radar] .vi-radar-list{grid-template-columns:minmax(0,1fr)}}
 .vi-canonical-card.vi-market-reading { padding-block: 14px !important; }
 .vi-canonical-card.vi-news-reading, .vi-canonical-card.vi-events-reading { padding-block: 14px !important; }
 .vi-canonical-card.vi-market-reading .vi-market-reading-body { min-height: 0 !important; }
@@ -302,6 +312,7 @@
       </div>
 
     </section>
+    <aside data-vi-opening-radar aria-label="Radar pré-breakout" hidden></aside>
     <section class="vi-context-chapter" aria-label="Contexto de mercado e património">
     <section class="vi-canonical-sections" aria-label="Informação essencial do dia">
       <section class="vi-canonical-card vi-market-reading" aria-label="Sentimento de mercado">
