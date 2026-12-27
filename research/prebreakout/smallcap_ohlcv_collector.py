@@ -826,6 +826,72 @@ def plan_zero_volume_rechecks(pending, observations, previous, checked_at, budge
     return eligible[:budget],dict(sorted(skipped.items()))
 
 
+PRIORITY_CHART_RECHECK_POLICY = "nasdaq_complete_same_response_recovery_v1"
+PRIORITY_CHART_RECHECK_MAX = 4
+
+
+def select_priority_chart_rechecks(observed, identities, directory, checked_at, previous):
+    """Reuse a bounded subset of the existing retry budget for listed Nasdaq shares."""
+    from scripts.prebreakout_listing_class import verified_directory_calendar_listing
+    if directory is None:
+        return []
+    old_rows = previous.get("observations", []) if isinstance(previous, dict) else []
+    prior = {row.get("ticker"): row for row in old_rows if isinstance(row, dict)}
+    selected = []
+    for index, row in enumerate(observed):
+        status = row.get("status")
+        if status not in {"known_us_sessions_incomplete", "invalid_ohlcv"}:
+            continue
+        ticker = row.get("ticker")
+        ident = identities.get(ticker, {})
+        cap = ident.get("market_cap")
+        if (ident.get("currency") != "USD" or ident.get("quote_type") != "EQUITY"
+                or type(cap) not in (int, float) or not 300_000_000 <= cap <= 2_000_000_000):
+            continue
+        prior_retry = prior.get(ticker, {}).get("priority_chart_recheck", {})
+        try:
+            stamp = datetime.fromisoformat(prior_retry["attempted_at"])
+            if prior_retry.get("original_status") == status and timedelta(0) <= checked_at - stamp < timedelta(hours=24):
+                # Preserve the dated retry trace, not a new successful observation.
+                row["priority_chart_recheck"] = {**prior_retry, "carried_retry_trace": True}
+                continue
+        except (KeyError, TypeError, ValueError):
+            pass
+        proof = directory.lookup(ticker)
+        if (not isinstance(proof, dict) or proof.get("source") != "nasdaqlisted.txt"
+                or proof.get("exchange") not in {"NMS", "NGM", "NCM"}
+                or not verified_directory_calendar_listing(proof, ticker, proof["exchange"], checked_at)):
+            continue
+        selected.append((index, proof))
+    # Missing complete sessions before numeric invalidity, deterministic order.
+    return sorted(selected, key=lambda x: (observed[x[0]]["status"] != "known_us_sessions_incomplete",
+                                           observed[x[0]]["ticker"]))[:PRIORITY_CHART_RECHECK_MAX]
+
+
+def normalize_priority_chart(frame):
+    """Use one raw response; preserve invalid raw rows, correct only exact endpoint ULPs."""
+    from scripts.same_response_ohlcv import adjusted_from_raw_bars, positive
+    raw = dataframe_bars(frame, include_reported_adjusted_close=True, include_open=True)
+    if not raw or len(raw) != len(frame):
+        raise ValueError("raw_frame_rows_unverified")
+    adjusted, corrections = adjusted_from_raw_bars(raw)
+    result = frame.copy()
+    for i, (a, b) in enumerate(zip(raw, adjusted)):
+        raw_valid = (all(positive(a.get(k)) for k in ("open", "high", "low", "close", "reported_adjusted_close"))
+                     and a["low"] <= min(a["open"], a["close"]) <= max(a["open"], a["close"]) <= a["high"]
+                     and type(a.get("volume")) in (float, int) and math.isfinite(a["volume"]) and a["volume"] >= 0)
+        if not raw_valid:
+            # Do not let scaling hide an inconsistent raw candle.
+            b["open"] = None
+        elif a["open"] == a["close"] and b["open"] != b["close"] and b["open"] in (
+                math.nextafter(b["close"], math.inf), math.nextafter(b["close"], -math.inf)):
+            b["open"] = b["close"]
+            corrections.append({"date": a["date"], "field": "open"})
+        for key in ("open", "high", "low", "close"):
+            result.iat[i, result.columns.get_loc(key.title())] = b[key]
+    return result, corrections
+
+
 def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch_prices=False,
             listing_directory=None):
     if type(slot)!=int or slot<0 or type(budget)!=int or not 1<=budget<=MAX_PER_RUN:
@@ -964,8 +1030,56 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
         except Exception as exc:
             observed.append({"ticker":ticker,"status":"provider_error",
                              "error_type":type(exc).__name__})
+    priority_jobs=select_priority_chart_rechecks(observed,identity_by_ticker,listing_directory,
+                                                  checked_at,previous)
+    priority_attempts=[]
+    priority_indexes=set()
+    for index,proof in priority_jobs:
+        original=observed[index]
+        ticker=original["ticker"]
+        priority_indexes.add(index)
+        trace={"policy":PRIORITY_CHART_RECHECK_POLICY,"ticker":ticker,
+               "original_status":original["status"],"attempted_at":checked_at.isoformat(),
+               "venue":proof["exchange"],"directory_source_sha256":proof["source_sha256"],
+               "verified":False,"same_provider_not_exchange_confirmation":True}
+        priority_attempts.append(trace)
+        original["priority_chart_recheck"]=trace
+        try:
+            instrument=provider.Ticker(ticker)
+            raw=instrument.history(period="18mo",interval="1d",auto_adjust=False,repair=False,timeout=10)
+            meta=instrument.get_history_metadata()
+            if (meta.get("symbol")!=ticker or meta.get("currency")!="USD"
+                    or meta.get("instrumentType")!="EQUITY" or meta.get("exchangeName")!=proof["exchange"]):
+                trace["result"]="identity_or_venue_conflict"
+                continue
+            candidate,corrections=normalize_priority_chart(raw)
+            listing_start=listing_start_by_ticker.get(ticker)
+            revised=inspect(ticker,candidate,"USD",checked_at,spy_closes=spy_closes,
+                            listing_start=listing_start,heartbeat_cap=heartbeat_cap_by_ticker.get(ticker),
+                            heartbeat_session_evidence=session_evidence(ticker,"USD"),
+                            chart_identity=identity_by_ticker.get(ticker),listing_directory=listing_directory)
+            trace.update(result=revised["status"],normalization_policy="same_response_exact_endpoint_v1",
+                         normalization_corrections=corrections)
+            if (revised["status"]!="evaluable_ohlcv"
+                    or revised.get("chart_session_integrity")!="known_us_sessions_complete"):
+                continue
+            if listing_start is not None:
+                revised["verified_listing_start_session"]=listing_start
+            history=revised.pop("__closed_history",None)
+            if isinstance(history,list):fresh_histories[ticker]=history
+            revised["early_setup_policy_version"]=EARLY_SETUP_POLICY_VERSION
+            if revised.get("verified_prebreakout_setup"):
+                revised["verified_prebreakout_setup"]["marketCapUSD"]=cap_by_ticker[ticker]
+                revised["verified_prebreakout_setup"]["early_setup_policy_version"]=EARLY_SETUP_POLICY_VERSION
+            trace.update(verified=True,last_session=revised["last_session"],
+                         replacement_scope="complete_new_response_no_mixed_bars")
+            revised["priority_chart_recheck"]=trace
+            observed[index]=revised
+        except Exception as exc:
+            trace["result"]="provider_or_normalization_"+type(exc).__name__
+    remaining_retry_budget=volume_recheck_budget-len(priority_attempts)
     volume_rechecks,volume_recheck_skipped=plan_zero_volume_rechecks(
-        volume_recheck_pending,observed,previous,checked_at,volume_recheck_budget)
+        volume_recheck_pending,observed,previous,checked_at,remaining_retry_budget)
     for index,frame,currency in volume_rechecks:
         result=observed[index]
         ticker=result["ticker"]
@@ -1005,10 +1119,11 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
                       volume_recheck_last_attempt_at=checked_at.isoformat(),
                       volume_recheck_last_result=verdict)
         volume_recheck_results[verdict]+=1
-    # Never displace a volume retry or exceed the original shared retry cap.
-    partial_budget=volume_recheck_budget-len(volume_rechecks)
+    # All three recovery paths share the original eight-request ceiling.
+    partial_budget=remaining_retry_budget-len(volume_rechecks)
     isolated_close_attempts=[]
-    for index,frame,currency,closed in isolated_close_pending[:partial_budget]:
+    remaining_isolated=[job for job in isolated_close_pending if job[0] not in priority_indexes]
+    for index,frame,currency,closed in remaining_isolated[:partial_budget]:
         result=observed[index]
         ticker=result["ticker"]
         listing_start=listing_start_by_ticker.get(ticker)
@@ -1090,9 +1205,15 @@ def collect(rows,provider,slot=0,budget=20,checked_at=None,*,previous=None,batch
             "provider_error_type_counts":provider_error_type_counts,
             "volume_recheck_audit":{"needed":len(volume_recheck_pending),
                 "attempted":len(volume_rechecks),"max_per_slot":volume_recheck_budget,
+                "available_after_priority":remaining_retry_budget,
                 "not_attempted":len(volume_recheck_pending)-len(volume_rechecks),
                 "skipped":volume_recheck_skipped,
                 "results":dict(volume_recheck_results),"same_provider_not_exchange_confirmation":True},
+            "priority_chart_recheck_audit":{"policy":PRIORITY_CHART_RECHECK_POLICY,
+                "attempted":len(priority_attempts),"max_per_slot":PRIORITY_CHART_RECHECK_MAX,
+                "shared_recheck_cap":volume_recheck_budget,
+                "verified":sum(row["verified"] for row in priority_attempts),
+                "observations":priority_attempts},
             "isolated_close_recheck_audit":{"needed":len(isolated_close_pending),
                 "attempted":len(isolated_close_attempts),
                 "verified":sum(row.get("verified") is True for row in isolated_close_attempts),

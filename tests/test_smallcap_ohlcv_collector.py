@@ -87,6 +87,68 @@ class SmallcapSessionContinuityTests(unittest.TestCase):
         self.assertEqual(report["signals"],[])
         self.assertEqual(report["heartbeat_sma150_transition"]["rows"],[])
 
+    def test_priority_recovery_replaces_only_a_complete_exact_listing_response(self):
+        import pandas as pd
+        from unittest.mock import patch
+        raw=pd.DataFrame({"Open":10., "High":11., "Low":9., "Close":10.,
+                          "Adj Close":10., "Volume":600000.},index=pd.to_datetime(self.sessions))
+        old=self.frame(self.sessions[:-1])
+        for venue, expected in (("NMS","evaluable_ohlcv"),("NYQ","known_us_sessions_incomplete")):
+            with self.subTest(venue=venue):
+                class Instrument:
+                    fast_info={"currency":"USD"}
+                    def history(self,**kwargs):
+                        self.kwargs=kwargs
+                        return raw
+                    def get_history_metadata(self):
+                        return {"symbol":"ULH","currency":"USD","instrumentType":"EQUITY","exchangeName":venue}
+                instrument=Instrument()
+                provider=Provider()
+                with patch.object(provider,"Ticker",return_value=instrument), patch.object(provider,"download",return_value=old):
+                    report=mod.collect([self.identity],provider,budget=1,checked_at=self.now,
+                                       listing_directory=self.directory)
+                row=report["observations"][0]
+                self.assertEqual(row["status"],expected)
+                trace=report["priority_chart_recheck_audit"]
+                self.assertEqual(trace["attempted"],1)
+                self.assertEqual(trace["verified"],int(venue=="NMS"))
+                self.assertEqual(report["volume_recheck_audit"]["available_after_priority"],7)
+                self.assertFalse(instrument.kwargs["auto_adjust"])
+                if venue=="NMS":
+                    self.assertEqual(row["last_session"],"2026-12-22")
+                    self.assertEqual(row["priority_chart_recheck"]["replacement_scope"],"complete_new_response_no_mixed_bars")
+                else:
+                    self.assertEqual(row["priority_chart_recheck"]["result"],"identity_or_venue_conflict")
+
+    def test_priority_recheck_cap_current_nasdaq_only_and_recent_failure_cooldown(self):
+        proof=self.directory.lookup("ULH")
+        names=[f"X{i}" for i in range(6)]
+        rows=[{"ticker":t,"status":"known_us_sessions_incomplete"} for t in names]
+        identity={t:{**self.identity,"ticker":t} for t in names}
+        class Directory:
+            def lookup(self,t):
+                if t=="X5": return {**proof,"ticker":t,"source":"otherlisted.txt","exchange":"NYQ"}
+                return {**proof,"ticker":t}
+        prior={"observations":[{"ticker":"X0","priority_chart_recheck":{
+            "original_status":"known_us_sessions_incomplete","attempted_at":self.now.isoformat()}}]}
+        jobs=mod.select_priority_chart_rechecks(rows,identity,Directory(),self.now,prior)
+        self.assertEqual([i for i,_ in jobs],[1,2,3,4])
+        self.assertEqual(mod.select_priority_chart_rechecks(rows,identity,None,self.now,prior),[])
+
+    def test_priority_reconstruction_proves_only_exact_endpoint_and_preserves_invalid_raw(self):
+        import pandas as pd
+        import math
+        f=pd.DataFrame({"Open":[1.003,1.005],"High":[1.1,1.003],"Low":[1.003,.9],
+                        "Close":[1.003,1.003],"Adj Close":[.616,.616],"Volume":[1.,1.]},
+                       index=pd.to_datetime(["2026-12-21","2026-12-22"]))
+        result,corr=mod.normalize_priority_chart(f)
+        self.assertEqual(result["Low"].iloc[0],.616)
+        self.assertEqual(result["Open"].iloc[0],.616)
+        self.assertIn({"date":"2026-12-21","field":"low"},corr)
+        self.assertIn({"date":"2026-12-21","field":"open"},corr)
+        self.assertTrue(math.isnan(result["Open"].iloc[1]))
+        self.assertEqual(f["Open"].iloc[0],1.003)
+
     def test_carried_old_setup_not_current_even_with_recent_check_timestamp(self):
         previous={"schema":"vestra_breakout_lab_smallcap_ohlcv_research_v1",
             "generated_at":self.now.isoformat(),"observations":[{
