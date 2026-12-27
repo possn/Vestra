@@ -472,18 +472,23 @@
 
   const heartbeatTransitionObservation = (...args) => globalThis.VestraHeartbeatTransition?.verified(...args) === true;
   async function showPrebreakoutSpotlight(host) {
-    let panel = host.querySelector('[data-vi-prebreakout-spotlight]');
-    if (!panel) {
-      panel = document.createElement('section');
-      panel.dataset.viPrebreakoutSpotlight = '1';
-      panel.setAttribute('aria-label', 'Ação em vigilância pre-breakout');
-      panel.style.cssText = 'margin:.7rem 0 1rem;color:inherit';
-      host.append(panel);
+    const rail=host.querySelector('[data-vi-opening-radar]');
+    if(!rail)return;
+    let compact=rail.querySelector('[data-vi-radar-summary]');
+    let details=rail.querySelector('[data-vi-radar-details]');
+    let panel=rail.querySelector('[data-vi-prebreakout-spotlight]');
+    if(!compact||!details||!panel){
+      compact=document.createElement('div');compact.dataset.viRadarSummary='1';
+      details=document.createElement('details');details.dataset.viRadarDetails='1';
+      const disclosure=document.createElement('summary');disclosure.textContent='Detalhes do rastreio';
+      panel=document.createElement('section');panel.dataset.viPrebreakoutSpotlight='1';
+      panel.setAttribute('aria-label','Evidência do rastreio');
+      details.append(disclosure,panel);
+      rail.replaceChildren(compact,details);
     }
-    // Radar follows the weekly events in the editorial reading flow, never the Home hero.
-    // Reposition even on subsequent renders; do not duplicate or create another card.
-    const weeklyEvents = host.querySelector('.vi-events-reading');
-    if (weeklyEvents) weeklyEvents.closest('.vi-canonical-sections')?.after(panel);
+    // One Home radar only. The rotating scan evidence is an optional disclosure
+    // of the same component, never a separate card or a second visible heading.
+    panel.classList.add('vi-pb-card','vi-radar-evidence');
     // The Home spotlight uses published scanner measurements, never a fabricated price sparkline.
     panel.classList.add('vi-pb-card');
     const element = (tag, cls, value) => {
@@ -517,34 +522,46 @@
       card.removeAttribute('data-vestra-ticker');
     };
     updateResearchFocus(null, null);
+    const dedupeRadarDetails=()=>{
+      const main=new Set([...compact.querySelectorAll('button[data-vestra-ticker]')].map(b=>b.dataset.vestraTicker));
+      for(const section of panel.querySelectorAll('.vi-pb-watch-options')){
+        const rows=[...section.querySelectorAll('button[data-vestra-ticker]')];
+        for(const row of rows)row.hidden=main.has(row.dataset.vestraTicker);
+        section.hidden=rows.length>0&&rows.every(row=>row.hidden);
+      }
+    };
+    let legacyPick=null,legacyTitle='',hasLegacyReading=false,lastRadarCandidates=[],lastRadarStatus=null;
     const renderOpeningRadar = (candidates,status=null) => {
-      const rail = host.querySelector('[data-vi-opening-radar]');
-      if (!rail) return;
-      rail.replaceChildren();
-      rail.hidden = candidates.length === 0 && !status;
+      lastRadarCandidates=candidates;lastRadarStatus=status;
+      compact.replaceChildren();
+      rail.hidden = candidates.length === 0 && !status && !hasLegacyReading;
+      details.hidden = !hasLegacyReading;
       if (rail.hidden) return;
+      const canonical=legacyPick&&!candidates.some(r=>r.ticker===legacyPick.ticker)?[{...legacyPick,canonical_focus:true,last_session:legacyPick.date}]:[];
+      candidates=[...canonical,...candidates].slice(0,4);
       const heading=element('div','vi-radar-heading');
       heading.append(element('h3','','Radar pré-breakout'));
       const archived=candidates.length>0&&candidates.every(row=>row.closed_market_archive===true);
       const shortDate=iso=>typeof iso==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(iso)?iso.slice(8,10)+'/'+iso.slice(5,7):'';
       const dates=[...new Set(candidates.map(row=>shortDate(row.last_session)).filter(Boolean))];
       if(archived)heading.append(element('span','vi-radar-status','Mercado sem nova sessão'));
-      rail.append(heading);
+      compact.append(heading);
       if(status?.pending&&status.censusDate){
         const date=status.censusDate;
         const summary=(archived?'Último rastreio integral ':'Nova avaliação integral pendente · último rastreio ')+date+
           ' · '+status.evaluable+'/'+status.eligible+' gráficos avaliados';
         const note=element('p','vi-radar-status',summary);
         note.title=status.text;
-        rail.append(note);
-      }else if(status)rail.append(element('p','vi-radar-status',status.text));
-      if(dates.length===1)rail.append(element('p','vi-radar-status','Dados de fecho de '+dates[0]));
+        compact.append(note);
+      }else if(status)compact.append(element('p','vi-radar-status',status.text));
+      else if(!candidates.length&&legacyTitle)compact.append(element('p','vi-radar-status',legacyTitle));
+      if(dates.length===1)compact.append(element('p','vi-radar-status','Dados de fecho de '+dates[0]));
       const links=element('div','vi-radar-list');
       for (const candidate of candidates) {
         const research=candidate.policy==='heartbeat_geometry_first_research_v1';
         const local=candidate.policy==='heartbeat_local_base_preparation_v1';
         const watch=globalThis.VestraHeartbeatGeometryWatch;
-        const stage=local?'Em preparação':research?'Vigilância · '+watch.label(candidate):candidate.stage==='first_close_above_sma150'?'Primeiro fecho':'A aproximar-se';
+        const stage=candidate.canonical_focus?(candidate.stage==='compressão'?'Base em formação · foco observado':'Pré-breakout · foco observado'):local?'Em preparação':research?'Vigilância · '+watch.label(candidate):candidate.stage==='first_close_above_sma150'?'Primeiro fecho':'A aproximar-se';
         const action=element('button','vi-radar-link');
         action.type='button';
         action.dataset.vestraGo='market';
@@ -556,7 +573,10 @@
         identity.append(element('strong','vi-radar-ticker',candidate.ticker),element('span','vi-radar-stage',stage+(dates.length>1?' · '+shortDate(candidate.last_session):'')));
         const metric=element('span','vi-radar-metric');
         let gap,detail;
-        if(local){
+        if(candidate.canonical_focus){
+          gap=candidate.distancePct;
+          detail='Score técnico '+Math.round(candidate.score)+'/100 · '+candidate.date+' · foco observado; breakout não confirmado';
+        }else if(local){
           const l=candidate.local_base_evidence;
           gap=l.gap_pct;
           detail='Fecho '+price(l.close)+' · Resistência local ajustada '+price(l.pivot)+' · '+candidate.last_session+' · '+watch.localBaseCondition(candidate);
@@ -574,14 +594,17 @@
         action.append(identity,metric);
         links.append(action);
       }
-      if(candidates.length)rail.append(links,element('p','vi-radar-foot','Vigilância técnica · não é uma previsão nem sinal de compra'));
+      if(candidates.length)compact.append(links,element('p','vi-radar-foot','Vigilância técnica · não é uma previsão nem sinal de compra'));
+      dedupeRadarDetails();
 
     };
     renderOpeningRadar([]);
     const render = (title, detail, evidence, active, pick=null, qualified=false) => {
       panel.replaceChildren();
+      legacyPick=qualified&&pick?pick:null;legacyTitle=title;hasLegacyReading=true;
+      renderOpeningRadar(lastRadarCandidates,lastRadarStatus);
       const top=element('div','vi-pb-top');
-      top.append(element('p','vi-pb-eyebrow','RADAR PRÉ-BREAKOUT'),
+      top.append(element('p','vi-pb-eyebrow','LEITURA TÉCNICA'),
         element('span','vi-pb-status', qualified?'Sinal a investigar':'Em vigilância'));
       top.querySelector('.vi-pb-status').prepend(element('span','vi-pb-dot'));
       panel.append(top);
@@ -862,6 +885,7 @@
         }
         section.append(list);
         panel.append(section);
+        dedupeRadarDetails();
       };
       updateResearchFocus(hasCanonicalFocus ? canonicalPick : null, stamp);
       if (pick) {
@@ -921,6 +945,7 @@
         }
         section.append(list);
         panel.append(section);
+        dedupeRadarDetails();
         const expiry=Math.min(...candidates.map(row=>Math.min(
           Date.parse(row.anticipatory_base.verified_at)+18*3600000,
           Date.parse(row.anticipatory_base.last_session+'T23:59:59Z')+4*86400000)));

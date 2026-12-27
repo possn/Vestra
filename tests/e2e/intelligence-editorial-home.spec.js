@@ -234,7 +234,7 @@ test('iPhone/WebKit: first-screen Heartbeat · '+mode, async ({page}) => {
   await expect(action).toContainText('até resistência');
   await expect(action).toHaveAttribute('title',/Resistência/);
   await expect(rail.getByRole('button',{name:'Abrir dossier pré-breakout de BROKE'})).toHaveCount(0);
-  await expect(rail.getByRole('button')).toHaveCount(1);
+  await expect(rail.locator('.vi-radar-list').getByRole('button')).toHaveCount(1);
   if(mode==='existing historical chart'){
     expect(marketHistoryRequests).toBe(0);
     expect(await page.evaluate(()=>typeof window.VestraNavigation)).toBe('undefined');
@@ -511,7 +511,7 @@ for (const complete of [false,true,'unverified']) test('iPhone/WebKit: diario He
   await page.goto('/index.html');
   const rail=page.getByRole('complementary',{name:'Radar pré-breakout'});
   await expect(rail).toContainText(text);
-  await expect(rail.getByRole('button')).toHaveCount(0);
+  await expect(rail.locator('.vi-radar-list').getByRole('button')).toHaveCount(0);
   await page.locator('#navMarket').click();
   await page.locator('#viewMarket [data-vestra-lens="breakout"]').click();
   await expect(page.locator('#marketPrimary .vestra-anticipatory-base')).toContainText(text);
@@ -568,7 +568,10 @@ test('iPhone/WebKit: complete daily local-base preparation opens the chart in Ho
     return el.parentElement?.classList.contains('vi-home-overview')&&intro?.classList.contains('vi-opening')&&el.getBoundingClientRect().top>=intro.getBoundingClientRect().bottom-1;
   })).toBe(true);
   expect((await action.boundingBox()).height).toBeLessThan(75);
-  expect((await rail.boundingBox()).height).toBeLessThan(180);
+  expect((await rail.locator('[data-vi-radar-summary]').boundingBox()).height).toBeLessThan(180);
+  await expect(page.locator('[data-vi-prebreakout-spotlight]')).toHaveCount(1);
+  await expect(rail.locator('[data-vi-prebreakout-spotlight]')).not.toBeVisible();
+  await expect(rail.locator('[data-vi-radar-details]')).not.toHaveAttribute('open','');
   await expect(rail).toContainText('Dados de fecho de 24/12');
   const mobileViewport=page.viewportSize();
   await page.setViewportSize({width:1366,height:900});
@@ -621,6 +624,9 @@ test('iPhone/WebKit: complete daily local-base preparation opens the chart in Ho
   await expect(weekendRail).toContainText('Mercado sem nova sessão');
   await expect(weekendRail).toContainText('Último rastreio integral 25/12/2026');
   await expect(weekendRail).toContainText('Dados de fecho de 24/12');
+  await expect(page.getByRole('heading',{name:'Radar pré-breakout',exact:true})).toHaveCount(1);
+  await expect(weekendRail.locator('[data-vi-prebreakout-spotlight]')).not.toBeVisible();
+  await expect(weekendRail.locator('[data-vi-radar-details]')).not.toHaveAttribute('open','');
   await expect(weekendRail.getByRole('button',{name:'Abrir dossier pré-breakout de AAPL'})).toHaveAttribute('title',/Última observação · mercado sem nova sessão/);
   await page.locator('#navMarket').click();
   await page.locator('#viewMarket [data-vestra-lens="breakout"]').click();

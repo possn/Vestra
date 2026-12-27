@@ -84,21 +84,19 @@ test('iPhone/WebKit: first look is wealth, barometer, news, horizontal agenda, p
  await expect(home.locator('.vi-priorities .vi-action')).toHaveCount(3);
 });
 
-test('iPhone: radar follows weekly events instead of opening the Home',async({page})=>{
+test('iPhone: a single radar follows the overview, with rotating evidence inside the collapsed disclosure',async({page})=>{
  await page.setViewportSize({width:390,height:844});
  await page.goto('/index.html');
  const home=page.locator('#vestraIntelligenceHome');
  await expect(home).toBeVisible({timeout:20000});
- await expect(home.locator('[data-vi-prebreakout-spotlight]')).toHaveCount(1,{timeout:20000});
- const order=await home.evaluate(host=>{
-  const events=host.querySelector('.vi-events-reading');
-  const radar=host.querySelector('[data-vi-prebreakout-spotlight]');
-  return {after:!!events&&events.closest('.vi-canonical-sections')?.nextElementSibling===radar,
-          eventsTop:events?.getBoundingClientRect().top,
-          radarTop:radar?.getBoundingClientRect().top};
- });
+ const radar=home.locator('[data-vi-opening-radar]');
+ await expect(radar).toBeVisible({timeout:20000});
+ await expect(home.locator('[data-vi-prebreakout-spotlight]')).toHaveCount(1);
+ await expect(radar.locator('[data-vi-prebreakout-spotlight]')).toHaveCount(1);
+ await expect(radar.locator('[data-vi-prebreakout-spotlight]')).not.toBeVisible();
+ await expect(radar.locator('[data-vi-radar-details]')).not.toHaveAttribute('open','');
+ const order=await radar.evaluate(el=>({after:el.previousElementSibling?.classList.contains('vi-opening')&&el.getBoundingClientRect().top>=el.previousElementSibling.getBoundingClientRect().bottom-1}));
  expect(order.after).toBe(true);
- expect(order.radarTop).toBeGreaterThan(order.eventsTop);
 });
 
 for (const observed of [
@@ -160,6 +158,7 @@ for (const [label, reportPolicy, rowPolicy, candidateVisible] of [
   const radar=page.locator('#vestraIntelligenceHome [data-vi-prebreakout-spotlight]');
   await expect(radar.locator('.vi-pb-heading')).toHaveText(reportPolicy==='legacy'
     ? 'Radar a atualizar' : 'Sem candidato canónico validado');
+  await page.locator('[data-vi-radar-details] > summary').click();
   await expect(radar.getByRole('button',{name:'Investigar MAR no Mercado'}))
     .toHaveCount(candidateVisible ? 1 : 0);
   await expect(radar.locator('.vi-pb-action')).toHaveCount(0);
@@ -187,10 +186,32 @@ test('Home shows fresh scanner chart-review candidates without promoting a rejec
  }}));
  await page.goto('/index.html');
  const radar=page.locator('#vestraIntelligenceHome [data-vi-prebreakout-spotlight]');
+ await page.locator('[data-vi-radar-details] > summary').click();
  const list=radar.locator('[data-vi-daily-chart-review]');
  await expect(list.getByRole('button',{name:'Investigar FRESH no Mercado'})).toBeVisible();
  await expect(list.locator('button')).toHaveCount(1);
  await expect(list).toContainText('Sem probabilidade calibrada');
  await expect(radar.locator('.vi-pb-heading')).toHaveText('Sem candidato canónico validado');
  await expect(radar.locator('.vi-pb-action')).toHaveCount(0);
+});
+
+test('Home keeps a canonical focus in the single compact radar without opening technical details',async({page})=>{
+ const generated='2026-12-14T22:37:39.077Z',session='2026-12-11';
+ await page.clock.setFixedTime(new Date('2026-12-14T22:42:00Z'));
+ await page.route('**/data/heartbeat-geometry-watch.json*',r=>r.fulfill({status:404}));
+ await page.route('**/data/heartbeat-geometry-attempt.json*',r=>r.fulfill({status:404}));
+ await page.route('**/data/smallcap-research-summary.json*',r=>r.fulfill({status:404}));
+ await page.route('**/data/prebreakout-signals.json*',r=>r.fulfill({json:{
+   schema:'vestra_prebreakout_v1',early_setup_policy_version:'initial_base_lineage_v2',
+   generated_at:generated,attempted:400,with_ohlcv:399,
+   signals:[{ticker:'MAR',early_setup_policy_version:'initial_base_lineage_v2',source:'yahoo:daily_ohlcv',
+     date:session,stage:'compressão',score:52,breakoutExtensionPct:-4.06,distancePct:4.23,vcpConfirmed:true,volumeDry:false}],
+   daily_focus:{status:'research_candidate',ticker:'MAR',signal_date:session,selection_tier:'developing_setup'}
+ }}));
+ await page.goto('/index.html');
+ const rail=page.getByRole('complementary',{name:'Radar pré-breakout'});
+ await expect(rail.locator('.vi-radar-list button[data-vestra-ticker="MAR"]')).toBeVisible();
+ await expect(rail.locator('.vi-radar-list button')).toHaveCount(1);
+ await expect(rail.locator('[data-vi-radar-details]')).not.toHaveAttribute('open','');
+ await expect(rail.locator('[data-vi-prebreakout-spotlight]')).not.toBeVisible();
 });
