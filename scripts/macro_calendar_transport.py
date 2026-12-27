@@ -170,31 +170,24 @@ def _fred_bls_events(session) -> list[dict]:
 
 
 def bls_events(session) -> list[dict]:
-    primary_error = None
-    try:
+    today = date.today()
+    errors = []
+    # Each source must contain plausible future events, not just historical rows.
+    def primary():
         events = base.bls_events(session)
-        if events:
-            return events
-    except Exception as exc:
-        primary_error = exc
+        return events
 
-    try:
-        events = _bls_html_events(session)
-        if events:
-            return events
-    except Exception:
-        pass
-
-    try:
-        events = _fred_bls_events(session)
-        if events:
-            return events
-    except Exception:
-        pass
-
-    if primary_error:
-        raise primary_error
-    raise RuntimeError("BLS official calendar and Federal Reserve schedule mirror returned no usable events")
+    for name, adapter in (
+        ("official_ics", primary),
+        ("official_monthly", lambda: base.bls_monthly_events(session, today)),
+        ("official_annual", lambda: _bls_html_events(session)),
+        ("fred_stlouisfed", lambda: _fred_bls_events(session)),
+    ):
+        try:
+            return base.validate_events("bls", adapter(), today)
+        except Exception as exc:
+            errors.append(f"{name}: {exc}")
+    raise RuntimeError("BLS no usable future schedule: " + "; ".join(errors))
 
 
 def install() -> None:

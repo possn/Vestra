@@ -40,6 +40,97 @@ class MacroCalendarTests(unittest.TestCase):
         self.assertEqual(events[0]['time_local'], '08:30 ET')
         self.assertEqual(events[2]['importance'], 'critical')
 
+    def test_monthly_official_list_uses_exact_release_names_and_year(self):
+        def row(day, name, reference, time="08:30 AM"):
+            return (f'<tr><td class="date-cell">{day}</td>'
+                    f'<td class="time-cell">{time}</td>'
+                    f'<td class="desc-cell"><strong>{name}</strong> for {reference}</td></tr>')
+        jan = '<table>' + ''.join([
+            row("Tuesday, January 05, 2027", "Job Openings and Labor Turnover Survey", "November 2026", "10:00 AM"),
+            row("Friday, January 08, 2027", "Employment Situation", "December 2026"),
+            row("Wednesday, January 13, 2027", "Consumer Price Index", "December 2026"),
+            row("Thursday, January 14, 2027", "Producer Price Index", "December 2026"),
+            row("Wednesday, January 13, 2027", "Real Earnings", "December 2026"),
+            row("Wednesday, January 13, 2027", "Metro Employment Situation", "December 2026"),
+            row("Wednesday, January 13, 2026", "Consumer Price Index", "December 2025"),
+            row("Wednesday, February 03, 2027", "Consumer Price Index", "January 2027"),
+        ]) + '</table>'
+        from unittest.mock import patch
+        with patch.object(mod, 'fetch_text', side_effect=lambda _, url: jan if '/2027/01_' in url else '<table/>'):
+            rows = mod.bls_monthly_events(None, date(2026, 12, 27))
+        self.assertEqual([(r['date'], r['short_title'], r['time_local']) for r in rows], [
+            ('2027-01-05', 'JOLTS', '10:00 ET'),
+            ('2027-01-08', 'NFP EUA', '08:30 ET'),
+            ('2027-01-13', 'CPI EUA', '08:30 ET'),
+            ('2027-01-14', 'PPI EUA', '08:30 ET'),
+        ])
+        self.assertTrue(all(r['schedule_transport'] == 'official_monthly' for r in rows))
+
+    def test_transport_tries_monthly_after_stale_or_failed_primary(self):
+        import sys
+        from unittest.mock import patch
+        with patch.dict(sys.modules, {'update_macro_events': mod}):
+            spec = importlib.util.spec_from_file_location('macro_calendar_transport', ROOT / 'scripts' / 'macro_calendar_transport.py')
+            transport = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(transport)
+        fresh = {'date':'2027-01-05', 'short_title':'JOLTS', 'source':'bls'}
+        stale = {**fresh, 'date':'2026-12-01'}
+        for error in (False, True):
+            with self.subTest(error=error), patch.object(transport, 'date') as clock, \
+                 patch.object(mod, 'bls_events', side_effect=RuntimeError('403') if error else None, return_value=[stale]), \
+                 patch.object(mod, 'bls_monthly_events', return_value=[fresh, fresh]) as monthly, \
+                 patch.object(transport, '_bls_html_events') as annual, \
+                 patch.object(transport, '_fred_bls_events') as fred:
+                clock.today.return_value = date(2026, 12, 27)
+                self.assertEqual(transport.bls_events(None), [fresh])
+                monthly.assert_called_once_with(None, date(2026, 12, 27))
+                annual.assert_not_called()
+                fred.assert_not_called()
+        with patch.object(transport, 'date') as clock, \
+             patch.object(mod, 'bls_events', return_value=[fresh]), \
+             patch.object(mod, 'bls_monthly_events') as monthly:
+            clock.today.return_value = date(2026, 12, 27)
+            self.assertEqual(transport.bls_events(None), [fresh])
+            monthly.assert_not_called()
+        # Stale and wrong-source records must not make any fallback look fresh.
+        with patch.object(transport, 'date') as clock, \
+             patch.object(mod, 'bls_events', return_value=[stale]), \
+             patch.object(mod, 'bls_monthly_events', return_value=[stale]), \
+             patch.object(transport, '_bls_html_events', return_value=[{**fresh, 'source':'bea'}]), \
+             patch.object(transport, '_fred_bls_events', return_value=[stale]):
+            clock.today.return_value = date(2026, 12, 27)
+            with self.assertRaisesRegex(RuntimeError, 'no usable future schedule'):
+                transport.bls_events(None)
+
+    def test_bea_explicit_schedule_year_no_implicit_rollover(self):
+        def table(year, month):
+            def row(title):
+                return (f'<tr><td class="scheduled-date no-wrap"><div class="release-date">{month} 28</div>'
+                        f'<small>8:30 AM</small></td><td class="release-title">{title}</td></tr>')
+            return (f'<table id="release-schedule-table"><thead><tr><th>Year {year}</th></tr></thead><tbody>'
+                    + row('GDP (Advance Estimate), 4th Quarter and Year 2026')
+                    + row('Personal Income and Outlays, December 2026')
+                    + row('GDP by County and Personal Income by County, 2026')
+                    + '</tbody></table>')
+        from unittest.mock import patch
+        with patch.object(mod, 'date') as clock, patch.object(mod, 'fetch_text', side_effect=[
+            table(2026, 'January'), table(2027, 'January')
+        ]):
+            clock.today.return_value = date(2026, 12, 27)
+            clock.side_effect = date
+            rows = mod.bea_events(None)
+        self.assertEqual([(r['date'], r['short_title'], r['time_local']) for r in rows], [
+            ('2026-01-28', 'GDP EUA', '08:30 ET'), ('2026-01-28', 'PCE EUA', '08:30 ET'),
+            ('2027-01-28', 'GDP EUA', '08:30 ET'), ('2027-01-28', 'PCE EUA', '08:30 ET'),
+        ])
+        self.assertEqual(len(mod.validate_events('bea', rows, date(2026, 12, 27))), 2)
+        with patch.object(mod, 'date') as clock, patch.object(mod, 'fetch_text', side_effect=[
+            '<html/>', table(2026, 'January')
+        ]):
+            clock.today.return_value = date(2026, 12, 27)
+            clock.side_effect = date
+            self.assertEqual(mod.bea_events(None), [])
+
     def test_fed_parser_stops_at_next_fomc_year_heading(self):
         page = '''<html><body>
         <h4>2026 FOMC Meetings</h4>
