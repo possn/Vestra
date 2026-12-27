@@ -98,8 +98,8 @@ class FredBlsJoltsTests(unittest.TestCase):
     def test_exact_official_monthly_schedule_can_rescue_blocked_archive(self):
         day = date(2026,12,1)
         url = 'https://www.bls.gov/schedule/2026/12_sched_list.htm'
-        page = ('<table><tr><td class="date-cell">Tuesday, December 01, 2026</td>'
-                '<td class="desc-cell"><strong>Job Openings and Labor Turnover Survey</strong> for October 2026</td></tr></table>')
+        page = ('<table><tr><td class="main-content"><table><tr><td class="date-cell">Tuesday, December 01, 2026</td>'
+                '<td class="desc-cell"><strong>Job Openings and Labor Turnover Survey</strong> for October 2026</td></tr></table></td></tr></table>')
         s = _Session({'JTSJOL':[('2026-10-01',7739)], 'JTSJOR':[('2026-10-01',4.6)]}, official={url:page})
         self.assertEqual(mod.fetch_jolts_metrics(s, day)[0], {'job_openings_thousands':7739,'job_openings_rate_pct':4.6})
         wrong = _Session({}, official={url:page.replace('December 01','December 02')})

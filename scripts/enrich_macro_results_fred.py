@@ -21,6 +21,7 @@ import os
 import re
 from datetime import datetime
 from html import unescape
+from html.parser import HTMLParser
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -177,6 +178,45 @@ def fetch_metrics(session: requests.Session, short_title: str, event_date: date)
     return metrics, _summary(ref_year, ref_month, metrics), diagnostics
 
 
+class _BlsMonthlyRows(HTMLParser):
+    """Read only official monthly table cells, with no optional parser dependency."""
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.rows = []
+        self.row = None
+        self.cell = None
+        self.in_strong = False
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "tr":
+            self.row = {}
+            self.cell = None
+            self.in_strong = False
+        elif tag == "td" and self.row is not None:
+            self.cell = dict(attrs).get("class", "")
+            self.row[self.cell] = []
+        elif tag == "strong" and self.cell == "desc-cell":
+            self.in_strong = True
+            self.row.setdefault("name", [])
+
+    def handle_data(self, data):
+        if self.row is not None and self.cell is not None:
+            self.row[self.cell].append(data)
+            if self.in_strong:
+                self.row["name"].append(data)
+
+    def handle_endtag(self, tag):
+        if tag == "strong":
+            self.in_strong = False
+        elif tag == "td":
+            self.cell = None
+            self.in_strong = False
+        elif tag == "tr" and self.row is not None:
+            self.rows.append({key: " ".join("".join(parts).split()) for key, parts in self.row.items()})
+            self.row = None
+            self.cell = None
+
+
 def _jolts_reference_month(session: requests.Session, event_date: date) -> tuple[int, int] | None:
     """Bind the reference month to an exact official release, never guess from its date."""
     url = f"https://www.bls.gov/news.release/archives/jolts_{event_date:%m%d%Y}.htm"
@@ -191,21 +231,19 @@ def _jolts_reference_month(session: requests.Session, event_date: date) -> tuple
             year, month = int(title[1]), int(title[2])
             if 1 <= month <= 12 and date(year, month, 1) < event_date.replace(day=1):
                 return year, month
-    except (ValueError, requests.RequestException, RuntimeError):
-        pass
+    except (ValueError, requests.RequestException, RuntimeError) as exc:
+        print(f"JOLTS reference archive {event_date}: {type(exc).__name__} http={getattr(locals().get('response'), 'status_code', 'error')}")
     # The official month schedule independently identifies the release period
     # if the historical article transport is unavailable.
     url = f"https://www.bls.gov/schedule/{event_date.year}/{event_date.month:02d}_sched_list.htm"
     try:
-        from lxml import html
         response = session.get(url, timeout=TIMEOUT)
         response.raise_for_status()
-        tree = html.fromstring(response.text)
+        parser = _BlsMonthlyRows()
+        parser.feed(response.text)
         refs = set()
-        for row in tree.xpath("//tr[td[@class='date-cell'] and td[@class='desc-cell']]"):
-            cells = {td.get("class"): " ".join(td.text_content().split()) for td in row.xpath("./td")}
-            strong = row.xpath("./td[@class='desc-cell']//strong")
-            if len(strong) != 1 or " ".join(strong[0].text_content().split()) != "Job Openings and Labor Turnover Survey":
+        for cells in parser.rows:
+            if cells.get("name") != "Job Openings and Labor Turnover Survey":
                 continue
             try:
                 released = datetime.strptime(cells.get("date-cell", ""), "%A, %B %d, %Y").date()
@@ -217,9 +255,13 @@ def _jolts_reference_month(session: requests.Session, event_date: date) -> tuple
             period = datetime.strptime(ref[1], "%B %Y").date()
             if period < event_date.replace(day=1):
                 refs.add((period.year, period.month))
-        return next(iter(refs)) if len(refs) == 1 else None
-    except Exception:
+        if len(refs) == 1:
+            return next(iter(refs))
+        print(f"JOLTS reference monthly {event_date}: exact reference count={len(refs)}")
+        return None
+    except Exception as exc:
         # A blocked or malformed official schedule gives no reference proof.
+        print(f"JOLTS reference monthly {event_date}: {type(exc).__name__} http={getattr(locals().get('response'), 'status_code', 'error')}")
         return None
 
 
@@ -236,6 +278,7 @@ def fetch_jolts_metrics(session: requests.Session, event_date: date) -> tuple[di
         values, diagnostic = _fetch_series(session, series_id, key, key)
         diagnostics.append(diagnostic)
         if key not in values:
+            print(f"JOLTS FRED reference {key}: {diagnostic}; exact month unavailable")
             return None
         readings[series_id] = values[key]
     openings_thousands = readings["JTSJOL"]
