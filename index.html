@@ -127,7 +127,7 @@
 <script defer src="vestra-heartbeat-transition.js?v=14&amp;daily=20261227-radar-date"></script>
 <script defer="" src="market-static-universe.js?v=1.41-current-heartbeat&amp;cycle=20261225-local-preparation"></script>
 <script defer="" src="market-runtime-loader.js?v=2.5-crypto-oi"></script>
-<script defer src="vestra-intelligence-home.js?v=39&amp;rev=20261216-terminal-prices&amp;opening=20261219&amp;agenda=20261223-compact&amp;heartbeat=20261227-editorial-radar"></script>
+<script defer src="vestra-intelligence-home.js?v=40&amp;rev=20261216-terminal-prices&amp;opening=20261219&amp;agenda=20261223-compact&amp;heartbeat=20261227-unified-radar"></script>
 </head>
 <body>
 <!-- Vestra launch mark — identity first, no progress chrome -->
@@ -245,6 +245,14 @@
 #vestraIntelligenceHome [data-vi-opening-radar] .vi-radar-metric{display:grid;justify-items:end;gap:2px;font-size:12px;font-weight:650;line-height:1.15;white-space:nowrap}
 #vestraIntelligenceHome [data-vi-opening-radar] .vi-radar-metric small{font-size:10px;font-weight:400;opacity:.7}
 #vestraIntelligenceHome [data-vi-opening-radar] .vi-radar-foot{font-size:10px;line-height:1.35;opacity:.65;margin:0}
+#vestraIntelligenceHome [data-vi-radar-summary]{display:grid;gap:6px}
+#vestraIntelligenceHome [data-vi-radar-details]{margin:2px 0 0;border:0;background:none;color:inherit}
+#vestraIntelligenceHome [data-vi-radar-details]>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:12px;color:inherit;opacity:.78;list-style:none;padding:0 2px}
+#vestraIntelligenceHome [data-vi-radar-details]>summary::-webkit-details-marker{display:none}
+#vestraIntelligenceHome [data-vi-radar-details]>summary::after{content:"＋";margin-left:auto}
+#vestraIntelligenceHome [data-vi-radar-details][open]>summary::after{content:"−"}
+#vestraIntelligenceHome [data-vi-radar-details] [hidden]{display:none!important}
+#vestraIntelligenceHome [data-vi-radar-details] .vi-radar-evidence{margin:0!important;padding:8px 0!important;background:none!important;border:0!important;box-shadow:none!important;border-radius:0!important;min-height:0!important}
 @media(max-width:600px){#vestraIntelligenceHome [data-vi-opening-radar] .vi-radar-list{grid-template-columns:minmax(0,1fr)}}
 .vi-canonical-card.vi-market-reading { padding-block: 14px !important; }
 .vi-canonical-card.vi-news-reading, .vi-canonical-card.vi-events-reading { padding-block: 14px !important; }
