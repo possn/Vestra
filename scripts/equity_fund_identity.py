@@ -234,7 +234,28 @@ _DEC24_CEF_IDENTITIES={
             "https://www.sec.gov/Archives/edgar/data/1267902/000094040026003030/primary_doc.xml"),
 }
 
+# Dec 27 17:44 UTC: exact published canonical index SHA-256
+# f39daa2c0d4647136486ef4d40678536fcdac25d44d8d8d0b3dc6a616dcd6025.
+# Current NYQ listings in Nasdaq Trader otherlisted.txt (Dec 24 23:01 UTC,
+# SHA-256 3cfbf2ca4f4eec516238d14caa7e8b7713fa5b7deea7df106ba28bc24d82b009)
+# reconciled to SEC N-CEN common-share lines and BPRE's own N-CSR. Date-only
+# scans apply the review prospectively from the following UTC date.
+_DEC27_CEF_REVIEWED=date(2026,12,28)
+_DEC27_CEF_IDENTITIES={
+    "BCAT": ("BlackRock Capital Allocation Term Trust", None, "XNYS",
+             "https://www.sec.gov/Archives/edgar/data/1809541/000141036826025352/primary_doc.xml"),
+    "BDJ": ("Blackrock Enhanced Equity Divid",
+            "BlackRock Enhanced Equity Dividend Trust is a closed-ended equity mutual fund launched by BlackRock, Inc.", "XNYS",
+            "https://www.sec.gov/Archives/edgar/data/1332283/000141036826025359/primary_doc.xml"),
+    "BPRE": ("Bluerock Private Real Estate Fund", None, "XNYS",
+             "https://www.sec.gov/Archives/edgar/data/1551047/000139834426021373/fp0101323-1_ncsr.htm"),
+    "BTX": ("BlackRock Technology and Privat",
+            "BlackRock Technology and Private Equity Term Trust is a mutual fund launched by BlackRock, Inc.", "XNYS",
+            "https://www.sec.gov/Archives/edgar/data/1836057/000141036826102921/primary_doc.xml"),
+}
+
 CONFIRMED_FUND_IDENTITIES={
+    **{symbol:(name,source) for symbol,(name,_,_,source) in _DEC27_CEF_IDENTITIES.items()},
     **{symbol:(name,source) for symbol,(name,_,_,source) in _DEC24_CEF_IDENTITIES.items()},
     **{symbol:(name,source) for symbol,(name,_,_,source) in _DEC23_CEF_IDENTITIES.items()},
     **{symbol:(name,source) for symbol,(name,_,_,source) in _DEC22_LSE_FUND_IDENTITIES.items()},
@@ -399,8 +420,10 @@ def _fund_identity_source(symbol,row,as_of):
                     or reported.strip().upper()!=isin):
                 return None
         return source if _DEC22_LSE_FUND_REVIEWED<=as_of<FUND_IDENTITY_REVIEW_BY else None
-    if symbol in _DEC21_CEF_IDENTITIES or symbol in _DEC23_CEF_IDENTITIES or symbol in _DEC24_CEF_IDENTITIES:
-        if symbol in _DEC24_CEF_IDENTITIES:
+    if symbol in _DEC21_CEF_IDENTITIES or symbol in _DEC23_CEF_IDENTITIES or symbol in _DEC24_CEF_IDENTITIES or symbol in _DEC27_CEF_IDENTITIES:
+        if symbol in _DEC27_CEF_IDENTITIES:
+            batch,reviewed=_DEC27_CEF_IDENTITIES,_DEC27_CEF_REVIEWED
+        elif symbol in _DEC24_CEF_IDENTITIES:
             batch,reviewed=_DEC24_CEF_IDENTITIES,_DEC24_CEF_REVIEWED
         elif symbol in _DEC23_CEF_IDENTITIES:
             batch,reviewed=_DEC23_CEF_IDENTITIES,_DEC23_CEF_REVIEWED
