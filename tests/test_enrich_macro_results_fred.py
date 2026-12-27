@@ -27,17 +27,18 @@ class _Response:
 
 
 class _Session:
-    def __init__(self, series_values, status=200):
+    def __init__(self, series_values, status=200, official=None):
         self.series_values = series_values
         self.status = status
         self.calls = []
+        self.official = official or {}
     def get(self, url, **kwargs):
         params = kwargs.get('params') or {}
         self.calls.append((url, params))
         series_id = params.get('id')
         values = self.series_values.get(series_id)
         if values is None:
-            return _Response('', 404)
+            return _Response(self.official[url]) if url in self.official else _Response('', 404)
         rows = ['observation_date,' + series_id]
         rows.extend(f'{day},{value}' for day, value in values)
         return _Response('\n'.join(rows) + '\n', self.status)
@@ -67,7 +68,9 @@ class FredBlsJoltsTests(unittest.TestCase):
     def test_exact_reference_month_publishes_named_jolts_values(self):
         event = {'date':'2026-09-29','source':'bls','short_title':'JOLTS'}
         payload = {'events':[event]}
-        session = _Session(jolts_values())
+        session = _Session(jolts_values(), official={
+            'https://www.bls.gov/news.release/archives/jolts_09292026.htm':
+            '<title>Job Openings and Labor Turnover Survey News Release - 2026 M08 Results</title><pre>For release 10:00 a.m. (ET) Tuesday, September 29, 2026</pre>'})
         stats = mod.enrich_fred_fallback(payload, session, today=date(2026,10,12))
         self.assertEqual(stats['matched'], 1)
         self.assertEqual(event['result_metrics'], {
@@ -75,6 +78,32 @@ class FredBlsJoltsTests(unittest.TestCase):
         self.assertEqual(event['result_metric_schema'], 'bls_jolts_v1')
         self.assertEqual(event['result_released_at'], '2026-09-29')
         self.assertEqual(event['source_url'], 'https://www.bls.gov/news.release/archives/jolts_09292026.htm')
+
+    def test_december_first_release_uses_october_not_november(self):
+        url = 'https://www.bls.gov/news.release/archives/jolts_12012026.htm'
+        page = '<title>Job Openings and Labor Turnover Survey News Release - 2026 M10 Results</title><pre>For release 10:00 a.m. (ET) Tuesday, December 1, 2026</pre>'
+        event = {'date':'2026-12-01','source':'bls','short_title':'JOLTS'}
+        values = {'JTSJOL':[('2026-10-01',7739),('2026-11-01',8000)],
+                  'JTSJOR':[('2026-10-01',4.6),('2026-11-01',4.8)]}
+        session = _Session(values, official={url:page})
+        stats = mod.enrich_fred_fallback({'events':[event]}, session, today=date(2026,12,27))
+        self.assertEqual(stats['matched'], 1)
+        self.assertEqual(event['result_metrics'], {'job_openings_thousands':7739,'job_openings_rate_pct':4.6})
+        self.assertIn('2026-10', event['result_summary'])
+        self.assertEqual([x[1]['cosd'] for x in session.calls if 'id' in x[1]], ['2026-10-01']*2)
+        wrong = _Session(values, official={url:page.replace('December 1, 2026','December 2, 2026')})
+        self.assertIsNone(mod.fetch_jolts_metrics(wrong, date(2026,12,1)))
+        self.assertFalse(any('id' in x[1] for x in wrong.calls))
+
+    def test_exact_official_monthly_schedule_can_rescue_blocked_archive(self):
+        day = date(2026,12,1)
+        url = 'https://www.bls.gov/schedule/2026/12_sched_list.htm'
+        page = ('<table><tr><td class="date-cell">Tuesday, December 01, 2026</td>'
+                '<td class="desc-cell"><strong>Job Openings and Labor Turnover Survey</strong> for October 2026</td></tr></table>')
+        s = _Session({'JTSJOL':[('2026-10-01',7739)], 'JTSJOR':[('2026-10-01',4.6)]}, official={url:page})
+        self.assertEqual(mod.fetch_jolts_metrics(s, day)[0], {'job_openings_thousands':7739,'job_openings_rate_pct':4.6})
+        wrong = _Session({}, official={url:page.replace('December 01','December 02')})
+        self.assertIsNone(mod.fetch_jolts_metrics(wrong, day))
 
     @unittest.skipUnless(DEPS_AVAILABLE, 'requires requests')
     def test_missing_reference_month_and_future_date_fail_closed(self):

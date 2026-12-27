@@ -18,6 +18,9 @@ import csv
 import io
 import json
 import os
+import re
+from datetime import datetime
+from html import unescape
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -174,9 +177,58 @@ def fetch_metrics(session: requests.Session, short_title: str, event_date: date)
     return metrics, _summary(ref_year, ref_month, metrics), diagnostics
 
 
+def _jolts_reference_month(session: requests.Session, event_date: date) -> tuple[int, int] | None:
+    """Bind the reference month to an exact official release, never guess from its date."""
+    url = f"https://www.bls.gov/news.release/archives/jolts_{event_date:%m%d%Y}.htm"
+    try:
+        response = session.get(url, timeout=TIMEOUT)
+        response.raise_for_status()
+        page = unescape(response.text)
+        title = re.search(r"<title[^>]*>\s*Job Openings and Labor Turnover Survey News Release\s*-\s*(\d{4}) M(\d{2}) Results\s*</title>", page, re.I)
+        # Match the actual release header, not a calendar date elsewhere.
+        header = re.search(r"For release[^<]{0,180}?([A-Z][a-z]+, [A-Z][a-z]+ \d{1,2}, \d{4})", page)
+        if title and header and datetime.strptime(header[1], "%A, %B %d, %Y").date() == event_date:
+            year, month = int(title[1]), int(title[2])
+            if 1 <= month <= 12 and date(year, month, 1) < event_date.replace(day=1):
+                return year, month
+    except (ValueError, requests.RequestException, RuntimeError):
+        pass
+    # The official month schedule independently identifies the release period
+    # if the historical article transport is unavailable.
+    url = f"https://www.bls.gov/schedule/{event_date.year}/{event_date.month:02d}_sched_list.htm"
+    try:
+        from lxml import html
+        response = session.get(url, timeout=TIMEOUT)
+        response.raise_for_status()
+        tree = html.fromstring(response.text)
+        refs = set()
+        for row in tree.xpath("//tr[td[@class='date-cell'] and td[@class='desc-cell']]"):
+            cells = {td.get("class"): " ".join(td.text_content().split()) for td in row.xpath("./td")}
+            strong = row.xpath("./td[@class='desc-cell']//strong")
+            if len(strong) != 1 or " ".join(strong[0].text_content().split()) != "Job Openings and Labor Turnover Survey":
+                continue
+            try:
+                released = datetime.strptime(cells.get("date-cell", ""), "%A, %B %d, %Y").date()
+            except ValueError:
+                continue
+            ref = re.fullmatch(r"Job Openings and Labor Turnover Survey for ([A-Za-z]+ \d{4})", cells.get("desc-cell", ""))
+            if released != event_date or not ref:
+                continue
+            period = datetime.strptime(ref[1], "%B %Y").date()
+            if period < event_date.replace(day=1):
+                refs.add((period.year, period.month))
+        return next(iter(refs)) if len(refs) == 1 else None
+    except Exception:
+        # A blocked or malformed official schedule gives no reference proof.
+        return None
+
+
 def fetch_jolts_metrics(session: requests.Session, event_date: date) -> tuple[dict, str, list[str]] | None:
-    """BLS JOLTS via FRED, for the exact preceding reference month, not a generic actual."""
-    year, month = _reference_month(event_date)
+    """BLS JOLTS via FRED for the exact official reference month."""
+    reference = _jolts_reference_month(session, event_date)
+    if reference is None:
+        return None
+    year, month = reference
     key = _month_date(year, month)
     diagnostics = []
     readings = {}
