@@ -105,6 +105,22 @@ class FredBlsJoltsTests(unittest.TestCase):
         wrong = _Session({}, official={url:page.replace('December 01','December 02')})
         self.assertIsNone(mod.fetch_jolts_metrics(wrong, day))
 
+    def test_blocked_official_reference_uses_exact_capture_but_fred_is_still_queried(self):
+        import sys
+        from unittest.mock import patch
+        class BlockedBls(_Session):
+            def get(self,url,**kwargs):
+                if 'bls.gov' in url:
+                    self.calls.append((url,{}))
+                    return _Response('',403)
+                return super().get(url,**kwargs)
+        with patch.object(sys,'path',[str(ROOT/'scripts'),*sys.path]):
+            s=BlockedBls({'JTSJOL':[('2026-10-01',7739)], 'JTSJOR':[('2026-10-01',4.6)]})
+            observed=mod.fetch_jolts_metrics(s,date(2026,12,1))
+            self.assertEqual(observed[0],{'job_openings_thousands':7739,'job_openings_rate_pct':4.6})
+            self.assertEqual([x[1]['cosd'] for x in s.calls if 'id' in x[1]],['2026-10-01']*2)
+            self.assertIsNone(mod.fetch_jolts_metrics(BlockedBls({}),date(2026,12,1)))
+
     @unittest.skipUnless(DEPS_AVAILABLE, 'requires requests')
     def test_missing_reference_month_and_future_date_fail_closed(self):
         for when, today in [('2026-09-29',date(2026,10,12)),

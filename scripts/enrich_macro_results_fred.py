@@ -236,33 +236,51 @@ def _jolts_reference_month(session: requests.Session, event_date: date) -> tuple
     # The official month schedule independently identifies the release period
     # if the historical article transport is unavailable.
     url = f"https://www.bls.gov/schedule/{event_date.year}/{event_date.month:02d}_sched_list.htm"
+    pages = []
+    monthly_blocked = False
     try:
         response = session.get(url, timeout=TIMEOUT)
         response.raise_for_status()
-        parser = _BlsMonthlyRows()
-        parser.feed(response.text)
-        refs = set()
-        for cells in parser.rows:
-            if cells.get("name") != "Job Openings and Labor Turnover Survey":
-                continue
-            try:
-                released = datetime.strptime(cells.get("date-cell", ""), "%A, %B %d, %Y").date()
-            except ValueError:
-                continue
-            ref = re.fullmatch(r"Job Openings and Labor Turnover Survey for ([A-Za-z]+ \d{4})", cells.get("desc-cell", ""))
-            if released != event_date or not ref:
-                continue
-            period = datetime.strptime(ref[1], "%B %Y").date()
-            if period < event_date.replace(day=1):
-                refs.add((period.year, period.month))
-        if len(refs) == 1:
-            return next(iter(refs))
-        print(f"JOLTS reference monthly {event_date}: exact reference count={len(refs)}")
-        return None
+        pages.append(response.text)
     except Exception as exc:
-        # A blocked or malformed official schedule gives no reference proof.
-        print(f"JOLTS reference monthly {event_date}: {type(exc).__name__} http={getattr(locals().get('response'), 'status_code', 'error')}")
-        return None
+        status = getattr(locals().get("response"), "status_code", None)
+        monthly_blocked = status in (403,429) or status is None or status >= 500
+        print(f"JOLTS reference monthly {event_date}: {type(exc).__name__} http={status}")
+    # Exact official public bytes captured outside the blocked runner. This
+    # proves only the historical reference month; FRED metrics still require
+    # their unchanged live series path and exact observation date.
+    try:
+        from macro_official_snapshot import read_bls_monthly_snapshot
+        captured = read_bls_monthly_snapshot(url, historical_reference=True)
+        if monthly_blocked and captured and datetime.fromisoformat(captured[1]).date() >= event_date:
+            pages.append(captured[0].decode("utf-8", errors="replace"))
+    except ImportError:
+        pass
+    for page in pages:
+        try:
+            parser = _BlsMonthlyRows()
+            parser.feed(page)
+            refs = set()
+            for cells in parser.rows:
+                if cells.get("name") != "Job Openings and Labor Turnover Survey":
+                    continue
+                try:
+                    released = datetime.strptime(cells.get("date-cell", ""), "%A, %B %d, %Y").date()
+                except ValueError:
+                    continue
+                ref = re.fullmatch(r"Job Openings and Labor Turnover Survey for ([A-Za-z]+ \d{4})", cells.get("desc-cell", ""))
+                if released != event_date or not ref:
+                    continue
+                period = datetime.strptime(ref[1], "%B %Y").date()
+                if period < event_date.replace(day=1):
+                    refs.add((period.year, period.month))
+            if len(refs) == 1:
+                return next(iter(refs))
+            if len(refs) > 1:
+                return None
+        except ValueError:
+            continue
+    return None
 
 
 def fetch_jolts_metrics(session: requests.Session, event_date: date) -> tuple[dict, str, list[str]] | None:

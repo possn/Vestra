@@ -97,8 +97,9 @@ def bls_events(s: requests.Session) -> list[dict]:
     return out
 
 
-def bls_monthly_events(s: requests.Session, today: date) -> list[dict]:
+def bls_monthly_events(s: requests.Session, today: date, fetch_page=None) -> list[dict]:
     """Bounded alternate official transport when the BLS subscription trails."""
+    fetch_page = fetch_page or fetch_text
     month_start = today.replace(day=1)
     next_month = (month_start + timedelta(days=32)).replace(day=1)
     names = {
@@ -111,7 +112,7 @@ def bls_monthly_events(s: requests.Session, today: date) -> list[dict]:
     for month in (month_start, next_month):
         url = f"https://www.bls.gov/schedule/{month.year}/{month.month:02d}_sched_list.htm"
         try:
-            page = html.fromstring(fetch_text(s, url))
+            page = html.fromstring(fetch_page(s, url))
         except (requests.RequestException, ValueError, html.etree.ParserError):
             continue
         for row in page.xpath("//tr[td[@class='date-cell'] and td[@class='desc-cell']]"):
@@ -343,7 +344,11 @@ def main() -> int:
         try:
             fresh = validate_events(source, adapter(s), today)
             merged.extend(fresh)
-            statuses[source] = {"state": "fresh", "count": len(fresh)}
+            snapshot_stamps = {e.get("schedule_snapshot_read_at") for e in fresh if e.get("schedule_transport") == "official_monthly_snapshot"}
+            if snapshot_stamps:
+                statuses[source] = {"state": "fallback", "count": len(fresh), "transport": "official_monthly_snapshot", "source_read_at": min(snapshot_stamps)}
+            else:
+                statuses[source] = {"state": "fresh", "count": len(fresh)}
         except Exception as exc:
             fallback = [e for e in previous_events if e.get("source") == source]
             fallback = [e for e in fallback if str(e.get("date", "")) >= iso(today - timedelta(days=90))]

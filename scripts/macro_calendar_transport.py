@@ -169,6 +169,22 @@ def _fred_bls_events(session) -> list[dict]:
     return out
 
 
+def _official_monthly_snapshot_events(session, today):
+    from macro_official_snapshot import read_bls_monthly_snapshot
+    read_at = {}
+    def fetch_snapshot(_session, url):
+        captured = read_bls_monthly_snapshot(url)
+        if captured is None:
+            raise ValueError("unavailable or stale official snapshot")
+        raw, read_at[url] = captured
+        return raw.decode("utf-8", errors="replace")
+    rows = base.bls_monthly_events(session, today, fetch_page=fetch_snapshot)
+    for row in rows:
+        row["schedule_transport"] = "official_monthly_snapshot"
+        row["schedule_snapshot_read_at"] = read_at[row["schedule_source_url"]]
+    return rows
+
+
 def bls_events(session) -> list[dict]:
     today = date.today()
     errors = []
@@ -182,6 +198,7 @@ def bls_events(session) -> list[dict]:
         ("official_monthly", lambda: base.bls_monthly_events(session, today)),
         ("official_annual", lambda: _bls_html_events(session)),
         ("fred_stlouisfed", lambda: _fred_bls_events(session)),
+        ("official_monthly_snapshot", lambda: _official_monthly_snapshot_events(session, today)),
     ):
         try:
             return base.validate_events("bls", adapter(), today)

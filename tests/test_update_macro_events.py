@@ -97,7 +97,8 @@ class MacroCalendarTests(unittest.TestCase):
              patch.object(mod, 'bls_events', return_value=[stale]), \
              patch.object(mod, 'bls_monthly_events', return_value=[stale]), \
              patch.object(transport, '_bls_html_events', return_value=[{**fresh, 'source':'bea'}]), \
-             patch.object(transport, '_fred_bls_events', return_value=[stale]):
+             patch.object(transport, '_fred_bls_events', return_value=[stale]), \
+             patch.object(transport, '_official_monthly_snapshot_events', return_value=[]):
             clock.today.return_value = date(2026, 12, 27)
             with self.assertRaisesRegex(RuntimeError, 'no usable future schedule'):
                 transport.bls_events(None)
@@ -130,6 +131,44 @@ class MacroCalendarTests(unittest.TestCase):
             clock.today.return_value = date(2026, 12, 27)
             clock.side_effect = date
             self.assertEqual(mod.bea_events(None), [])
+
+    def test_verified_official_snapshot_expiry_and_exact_provenance(self):
+        from datetime import datetime, timezone
+        from unittest.mock import patch
+        import sys
+        with patch.object(sys, 'path', [str(ROOT/'scripts'), *sys.path]):
+            import macro_official_snapshot as snapshots
+            url='https://www.bls.gov/schedule/2027/01_sched_list.htm'
+            now=datetime(2026,12,27,13,tzinfo=timezone.utc)
+            raw,captured=snapshots.read_bls_monthly_snapshot(url,now=now)
+            self.assertEqual(captured,'2026-12-27T12:25:39Z')
+            self.assertIn(b'January 05, 2027',raw)
+            self.assertIsNone(snapshots.read_bls_monthly_snapshot(url,now=datetime(2026,12,30,13,tzinfo=timezone.utc)))
+            self.assertIsNone(snapshots.read_bls_monthly_snapshot(url,now=datetime(2026,12,26,13,tzinfo=timezone.utc)))
+            self.assertIsNone(snapshots.read_bls_monthly_snapshot('https://example.com/schedule/2027/01_sched_list.htm',now=now))
+            from tempfile import TemporaryDirectory
+            import shutil
+            with TemporaryDirectory() as folder:
+                root=Path(folder)
+                shutil.copytree(snapshots.ROOT,root/'snapshots')
+                with patch.object(snapshots,'ROOT',root/'snapshots'):
+                    (snapshots.ROOT/'bls-2027-01.html.gz').write_bytes(b'corrupt')
+                    self.assertIsNone(snapshots.read_bls_monthly_snapshot(url,now=now))
+
+    def test_snapshot_schedule_status_is_not_mislabeled_fresh(self):
+        from unittest.mock import patch
+        from tempfile import TemporaryDirectory
+        import json
+        with TemporaryDirectory() as folder:
+            output=Path(folder)/'macro-events.json'
+            adapters={source:(lambda _,source=source:[{'date':'2027-01-05','short_title':'test','source':source}]) for source in mod.ADAPTERS}
+            adapters['bls']=lambda _:[{'date':'2027-01-05','short_title':'JOLTS','source':'bls','schedule_transport':'official_monthly_snapshot','schedule_snapshot_read_at':'2026-12-27T12:25:39Z'}]
+            with patch.object(mod,'OUTPUT',output),patch.object(mod,'ADAPTERS',adapters),patch.object(mod,'session',return_value=None),patch.object(mod,'date') as clock:
+                clock.today.return_value=date(2026,12,27)
+                clock.fromisoformat.side_effect=date.fromisoformat
+                self.assertEqual(mod.main(),0)
+            status=json.loads(output.read_text())['source_status']['bls']
+            self.assertEqual(status,{'state':'fallback','count':1,'transport':'official_monthly_snapshot','source_read_at':'2026-12-27T12:25:39Z'})
 
     def test_fed_parser_stops_at_next_fomc_year_heading(self):
         page = '''<html><body>
