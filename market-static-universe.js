@@ -218,21 +218,42 @@
   }
 
   function unpackStartupPayload(payload) {
-    if (!payload || !['field_rows_v1', 'field_rows_v2'].includes(payload.layout)) return null;
+    if (!payload || !['field_rows_v1', 'field_rows_v2', 'field_rows_v3'].includes(payload.layout)) return null;
     const fields = Array.isArray(payload.fields) ? payload.fields : [];
     const rows = Array.isArray(payload.rows) ? payload.rows : [];
     if (!fields.length || !rows.length) return null;
-    const dictionaries = payload.layout === 'field_rows_v2' ? payload.string_dictionaries : {};
-    if (payload.layout === 'field_rows_v2' &&
+    const masked = payload.layout === 'field_rows_v3';
+    const dictionaries = payload.layout !== 'field_rows_v1' ? payload.string_dictionaries : {};
+    if (payload.layout !== 'field_rows_v1' &&
         (!dictionaries || typeof dictionaries !== 'object' || Array.isArray(dictionaries))) return null;
+    // Resolve dictionary columns once, not for each of the hundreds of
+    // thousands of row cells decoded on the startup path.
+    const dictionaryByIndex = fields.map((_, i) => Object.hasOwn(dictionaries, String(i)) ? dictionaries[String(i)] : null);
     const stocks = [];
     for (const values of rows) {
       if (!Array.isArray(values)) return null;
       const stock = {};
-      const limit = Math.min(values.length, fields.length);
+      let limit = Math.min(values.length, fields.length), bits = null, cursor = 0;
+      if (masked) {
+        const mask = values[0];
+        if (typeof mask !== 'string' || mask.length > 2 * Math.ceil(fields.length / 8) || !/^(?:[a-f0-9]{2})*$/.test(mask)) return null;
+        bits = new Uint8Array(mask.length / 2);
+        for (let i = 0; i < bits.length; i += 1) bits[i] = parseInt(mask.slice(2*i,2*i+2),16);
+        const last = bits.length ? bits[bits.length - 1] : 0;
+        if (bits.length && !last) return null;
+        limit = bits.length ? (bits.length - 1) * 8 + 32 - Math.clz32(last) : 0;
+        if (limit > fields.length) return null;
+        cursor = 1;
+      }
       for (let i = 0; i < limit; i += 1) {
         let value = values[i];
-        const dictionary = Object.hasOwn(dictionaries, String(i)) ? dictionaries[String(i)] : null;
+        if (masked) {
+          if (bits[i >> 3] & (1 << (i & 7))) {
+            if (cursor >= values.length || values[cursor] === null) return null;
+            value = values[cursor++];
+          } else value = null;
+        }
+        const dictionary = dictionaryByIndex[i];
         if (dictionary !== null && value !== null) {
           if (!Array.isArray(dictionary) || !Number.isInteger(value) ||
               value < 0 || value >= dictionary.length || typeof dictionary[value] !== 'string') return null;
@@ -240,6 +261,7 @@
         }
         stock[fields[i]] = value;
       }
+      if (masked && cursor !== values.length) return null;
       stocks.push(stock);
     }
     if (!stocks.length) return null;

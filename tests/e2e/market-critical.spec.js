@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const fs = require('node:fs');
 
 async function isolateExternalSearch(page) {
   // The critical journey uses Vestra's local canonical market index and dossier
@@ -42,7 +43,29 @@ test('iPhone/WebKit: pesquisa -> dossier -> métricas -> tabs -> fechar -> reabr
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
 
+  // Exercise the new wire layout using all the repository's real startup rows,
+  // even when the next production rebuild has not yet emitted v3.
+  const source = JSON.parse(fs.readFileSync('data/stocks-startup.json', 'utf8'));
+  const packed = source.layout === 'field_rows_v3' ? source : {
+    ...source, layout: 'field_rows_v3', string_dictionaries: source.string_dictionaries || {},
+    rows: source.rows.map(row => {
+      const bits = Buffer.alloc(Math.ceil(row.length / 8));
+      const values = [];
+      row.forEach((value, i) => {
+        if (value !== null) { bits[i >> 3] |= 1 << (i & 7); values.push(value); }
+      });
+      return [bits.toString('hex'), ...values];
+    }),
+  };
+  let served = 0;
+  await page.route('**/data/stocks-startup.json', async route => {
+    served++;
+    await route.fulfill({ json: packed });
+  });
   await openMarket(page);
+  expect(served).toBeGreaterThan(0);
+  const loaded = await page.evaluate(() => window.VestraMarketStaticUniverse.getStocks().length);
+  expect(loaded).toBe(packed.rows.length);
   const health = page.locator('#vestraDataHealth');
   await expect(health).toBeVisible({ timeout: 15_000 });
   const healthSummary = health.locator('summary');

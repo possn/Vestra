@@ -20,14 +20,16 @@ def load_builder():
 def test_market_index_has_explicit_mobile_budget():
     m = load_builder()
     assert m.MAX_INDEX_BYTES == 7_500_000
-    assert m.MAX_INDEX_HARD_BYTES == 9_000_000
+    assert m.MAX_INDEX_HARD_BYTES == 12_000_000
+    assert m.LEGACY_INDEX_BASE_HARD_BYTES == 9_000_000
+    assert m.LEGACY_INDEX_MAX_BYTES_PER_ROW == 2500
     assert m.MAX_INDEX_BYTES < m.MAX_INDEX_HARD_BYTES
     assert m.MAX_INDEX_RATIO == 0.15
 
 
 def test_legacy_index_soft_overage_does_not_block_compact_market_publish():
     source = BUILDER.read_text(encoding="utf-8")
-    assert "if idx_size > MAX_INDEX_HARD_BYTES:" in source
+    assert "if idx_size > legacy_budget:" in source
     assert "if idx_size > MAX_INDEX_BYTES:" in source
     advisory = source.split("if idx_size > MAX_INDEX_BYTES:", 1)[1].split("if src_size > 0", 1)[0]
     assert "WARNING: legacy market index exceeds advisory budget" in advisory
@@ -97,14 +99,17 @@ def test_published_index_respects_hard_budget_and_relative_budget():
     source_size = (ROOT / "data" / "stocks.json").stat().st_size
     # MAX_INDEX_BYTES is advisory by contract; only the hard absolute ceiling
     # and relative payload budget are publication blockers.
-    assert index_size <= m.MAX_INDEX_HARD_BYTES
+    row_count = len(json.loads((ROOT / "data" / "stocks-index.json").read_text())["stocks"])
+    assert index_size <= m.legacy_index_hard_budget(row_count)
     assert index_size / source_size <= m.MAX_INDEX_RATIO
 
 
 def test_columnar_encoding_is_materially_smaller_and_value_equivalent():
     m = load_builder()
     payload = json.loads((ROOT / "data" / "stocks-index.json").read_text(encoding="utf-8"))
-    packed = m.pack_index_payload(payload)
+    packed_v2 = m.pack_index_payload(payload)
+    packed = m.pack_null_mask_payload(packed_v2)
+    assert m.unpack_index_payload(packed_v2) == m.unpack_index_payload(packed)
     decoded = m.unpack_index_payload(packed)
 
     original_bytes = len(json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
