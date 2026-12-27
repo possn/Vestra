@@ -563,10 +563,20 @@ test('iPhone/WebKit: complete daily local-base preparation opens the chart in Ho
   await expect(action).toContainText('Em preparação');
   await expect(action).toHaveAttribute('title',/Resistência local ajustada 106/);
   await expect(action).toHaveAttribute('title',/MM150 ainda descendente/);
-  expect(await rail.evaluate(el=>Boolean(el.previousElementSibling?.classList.contains('vi-home-overview')))).toBe(true);
+  expect(await rail.evaluate(el=>{
+    const intro=el.previousElementSibling;
+    return el.parentElement?.classList.contains('vi-home-overview')&&intro?.classList.contains('vi-opening')&&el.getBoundingClientRect().top>=intro.getBoundingClientRect().bottom-1;
+  })).toBe(true);
   expect((await action.boundingBox()).height).toBeLessThan(75);
   expect((await rail.boundingBox()).height).toBeLessThan(180);
   await expect(rail).toContainText('Dados de fecho de 24/12');
+  const mobileViewport=page.viewportSize();
+  await page.setViewportSize({width:1366,height:900});
+  await expect(rail).toBeVisible();
+  expect(await rail.evaluate(el=>el.getBoundingClientRect().top>=el.previousElementSibling.getBoundingClientRect().bottom-1)).toBe(true);
+  await page.setViewportSize(mobileViewport);
+  await action.scrollIntoViewIfNeeded();
+
   await expect(rail.getByRole('button',{name:'Abrir dossier pré-breakout de BROKE'})).toHaveCount(0);
   await action.click();
   const sheet=page.locator('#marketSheet');
