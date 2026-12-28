@@ -91,10 +91,11 @@ class DailyWatchDueTests(unittest.TestCase):
 
     def test_primary_and_recovery_boundaries_and_weekend(self):
         dt=lambda h,m: self.now.replace(hour=h,minute=m)
-        self.assertFalse(due(self.root,"schedule",dt(9,11)))
-        self.assertTrue(due(self.root,"schedule",dt(9,12)))
-        self.assertFalse(due(self.root,"workflow_run",dt(9,41)))
-        self.assertTrue(due(self.root,"workflow_run",dt(9,42)))
+        self.assertFalse(due(self.root,"schedule",dt(7,46)))
+        self.assertTrue(due(self.root,"schedule",dt(7,47)))
+        self.assertFalse(due(self.root,"workflow_run",dt(8,16)))
+        self.assertTrue(due(self.root,"workflow_run",dt(8,17)))
+        self.assertTrue(due(self.root,"workflow_run",dt(9,1)))
         self.assertTrue(due(self.root,"workflow_run",dt(10,6)))
         self.assertFalse(due(self.root,"workflow_run",self.now.replace(day=26)))
         self.assertFalse(due(self.root,"schedule",self.now.replace(day=27)))
@@ -151,6 +152,8 @@ class DailyWatchDueTests(unittest.TestCase):
 
     def test_workflow_uses_same_lock_and_pinned_plan_for_recovery(self):
         s=(ROOT/".github/workflows/prebreakout-live-preview.yml").read_text()
+        self.assertIn("cron: '47 7 * * 1-5'",s)
+        self.assertIn("cron: '12 9 * * 1-5'",s)
         self.assertIn("workflows: ['Small Caps pre-breakout research', 'Update dashboard news', 'Recover stale smallcap publication', 'Update AAII sentiment', 'Update market data']",s)
         self.assertIn("github.event.workflow_run.head_repository.full_name == github.repository",s)
         self.assertIn("github.event.workflow_run.head_branch == 'main'",s)

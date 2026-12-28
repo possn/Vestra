@@ -2312,8 +2312,10 @@ def prospective_spy_identity(ticker, canonical_row, quote_currency, digest, char
                              directory, now):
     from prebreakout_listing_class import issuer_filing_evidence, verified_directory_common_stock_declaration
     from equity_fund_identity import verified_fund_identity, verified_warrant_identity
+    from prebreakout_blank_check_identity import verified_blank_check_identity
     if (directory is None or verified_fund_identity(ticker,canonical_row,now.date())
-        or verified_warrant_identity(ticker,canonical_row,now.date()) or not isinstance(canonical_row,dict)
+        or verified_warrant_identity(ticker,canonical_row,now.date())
+        or verified_blank_check_identity(ticker,canonical_row,now.date()) or not isinstance(canonical_row,dict)
         or canonical_row.get("ticker")!=ticker or canonical_row.get("quote_type")!="EQUITY"
         or canonical_row.get("region")!="United States" or canonical_row.get("currency")!="USD"):
         return None,None
@@ -3125,6 +3127,7 @@ def main(*, capture_daily_transition_research=False):
         verified_pre_pivot_demand, heartbeat_us_session_evidence,
         heartbeat_pre_cross_setup, HEARTBEAT_PRE_CROSS_POLICY)
     from equity_fund_identity import exclude_verified_funds, exclude_verified_warrants
+    from prebreakout_blank_check_identity import exclude_verified_blank_checks
     from prebreakout_session_integrity import POLICY as chart_session_policy, session_integrity, publication_policy_valid
     from extended_cash_calendar import source_research_nordic_calendar, source_research_swiss_calendar
     from prebreakout_listing_class import reviewed_history_boundary,at_or_after_history_boundary
@@ -3137,6 +3140,7 @@ def main(*, capture_daily_transition_research=False):
     stocks=json.loads(index_bytes).get("stocks",[])
     stocks,fund_exclusions=exclude_verified_funds(stocks,now.date())
     stocks,warrant_exclusions=exclude_verified_warrants(stocks,now.date())
+    stocks,blank_check_exclusions=exclude_verified_blank_checks(stocks,now.date())
     benchmark_identity_rows={}
     chart_observations={}
     for stock in stocks:
@@ -3200,6 +3204,7 @@ def main(*, capture_daily_transition_research=False):
     universe_provenance=universe_provenance_audit(stocks,previous,index_bytes)
     universe_provenance["reviewed_fund_identity_exclusions"] = fund_exclusions
     universe_provenance["reviewed_warrant_identity_exclusions"] = warrant_exclusions
+    universe_provenance["reviewed_blank_check_identity_exclusions"] = blank_check_exclusions
     # Coverage refers to this slot, not the entire eligible investment universe.
     eligible=eligible_universe_size(stocks)
     found=[];shadow_cases=[];research_rows=[];checked=0;successful=[];failures=[]
