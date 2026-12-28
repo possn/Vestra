@@ -21,6 +21,7 @@ from swiss_listed_discovery import collect as collect_swiss, POLICY as SWISS_POL
 from prebreakout_priority_universe import collect_spy, priority_proof, partition_roster
 from nyse_arca_core_calendar import core_sessions
 from equity_fund_identity import exclude_verified_funds,exclude_verified_warrants
+from prebreakout_blank_check_identity import exclude_verified_blank_checks, verified_blank_check_listing
 import refresh_prebreakout_scanner as scanner
 
 POLICY="expanded_source_discovery_preview_v1"
@@ -124,6 +125,7 @@ def research_index(canonical,sources,now):
                 or type(cap) not in (int,float) or not math.isfinite(cap) or cap<300_000_000
                 or not isinstance(q.get("name"),str) or not q["name"].strip()):
                 continue
+            if verified_blank_check_listing(ticker,record,q,now.date()):continue
             gap=ticker in existing
             if gap and not canonical_cap_gap(existing[ticker],source,record,q):continue
             result[ticker]={"ticker":ticker,"name":q["name"],"quote_type":"EQUITY",
@@ -177,6 +179,7 @@ def plan(out,scheduled=False):
     spy=collect_spy(now)
     canonical_stocks,_=exclude_verified_funds(canonical["stocks"],now.date())
     canonical_stocks,_=exclude_verified_warrants(canonical_stocks,now.date())
+    canonical_stocks,_=exclude_verified_blank_checks(canonical_stocks,now.date())
     focus=priority_proof(spy,sources[0],scanner.eligible_universe_tickers(canonical_stocks),set(expected))
     index["priority_research"]=focus
     partitions=partition_roster(set(expected),focus["priority_research_tickers"]) if expected else []

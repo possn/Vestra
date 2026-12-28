@@ -17,6 +17,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:sys.path.insert(0,str(ROOT))
 from scripts.equity_fund_identity import verified_fund_identity, verified_warrant_identity
+from scripts.prebreakout_blank_check_identity import verified_blank_check_identity
 from scripts.prebreakout_session_integrity import POLICY as CHART_SESSION_POLICY, session_integrity
 from scripts.refresh_prebreakout_scanner import (
     EARLY_SETUP_POLICY_VERSION, STRICT_BASE_LINEAGE_REVISION,
@@ -126,6 +127,7 @@ def cohort(rows, *, as_of=None):
                        if all(isinstance(value,str) for value in identity) else None)
         if (kind!="EQUITY" or verified_fund_identity(symbol,row,as_of)
             or verified_warrant_identity(symbol,row,as_of)
+            or verified_blank_check_identity(symbol,row,as_of)
             or (retired_since is not None and as_of>=retired_since)
             or type(cap) not in (int,float) or not math.isfinite(cap)
             or not 100_000_000<=cap<=2_000_000_000):continue

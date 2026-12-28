@@ -12,6 +12,8 @@ on:
         type: boolean
         default: false
   schedule:
+    # Earlier pre-open attempt; retain original clock as a fallback.
+    - cron: '47 7 * * 1-5'
     - cron: '12 9 * * 1-5'
   workflow_run:
     # These independent successful workflows supply a clock when the main
@@ -27,6 +29,7 @@ on:
     paths:
       - '.github/workflows/prebreakout-live-preview.yml'
       - 'scripts/publish_daily_geometry_watch.py'
+      - 'scripts/archive_local_preparation.py'
       - 'scripts/daily_geometry_watch_due.py'
       - 'scripts/prebreakout_session_integrity.py'
       - 'scripts/daily_geometry_transition_research.py'
@@ -35,6 +38,8 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, labeled]
     paths:
+      - 'scripts/archive_local_preparation.py'
+      - 'tests/test_archive_local_preparation.py'
       - '.github/workflows/prebreakout-live-preview.yml'
       - 'scripts/refresh_prebreakout_scanner.py'
       - 'scripts/same_response_ohlcv.py'
@@ -292,7 +297,7 @@ jobs:
           git fetch origin main
           git checkout -B main origin/main
           # Never publish observations from a changed model or universe.
-          git diff --exit-code "$SOURCE_SHA" HEAD -- scripts/refresh_prebreakout_scanner.py scripts/prebreakout_recovery_setup.py scripts/equity_fund_identity.py scripts/publish_daily_geometry_watch.py scripts/daily_geometry_watch_due.py scripts/prebreakout_session_integrity.py scripts/nyse_arca_core_calendar.py scripts/prebreakout_listing_class.py scripts/daily_geometry_transition_research.py scripts/same_response_ohlcv.py scripts/prebreakout_structural_cycle.py vestra-heartbeat-transition.js .github/workflows/prebreakout-live-preview.yml
+          git diff --exit-code "$SOURCE_SHA" HEAD -- scripts/refresh_prebreakout_scanner.py scripts/prebreakout_recovery_setup.py scripts/equity_fund_identity.py scripts/publish_daily_geometry_watch.py scripts/archive_local_preparation.py scripts/daily_geometry_watch_due.py scripts/prebreakout_session_integrity.py scripts/nyse_arca_core_calendar.py scripts/prebreakout_listing_class.py scripts/daily_geometry_transition_research.py scripts/same_response_ohlcv.py scripts/prebreakout_structural_cycle.py vestra-heartbeat-transition.js .github/workflows/prebreakout-live-preview.yml
           python scripts/publish_daily_geometry_watch.py --input-dir "$RUNNER_TEMP/geometry-watch-partitions" --output "$RUNNER_TEMP/heartbeat-geometry-watch.json" --incomplete-status-output "$RUNNER_TEMP/heartbeat-geometry-attempt.json"
           python - <<'PY'
           import json, os
@@ -320,7 +325,7 @@ jobs:
             git fetch origin main
             git checkout -B main origin/main
             base=$(git rev-parse HEAD)
-            git diff --exit-code "$SOURCE_SHA" HEAD -- scripts/refresh_prebreakout_scanner.py scripts/prebreakout_recovery_setup.py scripts/equity_fund_identity.py scripts/publish_daily_geometry_watch.py scripts/daily_geometry_watch_due.py scripts/prebreakout_session_integrity.py scripts/nyse_arca_core_calendar.py scripts/prebreakout_listing_class.py scripts/daily_geometry_transition_research.py scripts/same_response_ohlcv.py scripts/prebreakout_structural_cycle.py vestra-heartbeat-transition.js .github/workflows/prebreakout-live-preview.yml
+            git diff --exit-code "$SOURCE_SHA" HEAD -- scripts/refresh_prebreakout_scanner.py scripts/prebreakout_recovery_setup.py scripts/equity_fund_identity.py scripts/publish_daily_geometry_watch.py scripts/archive_local_preparation.py scripts/daily_geometry_watch_due.py scripts/prebreakout_session_integrity.py scripts/nyse_arca_core_calendar.py scripts/prebreakout_listing_class.py scripts/daily_geometry_transition_research.py scripts/same_response_ohlcv.py scripts/prebreakout_structural_cycle.py vestra-heartbeat-transition.js .github/workflows/prebreakout-live-preview.yml
             if [[ -f "$RUNNER_TEMP/heartbeat-geometry-attempt.json" ]]; then
               # An incomplete attempt is diagnostic, on the pinned source roster.
               # Do not publish any candidate rows or mutate the last-good feed/archive.
@@ -362,6 +367,8 @@ jobs:
             # Recheck the exact eligible set and every watch identity against
             # the latest index. Unrelated earnings updates need not lose a run.
             python scripts/publish_daily_geometry_watch.py --aggregate "$RUNNER_TEMP/heartbeat-geometry-watch.json" --source-index "$RUNNER_TEMP/geometry-source-index.json" --current-index data/stocks-index.json --output data/heartbeat-geometry-watch.json --research-output "$RUNNER_TEMP/daily-geometry-research.json"
+            # Preserve every exact local-preparation publication, including same-day refreshes.
+            python scripts/archive_local_preparation.py --publication data/heartbeat-geometry-watch.json --archive-dir data/heartbeat-local-preparation-research
             capture_day=$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["generated_at"][:10])' "$RUNNER_TEMP/daily-geometry-research.json")
             archive="data/heartbeat-daily-research/${capture_day}.json"
             # Preserve a deficient historical capture verbatim, but do not let
@@ -379,7 +386,7 @@ jobs:
             # Publish its exact evidence alongside the display in one commit;
             # never overwrite the first-capture archive used for evaluation.
             cp "$RUNNER_TEMP/daily-geometry-research.json" data/heartbeat-daily-current-research.json
-            git add data/heartbeat-geometry-watch.json data/heartbeat-daily-current-research.json "$archive"
+            git add data/heartbeat-geometry-watch.json data/heartbeat-daily-current-research.json "$archive" data/heartbeat-local-preparation-research
             if git diff --cached --quiet; then exit 0; fi
             git commit -m "Actualização diária da vigilância Heartbeat"
             if git push origin HEAD:main; then exit 0; fi
