@@ -544,5 +544,13 @@ def local_base_watch_valid(row):
                 and i["session"]==row["verified_at"][:10] and i["state"] in ("observed_below_pivot","unverified")):
             return False
         if i["state"]=="observed_below_pivot" and not (finite(i["adjusted_high"],i["adjusted_close"]) and 0<i["adjusted_close"]<=i["adjusted_high"]<l["pivot"]):return False
+        # Older immutable captures did not contain raw-field digests.
+        # When present, the additional diagnostic must bind both original anchors.
+        if "local_preparation_raw_basis" in row:
+            if __package__:
+                from .same_response_ohlcv import valid_local_preparation_basis
+            else:
+                from same_response_ohlcv import valid_local_preparation_basis
+            if not valid_local_preparation_basis(row["local_preparation_raw_basis"],s,l):return False
         return True
     except (KeyError,TypeError,ValueError,IndexError,ZeroDivisionError):return False
