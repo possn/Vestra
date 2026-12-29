@@ -86,6 +86,60 @@ def classify(bars,base_start,last_session):
         return {**unknown,"reason":"invalid_context"}
 
 
+def classify_geometry_cycle(bars,base_start,last_session):
+    """Geometry-only guard for a completed rupture at/inside the selected base.
+
+    Do not make a recent, unconfirmed trigger a historical continuation.
+    The older-cycle check and its reset proof stay unchanged. A geometry
+    spanning an already completed cycle and a later reset is not proof of
+    a new base; its start must independently lie beyond that reset.
+    """
+    prior=classify(bars,base_start,last_session)
+    if prior["state"] not in ("no_elevated_prior_breakout","reset_observed"):
+        return prior
+    try:
+        days=[b["date"] for b in bars]
+        start=days.index(base_start)
+        uncertain=None
+        for i in range(max(start,REFERENCE),len(bars)-FOLLOW):
+            ref=bars[i-REFERENCE:i]
+            if not all(valid(b) for b in ref) or not valid(bars[i]):continue
+            cap=max(b["high"] for b in ref)
+            if not bars[i-1]["close"]<=cap<bars[i]["close"]:continue
+            strict=bars[i]["close"]>cap*1.005 and all(
+                valid(b) and b["close"]>cap for b in bars[i+1:i+1+FOLLOW])
+            n=FOLLOW if strict else RESET
+            follow=bars[i+1:i+n+1]
+            if len(follow)!=n or not all(valid(b) for b in follow):continue
+            above=sum(b["close"]>cap for b in follow)
+            if not strict and (above<FOLLOW or follow[-1]["close"]<=cap
+                               or max(b["close"] for b in bars[i:i+n+1])<=cap*1.005):
+                continue
+            if not all(valid(b) for b in bars[i:]):continue
+            record={"breakout_session":days[i],"adjusted_prior_cap":cap,
+                    "cap_session":next(b["date"] for b in ref if b["high"]==cap),
+                    "breakout_close":bars[i]["close"],"follow_through_end":days[i+n],
+                    "follow_observed_sessions":n,"follow_above_sessions":above,
+                    "retest_sessions":[b["date"] for b in follow if b["close"]<=cap],
+                    "geometry_boundary_scope":"at_base_start" if i==start else "inside_base"}
+            streak=0;reset=None
+            for b in bars[i+n+1:]:
+                streak=streak+1 if b["close"]<=cap else 0
+                if streak==RESET:
+                    reset=b["date"];break
+            if reset is not None:
+                uncertain={"state":"unknown","reason":"geometry_base_spans_completed_reset",
+                           "prior_breakout":{**record,"reset_end_session":reset}}
+                continue
+            if bars[-1]["close"]>cap:
+                return {**prior,"state":"continuation","prior_breakout":record}
+            uncertain={"state":"unknown","reason":"geometry_prior_breakout_lost_reset_unconfirmed",
+                       "prior_breakout":record}
+        return {**prior,**uncertain} if uncertain else prior
+    except (KeyError,ValueError,TypeError,IndexError):
+        return {**prior,"state":"unknown","reason":"invalid_geometry_boundary_context"}
+
+
 def verified_initial_context(row):
     """Check bound positive context; unknown and continuation are never initial."""
     import re

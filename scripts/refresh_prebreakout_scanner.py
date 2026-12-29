@@ -2939,7 +2939,7 @@ def observe_structural_cycle(provider,row,canonical,now,cache=None):
     endorsement requires exact frozen active-base proof; conflicting data
     is explicitly unknown, even when it suggests a continuation.
     """
-    from prebreakout_structural_cycle import POLICY, classify
+    from prebreakout_structural_cycle import POLICY, classify_geometry_cycle
     from prebreakout_listing_class import reviewed_history_boundary,at_or_after_history_boundary
     ticker=row["ticker"]
     proof=row["watch_base_evidence"]
@@ -2950,7 +2950,7 @@ def observe_structural_cycle(provider,row,canonical,now,cache=None):
         if "reason" in observed:return {**unknown,"reason":observed["reason"]}
         closed,quote=observed["closed"],observed["quote"]
         closed=at_or_after_history_boundary(closed,reviewed_history_boundary(ticker,canonical,now.date()))
-        outcome=classify(closed,proof["base_start_session"],row["last_session"])
+        outcome=classify_geometry_cycle(closed,proof["base_start_session"],row["last_session"])
         same=watch_base_evidence(closed,row,now.date())==proof
         if not same:return {**unknown,"reason":"frozen_base_anchor_mismatch",
                             "observed_context_state":outcome["state"]}
