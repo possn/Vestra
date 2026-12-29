@@ -127,6 +127,7 @@ jobs:
           PREVIEW_PARTITION: ${{ matrix.partition }}
           PREVIEW_PARTITIONS: ${{ needs.plan.outputs.partitions }}
           PRODUCTION_WATCH: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_run' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish_watch)) }}
+          DAILY_BASIS_PREVIEW: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'research/prebreakout-live-preview-known-us-calendar-') }}
         run: |
           mkdir -p "$RUNNER_TEMP/prebreakout-preview"
           PYTHONPATH=scripts python - <<'PY'
@@ -144,7 +145,7 @@ jobs:
           original = scanner.OUTPUT
           shutil.copyfile(original, output / "scan.json")
           scanner.OUTPUT = output / "scan.json"
-          if os.environ.get("PRODUCTION_WATCH") == "true":
+          if os.environ.get("PRODUCTION_WATCH") == "true" or os.environ.get("DAILY_BASIS_PREVIEW") == "true":
               # Never admit a carried or preview observation into this fresh daily feed.
               previous = json.loads(scanner.OUTPUT.read_text())
               previous.pop("heartbeat_geometry_first_watch", None)
@@ -171,7 +172,7 @@ jobs:
 
           scanner.candidates = preview_candidates
           with (output / "scanner.log").open("w") as log, contextlib.redirect_stdout(log):
-              scanner.main(capture_daily_transition_research=os.environ.get("PRODUCTION_WATCH") == "true")
+              scanner.main(capture_daily_transition_research=(os.environ.get("PRODUCTION_WATCH") == "true" or os.environ.get("DAILY_BASIS_PREVIEW") == "true"))
           scan = json.loads(scanner.OUTPUT.read_text())
           chart = scan["daily_chart_review"]
           fresh = [row for row in chart["rows"]
@@ -197,6 +198,7 @@ jobs:
               "carried_rows_excluded_from_preview": len(chart["rows"]) - len(fresh),
               "provider_telemetry": scan.get("scan_slot_telemetry"),
               "same_response_adjustment_audit": scan.get("same_response_adjustment_audit"),
+              "known_us_calendar_recovery_audit": scan.get("known_us_calendar_recovery_audit"),
               "heartbeat_geometry_first_research": scan.get("heartbeat_geometry_first_research"),
               "heartbeat_first_ignition_research": scan.get("heartbeat_first_ignition_research"),
               "heartbeat_early_cycle_stage": scan.get("heartbeat_early_cycle_stage"),
