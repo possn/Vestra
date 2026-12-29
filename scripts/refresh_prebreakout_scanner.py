@@ -1208,6 +1208,10 @@ def dataframe_bars(frame, *, include_reported_adjusted_close=False, include_open
                     bar["_close_is_missing"]=False
             if include_reported_adjusted_close:
                 bar["reported_adjusted_close"]=val("Adj Close")
+                # The event belongs to this same provider response. Missing
+                # actions remain unknown, not evidence that no split occurred.
+                split=val("Stock Splits")
+                if split is not None:bar["stock_splits"]=split
             rows.append(bar)
         except (KeyError,ValueError,TypeError):continue
     return rows
@@ -1941,7 +1945,7 @@ def fetch_ohlcv_batch(provider, group, *, same_response_exact=False):
         try:
             data=provider.download(group,period="18mo",interval="1d",group_by="ticker",
                                    auto_adjust=not same_response_exact,threads=False,progress=False,timeout=25,
-                                   **({"repair":False} if same_response_exact else {}))
+                                   **({"repair":False,"actions":True} if same_response_exact else {}))
             if batch_has_no_usable_close(data, group, close_field="Adj Close" if same_response_exact else "Close"):
                 failures.append("provider_batch_without_usable_close")
                 continue
@@ -1966,8 +1970,13 @@ def recover_independent_history(provider, ticker, bars, today, audit, *, same_re
                     period="18mo",interval="1d",auto_adjust=not same_response_exact,
                     repair=False,timeout=10)
             if same_response_exact:
-                from same_response_ohlcv import adjusted_from_raw_bars
-                rows,_=adjusted_from_raw_bars(dataframe_bars(frame,include_reported_adjusted_close=True))
+                from same_response_ohlcv import adjusted_from_raw_bars,split_basis_conflicts
+                raw=completed_sessions(dataframe_bars(frame,include_reported_adjusted_close=True),today)
+                if listing_start is not None:raw=[bar for bar in raw if bar["date"]>=listing_start]
+                if split_basis_conflicts(raw[-320:]):
+                    audit["rejection_reason"]="explicit_split_basis_conflict"
+                    return None
+                rows,_=adjusted_from_raw_bars(raw)
             else:
                 rows=dataframe_bars(frame)
             replacement=completed_sessions(rows,today)
@@ -2028,7 +2037,7 @@ def recover_known_us_calendar(provider,ticker,canonical,directory,original,now,a
     """Single exact-identity request, using the existing daily retry capacity."""
     from prebreakout_session_integrity import session_integrity
     from prebreakout_listing_class import verified_directory_calendar_listing
-    from same_response_ohlcv import adjusted_from_raw_bars
+    from same_response_ohlcv import adjusted_from_raw_bars,split_basis_conflicts
     listing=directory.lookup(ticker)
     exchange=listing.get("exchange") if isinstance(listing,dict) else None
     if not verified_directory_calendar_listing(listing,ticker,exchange,now):
@@ -2048,6 +2057,9 @@ def recover_known_us_calendar(provider,ticker,canonical,directory,original,now,a
         raw=completed_sessions(response,now.date())
         raw,_=trim_leading_provider_padding(raw)
         raw,_=trim_trailing_provider_padding(raw)
+        if split_basis_conflicts(raw[-320:]):
+            audit["reason"]="explicit_split_basis_conflict"
+            return None
         if not exact_raw_calendar_overlap(original,raw,audit):
             return None
         adjusted,corrections=adjusted_from_raw_bars(raw)
@@ -2909,7 +2921,7 @@ def build_geometry_first_watch(cases,previous,attempted,eligible,canonical,chart
 def cycle_history_observation(provider,ticker,currency,now,cache=None):
     """Reuse one same-response long read per ticker and currency in this scan.
     Cache failures too, for an actual bounded request budget."""
-    from same_response_ohlcv import adjusted_from_raw_bars
+    from same_response_ohlcv import adjusted_from_raw_bars,split_basis_conflicts
     from prebreakout_listing_class import reviewed_quote_history_boundary,at_or_after_history_boundary
     key=(ticker,currency)
     if cache is not None and key in cache:return cache[key]
@@ -2923,9 +2935,13 @@ def cycle_history_observation(provider,ticker,currency,now,cache=None):
             raw=dataframe_bars(frame,include_reported_adjusted_close=True)
             boundary=reviewed_quote_history_boundary(ticker,quote,now.date())
             raw=at_or_after_history_boundary(raw,boundary)
-            adj,_=adjusted_from_raw_bars(raw)
-            result={"closed":completed_sessions(adj,now.date()),"quote":quote,"adjusted":adj,
-                    "source_read_at":datetime.now(timezone.utc).isoformat()}
+            conflicts=split_basis_conflicts(completed_sessions(raw,now.date()))
+            if conflicts:
+                result={"reason":"explicit_split_basis_conflict","split_basis_conflicts":conflicts}
+            else:
+                adj,_=adjusted_from_raw_bars(raw)
+                result={"closed":completed_sessions(adj,now.date()),"quote":quote,"adjusted":adj,
+                        "source_read_at":datetime.now(timezone.utc).isoformat()}
     except Exception:
         result={"reason":"provider_long_history_unavailable"}
     if cache is not None:cache[key]=result
@@ -3334,6 +3350,7 @@ def main(*, capture_daily_transition_research=False):
     same_response_corrections={}
     same_response_original={}
     same_response_recovered=[]
+    split_basis_observations={}
     session_bars={}  # No current bar enters completed OHLCV history.
     history_boundaries={}  # Exact current issuer, not a bare ticker guess.
     for group in batches:
@@ -3352,9 +3369,11 @@ def main(*, capture_daily_transition_research=False):
                 boundary=reviewed_history_boundary(ticker,benchmark_identity_rows.get(ticker),now.date())
                 if boundary:history_boundaries[ticker]=boundary
                 if capture_daily_transition_research:
-                    from same_response_ohlcv import adjusted_from_raw_bars
+                    from same_response_ohlcv import adjusted_from_raw_bars,split_basis_conflicts
                     original=dataframe_bars(frame,include_reported_adjusted_close=True,include_open=True)
                     original=at_or_after_history_boundary(original,boundary)
+                    conflicts=split_basis_conflicts(completed_sessions(original,now.date())[-320:])
+                    if conflicts:split_basis_observations[ticker]=conflicts
                     raw_bars,corrections=adjusted_from_raw_bars(original)
                     # Only the bounded original selection tail is retained in
                     # memory; the archive receives hashes solely for near cases.
@@ -3371,7 +3390,7 @@ def main(*, capture_daily_transition_research=False):
                 # can be removed. Gaps inside actual trading history remain fatal.
                 bars,trimmed=trim_leading_provider_padding(bars)
                 bars,trailing_trimmed=trim_trailing_provider_padding(bars)
-                if ticker in same_response_corrections and evaluable_recheck(bars,now.date()):
+                if ticker not in split_basis_observations and ticker in same_response_corrections and evaluable_recheck(bars,now.date()):
                     # Reconstruct the unnormalized adjusted endpoint exactly:
                     # the only changed value was one ULP beyond the unchanged
                     # reported adjusted close. This is a same-input comparison.
@@ -3382,7 +3401,7 @@ def main(*, capture_daily_transition_research=False):
                 gap_profile=interior_all_null_gap_diagnostic(bars)
                 terminal_unpriced=bool(bars and all(bars[-1].get(k) is None
                     for k in ("close","high","low")))
-                needs_recovery=bool(gap_profile["gap_runs"] or terminal_unpriced) and not evaluable_recheck(bars,now.date()) and (boundary is None or len(bars)>=160)
+                needs_recovery=ticker not in split_basis_observations and bool(gap_profile["gap_runs"] or terminal_unpriced) and not evaluable_recheck(bars,now.date()) and (boundary is None or len(bars)>=160)
                 prepared.append((ticker,bars,trimmed,trailing_trimmed,gap_profile,needs_recovery))
             except (KeyError,ValueError,TypeError) as exc:
                 row_failed+=1
@@ -3394,7 +3413,7 @@ def main(*, capture_daily_transition_research=False):
     reserved_full_gaps=min(recovery_budget,recovery_needed)
     remaining_partial_close_budget=min(recovery_budget-reserved_full_gaps,
                                         18-reserved_full_gaps-roundoff_recovery_budget)
-    partial_close_needed=sum(not row[-1] and isolated_missing_close_index(row[1]) is not None
+    partial_close_needed=sum(row[0] not in split_basis_observations and not row[-1] and isolated_missing_close_index(row[1]) is not None
                              for row in prepared)
     # In same-response daily collection, standalone roundoff retries are not
     # used. Reserve at most six of that existing 18-ticker collective ceiling
@@ -3403,7 +3422,7 @@ def main(*, capture_daily_transition_research=False):
     calendar_needed=[]
     if calendar_retry_budget:
         for ticker,bars,_,_,_,needs_recovery in prepared:
-            if needs_recovery or not evaluable_recheck(bars,now.date()):continue
+            if ticker in split_basis_observations or needs_recovery or not evaluable_recheck(bars,now.date()):continue
             canonical=benchmark_identity_rows.get(ticker)
             if session_integrity(bars,ticker,canonical,listing_directory,now)!="known_us_sessions_incomplete":continue
             listing=listing_directory.lookup(ticker)
@@ -3435,7 +3454,7 @@ def main(*, capture_daily_transition_research=False):
                         recovery_rejected+=1
                         reason=recovery_trace.get("rejection_reason","unclassified_rejection")
                         recovery_rejection_reasons[reason]=recovery_rejection_reasons.get(reason,0)+1
-                if (not needs_recovery and len(partial_close_attempts)<remaining_partial_close_budget
+                if (ticker not in split_basis_observations and not needs_recovery and len(partial_close_attempts)<remaining_partial_close_budget
                         and (boundary is None or len(bars)>=160) and isolated_missing_close_index(bars) is not None):
                     partial_trace={"ticker":ticker}
                     partial_close_attempts.append(partial_trace)
@@ -3500,12 +3519,14 @@ def main(*, capture_daily_transition_research=False):
                 missing_session=session_status=="known_us_sessions_incomplete" or research_session_veto
                 missing_reason="research_source_session_incomplete" if research_session_veto else "known_us_sessions_incomplete"
                 if missing_session:missing_us_sessions.add(ticker)
-                evaluable=not missing_session and evaluable_recheck(bars,now.date())
+                chart_unavailable=missing_session or ticker in split_basis_observations
+                unavailable_reason="explicit_split_basis_conflict" if ticker in split_basis_observations else missing_reason
+                evaluable=not chart_unavailable and evaluable_recheck(bars,now.date())
                 if evaluable:successful.append(ticker)
                 trace={}
-                if missing_session:
+                if chart_unavailable:
                     signal=None
-                    trace["first_rejection"]=missing_reason
+                    trace["first_rejection"]=unavailable_reason
                 else:
                     signal=scan_bars(ticker,bars,now.date(),liquidity_floor=0,audit=trace)
                 first=trace.get('first_rejection','unresolved')
@@ -3627,7 +3648,7 @@ def main(*, capture_daily_transition_research=False):
                         if identity is not None:
                             geometry_watch["benchmark_identity"]=identity
                 chart_review=None
-                chart_bars,chart_scope=(None,missing_reason) if missing_session else daily_chart_input(bars,validated if evaluable else None,now.date())
+                chart_bars,chart_scope=(None,unavailable_reason) if chart_unavailable else daily_chart_input(bars,validated if evaluable else None,now.date())
                 chart_features=(trace.get("technical_evidence_shadow",{}) if chart_scope=="canonical_220_plus"
                     else technical_evidence_shadow(chart_bars) if chart_bars else None)
                 chart_audit={"reason":chart_scope if not chart_bars else "unknown_cap"}
@@ -3721,6 +3742,7 @@ def main(*, capture_daily_transition_research=False):
                 research_rows.append({"ticker":ticker,"evaluable":evaluable,
                     **({"research_source_calendar_evidence":research_calendar} if research_calendar is not None else {}),
                     **({"reviewed_history_boundary":history_boundaries[ticker]} if ticker in history_boundaries else {}),
+                    **({"split_basis_conflicts":split_basis_observations[ticker]} if ticker in split_basis_observations else {}),
                     "watch_base_audit":watch_base_audit or None,
                     "geometry_watch":geometry_watch,
                     "daily_chart_setup":chart_review,
@@ -3788,7 +3810,7 @@ def main(*, capture_daily_transition_research=False):
                 if first=="moving_average_structure":
                     for failed_check in trace.get("moving_average_failed_checks",[]):
                         ma_gate_failure_counts[failed_check]=ma_gate_failure_counts.get(failed_check,0)+1
-                legacy=None if missing_session else scan_bars(ticker,bars,now.date(),strict_quality=False)
+                legacy=None if chart_unavailable else scan_bars(ticker,bars,now.date(),strict_quality=False)
                 shadow["compared"]+=1
                 shadow["legacy_eligible"]+=int(legacy is not None)
                 shadow["strict_eligible"]+=int(signal is not None)
