@@ -20,8 +20,10 @@ on:
     # scheduled scan or its usual recovery clocks do not materialize.
     # Market publication is also a clock: only a changed eligible membership
     # reopens an already-completed day; price and earnings-only writes do not.
+    # Earnings and the independently recovered rotating scanner were successful
+    # at 08:37/08:41 on Dec 29 even while all full-scan cron clocks were delayed.
     # The same-day archive/cooldown gate deduplicates all runs.
-    workflows: ['Small Caps pre-breakout research', 'Update dashboard news', 'Recover stale smallcap publication', 'Update AAII sentiment', 'Update market data']
+    workflows: ['Small Caps pre-breakout research', 'Update dashboard news', 'Recover stale smallcap publication', 'Update AAII sentiment', 'Update market data', 'Refresh weekly earnings', 'Refresh prebreakout scanner']
     types: [completed]
     branches: [main]
   push:
