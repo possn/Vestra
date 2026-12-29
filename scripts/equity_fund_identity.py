@@ -254,7 +254,25 @@ _DEC27_CEF_IDENTITIES={
             "https://www.sec.gov/Archives/edgar/data/1836057/000141036826102921/primary_doc.xml"),
 }
 
+# Dec29 actual canonical rows newly admitted after market rebuild. SEC N-CEN
+# common-stock listing or DXYZ N-CSRS binds each exact issuer and NYSE symbol.
+# Date-only research applies these prospectively, not to today's frozen archive.
+_DEC29_CEF_REVIEWED=date(2026,12,30)
+_DEC29_CEF_IDENTITIES={
+    'DNP': ('DNP Select Income Fund, Inc.', None, "XNYS",
+             'https://www.sec.gov/Archives/edgar/data/806628/000094040026000165/primary_doc.xml'),
+    'DSL': ('DoubleLine Income Solutions Fun', 'DoubleLine Funds - DoubleLine Income Solutions Fund is a closed end fixed income mutual fund launched…', "XNYS",
+             'https://www.sec.gov/Archives/edgar/data/1566388/000094040026049598/primary_doc.xml'),
+    'DXYZ': ('Destiny Tech100 Inc.', 'Destiny 100 Exchange Listed Fund is a venture capital fund, and it is based in United States.', "XNYS",
+             'https://www.sec.gov/Archives/edgar/data/1843974/000121390026095201/ea0302101-01_ncsrs.htm'),
+    'ECC': ('Eagle Point Credit Company', 'Eagle Point Credit Company is a closed ended fund launched and managed by Eagle Point Credit…', "XNYS",
+             'https://www.sec.gov/Archives/edgar/data/1604174/000160417426000002/primary_doc.xml'),
+    'STK': ('Columbia Seligman Premium Technology Growth Fund', 'Columbia Seligman Premium Technology Growth Fund is a closed ended equity mutual fund launched and…', "XNYS",
+             'https://www.sec.gov/Archives/edgar/data/1471420/000141036826022551/primary_doc.xml'),
+}
+
 CONFIRMED_FUND_IDENTITIES={
+    **{symbol:(name,source) for symbol,(name,_,_,source) in _DEC29_CEF_IDENTITIES.items()},
     **{symbol:(name,source) for symbol,(name,_,_,source) in _DEC27_CEF_IDENTITIES.items()},
     **{symbol:(name,source) for symbol,(name,_,_,source) in _DEC24_CEF_IDENTITIES.items()},
     **{symbol:(name,source) for symbol,(name,_,_,source) in _DEC23_CEF_IDENTITIES.items()},
@@ -420,8 +438,10 @@ def _fund_identity_source(symbol,row,as_of):
                     or reported.strip().upper()!=isin):
                 return None
         return source if _DEC22_LSE_FUND_REVIEWED<=as_of<FUND_IDENTITY_REVIEW_BY else None
-    if symbol in _DEC21_CEF_IDENTITIES or symbol in _DEC23_CEF_IDENTITIES or symbol in _DEC24_CEF_IDENTITIES or symbol in _DEC27_CEF_IDENTITIES:
-        if symbol in _DEC27_CEF_IDENTITIES:
+    if symbol in _DEC21_CEF_IDENTITIES or symbol in _DEC23_CEF_IDENTITIES or symbol in _DEC24_CEF_IDENTITIES or symbol in _DEC27_CEF_IDENTITIES or symbol in _DEC29_CEF_IDENTITIES:
+        if symbol in _DEC29_CEF_IDENTITIES:
+            batch,reviewed=_DEC29_CEF_IDENTITIES,_DEC29_CEF_REVIEWED
+        elif symbol in _DEC27_CEF_IDENTITIES:
             batch,reviewed=_DEC27_CEF_IDENTITIES,_DEC27_CEF_REVIEWED
         elif symbol in _DEC24_CEF_IDENTITIES:
             batch,reviewed=_DEC24_CEF_IDENTITIES,_DEC24_CEF_REVIEWED
