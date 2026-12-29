@@ -512,12 +512,21 @@ def main():
     recovery_identities.update(previous_equities)
     recovery_identities.update({symbol: recent_records[symbol] for symbol in recent_refresh})
     ordinary_budget = nonpriority_budget - len(continuity_refresh)
-    remainder_refresh = _select_nonpriority_refresh(
-        remainder_tickers,
+    # A verified, fresh source-only US chart may request normal enrichment
+    # inside the existing quota; portfolio/continuity budgets are untouched.
+    from priority_research_intake import read_intake,allocation_audit,enrichment_audit
+    intake=read_intake(os.getenv("FINSCANNER_PRIORITY_RESEARCH_INTAKE"),now_utc)
+    intake_plan=allocation_audit(intake,universe.get("US",[]),remainder_tickers,
+                                 learned_tickers+portfolio_refresh,ordinary_budget)
+    source_priority=intake_plan["allocated"]
+    remaining_budget=ordinary_budget-len(source_priority)
+    remainder_refresh=source_priority+(_select_nonpriority_refresh(
+        [t for t in remainder_tickers if t not in source_priority],
         previous_rows,
-        ordinary_budget,
+        remaining_budget,
         shadow_priority_slots=min(30, nonpriority_budget//6),
-    )
+    ) if remaining_budget>0 else [])
+    log.info("PRIORITY_RESEARCH_ALLOCATION %s",json.dumps(intake_plan,sort_keys=True,separators=(",",":")))
     log.info(
         "Total universe: %d tickers (%d learned always-refresh, portfolio fundamentals %d/%d, "
         "non-priority fundamentals %d/%d)",
@@ -656,6 +665,10 @@ def main():
     log.info("Canonical dossier request roster: %d / %d source symbols; %d deferred to research/enrichment",
              len(price_history_tickers), len(set(all_tickers) | set(ETF_UNIVERSE)),
              len(set(all_tickers) - set(price_history_tickers)))
+    log.info("PRIORITY_RESEARCH_ENRICHMENT %s",json.dumps({
+        "source_run_id":intake_plan.get("source_run_id"),
+        "results":enrichment_audit(intake_plan,raw_by_symbol,scored_now,set(price_history_tickers)),
+    },sort_keys=True,separators=(",",":")))
     insider_price_map = fetch_insider_prices(price_history_tickers)
     daily_return_map = fetch_daily_returns(price_history_tickers, workers=2)
     from sector_relative_diagnostics import exclusion_summary

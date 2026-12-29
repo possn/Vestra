@@ -16,7 +16,8 @@ on:
   workflow_dispatch:
   # The scanner uses completed daily bars strictly before the UTC date.
   schedule:
-    - cron: '7 7 * * 2-6'
+    # Complete the source research before the ordinary 06:15 UTC enrichment.
+    - cron: '47 4 * * 2-6'
 permissions:
   contents: read
 concurrency:
