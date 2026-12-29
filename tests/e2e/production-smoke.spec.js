@@ -15,13 +15,36 @@ function unpackStartupRow(payload, values, rowIndex) {
   const fields = payload.fields;
   // The published columnar contract intentionally trims trailing null cells.
   // Rows may be shorter than fields but must never contain surplus cells.
-  if (values.length > fields.length) {
+  const masked = payload.layout === 'field_rows_v3';
+  if (!masked && values.length > fields.length) {
     throw new Error(`Invalid startup row ${rowIndex}: ${values.length} cells exceed ${fields.length} fields`);
   }
-  const dictionaries = payload.layout === 'field_rows_v2' ? payload.string_dictionaries : {};
+  const dictionaries = payload.layout !== 'field_rows_v1' ? payload.string_dictionaries : {};
+  if (!dictionaries || typeof dictionaries !== 'object' || Array.isArray(dictionaries)) {
+    throw new Error('Invalid startup dictionaries');
+  }
+  let dense = values;
+  if (masked) {
+    const mask = values[0];
+    if (typeof mask !== 'string' || mask.length > 2 * Math.ceil(fields.length / 8) || !/^(?:[a-f0-9]{2})*$/.test(mask)) {
+      throw new Error(`Invalid startup null mask in row ${rowIndex}`);
+    }
+    const bytes = Array.from({ length: mask.length / 2 }, (_, i) => parseInt(mask.slice(2*i, 2*i+2), 16));
+    if (bytes.length && bytes[bytes.length - 1] === 0) throw new Error(`Noncanonical null mask in row ${rowIndex}`);
+    dense = [];
+    let cell = 1;
+    for (let i = 0; i < bytes.length * 8; i += 1) {
+      if (bytes[i >> 3] & (1 << (i & 7))) {
+        if (i >= fields.length || cell >= values.length || values[cell] === null) throw new Error(`Invalid masked cell in row ${rowIndex}`);
+        while (dense.length < i) dense.push(null);
+        dense.push(values[cell++]);
+      }
+    }
+    if (cell !== values.length) throw new Error(`Surplus masked cells in row ${rowIndex}`);
+  }
   const out = {};
-  for (let i = 0; i < values.length; i += 1) {
-    let value = values[i];
+  for (let i = 0; i < dense.length; i += 1) {
+    let value = dense[i];
     const options = dictionaries?.[String(i)];
     if (options !== undefined && value !== null) {
       if (!Array.isArray(options)) {
@@ -39,6 +62,16 @@ function unpackStartupRow(payload, values, rowIndex) {
   }
   return out;
 }
+
+test('independent startup decoder preserves dictionary values, nulls and v3 mask integrity', () => {
+  const payload = { layout: 'field_rows_v3', fields: ['ticker','missing','score','flag','quote_type'], string_dictionaries: { 4: ['EQUITY','ETF'] } };
+  expect(unpackStartupRow(payload, ['1d','EQIX',0,false,0], 0)).toEqual({ticker:'EQIX',missing:null,score:0,flag:false,quote_type:'EQUITY'});
+  expect(unpackStartupRow(payload, [''], 0)).toEqual({});
+  for (const row of [['01'],['01',null],['00'],['80','outside'],['01','EQIX','extra'],['zz',1],['0100','EQIX'],['10',3]]) {
+    expect(() => unpackStartupRow(payload, row, 0)).toThrow();
+  }
+  expect(unpackStartupRow({...payload,layout:'field_rows_v2'}, ['EQIX',null,0,false,0], 0)).toEqual({ticker:'EQIX',missing:null,score:0,flag:false,quote_type:'EQUITY'});
+});
 
 async function isolateExternalSearch(page) {
   // Vestra's published compact universe + dossier shards are the primary path used
@@ -90,8 +123,8 @@ test('GitHub Pages: compact startup data and representative market dossiers are 
   // index fallback, but that would silently lose the startup-performance rollout.
   console.log('[production-smoke] Published payloads fetched; validating columnar data');
   const startup = await startupResponse.json();
-  expect(['field_rows_v1', 'field_rows_v2']).toContain(startup?.layout);
-  if (startup.layout === 'field_rows_v2') {
+  expect(['field_rows_v1', 'field_rows_v2', 'field_rows_v3']).toContain(startup?.layout);
+  if (startup.layout !== 'field_rows_v1') {
     expect(startup.string_dictionaries && typeof startup.string_dictionaries === 'object').toBeTruthy();
   }
   expect(Array.isArray(startup?.fields)).toBeTruthy();

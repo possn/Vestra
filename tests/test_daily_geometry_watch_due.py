@@ -154,7 +154,7 @@ class DailyWatchDueTests(unittest.TestCase):
         s=(ROOT/".github/workflows/prebreakout-live-preview.yml").read_text()
         self.assertIn("cron: '47 7 * * 1-5'",s)
         self.assertIn("cron: '12 9 * * 1-5'",s)
-        self.assertIn("workflows: ['Small Caps pre-breakout research', 'Update dashboard news', 'Recover stale smallcap publication', 'Update AAII sentiment', 'Update market data']",s)
+        self.assertIn("workflows: ['Small Caps pre-breakout research', 'Update dashboard news', 'Recover stale smallcap publication', 'Update AAII sentiment', 'Update market data', 'Refresh weekly earnings', 'Refresh prebreakout scanner']",s)
         self.assertIn("github.event.workflow_run.head_repository.full_name == github.repository",s)
         self.assertIn("github.event.workflow_run.head_branch == 'main'",s)
         self.assertIn("github.event.workflow_run.conclusion == 'success'",s)
