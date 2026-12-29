@@ -46,7 +46,20 @@ _IDENTITIES = {
         'https://www.sec.gov/Archives/edgar/data/2114229/000121390026119726/R1.htm'),
 }
 
+# Dec29 new roster; independently bound Nasdaq directory and SEC 10-Q cover.
+# Apply only from the next UTC date; retain the earlier review's exact window.
+_DEC29_REVIEWED=date(2026,12,30)
+_DEC29_REVIEW_BY=date(2027,1,30)
+_DEC29_IDENTITIES={
+    'CXII': ('Churchill Capital Corp XII', 'Churchill Capital Corp XII focuses on effecting a merger, amalgamation, share exchange, asset…', 'Churchill Capital Corp XII - Class A Ordinary Shares', "NGM",
+        'https://www.sec.gov/Archives/edgar/data/2114227/000121390026119729/R1.htm'),
+    'DRDB': ('Roman DBDR Acquisition Corp. II', 'Roman DBDR Acquisition Corp.', 'Roman DBDR Acquisition Corp. II - Ordinary shares', "NGM",
+        'https://www.sec.gov/Archives/edgar/data/2032528/000110465926126320/R1.htm'),
+}
+
 def _evidence(symbol, as_of):
+    if symbol in _DEC29_IDENTITIES:
+        return _DEC29_IDENTITIES[symbol] if _DEC29_REVIEWED <= as_of < _DEC29_REVIEW_BY else None
     return _IDENTITIES.get(symbol) if REVIEWED <= as_of < REVIEW_BY else None
 
 
@@ -85,7 +98,7 @@ def exclude_verified_blank_checks(rows, as_of):
     for row in rows:
         if isinstance(row, dict) and isinstance(row.get("ticker"), str):
             identities.setdefault(row["ticker"], []).append(row)
-    removals = {symbol: _IDENTITIES[symbol][-1] for symbol, bucket in identities.items()
+    removals = {symbol: _evidence(symbol, as_of)[-1] for symbol, bucket in identities.items()
                 if all(verified_blank_check_identity(symbol, row, as_of) for row in bucket)}
     return ([row for row in rows if not isinstance(row, dict)
              or not isinstance(row.get("ticker"), str) or row["ticker"] not in removals], removals)
