@@ -18,6 +18,7 @@ on:
 permissions:
   contents: write
   pull-requests: read
+  actions: read
 
 # All writers of the market index/startup payloads must share this queue.
 # Let the current validated build finish; a queued earnings refresh must not
@@ -74,9 +75,15 @@ jobs:
         working-directory: scripts
         run: python sec_endpoint_probe.py
 
+      - name: Review latest verified own-main priority research
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/priority_research_intake.py --output "$RUNNER_TEMP/priority-research-intake.json"
+
       - name: Run pipeline
         working-directory: scripts
         env:
+          FINSCANNER_PRIORITY_RESEARCH_INTAKE: ${{ runner.temp }}/priority-research-intake.json
           FINSCANNER_FETCH_WORKERS: "2"
           FINSCANNER_FUNDAMENTALS_PORTFOLIO_REFRESH: "140"
           FINSCANNER_FUNDAMENTALS_NONPRIORITY_REFRESH: "180"
