@@ -30,6 +30,18 @@ class NewlyPublishedFunds(unittest.TestCase):
         rows=[{"ticker":"EAD","name":"238549","region":"United States","currency":"USD","quote_type":"EQUITY"},
               {"ticker":"CZR","name":"Caesars Entertainment, Inc.","region":"United States","currency":"USD","quote_type":"EQUITY"}]
         self.assertEqual(exclude_verified_funds(rows,date(2026,12,30))[1],{})
+    def test_numeric_ead_now_bound_to_exact_metadata(self):
+        row={"ticker":"EAD","name":"238549","business_summary":"Wells Fargo Advantage Funds - Allspring Income Opportunities Fund is a closed-ended fixed income…",
+             "region":"United States","currency":"USD","quote_type":"EQUITY","market_cap":347462944}
+        self.assertEqual(exclude_verified_funds([row],date(2026,12,29))[1],{})
+        now=date(2026,12,30)
+        self.assertEqual(set(exclude_verified_funds([row],now)[1]),{"EAD"})
+        self.assertTrue(verified_fund_identity("EAD",{**row,"exchange":"ASE"},now))
+        for variant in ({"name":"Different issuer"},{"business_summary":None},{"business_summary":"Different summary"},
+                        {"exchange":"NYQ"},{"currency":"CAD"},{"quote_type":"ETF"},{"region":"Canada"}):
+            other={**row,**variant}
+            self.assertFalse(verified_fund_identity("EAD",other,now))
+            self.assertEqual(exclude_verified_funds([row,other],now)[1],{})
     def test_exact_two_sec_shells_prospective_and_source_listing(self):
         names=[("CXII","Churchill Capital Corp XII","Churchill Capital Corp XII focuses on effecting a merger, amalgamation, share exchange, asset…","Churchill Capital Corp XII - Class A Ordinary Shares"),
                ("DRDB","Roman DBDR Acquisition Corp. II","Roman DBDR Acquisition Corp.","Roman DBDR Acquisition Corp. II - Ordinary shares")]

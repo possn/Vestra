@@ -259,6 +259,13 @@ _DEC27_CEF_IDENTITIES={
 # Date-only research applies these prospectively, not to today's frozen archive.
 _DEC29_CEF_REVIEWED=date(2026,12,30)
 _DEC29_CEF_IDENTITIES={
+    # Actual Dec29 17:48 UTC same-response history metadata bound EAD/USD/ASE
+    # to shortName 238549 and longName Wells Fargo Advantage Funds - Allspring
+    # Income Opportunities Fund. SEC N-CEN 0001410368-26-069074 and sponsor
+    # dated NYSE American common-share identity confirm the closed-end fund.
+    # This is not a generic inference from a numeric provider label.
+    'EAD': ('238549', 'Wells Fargo Advantage Funds - Allspring Income Opportunities Fund is a closed-ended fixed income…', "XASE",
+             'https://www.allspringglobal.com/globalassets/assets/public/pdf/press-releases/20260327-cef-press-release.pdf'),
     'DNP': ('DNP Select Income Fund, Inc.', None, "XNYS",
              'https://www.sec.gov/Archives/edgar/data/806628/000094040026000165/primary_doc.xml'),
     'DSL': ('DoubleLine Income Solutions Fun', 'DoubleLine Funds - DoubleLine Income Solutions Fund is a closed end fixed income mutual fund launched…', "XNYS",
