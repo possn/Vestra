@@ -226,6 +226,18 @@ def verified_directory_calendar_listing(proof,ticker,exchange,observed):
 # reconciled dated identity+adjustment bridge. AOMC's completed merger changed
 # its economic structure. The provider reports old histories under both symbols.
 _REVIEWED_HISTORY_BOUNDARIES={
+    # A when-issued TRAXV market was not regular-way TRAX; the completed
+    # separation and first regular-way Nasdaq session are independently dated.
+    "TRAX":{"names":("First Tracks Biotherapeutics, Inc.",),
+            "venue":"NMS","first_session":"2026-04-20","reviewed_from":"2026-12-30",
+            "source":"https://www.sec.gov/Archives/edgar/data/1370053/000119312526164330/d120122d8k.htm",
+            "reason":"regular_way_after_spin_off"},
+    # The long history reported under TLWR includes predecessor JATT, not the
+    # operating company after its completed business combination.
+    "TLWR":{"names":("Talawar Tx Inc.",),
+            "venue":"NCM","first_session":"2026-12-09","reviewed_from":"2026-12-30",
+            "source":"https://www.sec.gov/Archives/edgar/data/2140859/000119312526496157/tlwr-20261208.htm",
+            "reason":"combined_company_after_merger"},
     "PSQL":{"names":("Pasqal Holding SA",),
             "venue":"NGM","first_session":"2026-08-28","reviewed_from":"2026-12-26",
             "source":"https://www.sec.gov/Archives/edgar/data/2119292/000121390026094393/ea0303667-6k_pasqal.htm",
