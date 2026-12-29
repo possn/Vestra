@@ -91,3 +91,29 @@ class USChartSessions(unittest.TestCase):
                         {"source_sha256":""}):
             self.assertFalse(verified_directory_calendar_listing({**directory.record,**changes},
                              "BSX","NYQ",self.now))
+
+
+    def test_exact_cboe_bzx_listing_has_same_core_calendar(self):
+        # Actual CBOE primary listing: otherlisted Exchange Z; not Nasdaq.
+        now=datetime(2026,12,30,7,0,tzinfo=timezone.utc)
+        d=Listing(now,"BTS","CBOE")
+        d.record.update(source="otherlisted.txt",
+                        security_name="Cboe Global Markets, Inc. Common Stock",
+                        directory_non_test_non_etf=True)
+        identity={"ticker":"CBOE","currency":"USD","quote_type":"EQUITY"}
+        rows=[{"date":x.isoformat()} for x in core_sessions(date(2026,7,1),now.date())]
+        self.assertIn({"date":"2026-12-24"},rows)
+        self.assertNotIn({"date":"2026-12-25"},rows)
+        self.assertEqual(rows[-1]["date"],"2026-12-29")
+        self.assertEqual(session_integrity(rows,"CBOE",identity,d,now),"known_us_sessions_complete")
+        self.assertEqual(session_integrity(rows[:-1],"CBOE",identity,d,now),"known_us_sessions_incomplete")
+        half_day=[r for r in rows if r["date"]!="2026-12-24"]
+        self.assertEqual(session_integrity(half_day,"CBOE",identity,d,now),"known_us_sessions_incomplete")
+        capture={"ticker":"CBOE","quote_verified":True,
+                 "provider_quote":{"symbol":"CBOE","currency":"USD","instrumentType":"EQUITY","exchangeName":"BTS"},
+                 "directory_evidence":d.record,"initial":{"verified_at":now.isoformat(),"last_session":"2026-12-28"}}
+        self.assertFalse(verified_us_capture_has_latest_session(capture))
+        capture["initial"]["last_session"]="2026-12-29"
+        self.assertTrue(verified_us_capture_has_latest_session(capture))
+        d.record["source"]="nasdaqlisted.txt"
+        self.assertEqual(session_integrity(rows[:-1],"CBOE",identity,d,now),"calendar_not_verified")

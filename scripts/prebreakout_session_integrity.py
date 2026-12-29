@@ -17,8 +17,11 @@ POLICY = "known_us_core_session_continuity_v1"
 # First actual defective publication, after missing prior-day rows disappeared
 # from Yahoo's response. Old immutable research remains readable as historical.
 REQUIRED_FROM = datetime(2026, 12, 23, 15, 0, tzinfo=timezone.utc)
-VENUES = {"NYQ", "ASE", "PCX", "NMS", "NGM", "NCM"}
-# NYSE and Nasdaq publish the same 2026–27 core session dates.
+VENUES = {"NYQ", "ASE", "PCX", "NMS", "NGM", "NCM", "BTS"}
+# NYSE, Nasdaq and Cboe BZX publish the same 2026–27 equity core dates.
+# Nasdaq Trader otherlisted Exchange Z maps to BTS; require the exact row.
+# https://www.cboe.com/about/hours/
+# https://www.nasdaqtrader.com/trader.aspx?id=symboldirdefs
 # https://www.nyse.com/trade/hours-calendars
 # https://www.nasdaq.com/market-activity/stock-market-holiday-schedule
 
