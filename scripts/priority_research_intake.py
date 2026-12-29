@@ -110,6 +110,11 @@ def fetch_latest(repo,now):
             or not 0<=(now-timestamp(r["created_at"])).total_seconds()<=43200):continue
         comp=gh_json([f"repos/{repo}/compare/{head}...{current}"])
         if comp.get("behind_by")!=0 or (comp.get("merge_base_commit") or {}).get("sha")!=head:continue
+        # A serialized late schedule may have deliberately skipped an already
+        # complete source. It is not a research run and cannot replace its proof.
+        from expanded_discovery_clock import artifact_names, SKIP_ARTIFACT
+        if artifact_names(repo, r["id"], lambda path: gh_json([path])) == {SKIP_ARTIFACT}:
+            continue
         with tempfile.TemporaryDirectory() as td:
             subprocess.run(["gh","run","download",str(r["id"]),"--repo",repo,"--pattern","expanded-discovery-*","--dir",td],
                            timeout=90,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)

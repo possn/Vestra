@@ -7,6 +7,8 @@ on:
     paths:
       - '.github/workflows/expanded-discovery-preview.yml'
       - 'scripts/expanded_discovery_preview.py'
+      - 'scripts/expanded_discovery_clock.py'
+      - 'scripts/priority_research_intake.py'
       - 'scripts/listed_equity_discovery.py'
       - 'scripts/euronext_listed_discovery.py'
       - 'scripts/uk_canada_listed_discovery.py'
@@ -14,15 +16,21 @@ on:
       - 'scripts/swiss_listed_discovery.py'
       - 'scripts/prebreakout_priority_universe.py'
   workflow_dispatch:
+    inputs:
+      recover_missing:
+        description: Recover only a missing daily source
+        type: boolean
+        default: false
   # The scanner uses completed daily bars strictly before the UTC date.
   schedule:
     # Complete the source research before the ordinary 06:15 UTC enrichment.
     - cron: '47 4 * * 2-6'
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: expanded-discovery-preview-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   plan:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
@@ -40,12 +48,32 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - run: pip install 'yfinance>=0.2.65' pandas openpyxl
+      - name: Check serialized own-main source before provider requests
+        id: clock
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.recover_missing)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/expanded_discovery_clock.py plan --output "$RUNNER_TEMP/expanded-discovery-clock-skip"
+      - name: Record a skipped duplicate independently
+        if: steps.clock.outputs.skip == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: expanded-discovery-clock-skip
+          path: ${{ runner.temp }}/expanded-discovery-clock-skip/
+          retention-days: 7
+      - if: steps.clock.outputs.skip != 'true'
+        run: pip install 'yfinance>=0.2.65' pandas openpyxl
       - id: plan
         run: |
           set -euo pipefail
+          if [[ "${{ steps.clock.outputs.skip }}" == "true" ]]; then
+            echo "partitions=[]" >> "$GITHUB_OUTPUT"
+            echo "priority=[]" >> "$GITHUB_OUTPUT"
+            echo "complement=[]" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           flags=()
-          if [[ "$GITHUB_EVENT_NAME" == "schedule" ]]; then flags+=(--scheduled); fi
+          if [[ "$GITHUB_EVENT_NAME" == "schedule" || "${{ inputs.recover_missing }}" == "true" ]]; then flags+=(--scheduled); fi
           partitions=$(python scripts/expanded_discovery_preview.py plan --output "$RUNNER_TEMP/expanded-discovery" "${flags[@]}")
           echo "partitions=$partitions" >> "$GITHUB_OUTPUT"
           if [[ "$partitions" == "[]" ]]; then
@@ -55,6 +83,7 @@ jobs:
             python -c 'import json,sys; p=json.load(open(sys.argv[1])); print("priority="+json.dumps(p["priority"],separators=(",",":"))); print("complement="+json.dumps(p["complement"],separators=(",",":")))' "$RUNNER_TEMP/expanded-discovery/partition-plan.json" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/upload-artifact@v7
+        if: steps.clock.outputs.skip != 'true'
         with:
           name: expanded-discovery-source
           path: ${{ runner.temp }}/expanded-discovery/

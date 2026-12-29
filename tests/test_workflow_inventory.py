@@ -23,6 +23,8 @@ ACTIVE_WORKFLOWS = {
     'prebreakout-live-preview.yml',
     # Permanent, bounded read-only research for source-only listings.
     'expanded-discovery-preview.yml',
+    # Permanent independent clock; dispatches the same bounded source only when missing.
+    'recover-expanded-discovery.yml',
     'smallcap-prebreakout-research.yml',
     'smallcap-publication-health.yml',
     'refresh-prebreakout-forward-evidence.yml',
