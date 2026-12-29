@@ -135,3 +135,34 @@ def compare_raw_basis(captured, replay, selection):
     else:
         status = "raw_observations_changed"
     return {"status": status, "changed_fields": changed}
+
+
+def split_basis_conflicts(raw_rows):
+    """Diagnose explicit split events, without guessing or rescaling any price.
+
+    On an explicitly reported split session, a disjoint adjusted range that
+    overlaps the preceding adjusted range *only after* dividing by the split
+    ratio is inconsistent with a continuous price basis (or ambiguous). The
+    event must be observed in the same response. Never infer splits from price
+    jumps, and do not claim data is split-verified when actions are absent.
+    """
+    conflicts=[]
+    for i,raw in enumerate(raw_rows):
+        ratio=raw.get("stock_splits")
+        if not positive(ratio) or ratio==1 or i==0:
+            continue
+        (previous,current),_=adjusted_from_raw_bars(raw_rows[i-1:i+1])
+        fields=(previous.get("low"),previous.get("high"),current.get("low"),current.get("high"))
+        if not all(positive(v) for v in fields):
+            conflicts.append({"date":raw["date"],"split_ratio":ratio,
+                              "reason":"split_adjacent_price_unavailable"})
+            continue
+        pl,ph,cl,ch=fields
+        if pl>ph or cl>ch:
+            continue
+        overlaps=lambda a,b,c,d:max(a,c)<=min(b,d)
+        if not overlaps(pl,ph,cl,ch) and overlaps(pl/ratio,ph/ratio,cl,ch):
+            conflicts.append({"date":raw["date"],"split_ratio":ratio,
+                              "reason":"reported_split_range_basis_conflict",
+                              "previous_adjusted_range":[pl,ph],"event_adjusted_range":[cl,ch]})
+    return conflicts
