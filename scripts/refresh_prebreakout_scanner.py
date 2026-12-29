@@ -1986,6 +1986,84 @@ def recover_independent_history(provider, ticker, bars, today, audit, *, same_re
             audit["rejection_reason"]="standalone_exception_"+type(exc).__name__
     return None
 
+def exact_raw_calendar_overlap(original, replacement, audit):
+    """A missing session may be recovered only as a complete new raw response.
+
+    Never blend a revised adjustment, volume or even a single priced candle
+    into the original history. Preserve the later response's exact basis.
+    """
+    fields=("open","high","low","close","volume","reported_adjusted_close")
+    def valid(row):
+        return (all(type(row.get(k)) in (int,float) and math.isfinite(row[k])
+                    for k in fields) and
+                0<row["low"]<=min(row["open"],row["close"])<=max(row["open"],row["close"])<=row["high"]
+                and row["volume"]>=0 and row["reported_adjusted_close"]>0)
+    def ordered(rows):
+        dates=[r["date"] for r in rows]
+        return bool(dates) and dates==sorted(set(dates)) and all(date.fromisoformat(d).isoformat()==d for d in dates)
+    def reject(reason):
+        audit["reason"]=reason
+        return False
+    if not ordered(original) or not ordered(replacement):
+        return reject("unordered_or_duplicate_raw_dates")
+    if not all(valid(r) for r in replacement):
+        return reject("replacement_invalid_raw_candle")
+    observed={}
+    for row in original:
+        if all(row.get(k) is None for k in fields):continue
+        if not valid(row):return reject("original_partial_or_invalid_raw_candle")
+        observed[row["date"]]=row
+    later={r["date"]:r for r in replacement}
+    if len(observed)<220 or not observed.keys()<=later.keys():
+        return reject("insufficient_exact_overlap")
+    if any(any(old[k]!=later[day][k] for k in fields) for day,old in observed.items()):
+        return reject("raw_price_volume_or_adjustment_conflict")
+    missing=sorted(day for day in later.keys()-observed.keys() if day>=min(observed))
+    if not missing:return reject("no_new_observed_session")
+    audit.update(raw_overlap_sessions=len(observed),recovered_sessions=missing)
+    return True
+
+
+def recover_known_us_calendar(provider,ticker,canonical,directory,original,now,audit,*,listing_start=None):
+    """Single exact-identity request, using the existing daily retry capacity."""
+    from prebreakout_session_integrity import session_integrity
+    from prebreakout_listing_class import verified_directory_calendar_listing
+    from same_response_ohlcv import adjusted_from_raw_bars
+    listing=directory.lookup(ticker)
+    exchange=listing.get("exchange") if isinstance(listing,dict) else None
+    if not verified_directory_calendar_listing(listing,ticker,exchange,now):
+        audit["reason"]="directory_identity_unverified"
+        return None
+    try:
+        instrument=provider.Ticker(ticker)
+        frame=instrument.history(period="18mo",interval="1d",auto_adjust=False,
+                                  repair=False,keepna=True,timeout=10)
+        md=instrument.history_metadata
+        quote={k:md.get(k) for k in ("symbol","currency","instrumentType","exchangeName")}
+        if quote!={"symbol":ticker,"currency":"USD","instrumentType":"EQUITY","exchangeName":exchange}:
+            audit["reason"]="provider_identity_conflict"
+            return None
+        response=dataframe_bars(frame,include_reported_adjusted_close=True,include_open=True)
+        if listing_start is not None:response=[r for r in response if r["date"]>=listing_start]
+        raw=completed_sessions(response,now.date())
+        raw,_=trim_leading_provider_padding(raw)
+        raw,_=trim_trailing_provider_padding(raw)
+        if not exact_raw_calendar_overlap(original,raw,audit):
+            return None
+        adjusted,corrections=adjusted_from_raw_bars(raw)
+        if (not evaluable_recheck(adjusted,now.date()) or
+                session_integrity(adjusted,ticker,canonical,directory,now)!="known_us_sessions_complete"):
+            audit["reason"]="replacement_incomplete_known_us_sessions"
+            return None
+        session_rows,_=adjusted_from_raw_bars(response[-8:])
+        audit.update(verified=True,reason="verified_complete_same_response",provider_quote=quote,
+                     exact_endpoint_corrections=len(corrections))
+        return raw[-320:],adjusted,session_rows,corrections,quote
+    except (RuntimeError,ValueError,TypeError,KeyError,AttributeError) as exc:
+        audit["reason"]="calendar_recheck_"+type(exc).__name__
+        return None
+
+
 def provider_calendar_batches(tickers, batch_size=15):
     """Avoid mixing Yahoo quoted-suffix calendars within a batch outer join.
 
@@ -3241,6 +3319,7 @@ def main(*, capture_daily_transition_research=False):
     recovery_rejected=0
     recovery_rejection_reasons={}
     partial_close_attempts=[]
+    known_us_calendar_attempts=[]
     shadow={"legacy_eligible":0,"strict_eligible":0,"legacy_only":0,"strict_only":0,"neither":0,"compared":0}
     benchmark_bars=[]
     try:
@@ -3317,6 +3396,20 @@ def main(*, capture_daily_transition_research=False):
                                         18-reserved_full_gaps-roundoff_recovery_budget)
     partial_close_needed=sum(not row[-1] and isolated_missing_close_index(row[1]) is not None
                              for row in prepared)
+    # In same-response daily collection, standalone roundoff retries are not
+    # used. Reserve at most six of that existing 18-ticker collective ceiling
+    # for otherwise-evaluable exact US listings missing a calendar date.
+    calendar_retry_budget=min(6,18-reserved_full_gaps-remaining_partial_close_budget) if capture_daily_transition_research else 0
+    calendar_needed=[]
+    if calendar_retry_budget:
+        for ticker,bars,_,_,_,needs_recovery in prepared:
+            if needs_recovery or not evaluable_recheck(bars,now.date()):continue
+            canonical=benchmark_identity_rows.get(ticker)
+            if session_integrity(bars,ticker,canonical,listing_directory,now)!="known_us_sessions_incomplete":continue
+            listing=listing_directory.lookup(ticker)
+            venue=listing.get("exchange") if isinstance(listing,dict) else None
+            calendar_needed.append((venue not in {"NMS","NGM","NCM"},ticker))
+    calendar_selected={t for _,t in sorted(calendar_needed)[:calendar_retry_budget]}
     if prepared:
         for ticker,bars,trimmed,trailing_trimmed,gap_profile,needs_recovery in prepared:
             original_raw=same_response_original.pop(ticker,())
@@ -3350,6 +3443,15 @@ def main(*, capture_daily_transition_research=False):
                                                    bars,now.date(),partial_trace,**({"observed_window_only":True} if boundary else {}))
                     if repaired is not None:
                         bars=repaired
+                if ticker in calendar_selected:
+                    calendar_trace={"ticker":ticker}
+                    known_us_calendar_attempts.append(calendar_trace)
+                    restored=recover_known_us_calendar(yf,ticker,benchmark_identity_rows.get(ticker),
+                        listing_directory,original_raw,now,calendar_trace,
+                        listing_start=boundary["first_session"] if boundary else None)
+                    if restored is not None:
+                        original_raw,bars,session_bars[ticker],_,quote=restored
+                        _record_scan_chart_metadata(chart_observations,ticker,quote,"USD")
                 # Open is transient corroboration only, not a new feature or
                 # a change to the original scanner's OHLCV/archive schema.
                 for bar in bars:
@@ -3923,6 +4025,11 @@ def main(*, capture_daily_transition_research=False):
                  "method":"confirmed_radius3_local_extrema_last120_closed_bars",
                  "research_only_no_promotion_or_backtest":True},
              "technical_feature_audit":feature_audit,
+             "known_us_calendar_recovery_audit":{"policy":"exact_raw_known_us_calendar_recovery_v1",
+                 "needed":len(calendar_needed),"attempted":len(known_us_calendar_attempts),
+                 "verified":sum(row.get("verified") is True for row in known_us_calendar_attempts),
+                 "max_per_slot":calendar_retry_budget,"shared_retry_ticker_ceiling":18,
+                 "observations":known_us_calendar_attempts,"no_imputation_or_signal_promotion":True},
              "standalone_gap_recovery_audit":{"method":"independent_single_ticker_ohlcv_with_exact_overlap_checks",
                  "attempted":recovery_attempted,"verified":recovery_verified,
                  "rejected":recovery_rejected,"max_per_slot":recovery_budget,
