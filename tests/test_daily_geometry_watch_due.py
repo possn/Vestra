@@ -150,6 +150,43 @@ class DailyWatchDueTests(unittest.TestCase):
         path.write_text(json.dumps(payload))
         self.assertTrue(due(self.root,"workflow_run",self.now))
 
+    def test_early_degraded_same_source_scan_recovers_once(self):
+        def immutable(payload):
+            raw=json.dumps(payload).encode(); stamp=datetime.fromisoformat(payload["generated_at"])
+            path=self.root/"data/heartbeat-local-preparation-research"/stamp.date().isoformat()/(stamp.strftime("%Y%m%dT%H%M%S%fZ")+"-"+hashlib.sha256(raw).hexdigest()+".json")
+            path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(raw);return raw,path
+        schema="vestra_heartbeat_geometry_watch_daily_v1"
+        prior=self.publication(schema,"2026-12-22T23:10:00+00:00")
+        prior["coverage"]["daily_chart_evaluable"]=1830
+        _,prior_path=immutable(prior)
+        def publish(stamp,charts,index="b"*64):
+            watch=self.publication(schema,stamp);archive=self.publication("vestra_daily_geometry_transition_archive_v1",stamp)
+            for payload in (watch,archive):
+                payload["coverage"]["daily_chart_evaluable"]=charts
+                payload["source_index_sha256"]=index
+            raw,path=immutable(watch);self.watch.write_bytes(raw);self.archive.write_text(json.dumps(archive));return path
+        early="2026-12-23T00:10:00+00:00"
+        path=publish(early,1570)
+        self.assertFalse(due(self.root,"schedule",self.now.replace(hour=7,minute=46)))
+        self.assertTrue(due(self.root,"schedule",self.now.replace(hour=7,minute=47)))
+        self.assertTrue(due(self.root,"workflow_run",self.now))
+        path.unlink();self.assertFalse(due(self.root,"workflow_run",self.now))
+        publish(early,1740);self.assertFalse(due(self.root,"workflow_run",self.now))
+        publish(early,1670);self.assertFalse(due(self.root,"workflow_run",self.now))
+        publish(early,1570,"e"*64);self.assertFalse(due(self.root,"workflow_run",self.now))
+        publish(early,1570);prior_path.write_bytes(b"corrupt")
+        self.assertFalse(due(self.root,"workflow_run",self.now))
+        immutable(prior)
+        # A verified failed morning retry cannot cause a second special retry.
+        attempt=self.publication(schema,"2026-12-23T08:30:00+00:00")
+        attempt.update(schema="vestra_heartbeat_geometry_attempt_v1",status="incomplete_chart_coverage",source_index_reverified=True)
+        attempt["coverage"]["daily_chart_evaluable"]=1000
+        (self.root/"data/heartbeat-geometry-attempt.json").write_text(json.dumps(attempt))
+        self.assertFalse(due(self.root,"workflow_run",self.now))
+        # A morning publication consumes the exception even when degraded.
+        publish("2026-12-23T09:30:00+00:00",1570)
+        self.assertFalse(due(self.root,"workflow_run",self.now))
+
     def test_workflow_uses_same_lock_and_pinned_plan_for_recovery(self):
         s=(ROOT/".github/workflows/prebreakout-live-preview.yml").read_text()
         self.assertIn("cron: '47 7 * * 1-5'",s)
