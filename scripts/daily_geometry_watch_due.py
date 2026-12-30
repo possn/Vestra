@@ -2,7 +2,8 @@
 
 The workflow-level main concurrency lock serializes the decision and the
 publisher. A verified same-day feed AND immutable archive suppress duplicates
-unless the current eligible membership has actually changed; a recent
+unless the current eligible membership has actually changed or an early
+publication shows substantial same-source coverage degradation; a recent
 verified incomplete attempt imposes a two-hour cooldown. No provider requests here.
 """
 from datetime import datetime, time, timezone, timedelta
@@ -121,6 +122,48 @@ def incomplete_attempt(path,now):
     return None
 
 
+def early_degraded_publication(root,watch_path,now):
+    """One morning recovery of a published but materially degraded early scan.
+
+    This is an operational coverage check, not a change to the publication
+    floor or the model. Compare only verified, content-addressed snapshots
+    of the same source index. Once a morning scan is published it cannot
+    trigger this exception again, even if its coverage is still degraded.
+    """
+    schema="vestra_heartbeat_geometry_watch_daily_v1"
+    archive=root/"data/heartbeat-local-preparation-research"
+    try:
+        raw=watch_path.read_bytes(); current=json.loads(raw)
+        captured=datetime.fromisoformat(current["generated_at"]).astimezone(timezone.utc)
+        if captured.time()>=PRIMARY or not completed_publication(watch_path,schema,now):
+            return False
+        c=current["coverage"]; n=c["eligible"]; count=c["daily_chart_evaluable"]
+        if 100*count>=90*n:return False
+        name=captured.strftime("%Y%m%dT%H%M%S%fZ")+"-"+hashlib.sha256(raw).hexdigest()+".json"
+        if (archive/now.date().isoformat()/name).read_bytes()!=raw:return False
+        # At most seven dates and eight latest captures per date, with an
+        # exact content digest and the same canonical source index. A minor
+        # dated identity exclusion is permitted; a changed universe is not
+        # evidence of a provider issue.
+        for offset in range(1,8):
+            day=now.date()-timedelta(days=offset)
+            boundary=datetime.combine(day,time.max,tzinfo=timezone.utc)
+            for path in sorted((archive/day.isoformat()).glob("*.json"),reverse=True)[:8]:
+                prior_raw=path.read_bytes(); prior=json.loads(prior_raw)
+                prior_stamp=datetime.fromisoformat(prior["generated_at"]).astimezone(timezone.utc)
+                prior_name=prior_stamp.strftime("%Y%m%dT%H%M%S%fZ")+"-"+hashlib.sha256(prior_raw).hexdigest()+".json"
+                if path.name!=prior_name or not completed_publication(path,schema,boundary):continue
+                if prior["source_index_sha256"]!=current["source_index_sha256"]:continue
+                prev=prior["coverage"]; prev_n=prev["eligible"]
+                if 100*abs(prev_n-n)>2*prev_n:continue
+                # A ten percentage point loss in chart coverage is material.
+                # Use integer cross-products to avoid rounding the boundary.
+                return 100*(prev["daily_chart_evaluable"]*n-count*prev_n)>=10*n*prev_n
+        return False
+    except (OSError,ValueError,TypeError,KeyError,AttributeError):
+        return False
+
+
 def due(root,event,now):
     if now.tzinfo is None or now.utcoffset() is None:
         raise ValueError("timezone-aware clock required")
@@ -143,7 +186,9 @@ def due(root,event,now):
                               "vestra_heartbeat_geometry_watch_daily_v1",now)
         and any(completed_publication(root/"data/heartbeat-daily-research"/(now.date().isoformat()+suffix+".json"),
                                   "vestra_daily_geometry_transition_archive_v1",now) for suffix in ("","-session-verified")))
-    return not complete or current_membership_changed(root,watch_path,now)
+    return (not complete or current_membership_changed(root,watch_path,now)
+            or ((attempt is None or attempt.time()<PRIMARY)
+                and early_degraded_publication(root,watch_path,now)))
 
 
 if __name__=="__main__":
