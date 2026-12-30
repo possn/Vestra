@@ -220,12 +220,65 @@ def verified_directory_calendar_listing(proof,ticker,exchange,observed):
     except (ValueError,TypeError,KeyError):
         return False
 
+# Dec30 review: the following exact obsolete canonical listings were absent
+# from BOTH official Nasdaq Trader directories at 19:01 UTC (file SHA256s
+# 48bfffd5e80ac155809bf4a5ea5d6d1cdf285e6c9c84e9fc38055a5b09c01030 and
+# 5e9b01ab837897a183525b33d3ec9dec3bafd389d58bbef1f1acbaa91ca348d2).
+# SEC filings independently prove completed retirement/transfer; absence by
+# itself is never sufficient. Only scanner membership is changed, prospectively.
+_RETIRED_LISTINGS={
+    "ATKR":("Atkore Inc.","NYQ","2026-10-19","https://www.sec.gov/Archives/edgar/data/1666138/000166613826000041/atkr-20261019.htm"),
+    "WBD":("Warner Bros. Discovery, Inc. - ","NMS","2026-10-06","https://www.sec.gov/Archives/edgar/data/1437107/000119312526415055/d200872d8k.htm"),
+    "KVUE":("Kenvue Inc.","NYQ","2026-11-02","https://www.sec.gov/Archives/edgar/data/1944048/000095015726001147/form8-k.htm"),
+    "AES":("The AES Corporation","NYQ","2026-12-02","https://www.sec.gov/Archives/edgar/data/874761/000114036126046491/ef20086799_8k.htm"),
+    "BKH":("Black Hills Corporation","NYQ","2026-11-16","https://www.sec.gov/Archives/edgar/data/1130464/000110465926127601/tm2629827d1_ex99-1.htm"),
+    "BEPC":("Brookfield Renewable Corporatio","NYQ","2026-12-22","https://www.sec.gov/Archives/edgar/data/1791863/000110465926140624/tm2632183d1_ex99-1.htm"),
+    "PSKY":("Paramount Skydance Corporation","NMS","2026-10-06","https://www.sec.gov/Archives/edgar/data/2041610/000110465926113913/tm2626659d7_8k.htm"),
+}
+
+def reviewed_retired_listing(symbol,row,as_of):
+    from datetime import date
+    entry=_RETIRED_LISTINGS.get(symbol)
+    if entry is None or not isinstance(row,dict) or type(as_of) is not date:return None
+    if not date(2026,12,31)<=as_of<date(2027,3,31):return None
+    name,venue,ended,source=entry
+    if (row.get("ticker"),row.get("name"),row.get("region"),row.get("currency"),row.get("quote_type"))!=(symbol,name,"United States","USD","EQUITY"):return None
+    venues={"NYQ":{"NYQ","NYSE","XNYS"},"NMS":{"NMS","NASDAQ","XNAS"}}[venue]
+    for field in ("exchange","venue","mic"):
+        if row.get(field) is not None and (not isinstance(row[field],str) or row[field] not in venues):return None
+    quote=row.get("source_quote")
+    if quote is not None and (not isinstance(quote,dict) or (quote.get("ticker"),quote.get("currency"),quote.get("quote_type"),quote.get("exchange"))!=(symbol,"USD","EQUITY",venue)):return None
+    return {"ticker":symbol,"last_listing_end":ended,"prior_venue":venue,"source":source,
+            "reviewed_from":"2026-12-31","review_by":"2027-03-31"}
+
+def exclude_reviewed_retired_listings(rows,as_of):
+    """Preserve conflicts, portfolio records and dated prior research."""
+    by={}
+    for row in rows:
+        if isinstance(row,dict) and isinstance(row.get("ticker"),str):
+            by.setdefault(row["ticker"],[]).append(row)
+    removals={}
+    for ticker,bucket in by.items():
+        proofs=[reviewed_retired_listing(ticker,row,as_of) for row in bucket]
+        if all(proofs):removals[ticker]=proofs[0]
+    return [row for row in rows if not isinstance(row,dict) or not isinstance(row.get("ticker"),str) or row["ticker"] not in removals],removals
+
 # These are prospective vetoes on *unproved* predecessor history, not claims
 # that all prior bars are wrong. CASK was previously issued by a different CIK;
 # the new CASK's legitimate MGPI predecessor would require an independently
 # reconciled dated identity+adjustment bridge. AOMC's completed merger changed
 # its economic structure. The provider reports old histories under both symbols.
 _REVIEWED_HISTORY_BOUNDARIES={
+    # Closing created a materially different operating company; don't
+    # infer the predecessor's base/MA history under the new listing.
+    "HZN":{"names":("Bright Horizon Energy Corporation",),
+           "venue":"NYQ","first_session":"2026-11-16","reviewed_from":"2026-12-31",
+           "source":"https://www.sec.gov/Archives/edgar/data/1130464/000110465926127601/tm2629827d1_ex99-1.htm",
+           "reason":"combined_company_after_merger"},
+    "SKYD":{"names":("Skydance Corporation",),
+            "venue":"NYQ","first_session":"2026-10-06","reviewed_from":"2026-12-31",
+            "source":"https://www.sec.gov/Archives/edgar/data/2041610/000110465926113913/tm2626659d7_8k.htm",
+            "reason":"combined_company_after_merger"},
     # A when-issued TRAXV market was not regular-way TRAX; the completed
     # separation and first regular-way Nasdaq session are independently dated.
     "TRAX":{"names":("First Tracks Biotherapeutics, Inc.",),

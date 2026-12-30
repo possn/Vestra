@@ -22,6 +22,7 @@ from prebreakout_priority_universe import collect_spy, priority_proof, partition
 from nyse_arca_core_calendar import core_sessions
 from equity_fund_identity import exclude_verified_funds,exclude_verified_warrants
 from prebreakout_blank_check_identity import exclude_verified_blank_checks, verified_blank_check_listing
+from prebreakout_listing_class import exclude_reviewed_retired_listings
 import refresh_prebreakout_scanner as scanner
 
 POLICY="expanded_source_discovery_preview_v1"
@@ -135,6 +136,7 @@ def research_index(canonical,sources,now):
                 "source_quote":q,"discovery_source_policy":source["policy"]}
     stocks,removed=exclude_verified_funds(list(result.values()),now.date())
     stocks,warrants=exclude_verified_warrants(stocks,now.date())
+    stocks,_=exclude_reviewed_retired_listings(stocks,now.date())
     return {"schema":POLICY,"research_only":True,"no_eligibility_effect":True,
             "generated_at":now.isoformat(),"canonical_index_count":len(existing),
             "canonical_cap_gap_count":sum(r.get("research_intake")=="canonical_cap_gap" for r in stocks),
@@ -180,6 +182,7 @@ def plan(out,scheduled=False):
     canonical_stocks,_=exclude_verified_funds(canonical["stocks"],now.date())
     canonical_stocks,_=exclude_verified_warrants(canonical_stocks,now.date())
     canonical_stocks,_=exclude_verified_blank_checks(canonical_stocks,now.date())
+    canonical_stocks,_=exclude_reviewed_retired_listings(canonical_stocks,now.date())
     focus=priority_proof(spy,sources[0],scanner.eligible_universe_tickers(canonical_stocks),set(expected))
     index["priority_research"]=focus
     partitions=partition_roster(set(expected),focus["priority_research_tickers"]) if expected else []
