@@ -9,6 +9,7 @@ from expanded_discovery_clock import (REPO, WORKFLOW as SOURCE_WORKFLOW, gh_json
 
 MARKET_WORKFLOW=".github/workflows/update-market-data.yml"
 MACRO_WORKFLOW=".github/workflows/update-macro-events.yml"
+SCANNER_WORKFLOW=".github/workflows/refresh-prebreakout-scanner.yml"
 MAX_DAILY_DISPATCHES=3
 RETRY_INTERVAL=timedelta(hours=1)
 
@@ -60,8 +61,8 @@ def eligible_clock(event,upstream,repo,now,read=gh_json):
     # completed. The added independent clock cannot trust PR/foreign runs,
     # skip-only artifacts, old days, or assertions embedded in a webhook.
     if event in ("schedule","workflow_dispatch"):return True
-    if not 10<=now.hour<=14:return False
     if event=="push":
+        if not 10<=now.hour<=14:return False
         # A scoped recovery implementation push may recover today's already
         # completed source; it is not an unconditional market rebuild.
         return previous_complete(repo,day_runs(repo,now,read),read=read) is not None
@@ -70,8 +71,16 @@ def eligible_clock(event,upstream,repo,now,read=gh_json):
     if run.get("status")!="completed" or run.get("conclusion")!="success":return False
     path=run.get("path","").split("@")[0]
     if path==MACRO_WORKFLOW:
-        return (own_main_run(run,repo,MACRO_WORKFLOW,now) and run.get("event")=="schedule"
+        return (10<=now.hour<=14 and own_main_run(run,repo,MACRO_WORKFLOW,now) and run.get("event")=="schedule"
                 and 10<=utc_stamp(run["created_at"]).hour<=14)
+    # The source often finishes before 10 UTC. A separate normal scanner
+    # completion also recovers successful reruns that lack a new source event.
+    # It is only a clock; a complete own-main source is still mandatory.
+    if path==SCANNER_WORKFLOW:
+        return (8<=now.hour<=14 and own_main_run(run,repo,SCANNER_WORKFLOW,now)
+                and run.get("event")=="schedule"
+                and previous_complete(repo,day_runs(repo,now,read),read=read) is not None)
+    if not 6<=now.hour<=14:return False
     if path!=SOURCE_WORKFLOW or not own_main_run(run,repo,SOURCE_WORKFLOW,now):return False
     if run.get("event") not in ("schedule","workflow_dispatch"):return False
     return (any(r["id"]==run["id"] for r in day_runs(repo,now,read))

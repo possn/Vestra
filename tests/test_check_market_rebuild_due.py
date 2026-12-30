@@ -3,7 +3,7 @@ import unittest
 from datetime import date, datetime, timezone
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from check_market_rebuild_due import (due, recovery_due, REPO, MARKET_WORKFLOW, MACRO_WORKFLOW, SOURCE_WORKFLOW)
+from check_market_rebuild_due import (due, recovery_due, REPO, MARKET_WORKFLOW, MACRO_WORKFLOW, SOURCE_WORKFLOW, SCANNER_WORKFLOW)
 
 class CanonicalRecoveryTests(unittest.TestCase):
     def test_fresh_published_snapshot_does_not_rebuild(self):
@@ -23,7 +23,7 @@ class CanonicalRecoveryTests(unittest.TestCase):
     def test_recovery_keeps_daily_fallbacks_and_checks_verified_source(self):
         workflow = (Path(__file__).resolve().parents[1] /
                     ".github/workflows/recover-market-data.yml").read_text()
-        self.assertIn('workflows: ["Update macro events", "Expanded discovery chart research"]', workflow)
+        self.assertIn('workflows: ["Update macro events", "Expanded discovery chart research", "Refresh prebreakout scanner"]', workflow)
         self.assertIn("cron: '15 10,12,14 * * *'", workflow)
         self.assertIn("github.event.workflow_run.conclusion == 'success'", workflow)
         self.assertIn("github.event.workflow_run.head_repository.full_name == github.repository", workflow)
@@ -87,6 +87,36 @@ class ActualClockRegression(unittest.TestCase):
         self.incomplete=True
         with self.assertRaises(ValueError):self.evaluate()
         self.assertFalse(self.evaluate(now=datetime(2026,12,29,15,0,tzinfo=timezone.utc))[0])
+    def test_early_source_completion_and_scanner_clock_after_rerun(self):
+        # Actual Dec30: source dispatched 06:33, attempt 2 complete at 08:20,
+        # ordinary scanner scheduled 09:23 and completed at 09:26.
+        self.market=[]
+        self.source=self.run_row(52695540201,SOURCE_WORKFLOW,"workflow_dispatch",
+            "2026-12-29T06:33:06Z","2026-12-29T08:20:18Z")
+        self.names=["expanded-discovery-source"]+[f"expanded-discovery-chart-{i}" for i in range(5)]
+        early=datetime(2026,12,29,8,21,tzinfo=timezone.utc)
+        self.assertEqual(self.evaluate(now=early),(True,"missing_current_publication"))
+        self.macro=self.run_row(52720553994,SCANNER_WORKFLOW,"schedule",
+            "2026-12-29T09:23:41Z","2026-12-29T09:26:51Z")
+        original_read=self.read
+        def read(path):
+            if path.endswith("/runs/52720553994"):return self.macro
+            return original_read(path)
+        self.read=read
+        now=datetime(2026,12,29,9,27,tzinfo=timezone.utc)
+        self.assertEqual(self.evaluate(upstream={"id":52720553994},now=now),(True,"missing_current_publication"))
+        self.source["conclusion"]="failure"
+        self.assertFalse(self.evaluate(upstream={"id":52720553994},now=now)[0])
+        self.source["conclusion"]="success"
+        self.names=["expanded-discovery-clock-skip"]
+        self.assertFalse(self.evaluate(upstream={"id":52720553994},now=now)[0])
+        self.names=["expanded-discovery-source","expanded-discovery-chart-0"]
+        self.macro["event"]="workflow_dispatch"
+        self.assertFalse(self.evaluate(upstream={"id":52720553994},now=now)[0])
+        self.macro["event"]="schedule"
+        self.market=[self.run_row(99,MARKET_WORKFLOW,"schedule",
+            "2026-12-29T09:20:00Z","2026-12-29T09:25:00Z",status="in_progress")]
+        self.assertEqual(self.evaluate(upstream={"id":52720553994},now=now),(False,"canonical_rebuild_active"))
     def test_macro_late_window_still_works(self):
         self.macro["created_at"]="2026-12-29T10:30:00Z"
         self.assertTrue(self.evaluate(upstream={"id":123})[0])
