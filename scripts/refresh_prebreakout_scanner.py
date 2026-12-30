@@ -2941,6 +2941,7 @@ def cycle_history_observation(provider,ticker,currency,now,cache=None):
             else:
                 adj,_=adjusted_from_raw_bars(raw)
                 result={"closed":completed_sessions(adj,now.date()),"quote":quote,"adjusted":adj,
+                        "closed_raw":completed_sessions(raw,now.date())[-320:],
                         "source_read_at":datetime.now(timezone.utc).isoformat()}
     except Exception:
         result={"reason":"provider_long_history_unavailable"}
@@ -3047,9 +3048,13 @@ def independent_long_stage_capture(observed,row,canonical,fx,directory,now):
         intraday=observed_session_pivot(adjusted,closed[-1],fresh["prior_high_cap"],now.date())
         context=ignition_long_context(closed,fresh)
         local=local_base_evidence(closed[-320:],fresh)
+        from same_response_ohlcv import local_preparation_raw_basis_proof
+        local_basis=local_preparation_raw_basis_proof(
+            observed.get("closed_raw",()),closed[-320:],fresh,local) if local else None
         local_intraday=observed_session_pivot(adjusted,closed[-1],local["pivot"],now.date()) if local else None
         return {**unknown,"status":"independent_stage_observed","identity_verified":True,
             "local_base_evidence":local,"local_same_session_pivot_evidence":local_intraday,
+            **({"local_preparation_raw_basis":local_basis} if local_basis is not None else {}),
             "source":"same_five_year_adjusted_response","observed_at":observed["source_read_at"],
             "session_cutoff":now.date().isoformat(),
             "old_anchor_sha256":row.get("anchor_sha256"),"fresh_stage":fresh,
@@ -3974,7 +3979,9 @@ def main(*, capture_daily_transition_research=False):
             "session_integrity":ind.get("session_integrity"),"cap_group_index_units":row["cap_group_index_units"],
             "usd_turnover20":ind.get("usd_turnover20"),"stage_evidence":ind["fresh_stage"],
             "local_base_evidence":ind["local_base_evidence"],"long_context":ind["long_context"],
-            "same_session_pivot_evidence":ind["local_same_session_pivot_evidence"]}
+            "same_session_pivot_evidence":ind["local_same_session_pivot_evidence"],
+            **({"local_preparation_raw_basis":ind["local_preparation_raw_basis"]}
+               if "local_preparation_raw_basis" in ind else {})}
         if local_base_watch_valid(watch):local_rows.append(watch)
     local_watch={"policy":LOCAL_BASE_POLICY,"scope":"observed_recent_same_day_research_only",
         "captured_at":now.isoformat(),"research_only":True,"probability_calibrated":False,
