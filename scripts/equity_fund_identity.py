@@ -132,6 +132,7 @@ _DEC21_CEF_IDENTITIES={
 _DEC21_KNOWN_VENUES={
     "XNYS": {"XNYS", "NYQ", "NYSE", "N"},
     "XASE": {"XASE", "ASE", "NYSE AMERICAN", "A"},
+    "XNAS": {"XNAS", "NMS", "NASDAQ", "Q"},
 }
 
 # Six LSE-listed closed-end funds reported as EQUITY in the exact Dec22
@@ -278,7 +279,22 @@ _DEC29_CEF_IDENTITIES={
              'https://www.sec.gov/Archives/edgar/data/1471420/000141036826022551/primary_doc.xml'),
 }
 
+# Dec30 canonical roster and Nasdaq Trader Dec30 directories: three SEC
+# N-CEN identities. Cornerstone's current legal name is Strategic Investment
+# Fund; SEC former-name evidence binds the exact provider Value Fund label.
+# Exclude only prospectively from the scanner, not from canonical assets.
+_DEC30_CEF_REVIEWED=date(2026,12,31)
+_DEC30_CEF_IDENTITIES={
+    "CHI": ("Calamos Convertible Opportuniti", "Calamos Convertible Opportunities and Income Fund is a closed ended fixed income mutual fund launched…", "XNAS",
+            "https://www.sec.gov/Archives/edgar/data/1171471/000141036826000869/xslFormN-CEN_X01/primary_doc.xml"),
+    "CHY": ("Calamos Convertible and High In", "Calamos Convertible and High Income Fund is a closed ended fixed income mutual fund launched by…", "XNAS",
+            "https://www.sec.gov/Archives/edgar/data/1222719/000141036826000867/xslFormN-CEN_X01/primary_doc.xml"),
+    "CLM": ("Cornerstone Strategic Value Fd", "Cornerstone Strategic Value Fund, Inc.", "XASE",
+            "https://www.sec.gov/Archives/edgar/data/814083/000091047226003996/xslFormN-CEN_X05/primary_doc.xml"),
+}
+
 CONFIRMED_FUND_IDENTITIES={
+    **{symbol:(name,source) for symbol,(name,_,_,source) in _DEC30_CEF_IDENTITIES.items()},
     **{symbol:(name,source) for symbol,(name,_,_,source) in _DEC29_CEF_IDENTITIES.items()},
     **{symbol:(name,source) for symbol,(name,_,_,source) in _DEC27_CEF_IDENTITIES.items()},
     **{symbol:(name,source) for symbol,(name,_,_,source) in _DEC24_CEF_IDENTITIES.items()},
@@ -445,8 +461,10 @@ def _fund_identity_source(symbol,row,as_of):
                     or reported.strip().upper()!=isin):
                 return None
         return source if _DEC22_LSE_FUND_REVIEWED<=as_of<FUND_IDENTITY_REVIEW_BY else None
-    if symbol in _DEC21_CEF_IDENTITIES or symbol in _DEC23_CEF_IDENTITIES or symbol in _DEC24_CEF_IDENTITIES or symbol in _DEC27_CEF_IDENTITIES or symbol in _DEC29_CEF_IDENTITIES:
-        if symbol in _DEC29_CEF_IDENTITIES:
+    if symbol in _DEC21_CEF_IDENTITIES or symbol in _DEC23_CEF_IDENTITIES or symbol in _DEC24_CEF_IDENTITIES or symbol in _DEC27_CEF_IDENTITIES or symbol in _DEC29_CEF_IDENTITIES or symbol in _DEC30_CEF_IDENTITIES:
+        if symbol in _DEC30_CEF_IDENTITIES:
+            batch,reviewed=_DEC30_CEF_IDENTITIES,_DEC30_CEF_REVIEWED
+        elif symbol in _DEC29_CEF_IDENTITIES:
             batch,reviewed=_DEC29_CEF_IDENTITIES,_DEC29_CEF_REVIEWED
         elif symbol in _DEC27_CEF_IDENTITIES:
             batch,reviewed=_DEC27_CEF_IDENTITIES,_DEC27_CEF_REVIEWED
