@@ -1,38 +1,38 @@
 {
   "schema": "vestra_prebreakout_paired_gate_audit_v1",
-  "observed_at": "2026-12-30T00:05:19.772387+00:00",
+  "observed_at": "2026-12-30T09:24:29.834584+00:00",
   "scope": "same_slot_same_ticker_as_observed_not_out_of_sample",
   "eligible_universe": 2529,
   "attempted": 500,
   "counts": {
-    "base_width_pass": 53,
-    "both_geometry_below_unbroken_pivot": 3,
-    "both_geometry_pass": 5,
-    "evaluable": 396,
-    "geometry_both_rejected_ma": 3,
-    "geometry_both_unbroken_rejected_ma": 1,
-    "ma_first_rejection": 350,
-    "not_evaluable": 104,
-    "paired_evaluable": 396,
-    "sequential_contractions_pass": 24,
+    "base_width_pass": 73,
+    "both_geometry_below_unbroken_pivot": 5,
+    "both_geometry_pass": 9,
+    "evaluable": 429,
+    "geometry_both_rejected_ma": 6,
+    "geometry_both_unbroken_rejected_ma": 3,
+    "ma_first_rejection": 372,
+    "not_evaluable": 71,
+    "paired_evaluable": 429,
+    "sequential_contractions_pass": 34,
     "strict_structural_pass": 0
   },
   "overlapping_ma_failed_checks": {
-    "ma150_above_ma200": 174,
-    "ma150_rising_10": 242,
-    "ma200_rising_10": 210,
-    "ma50_above_ma150": 254,
-    "ma50_rising_10": 283,
-    "price_above_ma50": 284
+    "ma150_above_ma200": 187,
+    "ma150_rising_10": 254,
+    "ma200_rising_10": 219,
+    "ma50_above_ma150": 270,
+    "ma50_rising_10": 284,
+    "price_above_ma50": 261
   },
   "independent_ma_geometry_matrix": {
     "counts": {
-      "geometry_fail_ma_fail": 349,
-      "geometry_fail_ma_pass": 44,
-      "geometry_pass_ma_fail": 1,
+      "geometry_fail_ma_fail": 369,
+      "geometry_fail_ma_pass": 55,
+      "geometry_pass_ma_fail": 3,
       "geometry_pass_ma_pass": 2,
       "missing_or_conflicting_ma_capture": 0,
-      "paired_rows": 396
+      "paired_rows": 429
     },
     "paired_coverage_of_evaluable": 1.0,
     "scope": "same_ticker_same_slot_completed_bars_only",
@@ -43,17 +43,17 @@
   "alternative_geometry_comparison": {
     "method": "same_ticker_same_slot_complete_case_only",
     "counts": {
-      "alternate_phase_only": 6,
-      "both_fixed_and_swing_pass": 0,
-      "fixed_pass_on_phase_sample": 5,
-      "fixed_pass_on_swing_sample": 3,
-      "fixed_pass_phase_robust": 4,
-      "phase_any_pass": 11,
-      "phase_comparable": 396,
-      "phase_two_or_more_pass": 7,
-      "swing_comparable": 396,
-      "swing_only_pass": 0,
-      "swing_pass": 0
+      "alternate_phase_only": 14,
+      "both_fixed_and_swing_pass": 1,
+      "fixed_pass_on_phase_sample": 9,
+      "fixed_pass_on_swing_sample": 5,
+      "fixed_pass_phase_robust": 6,
+      "phase_any_pass": 23,
+      "phase_comparable": 429,
+      "phase_two_or_more_pass": 14,
+      "swing_comparable": 429,
+      "swing_only_pass": 2,
+      "swing_pass": 3
     },
     "missing_or_unverifiable": {},
     "swing_geometry_is_independent_not_a_live_signal": true,
@@ -65,14 +65,39 @@
   "calibrated_probability": null,
   "sample_not_recommendations": [
     {
-      "ticker": "DPCDF",
+      "ticker": "CMO.PA",
       "first_rejection": "moving_average_structure",
       "ma_failed_checks": [
         "ma150_above_ma200",
         "ma150_rising_10",
+        "ma200_rising_10",
+        "ma50_above_ma150",
+        "ma50_rising_10"
+      ],
+      "close_position20": 0.727,
+      "relative_strength_observed": false,
+      "research_only": true
+    },
+    {
+      "ticker": "KMBIF",
+      "first_rejection": "moving_average_structure",
+      "ma_failed_checks": [
+        "ma50_above_ma150",
+        "ma50_rising_10",
+        "price_above_ma50"
+      ],
+      "close_position20": 0.0,
+      "relative_strength_observed": false,
+      "research_only": true
+    },
+    {
+      "ticker": "LMT",
+      "first_rejection": "moving_average_structure",
+      "ma_failed_checks": [
+        "ma150_above_ma200",
         "ma200_rising_10"
       ],
-      "close_position20": 1.0,
+      "close_position20": 0.888,
       "relative_strength_observed": false,
       "research_only": true
     }
