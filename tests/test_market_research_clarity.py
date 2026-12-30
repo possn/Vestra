@@ -83,7 +83,12 @@ class MarketResearchClarityTests(unittest.TestCase):
             snippet = descriptions.get(str(item.get("ticker") or "").upper())
             if snippet:
                 item["business_summary"] = snippet
-        packed = builder.pack_index_payload(index)
+        # Exercise the actual production startup encoder, including its
+        # lossless v3 null mask. Do not compare the intermediate v2 payload
+        # against the final wire budget or relax that budget.
+        columnar = builder.pack_index_payload(index)
+        packed = builder.pack_null_mask_payload(columnar)
+        self.assertEqual(builder.unpack_index_payload(packed), builder.unpack_index_payload(columnar))
         encoded = len(json.dumps(packed, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
         legacy = len(json.dumps(index, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
         self.assertLessEqual(encoded, builder.MAX_COLUMNAR_BYTES)
