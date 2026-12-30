@@ -1,8 +1,8 @@
 {
   "schema": "vestra_daily_geometry_transition_forward_v1",
-  "generated_at": "2026-12-30T00:09:57.414435+00:00",
+  "generated_at": "2026-12-30T01:58:16.827333+00:00",
   "completed_before_utc_date": "2026-12-30",
-  "full_evaluation_status": "full_evaluation_available",
+  "full_evaluation_status": "benchmark_spy_unavailable_full_report_unchanged",
   "daily_geometry_transition_forward": {
     "policy": "daily_geometry_transition_capture_v1",
     "research_only": true,
@@ -19,14 +19,15 @@
     "counts": {
       "first_displayed_watches_by_timing": {
         "approach": 1,
-        "follow_up": 1
+        "follow_up": 1,
+        "first_close": 1
       },
-      "snapshots": 6,
-      "unique_first_eligible_observations": 19,
-      "first_displayed_watches": 2,
-      "first_controls": 17,
-      "fully_evidenced_unmatched_controls": 6,
-      "selected_unmatched_observational_controls": 6,
+      "snapshots": 7,
+      "unique_first_eligible_observations": 24,
+      "first_displayed_watches": 3,
+      "first_controls": 21,
+      "fully_evidenced_unmatched_controls": 9,
+      "selected_unmatched_observational_controls": 5,
       "unique_unverified_or_not_displayed_observations": 0,
       "matched_pairs": 0
     },
@@ -526,7 +527,7 @@
         "published_at": "2026-12-22T19:07:17.948509+00:00",
         "source_commit": "9385d7c04653f55cbdf3cf3e548d7889e0b9f363",
         "chart_session_policy": null,
-        "anchor_status": "frozen_ohlcv_hash_mismatch",
+        "anchor_status": "missing_or_changed_ohlcv",
         "endpoint_listing_continuity_verified": false,
         "selection_input_status": "legacy_selection_input_not_captured",
         "provider_basis_comparison": {
@@ -660,11 +661,276 @@
         "published_at": "2026-12-22T19:07:17.948509+00:00",
         "source_commit": "9385d7c04653f55cbdf3cf3e548d7889e0b9f363",
         "chart_session_policy": null,
-        "anchor_status": "frozen_ohlcv_hash_mismatch",
+        "anchor_status": "missing_or_changed_ohlcv",
         "endpoint_listing_continuity_verified": false,
         "selection_input_status": "legacy_selection_input_not_captured",
         "provider_basis_comparison": {
           "status": "not_captured",
+          "changed_fields": []
+        },
+        "outcomes": {
+          "5": {
+            "status": "unknown"
+          },
+          "10": {
+            "status": "unknown"
+          },
+          "20": {
+            "status": "unknown"
+          },
+          "60": {
+            "status": "unknown"
+          }
+        }
+      },
+      {
+        "ticker": "TMUS",
+        "initial": {
+          "same_session_pivot_evidence": {
+            "state": "unverified",
+            "session": "2026-12-30"
+          },
+          "history_scope": "canonical_220_plus",
+          "history_sessions_available": 300,
+          "geometry_mode": "narrow_base",
+          "base_sessions": 100,
+          "pivot": 188.54216179545392,
+          "close": 171.60000610351562,
+          "distance_pct": 9.873,
+          "base_width_pct": 32.083,
+          "recent_width_pct": 14.432,
+          "last_session": "2026-12-29",
+          "unbroken_recent_pivot": true,
+          "dated_internal_swing_proof": {
+            "policy": "dated_cap_internal_20day_swing_v1",
+            "cap_session": "2026-09-03",
+            "adjusted_cap": 188.54216179545392,
+            "after_cap_price_breakouts": [
+              {
+                "session": "2026-11-09",
+                "adjusted_close": 167.5301513671875,
+                "resistance": 162.20762673297028,
+                "reference_sessions": 20
+              },
+              {
+                "session": "2026-11-11",
+                "adjusted_close": 170.95602416992188,
+                "resistance": 168.5529404622163,
+                "reference_sessions": 20
+              }
+            ],
+            "research_only": true
+          },
+          "watch_base_evidence": {
+            "schema": "vestra_watch_pre_pivot_evidence_v1",
+            "state": "verified_pre_pivot",
+            "research_only": true,
+            "base_sessions": 100,
+            "base_start_session": "2026-08-07",
+            "observed_session": "2026-12-29",
+            "adjusted_close": 171.60000610351562,
+            "adjusted_pivot": 188.54216179545392,
+            "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
+            "closed_bar_sha256": "a767edb7e724ffaaf539128fcc2d2dfb1f90d27e05e0329db3f3548301f22b89",
+            "history_sessions": 141,
+            "reference_lookback_sessions": 40,
+            "prior_breakout_history_complete": true,
+            "confirmed_breakout_sessions": [],
+            "initial_watch_lineage_policy": "no_recent_closed_range_break_v1",
+            "initial_watch_price_breakouts": [
+              {
+                "session": "2026-11-09",
+                "adjusted_close": 167.5301513671875,
+                "resistance": 162.20762673297028,
+                "reference_sessions": 20
+              },
+              {
+                "session": "2026-11-11",
+                "adjusted_close": 170.95602416992188,
+                "resistance": 168.5529404622163,
+                "reference_sessions": 20
+              }
+            ],
+            "corporate_action_adjustment_verified": false
+          },
+          "policy": "heartbeat_geometry_first_research_v1",
+          "research_only": true,
+          "probability": null,
+          "stage": "fresh_sma150_reclaim",
+          "readiness_not_calibrated": true,
+          "maturity": {
+            "fresh_transition": true,
+            "ma50_rising": true,
+            "ma150_rising": false,
+            "ma150_improving": true,
+            "volatility_contracting": true,
+            "accumulation": true,
+            "volume_drying_or_seller_asymmetry": true
+          },
+          "ma150": 171.2343904622396,
+          "ma150_distance_pct": 0.2135,
+          "prior_ma150_distance_pct": -8.6785,
+          "ma150_slope10_pct": -0.8347,
+          "prior_ma150_slope10_pct": -0.9429,
+          "ma50_slope5_pct": 0.9982,
+          "prior_ma50_slope5_pct": -0.15495178873884408,
+          "sma150_cross_age_sessions": 0,
+          "heartbeat_turns": 10,
+          "atr_ratio": 0.781,
+          "realized_vol_ratio": 1.037,
+          "volume_ratio": 0.849,
+          "obv": 0.0118,
+          "cmf": 0.0613,
+          "directional_volume_evidence": {
+            "policy": "directional_volume_9_40_v1",
+            "recent_up_count": 6,
+            "recent_down_count": 3,
+            "prior_up_count": 21,
+            "prior_down_count": 19,
+            "up_ratio": 0.9174,
+            "down_ratio": 0.6826
+          },
+          "ticker": "TMUS",
+          "verified_at": "2026-12-30T00:07:25.650908+00:00",
+          "cap_group_index_units": "mid_large_caps",
+          "local_turnover20": 800296052.7322922,
+          "usd_turnover20": 800296052.73,
+          "liquidity_floor_met": true,
+          "quote_identity_verified": true,
+          "source": "yahoo:daily_ohlcv",
+          "structural_cycle_context": {
+            "policy": "heartbeat_prior_cycle_v2",
+            "state": "reset_observed",
+            "last_session": "2026-12-29",
+            "base_start_session": "2026-08-07",
+            "context_first_session": "2023-08-02",
+            "context_sessions": 856,
+            "active_base_floor": 142.7446979624344,
+            "context_sha256": "7008f475533160d99e90dbd5a754ffcae4ed9175d583f32747ca50d114e6441c",
+            "lookback_sessions": 252,
+            "prebase_search_sessions": 504,
+            "follow_through_sessions": 60,
+            "reset_sessions": 80,
+            "follow_retest_window_sessions": 80,
+            "reset_evidence": {
+              "breakout_session": "2024-10-17",
+              "adjusted_prior_cap": 211.59990761706416,
+              "cap_session": "2024-10-16",
+              "breakout_close": 212.80799865722656,
+              "follow_through_end": "2025-02-13",
+              "follow_observed_sessions": 80,
+              "follow_above_sessions": 63,
+              "retest_sessions": [
+                "2024-10-22",
+                "2024-12-19",
+                "2025-01-02",
+                "2025-01-03",
+                "2025-01-06",
+                "2025-01-07",
+                "2025-01-08",
+                "2025-01-10",
+                "2025-01-13",
+                "2025-01-14",
+                "2025-01-15",
+                "2025-01-16",
+                "2025-01-17",
+                "2025-01-21",
+                "2025-01-22",
+                "2025-01-23",
+                "2025-01-24"
+              ],
+              "reset_end_session": "2026-07-09"
+            },
+            "ticker": "TMUS",
+            "provider_currency": "USD",
+            "provider_exchange": "NMS",
+            "provider_instrument_type": "EQUITY",
+            "anchor_verified": true,
+            "anchor_sha256": "a767edb7e724ffaaf539128fcc2d2dfb1f90d27e05e0329db3f3548301f22b89"
+          },
+          "watch_kind": "compression_and_accumulation",
+          "canonical_identity": {
+            "ticker": "TMUS",
+            "name": "T-Mobile US, Inc.",
+            "currency": "USD",
+            "quote_type": "EQUITY"
+          }
+        },
+        "canonical_identity": {
+          "ticker": "TMUS",
+          "name": "T-Mobile US, Inc.",
+          "currency": "USD",
+          "quote_type": "EQUITY"
+        },
+        "provider_quote": {
+          "symbol": "TMUS",
+          "currency": "USD",
+          "instrumentType": "EQUITY",
+          "exchangeName": "NMS"
+        },
+        "quote_verified": true,
+        "usd_turnover20": 800296052.73,
+        "liquidity_verified": true,
+        "watch_qualified": true,
+        "anchor_field_sha256": {
+          "date": "579ad28f1b2245c856a149bc5e36f8e0025448f4337bed7f58fee134e92a0476",
+          "close": "063aedf612539c724da8df004563cd3ceb6463eaf6a64fe94061a2fdb49c337f",
+          "high": "923f57787b677c88b3b0fd258f98fd4ae7078dd2168b8fdeb1541db78dce1b2d",
+          "low": "f3770e95fdc455ee2cb550cfcdd14c7ef4a58f9722fa6884fa2f5295733b2b08",
+          "volume": "3bc924ee51995c7ff6e8a0bdef84ac602ae047611984be410712c2ad64e34366"
+        },
+        "selection_input": {
+          "policy": "complete_geometry_selection_input_v1",
+          "sessions": 300,
+          "first_session": "2025-10-20",
+          "last_session": "2026-12-29",
+          "field_sha256": {
+            "date": "2215d7b8d5a4e5c11bbe4a4c29e8c475bbf1bad3506d7466325733d7dd1d32ae",
+            "close": "8b8631ad0d56fc15a3080082e7fafb4b2fd9dd6eaf72ca174b0b668e570d6277",
+            "high": "6cc483e522d8416b47e3f375ca238a7537b12c82218b5b3622f3a49d2c9ce2e7",
+            "low": "09696c70c0e5665f800a76cb6f1ba53157c9e86b5076dba778b8b62d4f7f27f9",
+            "volume": "98637802906a784a1626e676b3287736ac4d45cbbf7b6367cca2bbae1ea620f2"
+          },
+          "normalization_policy": "same_response_exact_endpoint_v1"
+        },
+        "provider_basis_proof": {
+          "policy": "complete_same_response_raw_basis_v1",
+          "sessions": 300,
+          "first_session": "2025-10-20",
+          "last_session": "2026-12-29",
+          "field_sha256": {
+            "date": "2215d7b8d5a4e5c11bbe4a4c29e8c475bbf1bad3506d7466325733d7dd1d32ae",
+            "close": "07d23c30c38475ecaa4bc1d979f715fe1cee0ed337c0d1719de55ddccbbd5eb0",
+            "high": "95e388d103ce0ebb142f5207cb041f3695cbb9c2921037df0e39b0de5761920a",
+            "low": "35c4bef7c4cb2a93e0acc6abe9815141728d5eda05f2e14f19a234fb0fa94d9c",
+            "volume": "98637802906a784a1626e676b3287736ac4d45cbbf7b6367cca2bbae1ea620f2",
+            "reported_adjusted_close": "8b8631ad0d56fc15a3080082e7fafb4b2fd9dd6eaf72ca174b0b668e570d6277",
+            "adjustment_ratio": "072f8810d2afb964b91b76f6936f763df5726ea67f0957602f744df94acd450c"
+          }
+        },
+        "directory_evidence": {
+          "policy": "nasdaq_trader_exact_common_stock_at_capture_v1",
+          "ticker": "TMUS",
+          "security_name": "T-Mobile US, Inc. - Common Stock",
+          "security_class": "directory_declares_common_stock",
+          "exchange": "NMS",
+          "directory_non_test_non_etf": true,
+          "source": "nasdaqlisted.txt",
+          "source_sha256": "9aad6d829f59d13c17a260096fc52d0a6934c15e7751b2b592def1b2aa9e53a2",
+          "source_created_at": "2026-12-29T23:01:00+00:00"
+        },
+        "arm": "watch",
+        "daily_partition": 3,
+        "displayed": true,
+        "capture_date": "2026-12-30",
+        "published_at": "2026-12-30T00:10:00.281189+00:00",
+        "source_commit": "26901550f5779b3a642ad0f467adafc31d816235",
+        "chart_session_policy": "known_us_core_session_continuity_v1",
+        "anchor_status": "missing_or_changed_ohlcv",
+        "endpoint_listing_continuity_verified": false,
+        "selection_input_status": "unverified",
+        "provider_basis_comparison": {
+          "status": "unavailable",
           "changed_fields": []
         },
         "outcomes": {
@@ -820,7 +1086,7 @@
         "source_commit": "9def53b49822dff891639443cb93b285aba9ef63",
         "chart_session_policy": "known_us_core_session_continuity_v1",
         "unmatched_observational_control": true,
-        "anchor_status": "frozen_ohlcv_hash_mismatch",
+        "anchor_status": "missing_or_changed_ohlcv",
         "endpoint_listing_continuity_verified": false,
         "selection_input_status": "unverified",
         "provider_basis_comparison": {
@@ -840,12 +1106,7 @@
           "60": {
             "status": "unknown"
           }
-        },
-        "changed_anchor_fields": [
-          "close",
-          "high",
-          "low"
-        ]
+        }
       },
       {
         "ticker": "NMFC",
@@ -1183,7 +1444,7 @@
         "source_commit": "6e93e2d9472ebc3c5b53d0343ed993a5f70babc0",
         "chart_session_policy": "known_us_core_session_continuity_v1",
         "unmatched_observational_control": true,
-        "anchor_status": "frozen_ohlcv_hash_mismatch",
+        "anchor_status": "missing_or_changed_ohlcv",
         "endpoint_listing_continuity_verified": false,
         "selection_input_status": "unverified",
         "provider_basis_comparison": {
@@ -1207,12 +1468,7 @@
           "60": {
             "status": "unknown"
           }
-        },
-        "changed_anchor_fields": [
-          "high",
-          "low",
-          "volume"
-        ]
+        }
       },
       {
         "ticker": "PFLT",
@@ -1557,262 +1813,47 @@
         "source_commit": "976f5f39d4597ae73a00a9d871eee2b071679c2e",
         "chart_session_policy": "known_us_core_session_continuity_v1",
         "unmatched_observational_control": true,
-        "anchor_status": "exact_frozen_ohlcv_reconciled",
+        "anchor_status": "missing_or_changed_ohlcv",
         "endpoint_listing_continuity_verified": false,
-        "selection_input_status": "exact_full_selection_input_reconciled",
+        "selection_input_status": "unverified",
         "provider_basis_comparison": {
           "status": "exact_raw_and_reported_adjustment_reconciled",
           "changed_fields": []
         },
         "outcomes": {
           "5": {
-            "status": "observational_only",
-            "event": {
-              "status": "pending",
-              "observed_sessions": 0,
-              "event_date": null
-            },
-            "observed_windows_match_nyse_core_calendar": false,
-            "observed_session_dates": [],
-            "identity_continuity_unverified": true
+            "status": "unknown"
           },
           "10": {
-            "status": "observational_only",
-            "event": {
-              "status": "pending",
-              "observed_sessions": 0,
-              "event_date": null
-            },
-            "observed_windows_match_nyse_core_calendar": false,
-            "observed_session_dates": [],
-            "identity_continuity_unverified": true
+            "status": "unknown"
           },
           "20": {
-            "status": "observational_only",
-            "event": {
-              "status": "pending",
-              "observed_sessions": 0,
-              "event_date": null
-            },
-            "observed_windows_match_nyse_core_calendar": false,
-            "observed_session_dates": [],
-            "identity_continuity_unverified": true
+            "status": "unknown"
           },
           "60": {
-            "status": "observational_only",
-            "event": {
-              "status": "pending",
-              "observed_sessions": 0,
-              "event_date": null
-            },
-            "observed_windows_match_nyse_core_calendar": false,
-            "observed_session_dates": [],
-            "identity_continuity_unverified": true
+            "status": "unknown"
           }
         }
-      },
-      {
-        "ticker": "MTG",
-        "initial": {
-          "same_session_pivot_evidence": {
-            "state": "unverified",
-            "session": "2026-12-29"
-          },
-          "history_scope": "canonical_220_plus",
-          "history_sessions_available": 300,
-          "geometry_mode": "narrow_base",
-          "base_sessions": 240,
-          "pivot": 31.52138381482435,
-          "close": 26.6299991607666,
-          "distance_pct": 18.368,
-          "base_width_pct": 29.162,
-          "recent_width_pct": 11.084,
-          "last_session": "2026-12-28",
-          "unbroken_recent_pivot": true,
-          "watch_base_evidence": {
-            "schema": "vestra_watch_pre_pivot_evidence_v1",
-            "state": "verified_pre_pivot",
-            "research_only": true,
-            "base_sessions": 240,
-            "base_start_session": "2026-01-14",
-            "observed_session": "2026-12-28",
-            "adjusted_close": 26.6299991607666,
-            "adjusted_pivot": 31.52138381482435,
-            "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-            "closed_bar_sha256": "97ab91bcc515066098bffa0ef68fc2e5a0fb990b903f1dcb1a9ae39b629fc1fe",
-            "history_sessions": 281,
-            "reference_lookback_sessions": 40,
-            "prior_breakout_history_complete": true,
-            "confirmed_breakout_sessions": [],
-            "initial_watch_lineage_policy": "no_recent_closed_range_break_v1",
-            "initial_watch_price_breakouts": [],
-            "corporate_action_adjustment_verified": false
-          },
-          "policy": "heartbeat_geometry_first_research_v1",
-          "research_only": true,
-          "probability": null,
-          "stage": "approaching_sma150",
-          "readiness_not_calibrated": true,
-          "maturity": {
-            "fresh_transition": true,
-            "ma50_rising": false,
-            "ma150_rising": true,
-            "ma150_improving": true,
-            "volatility_contracting": true,
-            "accumulation": false,
-            "volume_drying_or_seller_asymmetry": false
-          },
-          "ma150": 27.97654375712077,
-          "ma150_distance_pct": -4.8131,
-          "prior_ma150_distance_pct": -8.3685,
-          "ma150_slope10_pct": 0.0208,
-          "prior_ma150_slope10_pct": -0.0845,
-          "ma50_slope5_pct": -0.2909,
-          "prior_ma50_slope5_pct": -0.6309089680507252,
-          "sma150_cross_age_sessions": null,
-          "heartbeat_turns": 12,
-          "atr_ratio": 0.71,
-          "realized_vol_ratio": 0.778,
-          "volume_ratio": 1.114,
-          "obv": -0.1399,
-          "cmf": -0.2609,
-          "directional_volume_evidence": {
-            "policy": "directional_volume_9_40_v1",
-            "recent_up_count": 5,
-            "recent_down_count": 4,
-            "prior_up_count": 18,
-            "prior_down_count": 22,
-            "up_ratio": 1.2498,
-            "down_ratio": 0.9867
-          },
-          "ticker": "MTG",
-          "verified_at": "2026-12-29T09:42:40.830217+00:00",
-          "cap_group_index_units": "mid_large_caps",
-          "local_turnover20": 68119550.41484833,
-          "usd_turnover20": null,
-          "liquidity_floor_met": null,
-          "quote_identity_verified": false,
-          "source": "yahoo:daily_ohlcv",
-          "structural_cycle_context": {
-            "policy": "heartbeat_prior_cycle_v2",
-            "state": "unknown",
-            "ticker": "MTG",
-            "last_session": "2026-12-28",
-            "base_start_session": "2026-01-14",
-            "reason": "frozen_base_anchor_mismatch",
-            "observed_context_state": "continuation"
-          }
-        },
-        "canonical_identity": {
-          "ticker": "MTG",
-          "name": "MGIC Investment Corporation",
-          "currency": "USD",
-          "quote_type": "EQUITY"
-        },
-        "provider_quote": {
-          "symbol": "MTG",
-          "currency": "USD",
-          "instrumentType": "EQUITY",
-          "exchangeName": "NYQ"
-        },
-        "quote_verified": true,
-        "usd_turnover20": 68119550.41,
-        "liquidity_verified": true,
-        "watch_qualified": false,
-        "anchor_field_sha256": {
-          "date": "43eabcf9e36af689dec2af7a0f3bcb083c14e2a1e860a3cfe5ff1c9587f2c24d",
-          "close": "9c023371e44cadcb3d2bc66c98ebe6180ca35091080a45168e998f2c2d2e8298",
-          "high": "dfa3b03a2fb8bbe4ea06496aec64affb05f3bcbd30ebba6ac6aadbae2dd1a0a9",
-          "low": "57fa20bbf351136e48357437bb93245b6d3e3c9b92c5918483453299a63b697e",
-          "volume": "ad32d83a2e11d8db6f29d956d024742632042448137403173299a3af32b8df4c"
-        },
-        "selection_input": {
-          "policy": "complete_geometry_selection_input_v1",
-          "sessions": 300,
-          "first_session": "2025-10-17",
-          "last_session": "2026-12-28",
-          "field_sha256": {
-            "date": "051aa22bdf782cdc7990288cf6a784b2b22d8c17b5d254c845a4441bfd22d2ce",
-            "close": "9605fe110f7eebb04f3ed94432dc9b575b2c45c17e4c7360871d749366e345f8",
-            "high": "836925f3b44e272af2b758e85f41577dd74a48a11ef625ac29112aca15fcd129",
-            "low": "076913e579f14b5b3a559f421d7ed0e244f65864dafa46e8c2fba1bf20991550",
-            "volume": "ab5e00a82cf52a9161dc0f84346fe00af075a9a243d79e1f3692b62cb44ee0b3"
-          },
-          "normalization_policy": "same_response_exact_endpoint_v1"
-        },
-        "provider_basis_proof": {
-          "policy": "complete_same_response_raw_basis_v1",
-          "sessions": 300,
-          "first_session": "2025-10-17",
-          "last_session": "2026-12-28",
-          "field_sha256": {
-            "date": "051aa22bdf782cdc7990288cf6a784b2b22d8c17b5d254c845a4441bfd22d2ce",
-            "close": "086f03f01401ff81eb69d4d547610b1a2333e789565052afdc178183cfd1f232",
-            "high": "f0c7585c756ef71c168dfc720c9f4f82e207048a74c4b6d67951aff4ab891e3d",
-            "low": "b50a7a2f50a70446133629df23450a80230558e065a5e0c3318babb937a6929b",
-            "volume": "ab5e00a82cf52a9161dc0f84346fe00af075a9a243d79e1f3692b62cb44ee0b3",
-            "reported_adjusted_close": "9605fe110f7eebb04f3ed94432dc9b575b2c45c17e4c7360871d749366e345f8",
-            "adjustment_ratio": "ad06464f4d86e8a57bec987745acf5178298d30586c246929222e2566b92f5bb"
-          }
-        },
-        "directory_evidence": {
-          "policy": "nasdaq_trader_exact_common_stock_at_capture_v1",
-          "ticker": "MTG",
-          "security_name": "MGIC Investment Corporation Common Stock",
-          "security_class": "directory_declares_common_stock",
-          "exchange": "NYQ",
-          "directory_non_test_non_etf": true,
-          "source": "otherlisted.txt",
-          "source_sha256": "40a7ecdb542d3d2c1ef27a0b0a5caf67707f481302a383609ae1923885250644",
-          "source_created_at": "2026-12-29T08:01:00+00:00"
-        },
-        "arm": "control",
-        "daily_partition": 1,
-        "displayed": false,
-        "capture_date": "2026-12-29",
-        "published_at": "2026-12-29T09:46:33.451952+00:00",
-        "source_commit": "976f5f39d4597ae73a00a9d871eee2b071679c2e",
-        "chart_session_policy": "known_us_core_session_continuity_v1",
-        "unmatched_observational_control": true,
-        "anchor_status": "frozen_ohlcv_hash_mismatch",
-        "endpoint_listing_continuity_verified": false,
-        "selection_input_status": "unverified",
-        "provider_basis_comparison": {
-          "status": "raw_ohlcv_reconciled_reported_adjustment_changed",
-          "changed_fields": [
-            "reported_adjusted_close",
-            "adjustment_ratio"
-          ]
-        },
-        "outcomes": {
-          "5": {
-            "status": "unknown"
-          },
-          "10": {
-            "status": "unknown"
-          },
-          "20": {
-            "status": "unknown"
-          },
-          "60": {
-            "status": "unknown"
-          }
-        },
-        "changed_anchor_fields": [
-          "close",
-          "high",
-          "low"
-        ]
       }
     ],
     "provider_basis_diagnostic_only": true,
     "provider_basis_comparison_counts": {
       "not_captured": 3,
+      "unavailable": 1,
       "raw_observations_changed": 2,
-      "raw_ohlcv_reconciled_reported_adjustment_changed": 2,
+      "raw_ohlcv_reconciled_reported_adjustment_changed": 1,
       "exact_raw_and_reported_adjustment_reconciled": 1
     },
-    "download_failures": {},
+    "download_failures": {
+      "BSX": "incomplete_adjusted_ohlcv",
+      "EQIX": "incomplete_adjusted_ohlcv",
+      "TMUS": "incomplete_adjusted_ohlcv",
+      "PH": "incomplete_adjusted_ohlcv",
+      "NMFC": "incomplete_adjusted_ohlcv",
+      "RVMD": "incomplete_adjusted_ohlcv",
+      "PFLT": "incomplete_adjusted_ohlcv",
+      "BIO": "incomplete_adjusted_ohlcv"
+    },
     "raw_basis_diagnostics": {
       "policy": "first_raw_basis_per_ticker_unused_daily_slots_v1",
       "source_diagnostic_only": true,
@@ -1821,7 +1862,7 @@
       "not_predictive_validation": true,
       "price_budget": 8,
       "primary_request_slots": 8,
-      "available_additional_proofs": 3,
+      "available_additional_proofs": 7,
       "selected_additional_proofs": 0,
       "total_request_slots": 8,
       "comparison_counts": {},
