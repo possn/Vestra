@@ -2984,6 +2984,99 @@ def observe_structural_cycle(provider,row,canonical,now,cache=None,*,anchor_basi
         return {**unknown,"reason":"provider_long_history_unavailable"}
 
 
+def independent_long_geometry_capture(observed, original, canonical, directory, charts, fx, now,
+                                      original_selection, original_raw_proof):
+    """Entirely new same-response geometry observation, never repair the frozen row.
+
+    Require the original raw input to reconcile over ALL 300 selection bars
+    (not just the base anchor). Recompute every feature, pivot, lineage and
+    long context from the independently adjusted response. The original
+    research observation and its unknown context remain unchanged.
+    """
+    from daily_geometry_transition_research import field_digests, selection_input, valid_selection_input
+    from same_response_ohlcv import POLICY, raw_basis_proof, compare_raw_basis, split_basis_conflicts
+    from prebreakout_structural_cycle import classify_geometry_cycle, verified_initial_context
+    from prebreakout_listing_class import (reviewed_history_boundary, at_or_after_history_boundary,
+                                           verified_directory_calendar_listing)
+    from prebreakout_session_integrity import session_integrity
+    try:
+        prior_context=original.get("structural_cycle_context") or {}
+        diagnostic=prior_context.get("anchor_raw_basis_diagnostic") or {}
+        if (not observed or "reason" in observed or geometry_first_watch_kind(original) is None
+                or original.get("history_sessions_available")!=300
+                or prior_context.get("state")!="unknown" or prior_context.get("reason")!="frozen_base_anchor_mismatch"
+                or diagnostic.get("status")!="raw_ohlcv_reconciled_reported_adjustment_changed"
+                or diagnostic.get("window_date_count_matches") is not True
+                or not valid_selection_input(original_selection,original)):
+            return None
+        ticker=original["ticker"];quote=observed["quote"]
+        identity={k:canonical.get(k) for k in ("ticker","name","currency","quote_type")}
+        directory_row=directory.lookup(ticker)
+        if ((identity["ticker"],identity["currency"],identity["quote_type"])!=(ticker,"USD","EQUITY")
+                or not identity["name"] or (quote.get("symbol"),quote.get("currency"),quote.get("instrumentType"))!=(ticker,"USD","EQUITY")
+                or not verified_directory_calendar_listing(directory_row,ticker,quote.get("exchangeName"),now)):
+            return None
+        cached=charts.get(ticker)
+        if cached is not None and any(cached.get(k)!=quote.get(k) for k in ("symbol","currency","instrumentType","exchangeName")):
+            return None
+        read_at=datetime.fromisoformat(observed["source_read_at"])
+        if (read_at.tzinfo is None or not 0<=(read_at-now).total_seconds()<=900
+                or read_at.date()!=now.date()):
+            return None
+        boundary=reviewed_history_boundary(ticker,canonical,now.date())
+        closed=at_or_after_history_boundary(observed["closed"],boundary)
+        adjusted=at_or_after_history_boundary(observed["adjusted"],boundary)
+        raw=observed["closed_raw"]
+        bars=closed[-300:]
+        if (len(bars)!=300 or bars[-1]["date"]!=original["last_session"]
+                or not evaluable_recheck(bars,now.date(),window=300,minimum_sessions=300)
+                or any(b["volume"]<=0 for b in bars) or split_basis_conflicts(raw)
+                or session_integrity(bars,ticker,canonical,directory,now)!="known_us_sessions_complete"):
+            return None
+        # The full selection input includes every competing base and all
+        # moving-average/volume inputs. No field from the old chart enters
+        # these calculations; matching raw hashes only authorizes a recheck.
+        replay=raw_basis_proof(raw,bars,original_selection)
+        comparison=compare_raw_basis(original_raw_proof,replay,original_selection)
+        if (comparison["status"]!="raw_ohlcv_reconciled_reported_adjustment_changed"
+                or set(comparison["changed_fields"])!={"reported_adjusted_close","adjustment_ratio"}):
+            return None
+        fresh=heartbeat_geometry_first(bars,technical_evidence_shadow(bars[-252:]),now.date(),session_bars=adjusted)
+        if fresh is None or geometry_first_watch_kind(fresh) is None:
+            return None
+        if any(fresh[k]!=original[k] for k in ("stage","base_sessions","last_session","geometry_mode","sma150_cross_age_sessions")):
+            return None
+        proof=fresh["watch_base_evidence"];old=original["watch_base_evidence"]
+        if (proof["base_start_session"]!=old["base_start_session"]
+                or (original["same_session_pivot_evidence"]["state"]=="observed_below_pivot"
+                    and fresh["same_session_pivot_evidence"]["state"]!="observed_below_pivot")):
+            return None
+        if watch_base_evidence(closed,fresh,now.date())!=proof:
+            return None
+        context=classify_geometry_cycle(closed,proof["base_start_session"],fresh["last_session"])
+        turnover=sum(b["close"]*b["volume"] for b in bars[-20:])/20
+        usd=verified_usd_liquidity(turnover,"USD",fx,now.date())
+        group=original["cap_group_index_units"];floor={"small_caps":1e6,"mid_large_caps":5e6}.get(group)
+        if floor is None or usd is None or usd<floor:return None
+        fresh.update(ticker=ticker,verified_at=now.isoformat(),cap_group_index_units=group,
+                     local_turnover20=turnover,usd_turnover20=round(usd,2),liquidity_floor_met=True,
+                     quote_identity_verified=True,source="yahoo:daily_ohlcv",canonical_identity=identity,
+                     structural_cycle_context={**context,"ticker":ticker,"provider_currency":"USD",
+                        "provider_exchange":quote["exchangeName"],"provider_instrument_type":"EQUITY",
+                        "anchor_verified":True,"anchor_sha256":proof["closed_bar_sha256"]},
+                     independent_long_geometry={"policy":"fresh_same_response_geometry_v1",
+                        "source_read_at":observed["source_read_at"],"prior_anchor_sha256":old["closed_bar_sha256"],
+                        "prior_frozen_context":original["structural_cycle_context"],"full_selection_raw_comparison":comparison,
+                        "prior_selection_input":original_selection,"prior_raw_basis_proof":original_raw_proof})
+        if not verified_initial_context(fresh):return None
+        selection=selection_input(bars,fresh,normalization_policy=POLICY)
+        basis=raw_basis_proof(raw,bars,selection)
+        if basis is None or basis!=replay:return None
+        return fresh,field_digests(bars,fresh["base_sessions"]),selection,basis
+    except (KeyError,ValueError,TypeError,AttributeError,IndexError,OverflowError):
+        return None
+
+
 def observe_ignition_context(provider,row,now,cache=None,*,canonical=None):
     from prebreakout_structural_cycle import ignition_long_context
     from prebreakout_listing_class import reviewed_history_boundary,at_or_after_history_boundary
@@ -3727,7 +3820,7 @@ def main(*, capture_daily_transition_research=False):
                             anchor_basis=geometry_anchor_raw_basis(original_raw,chart_bars,geometry_first_case)
                             if anchor_basis is not None:
                                 geometry_anchor_bases[ticker]=anchor_basis
-                        if capture_daily_transition_research and stage in ("approaching_sma150","fresh_sma150_reclaim"):
+                        if stage in ("approaching_sma150","fresh_sma150_reclaim") and (capture_daily_transition_research or geometry_first_watch_kind(geometry_first_case) is not None):
                             from daily_geometry_transition_research import field_digests, selection_input
                             daily_transition_anchor_fields[ticker]=field_digests(chart_bars,geometry_first_case["base_sessions"])
                             from same_response_ohlcv import POLICY as SAME_RESPONSE_POLICY, raw_basis_proof
@@ -4003,6 +4096,24 @@ def main(*, capture_daily_transition_research=False):
     stage_research={"policy":STAGE_POLICY,"research_only":True,"probability_calibrated":False,
         "no_eligibility_effect":True,"captured_at":now.isoformat(),"status_counts":stage_status,
         "shared_long_history_checks":stage_checks,"rows":stage_rows}
+    # The original frozen observations remain in research_rows. Only a
+    # completely remeasured same-response candidate can replace a display
+    # candidate and its corresponding forward selection hashes.
+    for i,original in enumerate(geometry_cases):
+        ticker=original["ticker"]
+        canonical=benchmark_identity_rows.get(ticker) or {}
+        observed=long_cache.get((ticker,canonical.get("currency")))
+        rechecked=independent_long_geometry_capture(observed,original,canonical,listing_directory,
+                    chart_observations,fx,now,daily_transition_selection_inputs.get(ticker),
+                    daily_transition_raw_basis_proofs.get(ticker))
+        if rechecked is None:continue
+        fresh,fields,selection,basis=rechecked
+        geometry_cases[i]=fresh
+        daily_transition_anchor_fields[ticker]=fields
+        daily_transition_selection_inputs[ticker]=selection
+        daily_transition_raw_basis_proofs[ticker]=basis
+        if ticker not in chart_observations:
+            chart_observations[ticker]={k:observed["quote"].get(k) for k in ("symbol","currency","exchangeName","instrumentType")}
     geometry_watch=build_geometry_first_watch(
         geometry_cases,watch_previous,set(tickers),eligible_universe_tickers(stocks),benchmark_identity_rows,chart_observations,fx,now,
         lambda ticker:observe_geometry_watch_quote(yf,ticker,chart_observations),require_structural_cycle=True)
@@ -4012,7 +4123,7 @@ def main(*, capture_daily_transition_research=False):
     if capture_daily_transition_research:
         from daily_geometry_transition_research import capture
         transition_research=capture(
-            [r["heartbeat_geometry_first_research"] for r in research_rows if r.get("heartbeat_geometry_first_research")],
+            geometry_cases,
             geometry_watch,benchmark_identity_rows,chart_observations,fx,now,
             lambda ticker:observe_geometry_watch_quote(yf,ticker,chart_observations),
             anchor_fields=daily_transition_anchor_fields,selection_inputs=daily_transition_selection_inputs,

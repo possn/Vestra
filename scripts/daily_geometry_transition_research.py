@@ -148,9 +148,39 @@ def capture(cases, watch, canonical, charts, fx, now, quote_check, *, anchor_fie
 
 
 def raw_basis_envelope_valid(row):
-    from same_response_ohlcv import valid_raw_basis_proof
+    from same_response_ohlcv import valid_raw_basis_proof, compare_raw_basis
     proof=row.get("provider_basis_proof")
-    return proof is None or valid_raw_basis_proof(proof,row.get("selection_input"))
+    selection=row.get("selection_input")
+    initial=row.get("initial") or {}
+    independently=initial.get("independent_long_geometry")
+    if independently is None:
+        return proof is None or valid_raw_basis_proof(proof,selection)
+    # A remeasured same-response row must keep its own full new raw proof.
+    # Validate that the prior proof and the new proof reconcile all raw
+    # selection fields; a changed price/volume or missing proof is unknown.
+    try:
+        prior=independently["prior_selection_input"]
+        old=independently["prior_raw_basis_proof"]
+        prior_context=independently["prior_frozen_context"]
+        stamp=datetime.fromisoformat(initial["verified_at"])
+        read_at=datetime.fromisoformat(independently["source_read_at"])
+        comparison=compare_raw_basis(old,proof,prior)
+        return (independently["policy"]=="fresh_same_response_geometry_v1"
+                and stamp.tzinfo is not None and read_at.tzinfo is not None
+                and read_at.date()==stamp.date() and 0<=(read_at-stamp).total_seconds()<=900
+                and prior.get("sessions")==selection.get("sessions")==300
+                and all(prior.get(k)==selection.get(k) for k in ("first_session","last_session","normalization_policy"))
+                and valid_selection_input(prior,initial) and valid_raw_basis_proof(proof,selection)
+                and isinstance(independently["prior_anchor_sha256"],str)
+                and re.fullmatch(r"[a-f0-9]{64}",independently["prior_anchor_sha256"]) is not None
+                and prior_context.get("state")=="unknown" and prior_context.get("reason")=="frozen_base_anchor_mismatch"
+                and prior_context.get("anchor_raw_basis_diagnostic",{}).get("status")=="raw_ohlcv_reconciled_reported_adjustment_changed"
+                and prior_context.get("anchor_raw_basis_diagnostic",{}).get("window_date_count_matches") is True
+                and comparison==independently["full_selection_raw_comparison"]
+                and comparison["status"]=="raw_ohlcv_reconciled_reported_adjustment_changed"
+                and set(comparison["changed_fields"])=={"reported_adjusted_close","adjustment_ratio"})
+    except (KeyError,TypeError,ValueError,AttributeError):
+        return False
 
 
 def validate_rows(block, roster, stamp, watch):
