@@ -2400,12 +2400,13 @@ def geometry_watch_benchmark_identity(ticker, canonical_row, quote_currency, sou
 
 def prospective_spy_identity(ticker, canonical_row, quote_currency, digest, chart_metadata,
                              directory, now):
-    from prebreakout_listing_class import issuer_filing_evidence, verified_directory_common_stock_declaration
+    from prebreakout_listing_class import issuer_filing_evidence, verified_directory_common_stock_declaration, reviewed_retired_listing
     from equity_fund_identity import verified_fund_identity, verified_warrant_identity
     from prebreakout_blank_check_identity import verified_blank_check_identity
     if (directory is None or verified_fund_identity(ticker,canonical_row,now.date())
         or verified_warrant_identity(ticker,canonical_row,now.date())
-        or verified_blank_check_identity(ticker,canonical_row,now.date()) or not isinstance(canonical_row,dict)
+        or verified_blank_check_identity(ticker,canonical_row,now.date())
+        or reviewed_retired_listing(ticker,canonical_row,now.date()) or not isinstance(canonical_row,dict)
         or canonical_row.get("ticker")!=ticker or canonical_row.get("quote_type")!="EQUITY"
         or canonical_row.get("region")!="United States" or canonical_row.get("currency")!="USD"):
         return None,None
@@ -3325,6 +3326,7 @@ def main(*, capture_daily_transition_research=False):
         heartbeat_pre_cross_setup, HEARTBEAT_PRE_CROSS_POLICY)
     from equity_fund_identity import exclude_verified_funds, exclude_verified_warrants
     from prebreakout_blank_check_identity import exclude_verified_blank_checks
+    from prebreakout_listing_class import exclude_reviewed_retired_listings
     from prebreakout_session_integrity import POLICY as chart_session_policy, session_integrity, publication_policy_valid
     from extended_cash_calendar import source_research_nordic_calendar, source_research_swiss_calendar
     from prebreakout_listing_class import reviewed_history_boundary,at_or_after_history_boundary
@@ -3338,6 +3340,7 @@ def main(*, capture_daily_transition_research=False):
     stocks,fund_exclusions=exclude_verified_funds(stocks,now.date())
     stocks,warrant_exclusions=exclude_verified_warrants(stocks,now.date())
     stocks,blank_check_exclusions=exclude_verified_blank_checks(stocks,now.date())
+    stocks,retired_listing_exclusions=exclude_reviewed_retired_listings(stocks,now.date())
     benchmark_identity_rows={}
     chart_observations={}
     for stock in stocks:
@@ -3403,6 +3406,7 @@ def main(*, capture_daily_transition_research=False):
     universe_provenance["reviewed_fund_identity_exclusions"] = fund_exclusions
     universe_provenance["reviewed_warrant_identity_exclusions"] = warrant_exclusions
     universe_provenance["reviewed_blank_check_identity_exclusions"] = blank_check_exclusions
+    universe_provenance["reviewed_retired_listing_exclusions"] = retired_listing_exclusions
     # Coverage refers to this slot, not the entire eligible investment universe.
     eligible=eligible_universe_size(stocks)
     found=[];shadow_cases=[];research_rows=[];checked=0;successful=[];failures=[]

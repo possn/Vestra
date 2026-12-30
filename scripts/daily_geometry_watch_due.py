@@ -33,10 +33,12 @@ def eligible_tickers(index, as_of):
     from refresh_prebreakout_scanner import eligible_universe_tickers
     from equity_fund_identity import exclude_verified_funds,exclude_verified_warrants
     from prebreakout_blank_check_identity import exclude_verified_blank_checks
+    from prebreakout_listing_class import exclude_reviewed_retired_listings
     stocks=json.loads(Path(index).read_text(encoding="utf-8"))["stocks"]
     stocks,_=exclude_verified_funds(stocks,as_of)
     stocks,_=exclude_verified_warrants(stocks,as_of)
     stocks,_=exclude_verified_blank_checks(stocks,as_of)
+    stocks,_=exclude_reviewed_retired_listings(stocks,as_of)
     return sorted(eligible_universe_tickers(stocks))
 
 
