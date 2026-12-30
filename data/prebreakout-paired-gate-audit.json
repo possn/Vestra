@@ -1,38 +1,38 @@
 {
   "schema": "vestra_prebreakout_paired_gate_audit_v1",
-  "observed_at": "2026-12-30T09:24:29.834584+00:00",
+  "observed_at": "2026-12-30T14:02:31.495976+00:00",
   "scope": "same_slot_same_ticker_as_observed_not_out_of_sample",
-  "eligible_universe": 2529,
+  "eligible_universe": 2638,
   "attempted": 500,
   "counts": {
     "base_width_pass": 73,
-    "both_geometry_below_unbroken_pivot": 5,
-    "both_geometry_pass": 9,
-    "evaluable": 429,
-    "geometry_both_rejected_ma": 6,
-    "geometry_both_unbroken_rejected_ma": 3,
-    "ma_first_rejection": 372,
-    "not_evaluable": 71,
-    "paired_evaluable": 429,
-    "sequential_contractions_pass": 34,
+    "both_geometry_below_unbroken_pivot": 8,
+    "both_geometry_pass": 13,
+    "evaluable": 448,
+    "geometry_both_rejected_ma": 8,
+    "geometry_both_unbroken_rejected_ma": 4,
+    "ma_first_rejection": 363,
+    "not_evaluable": 52,
+    "paired_evaluable": 448,
+    "sequential_contractions_pass": 37,
     "strict_structural_pass": 0
   },
   "overlapping_ma_failed_checks": {
-    "ma150_above_ma200": 187,
-    "ma150_rising_10": 254,
-    "ma200_rising_10": 219,
-    "ma50_above_ma150": 270,
-    "ma50_rising_10": 284,
-    "price_above_ma50": 261
+    "ma150_above_ma200": 184,
+    "ma150_rising_10": 252,
+    "ma200_rising_10": 217,
+    "ma50_above_ma150": 275,
+    "ma50_rising_10": 255,
+    "price_above_ma50": 251
   },
   "independent_ma_geometry_matrix": {
     "counts": {
-      "geometry_fail_ma_fail": 369,
-      "geometry_fail_ma_pass": 55,
-      "geometry_pass_ma_fail": 3,
-      "geometry_pass_ma_pass": 2,
+      "geometry_fail_ma_fail": 359,
+      "geometry_fail_ma_pass": 81,
+      "geometry_pass_ma_fail": 4,
+      "geometry_pass_ma_pass": 4,
       "missing_or_conflicting_ma_capture": 0,
-      "paired_rows": 429
+      "paired_rows": 448
     },
     "paired_coverage_of_evaluable": 1.0,
     "scope": "same_ticker_same_slot_completed_bars_only",
@@ -43,17 +43,17 @@
   "alternative_geometry_comparison": {
     "method": "same_ticker_same_slot_complete_case_only",
     "counts": {
-      "alternate_phase_only": 14,
+      "alternate_phase_only": 16,
       "both_fixed_and_swing_pass": 1,
-      "fixed_pass_on_phase_sample": 9,
-      "fixed_pass_on_swing_sample": 5,
-      "fixed_pass_phase_robust": 6,
-      "phase_any_pass": 23,
-      "phase_comparable": 429,
-      "phase_two_or_more_pass": 14,
-      "swing_comparable": 429,
-      "swing_only_pass": 2,
-      "swing_pass": 3
+      "fixed_pass_on_phase_sample": 13,
+      "fixed_pass_on_swing_sample": 8,
+      "fixed_pass_phase_robust": 10,
+      "phase_any_pass": 29,
+      "phase_comparable": 448,
+      "phase_two_or_more_pass": 20,
+      "swing_comparable": 448,
+      "swing_only_pass": 4,
+      "swing_pass": 5
     },
     "missing_or_unverifiable": {},
     "swing_geometry_is_independent_not_a_live_signal": true,
@@ -65,39 +65,47 @@
   "calibrated_probability": null,
   "sample_not_recommendations": [
     {
-      "ticker": "CMO.PA",
+      "ticker": "BAIN.PA",
+      "first_rejection": "moving_average_structure",
+      "ma_failed_checks": [
+        "ma50_rising_10",
+        "price_above_ma50"
+      ],
+      "close_position20": 0.455,
+      "relative_strength_observed": false,
+      "research_only": true
+    },
+    {
+      "ticker": "BNL",
+      "first_rejection": "moving_average_structure",
+      "ma_failed_checks": [
+        "ma150_rising_10",
+        "ma50_above_ma150"
+      ],
+      "close_position20": 0.658,
+      "relative_strength_observed": false,
+      "research_only": true
+    },
+    {
+      "ticker": "GLO.PA",
       "first_rejection": "moving_average_structure",
       "ma_failed_checks": [
         "ma150_above_ma200",
         "ma150_rising_10",
-        "ma200_rising_10",
-        "ma50_above_ma150",
-        "ma50_rising_10"
+        "ma200_rising_10"
       ],
-      "close_position20": 0.727,
+      "close_position20": 1.0,
       "relative_strength_observed": false,
       "research_only": true
     },
     {
-      "ticker": "KMBIF",
-      "first_rejection": "moving_average_structure",
-      "ma_failed_checks": [
-        "ma50_above_ma150",
-        "ma50_rising_10",
-        "price_above_ma50"
-      ],
-      "close_position20": 0.0,
-      "relative_strength_observed": false,
-      "research_only": true
-    },
-    {
-      "ticker": "LMT",
+      "ticker": "OGS",
       "first_rejection": "moving_average_structure",
       "ma_failed_checks": [
         "ma150_above_ma200",
         "ma200_rising_10"
       ],
-      "close_position20": 0.888,
+      "close_position20": 0.684,
       "relative_strength_observed": false,
       "research_only": true
     }
