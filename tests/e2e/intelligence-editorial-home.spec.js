@@ -459,6 +459,29 @@ test('iPhone/WebKit: geometry-first research watch visible on Home and Market ·
       return {missing,obsolete,valid,continuation:w.rows(payload,now).length};
     },item);
     expect(result).toEqual({missing:0,obsolete:0,valid:1,continuation:0});
+    const preopen=await page.evaluate(item=>{
+      const w=globalThis.VestraHeartbeatGeometryWatch,stamp='2026-12-30T00:05:00Z',session='2026-12-29';
+      const row={...item,verified_at:stamp,last_session:session,daily_partition:0,
+        same_session_pivot_evidence:{state:'unverified',session:'2026-12-30'},
+        watch_base_evidence:{...item.watch_base_evidence,observed_session:session}};
+      row.structural_cycle_context={policy:'heartbeat_prior_cycle_v2',state:'no_elevated_prior_breakout',anchor_verified:true,
+        anchor_sha256:row.watch_base_evidence.closed_bar_sha256,ticker:row.ticker,provider_currency:'USD',provider_exchange:'NMS',provider_instrument_type:'EQUITY',last_session:session,
+        base_start_session:row.watch_base_evidence.base_start_session,lookback_sessions:252,prebase_search_sessions:504,
+        follow_through_sessions:60,reset_sessions:80,follow_retest_window_sessions:80,context_sessions:756+row.base_sessions,context_sha256:'a'.repeat(64)};
+      const block={policy:'heartbeat_geometry_first_watch_v1',captured_at:stamp,scope:'observed_recent_same_day_research_only',
+        probability_calibrated:false,structural_cycle_policy:'heartbeat_prior_cycle_v2',fresh_verified_count:1,rows:[row]};
+      const daily={schema:'vestra_heartbeat_geometry_watch_daily_v1',chart_session_policy:'known_us_core_session_continuity_v1',generated_at:stamp,
+        source_commit:'a'.repeat(40),source_index_sha256:'b'.repeat(64),eligible_ticker_set_sha256:'c'.repeat(64),publication_index_sha256:'d'.repeat(64),
+        publication_membership_reverified:true,coverage:{eligible:100,attempted:100,distinct:100,with_ohlcv:100,daily_chart_evaluable:100,all_partitions_verified:true},
+        partition_captured_at:[stamp,stamp,stamp,stamp],heartbeat_geometry_first_watch:block};
+      const now=Date.parse('2026-12-30T08:20:00Z'),rows=w.rows(daily,now);
+      const ordinary={schema:'vestra_prebreakout_v1',chart_session_policy:daily.chart_session_policy,generated_at:stamp,heartbeat_geometry_first_watch:block};
+      const slot={generated_at:'2026-12-30T07:15:00Z',research_observations:{rows:[{ticker:row.ticker,evaluable:false}]}};
+      const follow={...daily,heartbeat_geometry_first_watch:{...block,rows:[{...row,sma150_cross_age_sessions:3}]}};
+      return {visible:rows.length,expiry:new Date(w.expiry(rows[0])).toISOString(),ordinary:w.rows(ordinary,now).length,
+        followup:w.rows(follow,now).length,opening:w.rows(daily,Date.parse('2026-12-30T14:30:00Z')).length,veto:w.combine(slot,daily,now).length};
+    },item);
+    expect(preopen).toEqual({visible:1,expiry:'2026-12-30T14:30:00.000Z',ordinary:0,followup:0,opening:0,veto:0});
   }
   await expect(rail).toContainText('não é uma previsão');
   await expect(rail.getByRole('button',{name:'Abrir dossier pré-breakout de BROKE'})).toHaveCount(0);

@@ -137,11 +137,29 @@
       seen.add(a.ticker);return true;
     }).map(a=>({ticker:a.ticker,evaluable:true,last_session:a.last_session,first_rejection:a.first_rejection,anticipatory_base:a}));
   }
-  function geometryWatchExpiry(row){
+  function geometryWatchExpiry(row,dailyVerified=row?.verified_daily_geometry_view===true){
     const stamp=Date.parse(row?.verified_at);
     if(!Number.isFinite(stamp))return NaN;
-    const day=new Date(stamp).toISOString().slice(0,10);
-    return Math.min(stamp+6*3600000,Date.parse(day+'T00:00:00Z')+86400000);
+    const day=new Date(stamp).toISOString().slice(0,10),midnight=Date.parse(day+'T00:00:00Z');
+    let expiry=stamp+6*3600000;
+    // A verified, complete daily US census may be collected at UTC midnight.
+    // Its previous-close first reclaim/approach is still a dated observation
+    // before the next 09:30 New York cash opening. Do not apply a six-hour
+    // rotating-slot TTL that can erase it before the user even wakes up.
+    // Keep follow-ups, pending MM50, ordinary slots and unknown venues on
+    // their existing expiry; later re-observation still vetoes the row.
+    const c=row?.structural_cycle_context,timing=geometryWatchTiming(row);
+    if(dailyVerified&&(timing==='approach'||timing==='first_close')&&initialCycleVerified(row)&&
+       c.provider_currency==='USD'&&['NYQ','ASE','PCX','NMS','NGM','NCM','BTS'].includes(c.provider_exchange)){
+      const halfDay=new Date(midnight+12*3600000);
+      const parts=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(halfDay);
+      const hour=Number(parts.find(p=>p.type==='hour')?.value),minute=Number(parts.find(p=>p.type==='minute')?.value);
+      if(Number.isInteger(hour)&&Number.isInteger(minute)){
+        const opening=midnight+(9*60+30+12*60-hour*60-minute)*60000;
+        if(stamp<opening)expiry=Math.max(expiry,opening);
+      }
+    }
+    return Math.min(expiry,midnight+86400000);
   }
   function dailyPartitionCount(n){
     return Number.isSafeInteger(n)&&n>=1&&n<=4000?Math.max(4,Math.ceil(n/500)):0;
@@ -246,7 +264,7 @@
          !dailyChartGeometryValid(a)||watchBaseState(a,true)!=='verified'||
          (publication>=CYCLE_REQUIRED_FROM&&!initialCycleVerified(a))||
          !/^[A-Z0-9.^-]{1,18}$/.test(String(a.ticker??''))||seen.has(a.ticker)||
-         !(stamp<=publication&&now<geometryWatchExpiry(a)&&session<stamp&&now-session<4*86400000)||
+         !(stamp<=publication&&now<geometryWatchExpiry(a,daily&&!pending)&&session<stamp&&now-session<4*86400000)||
          id?.ticker!==a.ticker||id.quote_type!=='EQUITY'||typeof id.name!=='string'||!id.name||
          typeof id.currency!=='string'||!id.currency||a.quote_identity_verified!==true||a.liquidity_floor_met!==true||
          !['mid_large_caps','small_caps'].includes(a.cap_group_index_units)||
@@ -285,7 +303,7 @@
            !Number.isFinite(d.up_ratio)||d.up_ratio<1||!Number.isFinite(d.down_ratio)||d.down_ratio<=0||d.down_ratio>.8)return false;
       }else return false;
       seen.add(a.ticker);return true;
-    });
+    }).map(a=>({...a,verified_daily_geometry_view:daily&&!pending}));
   }
   // Separate, non-eligible near miss. Only the exact immutable archive of
   // the complete daily publication can supply it; no positive-slope forgery.
