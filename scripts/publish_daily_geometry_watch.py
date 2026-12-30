@@ -109,6 +109,11 @@ def aggregate(parts, now=None, *, require_research=False):
                     or row.get("quote_identity_verified") is not True or row.get("liquidity_floor_met") is not True
                     or (require_cycle and not verified_initial_context(row))):
                 raise ValueError("invalid watch row or carried preview")
+            independent=row.get("independent_long_geometry")
+            if independent is not None and (not isinstance(independent,dict)
+                    or not stamp<=timestamp(independent["source_read_at"])<=now
+                    or timestamp(independent["source_read_at"]).date()!=stamp.date()):
+                raise ValueError("unverified independent geometry read clock")
             usd=row.get("usd_turnover20");group=row.get("cap_group_index_units")
             if group not in ("small_caps","mid_large_caps") or type(usd) not in (int,float) or not math.isfinite(usd) or usd<(1e6 if group=="small_caps" else 5e6):
                 raise ValueError("unverified liquidity")
