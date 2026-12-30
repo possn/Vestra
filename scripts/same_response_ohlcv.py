@@ -240,3 +240,67 @@ def compare_local_preparation_basis(captured, raw_rows, adjusted_rows, stage, lo
         k: compare_raw_basis(captured[k]["raw_basis_proof"],
                              raw_basis_proof(raw_rows, adjusted_rows, s, minimum_sessions=80), s)
         for k, s in selections.items()}}
+
+
+# Research-only diagnostic for the short scan vs the already-fetched long
+# response. Its selection is the actual frozen watch anchor (base plus 41
+# pre-base proof bars), not the separate 300-session transition capture.
+GEOMETRY_ANCHOR_BASIS_POLICY = "geometry_watch_anchor_raw_basis_v1"
+
+
+def geometry_anchor_raw_basis(raw_rows, adjusted_rows, watch):
+    """Freeze only the exact, independently reproducible adjusted anchor."""
+    import hashlib
+    import json
+    try:
+        proof = watch["watch_base_evidence"]
+        n = proof["history_sessions"]
+        if (proof["state"] != "verified_pre_pivot" or proof["prior_breakout_history_complete"] is not True
+                or type(n) is not int or n != watch["base_sessions"] + 41 or not 121 <= n <= 281
+                or len(adjusted_rows) < n):
+            return None
+        sample = adjusted_rows[-n:]
+        if sample[41]["date"] != proof["base_start_session"] or sample[-1]["date"] != proof["observed_session"]:
+            return None
+        digest = hashlib.sha256(json.dumps([[r[k] for k in RAW_FIELDS] for r in sample],
+                     separators=(",", ":"), allow_nan=False).encode()).hexdigest()
+        if digest != proof["closed_bar_sha256"]:
+            return None
+        selection = {"normalization_policy": POLICY, "sessions": n,
+                     "first_session": sample[0]["date"], "last_session": sample[-1]["date"]}
+        basis = raw_basis_proof(raw_rows, sample, selection, minimum_sessions=80)
+        if basis is None:
+            return None
+        return {"policy": GEOMETRY_ANCHOR_BASIS_POLICY, "anchor_sha256": digest,
+                "selection": selection, "raw_basis": basis}
+    except (KeyError, TypeError, ValueError, OverflowError, AttributeError, IndexError):
+        return None
+
+
+def compare_geometry_anchor_basis(captured, raw_rows, adjusted_rows, watch):
+    """Classify a long-response conflict without changing the frozen watch."""
+    if captured is None:
+        return {"status": "not_captured", "changed_fields": []}
+    try:
+        proof=watch["watch_base_evidence"]
+        selection=captured["selection"]
+        n=selection["sessions"]
+        if (captured["policy"] != GEOMETRY_ANCHOR_BASIS_POLICY
+                or captured["anchor_sha256"] != proof["closed_bar_sha256"]
+                or n != proof["history_sessions"] or n != watch["base_sessions"] + 41
+                or selection["last_session"] != proof["observed_session"]
+                or not valid_raw_basis_proof(captured["raw_basis"], selection)):
+            return {"status": "invalid_capture_proof", "changed_fields": []}
+        replay=raw_basis_proof(raw_rows, adjusted_rows, selection, minimum_sessions=80)
+        result=compare_raw_basis(captured["raw_basis"], replay, selection)
+        # A missing/extra date is not a valid field comparison. Same length
+        # but shifted dates appear as a changed date digest rather than a
+        # repaired anchor; no missing candle is reconstructed.
+        selected=[r["date"] for r in raw_rows if selection["first_session"] <= r["date"] <= selection["last_session"]]
+        result["window_sessions"]=n
+        result["first_session"]=selection["first_session"]
+        result["last_session"]=selection["last_session"]
+        result["window_date_count_matches"]=len(selected)==n
+        return result
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return {"status": "invalid_capture_proof", "changed_fields": []}

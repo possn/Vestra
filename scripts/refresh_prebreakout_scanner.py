@@ -2949,7 +2949,7 @@ def cycle_history_observation(provider,ticker,currency,now,cache=None):
     return result
 
 
-def observe_structural_cycle(provider,row,canonical,now,cache=None):
+def observe_structural_cycle(provider,row,canonical,now,cache=None,*,anchor_basis=None):
     """At most one 5-year same-response request per shortlisted name.
 
     Do not merge a revised input into the original capture. Positive
@@ -2969,8 +2969,12 @@ def observe_structural_cycle(provider,row,canonical,now,cache=None):
         closed=at_or_after_history_boundary(closed,reviewed_history_boundary(ticker,canonical,now.date()))
         outcome=classify_geometry_cycle(closed,proof["base_start_session"],row["last_session"])
         same=watch_base_evidence(closed,row,now.date())==proof
-        if not same:return {**unknown,"reason":"frozen_base_anchor_mismatch",
-                            "observed_context_state":outcome["state"]}
+        if not same:
+            from same_response_ohlcv import compare_geometry_anchor_basis
+            diagnostic=compare_geometry_anchor_basis(anchor_basis,observed.get("closed_raw",[]),closed,row)
+            return {**unknown,"reason":"frozen_base_anchor_mismatch",
+                    "observed_context_state":outcome["state"],
+                    "anchor_raw_basis_diagnostic":diagnostic}
         return {**outcome,"ticker":ticker,"provider_currency":quote["currency"],
                 "provider_exchange":quote["exchangeName"],"provider_instrument_type":quote["instrumentType"],
                 "anchor_verified":True,"anchor_sha256":proof["closed_bar_sha256"]}
@@ -3067,7 +3071,7 @@ def independent_long_stage_capture(observed,row,canonical,fx,directory,now):
         return {**unknown,"status":"independent_observation_invalid"}
 
 
-def attach_structural_cycles(cases,provider,canonical,now,limit=4,cache=None):
+def attach_structural_cycles(cases,provider,canonical,now,limit=4,cache=None,*,anchor_bases=None):
     """Budget at most four long histories per ordinary/daily partition.
 
     Ready geometry-first cases have priority; near-control cases may use
@@ -3085,7 +3089,8 @@ def attach_structural_cycles(cases,provider,canonical,now,limit=4,cache=None):
         reused=cache is not None and key in cache
         if (attempted<limit or reused) and identity.get("quote_type")=="EQUITY":
             if not reused:attempted+=1
-            row["structural_cycle_context"]=observe_structural_cycle(provider,row,identity,now,cache)
+            kwargs={"anchor_basis":anchor_bases.get(ticker)} if anchor_bases is not None else {}
+            row["structural_cycle_context"]=observe_structural_cycle(provider,row,identity,now,cache,**kwargs)
         else:
             row["structural_cycle_context"]={"policy":POLICY,"state":"unknown","reason":"cycle_check_budget_or_identity"}
     return attempted
@@ -3258,6 +3263,7 @@ def main(*, capture_daily_transition_research=False):
     daily_transition_anchor_fields={}
     daily_transition_selection_inputs={}
     daily_transition_raw_basis_proofs={}
+    geometry_anchor_bases={}
     geometry_first_stages={}
     transition_rejections={}
     recovery_funnel={k:{"observed":0,"accepted":0,"first_rejection_counts":{},"window_rejection_counts":{}} for k in ("small_caps","mid_large_caps","unknown_cap")}
@@ -3716,6 +3722,11 @@ def main(*, capture_daily_transition_research=False):
                             liquidity_floor_met=usd>=(1_000_000 if small else 5_000_000) if usd is not None else None,
                             quote_identity_verified=bool(cached_identity),source="yahoo:daily_ohlcv")
                         stage=geometry_first_case["stage"]
+                        if stage in ("approaching_sma150","fresh_sma150_reclaim"):
+                            from same_response_ohlcv import geometry_anchor_raw_basis
+                            anchor_basis=geometry_anchor_raw_basis(original_raw,chart_bars,geometry_first_case)
+                            if anchor_basis is not None:
+                                geometry_anchor_bases[ticker]=anchor_basis
                         if capture_daily_transition_research and stage in ("approaching_sma150","fresh_sma150_reclaim"):
                             from daily_geometry_transition_research import field_digests, selection_input
                             daily_transition_anchor_fields[ticker]=field_digests(chart_bars,geometry_first_case["base_sessions"])
@@ -3922,7 +3933,7 @@ def main(*, capture_daily_transition_research=False):
     long_cache={}
     ready_geometry=[r for r in geometry_cases if geometry_first_watch_kind(r) is not None]
     controls=[r for r in geometry_cases if geometry_first_watch_kind(r) is None]
-    cycle_checks=attach_structural_cycles(ready_geometry,yf,benchmark_identity_rows,now,cache=long_cache)
+    cycle_checks=attach_structural_cycles(ready_geometry,yf,benchmark_identity_rows,now,cache=long_cache,anchor_bases=geometry_anchor_bases)
     # Share the pre-existing maximum four unique long reads across all observed
     # research rows. A ticker seen in both lanes gets one same-response read.
     ignition_status={};ignition_rows=[];stage_status={};stage_rows=[]
@@ -3961,7 +3972,7 @@ def main(*, capture_daily_transition_research=False):
                 row["independent_long_response"]=independent_long_stage_capture(
                     long_cache.get(key),row,benchmark_identity_rows.get(row["ticker"]) or {},fx,listing_directory,now)
     cycle_checks+=attach_structural_cycles(controls,yf,benchmark_identity_rows,now,
-        limit=max(0,4-cycle_checks-ignition_checks-stage_checks),cache=long_cache)
+        limit=max(0,4-cycle_checks-ignition_checks-stage_checks),cache=long_cache,anchor_bases=geometry_anchor_bases)
     # A local-base watch uses the fresh independent same-response observation
     # only; never splice changed fields from the former frozen stage.
     local_rows=[]

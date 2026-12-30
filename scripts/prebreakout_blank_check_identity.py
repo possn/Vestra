@@ -57,7 +57,17 @@ _DEC29_IDENTITIES={
         'https://www.sec.gov/Archives/edgar/data/2032528/000110465926126320/R1.htm'),
 }
 
+# Dec30 official Nasdaq directory plus SEC 10-Q shell-company cover.
+_DEC30_REVIEWED=date(2026,12,31)
+_DEC30_REVIEW_BY=date(2027,1,31)
+_DEC30_IDENTITIES={
+    'CRAQ': ('Cal Redwood Acquisition Corp.', None, 'Cal Redwood Acquisition Corp. - Class A Ordinary Shares', 'NGM',
+        'https://www.sec.gov/Archives/edgar/data/2058359/000205835926000011/R1.htm'),
+}
+
 def _evidence(symbol, as_of):
+    if symbol in _DEC30_IDENTITIES:
+        return _DEC30_IDENTITIES[symbol] if _DEC30_REVIEWED <= as_of < _DEC30_REVIEW_BY else None
     if symbol in _DEC29_IDENTITIES:
         return _DEC29_IDENTITIES[symbol] if _DEC29_REVIEWED <= as_of < _DEC29_REVIEW_BY else None
     return _IDENTITIES.get(symbol) if REVIEWED <= as_of < REVIEW_BY else None
