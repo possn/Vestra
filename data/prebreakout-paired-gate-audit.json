@@ -1,38 +1,38 @@
 {
   "schema": "vestra_prebreakout_paired_gate_audit_v1",
-  "observed_at": "2026-12-31T08:15:43.732809+00:00",
+  "observed_at": "2026-12-31T16:52:22.050510+00:00",
   "scope": "same_slot_same_ticker_as_observed_not_out_of_sample",
-  "eligible_universe": 2738,
+  "eligible_universe": 2954,
   "attempted": 500,
   "counts": {
-    "base_width_pass": 88,
-    "both_geometry_below_unbroken_pivot": 10,
-    "both_geometry_pass": 13,
-    "evaluable": 407,
-    "geometry_both_rejected_ma": 9,
-    "geometry_both_unbroken_rejected_ma": 7,
-    "ma_first_rejection": 329,
-    "not_evaluable": 93,
-    "paired_evaluable": 407,
-    "sequential_contractions_pass": 43,
+    "base_width_pass": 71,
+    "both_geometry_below_unbroken_pivot": 7,
+    "both_geometry_pass": 10,
+    "evaluable": 378,
+    "geometry_both_rejected_ma": 8,
+    "geometry_both_unbroken_rejected_ma": 5,
+    "ma_first_rejection": 339,
+    "not_evaluable": 122,
+    "paired_evaluable": 378,
+    "sequential_contractions_pass": 38,
     "strict_structural_pass": 0
   },
   "overlapping_ma_failed_checks": {
-    "ma150_above_ma200": 167,
-    "ma150_rising_10": 210,
-    "ma200_rising_10": 174,
-    "ma50_above_ma150": 214,
-    "ma50_rising_10": 209,
-    "price_above_ma50": 233
+    "ma150_above_ma200": 203,
+    "ma150_rising_10": 246,
+    "ma200_rising_10": 217,
+    "ma50_above_ma150": 266,
+    "ma50_rising_10": 262,
+    "price_above_ma50": 251
   },
   "independent_ma_geometry_matrix": {
     "counts": {
-      "geometry_fail_ma_fail": 322,
-      "geometry_fail_ma_pass": 75,
-      "geometry_pass_ma_fail": 7,
-      "geometry_pass_ma_pass": 3,
+      "geometry_fail_ma_fail": 334,
+      "geometry_fail_ma_pass": 37,
+      "geometry_pass_ma_fail": 5,
+      "geometry_pass_ma_pass": 2,
       "missing_or_conflicting_ma_capture": 0,
-      "paired_rows": 407
+      "paired_rows": 378
     },
     "paired_coverage_of_evaluable": 1.0,
     "scope": "same_ticker_same_slot_completed_bars_only",
@@ -45,15 +45,15 @@
     "counts": {
       "alternate_phase_only": 12,
       "both_fixed_and_swing_pass": 1,
-      "fixed_pass_on_phase_sample": 13,
-      "fixed_pass_on_swing_sample": 10,
-      "fixed_pass_phase_robust": 7,
-      "phase_any_pass": 25,
-      "phase_comparable": 407,
-      "phase_two_or_more_pass": 14,
-      "swing_comparable": 407,
-      "swing_only_pass": 0,
-      "swing_pass": 1
+      "fixed_pass_on_phase_sample": 10,
+      "fixed_pass_on_swing_sample": 7,
+      "fixed_pass_phase_robust": 8,
+      "phase_any_pass": 22,
+      "phase_comparable": 378,
+      "phase_two_or_more_pass": 18,
+      "swing_comparable": 378,
+      "swing_only_pass": 4,
+      "swing_pass": 5
     },
     "missing_or_unverifiable": {},
     "swing_geometry_is_independent_not_a_live_signal": true,
@@ -65,41 +65,7 @@
   "calibrated_probability": null,
   "sample_not_recommendations": [
     {
-      "ticker": "BNP.PA",
-      "first_rejection": "moving_average_structure",
-      "ma_failed_checks": [
-        "ma50_above_ma150"
-      ],
-      "close_position20": 0.959,
-      "relative_strength_observed": false,
-      "research_only": true
-    },
-    {
-      "ticker": "GAMI",
-      "first_rejection": "moving_average_structure",
-      "ma_failed_checks": [
-        "ma50_rising_10",
-        "price_above_ma50"
-      ],
-      "close_position20": 0.102,
-      "relative_strength_observed": false,
-      "research_only": true
-    },
-    {
-      "ticker": "LHX",
-      "first_rejection": "moving_average_structure",
-      "ma_failed_checks": [
-        "ma150_above_ma200",
-        "ma150_rising_10",
-        "ma200_rising_10",
-        "ma50_above_ma150"
-      ],
-      "close_position20": 0.92,
-      "relative_strength_observed": false,
-      "research_only": true
-    },
-    {
-      "ticker": "MALT.PA",
+      "ticker": "CMO.PA",
       "first_rejection": "moving_average_structure",
       "ma_failed_checks": [
         "ma150_above_ma200",
@@ -109,45 +75,58 @@
         "ma50_rising_10",
         "price_above_ma50"
       ],
-      "close_position20": 0.333,
+      "close_position20": 0.546,
       "relative_strength_observed": false,
       "research_only": true
     },
     {
-      "ticker": "NG.L",
+      "ticker": "CRAP.PA",
+      "first_rejection": "moving_average_structure",
+      "ma_failed_checks": [
+        "ma150_above_ma200",
+        "ma150_rising_10",
+        "ma200_rising_10",
+        "ma50_above_ma150",
+        "ma50_rising_10"
+      ],
+      "close_position20": 0.831,
+      "relative_strength_observed": false,
+      "research_only": true
+    },
+    {
+      "ticker": "CRSU.PA",
+      "first_rejection": "moving_average_structure",
+      "ma_failed_checks": [
+        "ma150_above_ma200",
+        "ma150_rising_10",
+        "ma200_rising_10",
+        "ma50_above_ma150",
+        "ma50_rising_10",
+        "price_above_ma50"
+      ],
+      "close_position20": 0.183,
+      "relative_strength_observed": false,
+      "research_only": true
+    },
+    {
+      "ticker": "GLO.PA",
       "first_rejection": "moving_average_structure",
       "ma_failed_checks": [
         "ma150_above_ma200",
         "ma150_rising_10",
         "ma200_rising_10"
       ],
-      "close_position20": 0.568,
+      "close_position20": 0.789,
       "relative_strength_observed": false,
       "research_only": true
     },
     {
-      "ticker": "NU",
+      "ticker": "PERI",
       "first_rejection": "moving_average_structure",
       "ma_failed_checks": [
-        "ma150_above_ma200",
-        "ma200_rising_10",
-        "ma50_above_ma150",
-        "ma50_rising_10"
+        "ma150_above_ma200"
       ],
-      "close_position20": 0.58,
-      "relative_strength_observed": false,
-      "research_only": true
-    },
-    {
-      "ticker": "O",
-      "first_rejection": "moving_average_structure",
-      "ma_failed_checks": [
-        "ma150_above_ma200",
-        "ma150_rising_10",
-        "ma200_rising_10",
-        "ma50_above_ma150"
-      ],
-      "close_position20": 0.429,
+      "close_position20": 0.081,
       "relative_strength_observed": false,
       "research_only": true
     }
