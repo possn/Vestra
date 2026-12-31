@@ -433,12 +433,19 @@
     for(let t=t0+day;t<=today;t+=day)if(!nonSession(t))return false;
     return true;
   }
+  function localBaseArchiveValid(row,publication,now){
+    // Independent long-history evidence can finish after the partition census.
+    // Reconstruct validation only once both timestamps existed, never on a
+    // future clock, and preserve the original same-day and session checks.
+    const replay=Math.max(publication,Date.parse(row?.source_read_at));
+    return Number.isFinite(replay)&&replay<=now&&localBaseClosedDays(row,now)&&localBaseRowValid(row,publication,replay);
+  }
   function localBaseRows(slot,daily,attempt,now=Date.now()){
     if(!validDailyGeometry(daily)||dailyGeometryStatus(attempt,daily,now,slot)?.incomplete)return [];
     const block=daily.heartbeat_local_base_watch,complete=Date.parse(daily.generated_at);
     const validBlock=(b,p)=>b?.policy===LOCAL_BASE_POLICY&&b.scope==='observed_recent_same_day_research_only'&&b.captured_at===p.generated_at&&
       b.research_only===true&&b.no_eligibility_effect===true&&b.probability_calibrated===false&&Array.isArray(b.rows);
-    if(!validBlock(block,daily)||block.rows.length>4)return [];
+    if(!validBlock(block,daily)||block.rows.length>4||complete>now)return [];
     const attempted=new Set((Array.isArray(slot?.research_observations?.rows)?slot.research_observations.rows:[]).map(r=>r?.ticker));
     const ordinary=slot?.heartbeat_local_base_watch,slotTime=Date.parse(slot?.generated_at);
     const seen=new Set(),out=[];
@@ -449,14 +456,14 @@
       // A closed-market archived view is not a new verification or a signal.
       // Validate the original capture at its actual publication time; never
       // carry beyond a new scheduled trading date or a later failed recheck.
-      const archived=!live&&complete<=now&&localBaseClosedDays(row,now)&&localBaseRowValid(row,complete,complete);
+      const archived=!live&&localBaseArchiveValid(row,complete,now);
       if(!live&&!archived)continue;
       let current=row;
       if(slotTime>Date.parse(row.verified_at)&&attempted.has(row.ticker)){
         if(!chartSessionPolicyValid(slot)||!validBlock(ordinary,slot))continue;
         const fresh=ordinary.rows.find(x=>x.ticker===row.ticker);
-        if(!fresh||fresh.verified_at!==slot.generated_at||!(localBaseRowValid(fresh,slotTime,now)||
-           (archived&&localBaseClosedDays(fresh,now)&&localBaseRowValid(fresh,slotTime,Math.max(slotTime,Date.parse(fresh.source_read_at)))&&fresh.last_session===row.last_session))||
+        if(!fresh||slotTime>now||fresh.verified_at!==slot.generated_at||!(localBaseRowValid(fresh,slotTime,now)||
+           (archived&&localBaseArchiveValid(fresh,slotTime,now)&&fresh.last_session===row.last_session))||
            !['ticker','name','currency','quote_type'].every(k=>fresh.canonical_identity[k]===row.canonical_identity[k]))continue;
         current=fresh;
       }

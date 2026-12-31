@@ -550,6 +550,9 @@ test('iPhone/WebKit: complete daily local-base preparation opens the chart in Ho
   const row=structuredClone(require('../fixtures/local-base-watch.json'));
   row.daily_partition=0;
   const stamp='2026-12-25T12:03:00Z',now='2026-12-25T12:05:00Z';
+  // The actual daily publisher may complete an independent chart read after
+  // the last partition's census timestamp (as observed on 31 December).
+  row.source_read_at='2026-12-25T12:04:00Z';
   const geometry={policy:'heartbeat_geometry_first_watch_v1',captured_at:stamp,scope:'observed_recent_same_day_research_only',
     probability_calibrated:false,structural_cycle_policy:'heartbeat_prior_cycle_v2',fresh_verified_count:0,rows:[]};
   const invalid=structuredClone(row);invalid.ticker='BROKE';invalid.canonical_identity.ticker='BROKE';invalid.provider_quote.symbol='BROKE';
@@ -641,6 +644,18 @@ test('iPhone/WebKit: complete daily local-base preparation opens the chart in Ho
   expect(closed.pending).toMatchObject({pending:true,incomplete:false});
   expect(closed.pending.text).toContain('Nova avaliação integral pendente');
   expect(closed.pending.text).toContain('1796/1928 gráficos avaliáveis nessa leitura');
+  const newYear=await page.evaluate(feed=>{
+    const f=globalThis.VestraHeartbeatGeometryWatch;
+    const shifted=JSON.parse(JSON.stringify(feed).replaceAll('2026-12-25','2027-01-01').replaceAll('2026-12-24','2026-12-31'));
+    const read=(d,t,slot=null)=>f.localBase(slot,d,null,Date.parse(t)).map(r=>[r.ticker,r.closed_market_archive===true]);
+    const days=['2027-01-01T12:03:30Z','2027-01-01T12:05:00Z','2027-01-02T12:05:00Z','2027-01-03T23:59:00Z','2027-01-04T00:00:00Z'];
+    const bad=structuredClone(shifted);bad.heartbeat_local_base_watch.rows[0].source_read_at='2027-01-03T13:00:00Z';
+    const wrongDay=structuredClone(shifted);wrongDay.heartbeat_local_base_watch.rows[0].source_read_at='2027-01-02T00:01:00Z';
+    const old=JSON.parse(JSON.stringify(shifted).replaceAll('2026-12-31','2026-12-30'));
+    const later={schema:'vestra_prebreakout_v1',chart_session_policy:'known_us_core_session_continuity_v1',generated_at:'2027-01-02T10:00:00Z',research_observations:{rows:[{ticker:'AAPL',evaluable:false}]}};
+    return {days:days.map(t=>read(shifted,t)),future:read(bad,days[2]),wrongDay:read(wrongDay,days[2]),missedSession:read(old,days[2]),failedRecheck:read(shifted,days[2],later)};
+  },daily);
+  expect(newYear).toEqual({days:[[],[['AAPL',false]],[['AAPL',true]],[['AAPL',true]],[]],future:[],wrongDay:[],missedSession:[],failedRecheck:[]});
   await page.clock.setFixedTime(new Date('2026-12-26T12:05:00Z'));
   await page.goto('/index.html');
   const weekendRail=page.getByRole('complementary',{name:'Radar pré-breakout'});
