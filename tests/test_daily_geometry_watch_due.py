@@ -93,13 +93,33 @@ class DailyWatchDueTests(unittest.TestCase):
         dt=lambda h,m: self.now.replace(hour=h,minute=m)
         self.assertFalse(due(self.root,"schedule",dt(7,46)))
         self.assertTrue(due(self.root,"schedule",dt(7,47)))
-        self.assertFalse(due(self.root,"workflow_run",dt(8,16)))
+        self.assertFalse(due(self.root,"workflow_run",dt(7,46)))
+        self.assertTrue(due(self.root,"workflow_run",dt(7,47)))
+        self.assertTrue(due(self.root,"workflow_run",dt(8,14)))
         self.assertTrue(due(self.root,"workflow_run",dt(8,17)))
         self.assertTrue(due(self.root,"workflow_run",dt(9,1)))
         self.assertTrue(due(self.root,"workflow_run",dt(10,6)))
         self.assertFalse(due(self.root,"workflow_run",self.now.replace(day=26)))
         self.assertFalse(due(self.root,"schedule",self.now.replace(day=27)))
         with self.assertRaises(ValueError):due(self.root,"workflow_dispatch",self.now)
+
+    def test_dec31_earnings_clock_recovers_missing_primary_without_duplicate(self):
+        now=datetime(2026,12,31,8,14,45,tzinfo=timezone.utc)
+        self.now=now
+        self.archive=self.archive.with_name("2026-12-31.json")
+        schema="vestra_heartbeat_geometry_watch_daily_v1"
+        self.watch.write_text(json.dumps({**self.publication(schema,"2026-12-30T20:03:48+00:00"),"chart_session_policy":"known_us_core_session_continuity_v1"}))
+        self.assertTrue(due(self.root,"workflow_run",now))
+        stamp="2026-12-31T08:13:00+00:00"
+        self.watch.write_text(json.dumps({**self.publication(schema,stamp),"chart_session_policy":"known_us_core_session_continuity_v1"}))
+        self.archive.write_text(json.dumps({**self.publication("vestra_daily_geometry_transition_archive_v1",stamp),"chart_session_policy":"known_us_core_session_continuity_v1"}))
+        self.assertFalse(due(self.root,"workflow_run",now))
+        attempt=self.publication(schema,stamp)
+        attempt.update(schema="vestra_heartbeat_geometry_attempt_v1",status="incomplete_chart_coverage",source_index_reverified=True,chart_session_policy="known_us_core_session_continuity_v1")
+        attempt["coverage"]["daily_chart_evaluable"]=660
+        (self.root/"data/heartbeat-geometry-attempt.json").write_text(json.dumps(attempt))
+        self.archive.unlink()
+        self.assertFalse(due(self.root,"workflow_run",now))
 
     def test_verified_pair_suppresses_duplicate_but_not_missing_archive(self):
         self.publish()

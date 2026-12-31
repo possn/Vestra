@@ -16,10 +16,11 @@ from prebreakout_session_integrity import publication_policy_valid
 # The previous 09:12 cron was absent/delayed on Dec 23–25. The actual
 # independent clock at 09:01 on Dec 24 was too early to recover it.
 # Start after normal 06:15 market refresh; keep 09:12 as a second clock.
-# Same-day immutable coverage, roster fingerprint and cooldown still
-# suppress duplicate downloads. No session or eligibility rule changes.
+# The primary schedule and successful independent clocks share the same
+# opening boundary. On Dec31 the earnings clock ran at 08:14, after the
+# missed 07:47 schedule but three minutes before the old recovery boundary.
+# The workflow-level lock plus same-day proof/cooldown still deduplicate.
 PRIMARY = time(7,47)
-RECOVERY = time(8,17)
 INCOMPLETE_COOLDOWN = timedelta(hours=2)
 
 def partition_count(eligible):
@@ -180,7 +181,7 @@ def due(root,event,now):
         # Code updates ordinarily trigger validation, but not repeated full
         # pulls during a recently verified data outage. Manual dispatch is unchanged.
         return True
-    if now.weekday()>=5 or now.time()<(RECOVERY if event=="workflow_run" else PRIMARY):
+    if now.weekday()>=5 or now.time()<PRIMARY:
         return False
     watch_path=root/"data/heartbeat-geometry-watch.json"
     complete=(
