@@ -1,38 +1,38 @@
 {
   "schema": "vestra_prebreakout_paired_gate_audit_v1",
-  "observed_at": "2026-12-31T16:52:22.050510+00:00",
+  "observed_at": "2026-12-31T22:23:22.362733+00:00",
   "scope": "same_slot_same_ticker_as_observed_not_out_of_sample",
   "eligible_universe": 2954,
   "attempted": 500,
   "counts": {
-    "base_width_pass": 71,
-    "both_geometry_below_unbroken_pivot": 7,
-    "both_geometry_pass": 10,
-    "evaluable": 378,
-    "geometry_both_rejected_ma": 8,
-    "geometry_both_unbroken_rejected_ma": 5,
-    "ma_first_rejection": 339,
-    "not_evaluable": 122,
-    "paired_evaluable": 378,
-    "sequential_contractions_pass": 38,
+    "base_width_pass": 100,
+    "both_geometry_below_unbroken_pivot": 10,
+    "both_geometry_pass": 16,
+    "evaluable": 435,
+    "geometry_both_rejected_ma": 13,
+    "geometry_both_unbroken_rejected_ma": 8,
+    "ma_first_rejection": 329,
+    "not_evaluable": 65,
+    "paired_evaluable": 435,
+    "sequential_contractions_pass": 59,
     "strict_structural_pass": 0
   },
   "overlapping_ma_failed_checks": {
-    "ma150_above_ma200": 203,
-    "ma150_rising_10": 246,
-    "ma200_rising_10": 217,
-    "ma50_above_ma150": 266,
-    "ma50_rising_10": 262,
-    "price_above_ma50": 251
+    "ma150_above_ma200": 139,
+    "ma150_rising_10": 181,
+    "ma200_rising_10": 146,
+    "ma50_above_ma150": 196,
+    "ma50_rising_10": 182,
+    "price_above_ma50": 194
   },
   "independent_ma_geometry_matrix": {
     "counts": {
-      "geometry_fail_ma_fail": 334,
-      "geometry_fail_ma_pass": 37,
-      "geometry_pass_ma_fail": 5,
+      "geometry_fail_ma_fail": 321,
+      "geometry_fail_ma_pass": 104,
+      "geometry_pass_ma_fail": 8,
       "geometry_pass_ma_pass": 2,
       "missing_or_conflicting_ma_capture": 0,
-      "paired_rows": 378
+      "paired_rows": 435
     },
     "paired_coverage_of_evaluable": 1.0,
     "scope": "same_ticker_same_slot_completed_bars_only",
@@ -43,17 +43,17 @@
   "alternative_geometry_comparison": {
     "method": "same_ticker_same_slot_complete_case_only",
     "counts": {
-      "alternate_phase_only": 12,
-      "both_fixed_and_swing_pass": 1,
-      "fixed_pass_on_phase_sample": 10,
-      "fixed_pass_on_swing_sample": 7,
-      "fixed_pass_phase_robust": 8,
-      "phase_any_pass": 22,
-      "phase_comparable": 378,
-      "phase_two_or_more_pass": 18,
-      "swing_comparable": 378,
+      "alternate_phase_only": 27,
+      "both_fixed_and_swing_pass": 0,
+      "fixed_pass_on_phase_sample": 16,
+      "fixed_pass_on_swing_sample": 10,
+      "fixed_pass_phase_robust": 15,
+      "phase_any_pass": 43,
+      "phase_comparable": 435,
+      "phase_two_or_more_pass": 29,
+      "swing_comparable": 435,
       "swing_only_pass": 4,
-      "swing_pass": 5
+      "swing_pass": 4
     },
     "missing_or_unverifiable": {},
     "swing_geometry_is_independent_not_a_live_signal": true,
@@ -65,7 +65,7 @@
   "calibrated_probability": null,
   "sample_not_recommendations": [
     {
-      "ticker": "CMO.PA",
+      "ticker": "ADYEN.AS",
       "first_rejection": "moving_average_structure",
       "ma_failed_checks": [
         "ma150_above_ma200",
@@ -75,58 +75,84 @@
         "ma50_rising_10",
         "price_above_ma50"
       ],
-      "close_position20": 0.546,
+      "close_position20": 0.621,
       "relative_strength_observed": false,
       "research_only": true
     },
     {
-      "ticker": "CRAP.PA",
+      "ticker": "BN.PA",
       "first_rejection": "moving_average_structure",
       "ma_failed_checks": [
-        "ma150_above_ma200",
-        "ma150_rising_10",
         "ma200_rising_10",
-        "ma50_above_ma150",
-        "ma50_rising_10"
-      ],
-      "close_position20": 0.831,
-      "relative_strength_observed": false,
-      "research_only": true
-    },
-    {
-      "ticker": "CRSU.PA",
-      "first_rejection": "moving_average_structure",
-      "ma_failed_checks": [
-        "ma150_above_ma200",
-        "ma150_rising_10",
-        "ma200_rising_10",
-        "ma50_above_ma150",
-        "ma50_rising_10",
         "price_above_ma50"
       ],
-      "close_position20": 0.183,
+      "close_position20": 0.285,
       "relative_strength_observed": false,
       "research_only": true
     },
     {
-      "ticker": "GLO.PA",
-      "first_rejection": "moving_average_structure",
-      "ma_failed_checks": [
-        "ma150_above_ma200",
-        "ma150_rising_10",
-        "ma200_rising_10"
-      ],
-      "close_position20": 0.789,
-      "relative_strength_observed": false,
-      "research_only": true
-    },
-    {
-      "ticker": "PERI",
+      "ticker": "CBOE",
       "first_rejection": "moving_average_structure",
       "ma_failed_checks": [
         "ma150_above_ma200"
       ],
-      "close_position20": 0.081,
+      "close_position20": 0.712,
+      "relative_strength_observed": false,
+      "research_only": true
+    },
+    {
+      "ticker": "FER",
+      "first_rejection": "moving_average_structure",
+      "ma_failed_checks": [
+        "ma150_above_ma200",
+        "ma150_rising_10",
+        "ma200_rising_10",
+        "ma50_above_ma150"
+      ],
+      "close_position20": 0.626,
+      "relative_strength_observed": false,
+      "research_only": true
+    },
+    {
+      "ticker": "FER.MC",
+      "first_rejection": "moving_average_structure",
+      "ma_failed_checks": [
+        "ma150_above_ma200",
+        "ma150_rising_10"
+      ],
+      "close_position20": 0.825,
+      "relative_strength_observed": false,
+      "research_only": true
+    },
+    {
+      "ticker": "LMT",
+      "first_rejection": "moving_average_structure",
+      "ma_failed_checks": [
+        "ma150_above_ma200",
+        "ma200_rising_10"
+      ],
+      "close_position20": 0.974,
+      "relative_strength_observed": false,
+      "research_only": true
+    },
+    {
+      "ticker": "RMD",
+      "first_rejection": "moving_average_structure",
+      "ma_failed_checks": [
+        "ma200_rising_10",
+        "price_above_ma50"
+      ],
+      "close_position20": 0.514,
+      "relative_strength_observed": false,
+      "research_only": true
+    },
+    {
+      "ticker": "VMC",
+      "first_rejection": "moving_average_structure",
+      "ma_failed_checks": [
+        "ma150_above_ma200"
+      ],
+      "close_position20": 0.527,
       "relative_strength_observed": false,
       "research_only": true
     }
