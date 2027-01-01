@@ -161,6 +161,11 @@ def fed_events(s: requests.Session) -> list[dict]:
             continue
         section = match.group(1)
         for m in re.finditer(rf"\b({months})\s+(\d{{1,2}})-(\d{{1,2}})(\*)?", section):
+            # The Fed labels strategy-only meetings immediately after their
+            # dates. The investor calendar lists scheduled policy decisions,
+            # not strategy discussions with no announced decision time.
+            if re.match(r"\s+Monetary Policy Strategy Meeting\b", section[m.end():], flags=re.I):
+                continue
             month = MONTHS[m.group(1)]
             start = date(year, month, int(m.group(2)))
             end = date(year, month, int(m.group(3)))

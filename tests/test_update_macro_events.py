@@ -195,6 +195,24 @@ class MacroCalendarTests(unittest.TestCase):
                 pairs = [(e['date'], e['date_end']) for e in mod.fed_events(_Session(page))]
                 self.assertEqual(pairs, expected)
 
+    def test_fed_strategy_meeting_is_not_a_scheduled_decision(self):
+        page = """<h4>2027 FOMC Meetings</h4>
+        <div>January 26-27</div> <div>March 16-17*</div>
+        <div>April 27-28</div> <div>June 8-9*</div>
+        <div>July 27-28</div> <div>September 14-15*</div>
+        <div class="row fomc-meeting"><div>October</div> <div>26-27</div>
+        <div class="fomc-meeting__minutes"><p>Monetary Policy Strategy Meeting</p></div></div>
+        <div>November 16-17*</div> <p>Note: meeting dates are tentative.</p>"""
+        from unittest.mock import patch
+        with patch.object(mod, 'date', wraps=date) as clock:
+            clock.today.return_value = date(2027, 1, 1)
+            rows = mod.fed_events(_Session(page))
+        self.assertEqual([e['date_end'] for e in rows], [
+            '2027-01-27', '2027-03-17', '2027-04-28', '2027-06-09',
+            '2027-07-28', '2027-09-15', '2027-11-17',
+        ])
+        self.assertIn('projeções', rows[-1]['title'])
+
     def test_validate_events_is_fail_closed_and_deduplicates(self):
         today = date(2026, 9, 6)
         event = {
@@ -266,6 +284,29 @@ class MacroCalendarStaticTests(unittest.TestCase):
         self.assertIn('git diff --name-only --no-renames -z "$PR_BASE_SHA" HEAD', workflow)
         self.assertIn("steps.fred_scope.outputs.required != 'false'", workflow)
         self.assertIn("github.event_name == 'pull_request' && '1' || '0'", workflow)
+
+    def test_source_specific_fed_scope_retains_strict_fred_gate(self):
+        spec = importlib.util.spec_from_file_location('macro_pr_live_proof', ROOT / 'scripts' / 'macro_pr_live_proof.py')
+        scope = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(scope)
+        before = 'def bls_events(s):\n    return []\n\ndef fed_events(s):\n    return []\n'
+        after = before.replace('def fed_events(s):\n    return []', 'def fed_events(s):\n    return [1]')
+        paths = [scope.PARSER, scope.FED_PROOF, 'tests/test_update_macro_events.py',
+                 'scripts/macro_pr_live_proof.py', '.github/workflows/update-macro-events.yml']
+        self.assertEqual(scope.proof_scope(paths, before, after), 'fed')
+        self.assertFalse(scope.requires_fred_live_proof(paths, before, after))
+        for changed in (after.replace('def bls_events(s):\n    return []', 'def bls_events(s):\n    return [2]'),
+                        'import os\n' + after, after.replace('def fed_events(s):', 'def fed_events(s=None):'),
+                        after + '\ninvalid(', before, None):
+            with self.subTest(changed=changed):
+                self.assertEqual(scope.proof_scope(paths, before, changed), 'fred')
+        for path in ('scripts/enrich_macro_results_fred.py', 'data/macro-events.json',
+                     'scripts/requirements-macro.txt', 'unrecognized/path'):
+            self.assertEqual(scope.proof_scope(paths + [path], before, after), 'fred')
+        self.assertEqual(scope.proof_scope([scope.FED_PROOF], before, after), 'fred')
+        workflow = (ROOT / '.github' / 'workflows' / 'update-macro-events.yml').read_text(encoding='utf-8')
+        self.assertIn("steps.fred_scope.outputs.scope == 'fed'", workflow)
+        self.assertIn('PYTHONPATH=scripts python scripts/check_fed_calendar_live.py', workflow)
 
     def test_macro_workflow_is_single_owner_with_hourly_baseline_refresh(self):
         workflow = (ROOT / '.github' / 'workflows' / 'update-macro-events.yml').read_text(encoding='utf-8')

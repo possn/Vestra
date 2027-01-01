@@ -16,6 +16,7 @@ on:
       - 'scripts/audit_macro_publication.py'
       - 'scripts/macro_calendar_transport.py'
       - 'scripts/macro_pr_live_proof.py'
+      - 'scripts/check_fed_calendar_live.py'
       - 'scripts/macro_official_snapshot.py'
       - 'scripts/macro-official-snapshots/**'
       - 'scripts/enrich_macro_results.py'
@@ -36,6 +37,7 @@ on:
       - 'scripts/audit_macro_publication.py'
       - 'scripts/macro_calendar_transport.py'
       - 'scripts/macro_pr_live_proof.py'
+      - 'scripts/check_fed_calendar_live.py'
       - 'scripts/macro_official_snapshot.py'
       - 'scripts/macro-official-snapshots/**'
       - 'scripts/enrich_macro_results.py'
@@ -113,10 +115,20 @@ jobs:
           test "$(git cat-file -p HEAD | sed -n 's/^parent //p' | head -n 1)" = "$PR_BASE_SHA"
           git fetch --no-tags --depth=1 origin "$PR_BASE_SHA"
           git diff --name-only --no-renames -z "$PR_BASE_SHA" HEAD > "$RUNNER_TEMP/macro-pr-files"
-          required=$(python scripts/macro_pr_live_proof.py "$RUNNER_TEMP/macro-pr-files")
-          test "$required" = true || test "$required" = false
+          scope=$(python scripts/macro_pr_live_proof.py "$RUNNER_TEMP/macro-pr-files" "$PR_BASE_SHA")
+          case "$scope" in
+            fred) required=true ;;
+            fixture|fed) required=false ;;
+            *) exit 1 ;;
+          esac
+          echo "scope=$scope" >> "$GITHUB_OUTPUT"
+          echo "Macro live proof scope: $scope"
           echo "required=$required" >> "$GITHUB_OUTPUT"
           echo "FRED live result proof required: $required"
+
+      - name: Prove official Fed decision schedule
+        if: github.event_name == 'pull_request' && steps.fred_scope.outputs.scope == 'fed'
+        run: PYTHONPATH=scripts python scripts/check_fed_calendar_live.py
 
       - name: Fill missing CPI/PPI metrics from BLS series mirrored by FRED
         if: github.event_name != 'pull_request' || steps.fred_scope.outputs.required != 'false'
