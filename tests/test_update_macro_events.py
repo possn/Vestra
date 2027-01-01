@@ -182,16 +182,18 @@ class MacroCalendarTests(unittest.TestCase):
         <div>January 26-27</div> <div>March 16-17*</div>
         <p>Note: dates are tentative.</p>
         </body></html>'''
-        events = mod.fed_events(_Session(page))
-        pairs = [(e['date'], e['date_end']) for e in events]
-        self.assertIn(('2026-09-15', '2026-09-16'), pairs)
-        self.assertIn(('2026-10-27', '2026-10-28'), pairs)
-        self.assertIn(('2026-12-08', '2026-12-09'), pairs)
-        self.assertNotIn(('2026-09-16', '2026-09-17'), pairs,
-                         'historical 2025 meetings must never be reinterpreted as 2026')
-        self.assertNotIn(('2026-09-17', '2026-09-18'), pairs,
-                         'historical 2024 meetings must never be reinterpreted as 2026')
-        self.assertIn(('2027-01-26', '2027-01-27'), pairs)
+        from unittest.mock import patch
+        expected_2026 = [('2026-09-15', '2026-09-16'), ('2026-10-27', '2026-10-28'),
+                         ('2026-12-08', '2026-12-09')]
+        expected_2027 = [('2027-01-26', '2027-01-27'), ('2027-03-16', '2027-03-17')]
+        # Explicit dates make this fixture independent of CI's wall clock.
+        # Also prove that January 1 includes the new year, not prior headings.
+        for today, expected in [(date(2026, 12, 31), expected_2026 + expected_2027),
+                                (date(2027, 1, 1), expected_2027)]:
+            with self.subTest(today=today), patch.object(mod, 'date', wraps=date) as clock:
+                clock.today.return_value = today
+                pairs = [(e['date'], e['date_end']) for e in mod.fed_events(_Session(page))]
+                self.assertEqual(pairs, expected)
 
     def test_validate_events_is_fail_closed_and_deduplicates(self):
         today = date(2026, 9, 6)
@@ -248,6 +250,23 @@ class MacroCalendarTests(unittest.TestCase):
 
 
 class MacroCalendarStaticTests(unittest.TestCase):
+    def test_calendar_only_pr_does_not_depend_on_live_fred_match(self):
+        spec = importlib.util.spec_from_file_location('macro_pr_live_proof', ROOT / 'scripts' / 'macro_pr_live_proof.py')
+        scope = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(scope)
+        self.assertFalse(scope.requires_fred_live_proof(['tests/test_update_macro_events.py']))
+        self.assertFalse(scope.requires_fred_live_proof(['tests/test_update_macro_events.py', '.github/workflows/update-macro-events.yml', 'scripts/macro_pr_live_proof.py']))
+        for path in ('scripts/update_macro_events.py', 'scripts/macro_calendar_transport.py',
+                     'scripts/enrich_macro_results_fred.py', 'tests/test_enrich_macro_results_fred.py',
+                     'scripts/requirements-macro.txt', 'data/macro-events.json', 'unrecognized/path'):
+            with self.subTest(path=path):
+                self.assertTrue(scope.requires_fred_live_proof(['tests/test_update_macro_events.py', path]))
+        self.assertTrue(scope.requires_fred_live_proof([]))
+        workflow = (ROOT / '.github' / 'workflows' / 'update-macro-events.yml').read_text(encoding='utf-8')
+        self.assertIn('git diff --name-only --no-renames -z "$PR_BASE_SHA" HEAD', workflow)
+        self.assertIn("steps.fred_scope.outputs.required != 'false'", workflow)
+        self.assertIn("github.event_name == 'pull_request' && '1' || '0'", workflow)
+
     def test_macro_workflow_is_single_owner_with_hourly_baseline_refresh(self):
         workflow = (ROOT / '.github' / 'workflows' / 'update-macro-events.yml').read_text(encoding='utf-8')
         dashboard_workflow = (ROOT / '.github' / 'workflows' / 'update-dashboard-feeds.yml').read_text(encoding='utf-8')

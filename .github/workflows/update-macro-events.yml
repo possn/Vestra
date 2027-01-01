@@ -15,6 +15,7 @@ on:
       - 'scripts/defer_main_publish_if_code_pr.py'
       - 'scripts/audit_macro_publication.py'
       - 'scripts/macro_calendar_transport.py'
+      - 'scripts/macro_pr_live_proof.py'
       - 'scripts/macro_official_snapshot.py'
       - 'scripts/macro-official-snapshots/**'
       - 'scripts/enrich_macro_results.py'
@@ -34,6 +35,7 @@ on:
       - 'scripts/defer_main_publish_if_code_pr.py'
       - 'scripts/audit_macro_publication.py'
       - 'scripts/macro_calendar_transport.py'
+      - 'scripts/macro_pr_live_proof.py'
       - 'scripts/macro_official_snapshot.py'
       - 'scripts/macro-official-snapshots/**'
       - 'scripts/enrich_macro_results.py'
@@ -98,7 +100,26 @@ jobs:
           VESTRA_MACRO_PREVIOUS: /tmp/vestra-macro-events-previous.json
         run: python scripts/enrich_macro_results.py
 
+      - name: Determine whether PR changes the FRED result path
+        if: github.event_name == 'pull_request'
+        id: fred_scope
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          # Checkout is the tested PR merge commit. Compare against its exact
+          # base, not moving main. Unknown scopes fail closed.
+          test -n "$PR_BASE_SHA"
+          test "$(git cat-file -p HEAD | sed -n 's/^parent //p' | head -n 1)" = "$PR_BASE_SHA"
+          git fetch --no-tags --depth=1 origin "$PR_BASE_SHA"
+          git diff --name-only --no-renames -z "$PR_BASE_SHA" HEAD > "$RUNNER_TEMP/macro-pr-files"
+          required=$(python scripts/macro_pr_live_proof.py "$RUNNER_TEMP/macro-pr-files")
+          test "$required" = true || test "$required" = false
+          echo "required=$required" >> "$GITHUB_OUTPUT"
+          echo "FRED live result proof required: $required"
+
       - name: Fill missing CPI/PPI metrics from BLS series mirrored by FRED
+        if: github.event_name != 'pull_request' || steps.fred_scope.outputs.required != 'false'
         env:
           VESTRA_REQUIRE_FRED_BLS_MATCH: ${{ github.event_name == 'pull_request' && '1' || '0' }}
         run: python scripts/enrich_macro_results_fred.py
