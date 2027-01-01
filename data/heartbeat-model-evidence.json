@@ -1,6 +1,6 @@
 {
   "schema": "heartbeat_legacy_recovery_h5_purged_logistic_v1",
-  "prices_completed_before_utc_date": "2026-12-31",
+  "prices_completed_before_utc_date": "2027-01-01",
   "target": "volume_confirmed_breakout_within_5_observed_sessions_after_publication",
   "research_only": true,
   "probability_calibrated": false,
@@ -19,9 +19,9 @@
     "relative_strength"
   ],
   "legacy_population": {
-    "archived": 368,
-    "usable": 183,
-    "excluded_or_pending": 185,
+    "archived": 374,
+    "usable": 173,
+    "excluded_or_pending": 201,
     "positive": 3,
     "capture_dates": 21
   },
@@ -47,8 +47,8 @@
       "recent_return_pct"
     ],
     "counts": {
-      "complete_histories": 368,
-      "sampled_decision_points": 32413,
+      "complete_histories": 318,
+      "sampled_decision_points": 28236,
       "intact_near_pivot": 2
     },
     "usable": 2,
@@ -68,8 +68,8 @@
       }
     },
     "unique_input_histories": {
-      "heartbeat": 360,
-      "additional_anticipatory": 8
+      "heartbeat": 311,
+      "additional_anticipatory": 7
     }
   },
   "prospective_intact_cohort": {
@@ -84,13 +84,17 @@
       "up_session_volume_share_10",
       "ma150_slope10_pct"
     ],
-    "first_frozen_per_ticker": 0,
+    "first_frozen_per_ticker": 1,
     "with_expanding_volume": 0,
-    "non_expanding_comparators": 0,
-    "unknown_or_pending": 0,
-    "unusable_by_anchor_status": {},
+    "non_expanding_comparators": 1,
+    "unknown_or_pending": 1,
+    "unusable_by_anchor_status": {
+      "pending": 1
+    },
     "breakout_label_horizon_sessions": 5,
-    "price_history_coverage": {},
+    "price_history_coverage": {
+      "heartbeat": 1
+    },
     "usable": 0,
     "positive": 0,
     "fit_digest_not_a_published_forecast": null,
@@ -108,14 +112,14 @@
       }
     }
   },
-  "source_sha256": "5f28d9339027d12994101a0cb6402fe8ec7772b6827dbcf1c7359ca22be9999f",
-  "training_input_sha256": "065da93802157b73447a10e9b665b74016e6860053d209fce6200ee370593447",
-  "legacy_fit_digest_not_a_published_forecast": "b6b1dc2c344d3f61e1e36c85e3853153419dca0836708c2686420ab2dedd202e",
+  "source_sha256": "65d9df3b022dc24102e490ab53ebaa63fdda5c6539f641585f7fd6de25638d15",
+  "training_input_sha256": "7556e798b72a46b90a0b439b704e3a4a271d94664cd914d77821ef8fe71a840a",
+  "legacy_fit_digest_not_a_published_forecast": "17502e3e3fd365356d8edab5e7bed3be530cfb07696b99fe95cadb37db395ab5",
   "walk_forward": {
     "folds": [
       {
         "origin": "2026-12-12",
-        "train": 95,
+        "train": 88,
         "train_positive": 2,
         "latest_training_label": "2026-12-11",
         "test": 2,
@@ -123,7 +127,7 @@
       },
       {
         "origin": "2026-12-14",
-        "train": 95,
+        "train": 88,
         "train_positive": 2,
         "latest_training_label": "2026-12-11",
         "test": 7,
@@ -131,7 +135,7 @@
       },
       {
         "origin": "2026-12-15",
-        "train": 123,
+        "train": 115,
         "train_positive": 2,
         "latest_training_label": "2026-12-14",
         "test": 3,
@@ -139,7 +143,7 @@
       },
       {
         "origin": "2026-12-16",
-        "train": 130,
+        "train": 122,
         "train_positive": 3,
         "latest_training_label": "2026-12-15",
         "test": 3,
@@ -147,7 +151,7 @@
       },
       {
         "origin": "2026-12-17",
-        "train": 131,
+        "train": 123,
         "train_positive": 3,
         "latest_training_label": "2026-12-16",
         "test": 2,
@@ -155,7 +159,7 @@
       },
       {
         "origin": "2026-12-18",
-        "train": 134,
+        "train": 126,
         "train_positive": 3,
         "latest_training_label": "2026-12-17",
         "test": 8,
@@ -163,7 +167,7 @@
       },
       {
         "origin": "2026-12-19",
-        "train": 144,
+        "train": 135,
         "train_positive": 3,
         "latest_training_label": "2026-12-18",
         "test": 4,
@@ -171,23 +175,23 @@
       },
       {
         "origin": "2026-12-21",
-        "train": 144,
+        "train": 135,
         "train_positive": 3,
         "latest_training_label": "2026-12-18",
-        "test": 9,
+        "test": 8,
         "test_positive": 0
       }
     ],
     "skipped_dates": 13,
-    "tested": 38,
+    "tested": 37,
     "test_events": 0,
     "logistic": {
-      "brier": 0.0006412,
-      "log_loss": 0.02013999
+      "brier": 0.00084991,
+      "log_loss": 0.02262024
     },
     "base_rate": {
-      "brier": 0.0006269,
-      "log_loss": 0.02529888
+      "brier": 0.00071732,
+      "log_loss": 0.02708356
     },
     "daily_top3": {
       "selected": 22,
