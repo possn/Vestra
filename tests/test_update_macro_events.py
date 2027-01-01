@@ -250,6 +250,23 @@ class MacroCalendarTests(unittest.TestCase):
 
 
 class MacroCalendarStaticTests(unittest.TestCase):
+    def test_calendar_only_pr_does_not_depend_on_live_fred_match(self):
+        spec = importlib.util.spec_from_file_location('macro_pr_live_proof', ROOT / 'scripts' / 'macro_pr_live_proof.py')
+        scope = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(scope)
+        self.assertFalse(scope.requires_fred_live_proof(['tests/test_update_macro_events.py']))
+        self.assertFalse(scope.requires_fred_live_proof(['tests/test_update_macro_events.py', '.github/workflows/update-macro-events.yml', 'scripts/macro_pr_live_proof.py']))
+        for path in ('scripts/update_macro_events.py', 'scripts/macro_calendar_transport.py',
+                     'scripts/enrich_macro_results_fred.py', 'tests/test_enrich_macro_results_fred.py',
+                     'scripts/requirements-macro.txt', 'data/macro-events.json', 'unrecognized/path'):
+            with self.subTest(path=path):
+                self.assertTrue(scope.requires_fred_live_proof(['tests/test_update_macro_events.py', path]))
+        self.assertTrue(scope.requires_fred_live_proof([]))
+        workflow = (ROOT / '.github' / 'workflows' / 'update-macro-events.yml').read_text(encoding='utf-8')
+        self.assertIn('git diff --name-only --no-renames -z "$PR_BASE_SHA" HEAD', workflow)
+        self.assertIn("steps.fred_scope.outputs.required != 'false'", workflow)
+        self.assertIn("github.event_name == 'pull_request' && '1' || '0'", workflow)
+
     def test_macro_workflow_is_single_owner_with_hourly_baseline_refresh(self):
         workflow = (ROOT / '.github' / 'workflows' / 'update-macro-events.yml').read_text(encoding='utf-8')
         dashboard_workflow = (ROOT / '.github' / 'workflows' / 'update-dashboard-feeds.yml').read_text(encoding='utf-8')
