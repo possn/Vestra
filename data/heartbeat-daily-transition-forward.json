@@ -1,6 +1,6 @@
 {
   "schema": "vestra_daily_geometry_transition_forward_v1",
-  "generated_at": "2027-01-01T15:55:07.028788+00:00",
+  "generated_at": "2027-01-01T18:18:40.859610+00:00",
   "completed_before_utc_date": "2027-01-01",
   "full_evaluation_status": "full_evaluation_available",
   "daily_geometry_transition_forward": {
@@ -1900,7 +1900,7 @@
         "source_commit": "9def53b49822dff891639443cb93b285aba9ef63",
         "chart_session_policy": "known_us_core_session_continuity_v1",
         "unmatched_observational_control": true,
-        "anchor_status": "missing_or_changed_ohlcv",
+        "anchor_status": "frozen_ohlcv_hash_mismatch",
         "endpoint_listing_continuity_verified": false,
         "selection_input_status": "unverified",
         "provider_basis_comparison": {
@@ -1920,7 +1920,12 @@
           "60": {
             "status": "unknown"
           }
-        }
+        },
+        "changed_anchor_fields": [
+          "close",
+          "high",
+          "low"
+        ]
       }
     ],
     "provider_basis_diagnostic_only": true,
