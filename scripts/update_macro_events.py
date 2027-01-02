@@ -181,28 +181,42 @@ def fed_events(s: requests.Session) -> list[dict]:
 
 def ecb_events(s: requests.Session) -> list[dict]:
     page = fetch_text(s, SOURCES["ecb"][1])
-    txt = "\n".join(line.strip() for line in html.fromstring(page).text_content().splitlines() if line.strip())
-    lines = txt.splitlines()
+    tree = html.fromstring(page)
     out: list[dict] = []
     pending_day1: date | None = None
-    for idx, line in enumerate(lines):
-        if not re.fullmatch(r"\d{2}/\d{2}/\d{4}", line):
+    # The official calendar is a definition list. Bind each date only to its
+    # immediately following description, never to the next meeting's text.
+    for node in tree.xpath("//dl/dt"):
+        day = " ".join(node.text_content().split())
+        if not re.fullmatch(r"\d{2}/\d{2}/\d{4}", day):
             continue
-        d = datetime.strptime(line, "%d/%m/%Y").date()
-        desc = " ".join(lines[idx + 1: idx + 4]).lower()
-        if "governing council" not in desc or "monetary policy meeting" not in desc:
+        d = datetime.strptime(day, "%d/%m/%Y").date()
+        following = node.getnext()
+        if following is None or following.tag != "dd":
+            pending_day1 = None
             continue
-        if "day 1" in desc:
-            pending_day1 = d
+        desc = " ".join(following.text_content().lower().split())
+        if ("governing council" not in desc or "monetary policy meeting" not in desc
+                or "non-monetary policy meeting" in desc):
+            pending_day1 = None
             continue
         if "day 2" in desc:
-            start = pending_day1 if pending_day1 and 0 <= (d - pending_day1).days <= 2 else d - timedelta(days=1)
-            out.append({
-                "date": iso(start), "date_end": iso(d), "title": "BCE · reunião de política monetária",
+            event = {
+                "title": "BCE · reunião de política monetária",
                 "short_title": "BCE", "category": "central_bank", "region": "Eurozona",
                 "importance": "high", "source": "ecb",
-            })
+            }
+            if pending_day1 and 0 < (d - pending_day1).days <= 2:
+                event.update(date=iso(pending_day1), date_end=iso(d))
+            else:
+                # The decision day itself is official; do not invent a start.
+                event.update(date=iso(d), title="BCE · decisão de política monetária", time_local="14:15 CET")
+            out.append(event)
             pending_day1 = None
+        else:
+            # Some official first-day rows omit the Day 1 label. The actual
+            # preceding monetary-policy date, not a guessed prior day, is used.
+            pending_day1 = d
     return out
 
 

@@ -17,6 +17,7 @@ on:
       - 'scripts/macro_calendar_transport.py'
       - 'scripts/macro_pr_live_proof.py'
       - 'scripts/check_fed_calendar_live.py'
+      - 'scripts/check_ecb_calendar_live.py'
       - 'scripts/macro_official_snapshot.py'
       - 'scripts/macro-official-snapshots/**'
       - 'scripts/enrich_macro_results.py'
@@ -38,6 +39,7 @@ on:
       - 'scripts/macro_calendar_transport.py'
       - 'scripts/macro_pr_live_proof.py'
       - 'scripts/check_fed_calendar_live.py'
+      - 'scripts/check_ecb_calendar_live.py'
       - 'scripts/macro_official_snapshot.py'
       - 'scripts/macro-official-snapshots/**'
       - 'scripts/enrich_macro_results.py'
@@ -118,7 +120,7 @@ jobs:
           scope=$(python scripts/macro_pr_live_proof.py "$RUNNER_TEMP/macro-pr-files" "$PR_BASE_SHA")
           case "$scope" in
             fred) required=true ;;
-            fixture|fed) required=false ;;
+            fixture|fed|ecb) required=false ;;
             *) exit 1 ;;
           esac
           echo "scope=$scope" >> "$GITHUB_OUTPUT"
@@ -129,6 +131,10 @@ jobs:
       - name: Prove official Fed decision schedule
         if: github.event_name == 'pull_request' && steps.fred_scope.outputs.scope == 'fed'
         run: PYTHONPATH=scripts python scripts/check_fed_calendar_live.py
+
+      - name: Prove official ECB decision schedule
+        if: github.event_name == 'pull_request' && steps.fred_scope.outputs.scope == 'ecb'
+        run: PYTHONPATH=scripts python scripts/check_ecb_calendar_live.py
 
       - name: Fill missing CPI/PPI metrics from BLS series mirrored by FRED
         if: github.event_name != 'pull_request' || steps.fred_scope.outputs.required != 'false'
