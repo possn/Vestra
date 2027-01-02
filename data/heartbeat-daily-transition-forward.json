@@ -1,7 +1,7 @@
 {
   "schema": "vestra_daily_geometry_transition_forward_v1",
-  "generated_at": "2027-01-01T22:48:16.014673+00:00",
-  "completed_before_utc_date": "2027-01-01",
+  "generated_at": "2027-01-02T01:16:11.521186+00:00",
+  "completed_before_utc_date": "2027-01-02",
   "full_evaluation_status": "full_evaluation_available",
   "daily_geometry_transition_forward": {
     "policy": "daily_geometry_transition_capture_v1",
@@ -953,6 +953,8 @@
           }
         },
         "changed_anchor_fields": [
+          "close",
+          "high",
           "low",
           "volume"
         ]
@@ -1183,35 +1185,402 @@
         }
       },
       {
-        "ticker": "EGP",
+        "ticker": "NMFC",
         "initial": {
           "same_session_pivot_evidence": {
             "state": "unverified",
-            "session": "2026-12-31"
+            "session": "2026-12-25"
           },
           "history_scope": "canonical_220_plus",
           "history_sessions_available": 300,
           "geometry_mode": "narrow_base",
-          "base_sessions": 240,
-          "pivot": 224.75223697447163,
-          "close": 199.1999969482422,
-          "distance_pct": 12.827,
-          "base_width_pct": 30.07,
-          "recent_width_pct": 7.222,
-          "last_session": "2026-12-30",
+          "base_sessions": 220,
+          "pivot": 7.79317874254459,
+          "close": 6.335000038146973,
+          "distance_pct": 23.018,
+          "base_width_pct": 32.456,
+          "recent_width_pct": 13.54,
+          "last_session": "2026-12-24",
           "unbroken_recent_pivot": true,
           "watch_base_evidence": {
             "schema": "vestra_watch_pre_pivot_evidence_v1",
             "state": "verified_pre_pivot",
             "research_only": true,
-            "base_sessions": 240,
-            "base_start_session": "2026-01-16",
-            "observed_session": "2026-12-30",
-            "adjusted_close": 199.1999969482422,
-            "adjusted_pivot": 224.75223697447163,
+            "base_sessions": 220,
+            "base_start_session": "2026-02-11",
+            "observed_session": "2026-12-24",
+            "adjusted_close": 6.335000038146973,
+            "adjusted_pivot": 7.79317874254459,
             "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-            "closed_bar_sha256": "e4c66d61e0d693048c206c699a1252144187c9be29514640805b80b516f3cca5",
-            "history_sessions": 281,
+            "closed_bar_sha256": "47d9470e47054908ffd48d3bed24737201d47f828ff27e40f23f17475ac1556e",
+            "history_sessions": 261,
+            "reference_lookback_sessions": 40,
+            "prior_breakout_history_complete": true,
+            "confirmed_breakout_sessions": [],
+            "initial_watch_lineage_policy": "no_recent_closed_range_break_v1",
+            "initial_watch_price_breakouts": [],
+            "corporate_action_adjustment_verified": false
+          },
+          "policy": "heartbeat_geometry_first_research_v1",
+          "research_only": true,
+          "probability": null,
+          "stage": "approaching_sma150",
+          "readiness_not_calibrated": true,
+          "maturity": {
+            "fresh_transition": true,
+            "ma50_rising": false,
+            "ma150_rising": false,
+            "ma150_improving": true,
+            "volatility_contracting": false,
+            "accumulation": false,
+            "volume_drying_or_seller_asymmetry": false
+          },
+          "ma150": 6.648788407643636,
+          "ma150_distance_pct": -4.7195,
+          "prior_ma150_distance_pct": -10.6259,
+          "ma150_slope10_pct": -1.1001,
+          "prior_ma150_slope10_pct": -1.1759,
+          "ma50_slope5_pct": -0.345,
+          "prior_ma50_slope5_pct": -0.8846824310275503,
+          "sma150_cross_age_sessions": null,
+          "heartbeat_turns": 18,
+          "atr_ratio": 0.965,
+          "realized_vol_ratio": 0.901,
+          "volume_ratio": 1.53,
+          "obv": -0.0076,
+          "cmf": -0.1206,
+          "directional_volume_evidence": {
+            "policy": "directional_volume_9_40_v1",
+            "recent_up_count": 6,
+            "recent_down_count": 3,
+            "prior_up_count": 13,
+            "prior_down_count": 27,
+            "up_ratio": 1.5433,
+            "down_ratio": 1.4691
+          },
+          "ticker": "NMFC",
+          "verified_at": "2026-12-25T00:22:56.911624+00:00",
+          "cap_group_index_units": "small_caps",
+          "local_turnover20": 5178675.820712948,
+          "usd_turnover20": null,
+          "liquidity_floor_met": null,
+          "quote_identity_verified": false,
+          "source": "yahoo:daily_ohlcv"
+        },
+        "canonical_identity": {
+          "ticker": "NMFC",
+          "name": "New Mountain Finance Corporatio",
+          "currency": "USD",
+          "quote_type": "EQUITY"
+        },
+        "provider_quote": {
+          "symbol": "NMFC",
+          "currency": "USD",
+          "instrumentType": "EQUITY",
+          "exchangeName": "NMS"
+        },
+        "quote_verified": true,
+        "usd_turnover20": 5178675.82,
+        "liquidity_verified": true,
+        "watch_qualified": false,
+        "anchor_field_sha256": {
+          "date": "11198c3bfa6cf8229624e5c6217387144469cbe928b4972116636ab19221eb0d",
+          "close": "9fa728e5ba610682352cc0a9d8551f7402a359b67ba7fd052d550ae309943312",
+          "high": "0a0d307b2e75cdb67343be4395f11363b27c499e2db212ab4b50a93d621a35ce",
+          "low": "119202b0690a8d32c00e6d32f869fdc26cff5289568ea63783ec05cf880af587",
+          "volume": "dca880a643ca58f1dccbf71a86ee9b29edb0a0b302dbca70e1995641c1d06cc6"
+        },
+        "selection_input": {
+          "policy": "complete_geometry_selection_input_v1",
+          "sessions": 300,
+          "first_session": "2025-10-16",
+          "last_session": "2026-12-24",
+          "field_sha256": {
+            "date": "b45a425ed8853961f26db824e254c38b1cae0d25628ecde0f859e6dc06760788",
+            "close": "d8c478f6a7f9f4cab2f4a4888fee453d7fb469442fa21ed99fc5f4b4a35d1af2",
+            "high": "7115bff08658935b8590c4ca32c75516ca91e8c782813712d81d146053267d7d",
+            "low": "218219d8cf6092bdb5afe8caa07c22071072faf3aaa1e0b5c324e08fe6b4271a",
+            "volume": "0a100790940fe7b44548c8635d444e60d26fb77ab2dbd11281d99c3a72913bdc"
+          },
+          "normalization_policy": "same_response_exact_endpoint_v1"
+        },
+        "provider_basis_proof": {
+          "policy": "complete_same_response_raw_basis_v1",
+          "sessions": 300,
+          "first_session": "2025-10-16",
+          "last_session": "2026-12-24",
+          "field_sha256": {
+            "date": "b45a425ed8853961f26db824e254c38b1cae0d25628ecde0f859e6dc06760788",
+            "close": "b636d1ee1764574c9415f75bc2cbcfc95d265609e4ce30c5ddae58d26c72dde6",
+            "high": "ea5581f24f26ab1d3127eba5dcc615db8878e18b7d0470c5a3ac9ab55d5071c3",
+            "low": "dbb4ab88c409d7c7cabe424ac0a03a3eb12c6337a25f6735b98bd03ba28d07e0",
+            "volume": "0a100790940fe7b44548c8635d444e60d26fb77ab2dbd11281d99c3a72913bdc",
+            "reported_adjusted_close": "d8c478f6a7f9f4cab2f4a4888fee453d7fb469442fa21ed99fc5f4b4a35d1af2",
+            "adjustment_ratio": "742110228261381ea5c49305ea5f4e54addeb9f77eeb39a37f8854601b483fd8"
+          }
+        },
+        "directory_evidence": {
+          "policy": "nasdaq_trader_exact_common_stock_at_capture_v1",
+          "ticker": "NMFC",
+          "security_name": "New Mountain Finance Corporation - Common Stock",
+          "security_class": "directory_declares_common_stock",
+          "exchange": "NMS",
+          "directory_non_test_non_etf": true,
+          "source": "nasdaqlisted.txt",
+          "source_sha256": "8f44ea58093421218a3e734e6dc01ee1186188303cfdc1fa8355ed17a8751db0",
+          "source_created_at": "2026-12-24T23:01:00+00:00"
+        },
+        "arm": "control",
+        "daily_partition": 1,
+        "displayed": false,
+        "capture_date": "2026-12-25",
+        "published_at": "2026-12-25T00:26:33.489279+00:00",
+        "source_commit": "6e93e2d9472ebc3c5b53d0343ed993a5f70babc0",
+        "chart_session_policy": "known_us_core_session_continuity_v1",
+        "unmatched_observational_control": true,
+        "anchor_status": "missing_or_changed_ohlcv",
+        "endpoint_listing_continuity_verified": false,
+        "selection_input_status": "unverified",
+        "provider_basis_comparison": {
+          "status": "raw_observations_changed",
+          "changed_fields": [
+            "close",
+            "high",
+            "volume",
+            "reported_adjusted_close",
+            "adjustment_ratio"
+          ]
+        },
+        "outcomes": {
+          "5": {
+            "status": "unknown"
+          },
+          "10": {
+            "status": "unknown"
+          },
+          "20": {
+            "status": "unknown"
+          },
+          "60": {
+            "status": "unknown"
+          }
+        }
+      },
+      {
+        "ticker": "RVMD",
+        "initial": {
+          "same_session_pivot_evidence": {
+            "state": "unverified",
+            "session": "2026-12-25"
+          },
+          "history_scope": "canonical_220_plus",
+          "history_sessions_available": 300,
+          "geometry_mode": "narrow_base",
+          "base_sessions": 80,
+          "pivot": 213.0,
+          "close": 184.72000122070312,
+          "distance_pct": 15.31,
+          "base_width_pct": 34.521,
+          "recent_width_pct": 9.416,
+          "last_session": "2026-12-24",
+          "unbroken_recent_pivot": true,
+          "watch_base_evidence": {
+            "schema": "vestra_watch_pre_pivot_evidence_v1",
+            "state": "verified_pre_pivot",
+            "research_only": true,
+            "base_sessions": 80,
+            "base_start_session": "2026-09-02",
+            "observed_session": "2026-12-24",
+            "adjusted_close": 184.72000122070312,
+            "adjusted_pivot": 213.0,
+            "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
+            "closed_bar_sha256": "a67cd7e2693d23aa55d0a0b90c6ed1e35c6e201433a0ed0de92b84f0a268ddc6",
+            "history_sessions": 121,
+            "reference_lookback_sessions": 40,
+            "prior_breakout_history_complete": true,
+            "confirmed_breakout_sessions": [],
+            "initial_watch_lineage_policy": "no_recent_closed_range_break_v1",
+            "initial_watch_price_breakouts": [],
+            "corporate_action_adjustment_verified": false
+          },
+          "policy": "heartbeat_geometry_first_research_v1",
+          "research_only": true,
+          "probability": null,
+          "stage": "approaching_sma150",
+          "readiness_not_calibrated": true,
+          "maturity": {
+            "fresh_transition": true,
+            "ma50_rising": false,
+            "ma150_rising": true,
+            "ma150_improving": false,
+            "volatility_contracting": true,
+            "accumulation": false,
+            "volume_drying_or_seller_asymmetry": false
+          },
+          "ma150": 185.99936635335285,
+          "ma150_distance_pct": -0.6878,
+          "prior_ma150_distance_pct": -1.5756,
+          "ma150_slope10_pct": 1.1207,
+          "prior_ma150_slope10_pct": 1.4431,
+          "ma50_slope5_pct": -0.6668,
+          "prior_ma50_slope5_pct": -1.4283552308364977,
+          "sma150_cross_age_sessions": null,
+          "heartbeat_turns": 14,
+          "atr_ratio": 0.704,
+          "realized_vol_ratio": 0.594,
+          "volume_ratio": 1.056,
+          "obv": -0.0124,
+          "cmf": 0.0112,
+          "directional_volume_evidence": {
+            "policy": "directional_volume_9_40_v1",
+            "recent_up_count": 4,
+            "recent_down_count": 5,
+            "prior_up_count": 18,
+            "prior_down_count": 22,
+            "up_ratio": 1.0616,
+            "down_ratio": 1.0513
+          },
+          "ticker": "RVMD",
+          "verified_at": "2026-12-25T00:26:33.489279+00:00",
+          "cap_group_index_units": "mid_large_caps",
+          "local_turnover20": 380922550.0468979,
+          "usd_turnover20": null,
+          "liquidity_floor_met": null,
+          "quote_identity_verified": false,
+          "source": "yahoo:daily_ohlcv"
+        },
+        "canonical_identity": {
+          "ticker": "RVMD",
+          "name": "Revolution Medicines, Inc.",
+          "currency": "USD",
+          "quote_type": "EQUITY"
+        },
+        "provider_quote": {
+          "symbol": "RVMD",
+          "currency": "USD",
+          "instrumentType": "EQUITY",
+          "exchangeName": "NMS"
+        },
+        "quote_verified": true,
+        "usd_turnover20": 380922550.05,
+        "liquidity_verified": true,
+        "watch_qualified": false,
+        "anchor_field_sha256": {
+          "date": "75329fa7e95af3950e0b1ae4c881209c8e1c253372dba20e445c6932d48706cd",
+          "close": "dedefa646f4d5613e07cc37a5c7d48357d15b51f3cfbcc8933854973cd897c50",
+          "high": "5431c524401290e3d979ec02fb3b8ed9f64603b199d3b3d346fe7002e4388f99",
+          "low": "174522f06f2df5d3b4751c313574e34cbf31c7543877a295978ec6a759715997",
+          "volume": "c3caa2886cd204b77caf55e55bbc424907d91de98acdb3b47dbcb568b5fff219"
+        },
+        "selection_input": {
+          "policy": "complete_geometry_selection_input_v1",
+          "sessions": 300,
+          "first_session": "2025-10-16",
+          "last_session": "2026-12-24",
+          "field_sha256": {
+            "date": "b45a425ed8853961f26db824e254c38b1cae0d25628ecde0f859e6dc06760788",
+            "close": "c49ccdb7eaeaf7bc1bf9e9029bea4f7a772f1ac8676a73f2242717d7b4aa23c9",
+            "high": "929186e298e88c7383cf8bd88ab88a9ad54fc639dfd550ee14e53e36947def83",
+            "low": "23bac0bd95c99ae04c0a806be5f3f8b334f0c4bc300bf7498109fd309e85a32c",
+            "volume": "d53ab2deab3c3c135ad41ce6cc5fd8d08142120f18405985a85f52b886602791"
+          },
+          "normalization_policy": "same_response_exact_endpoint_v1"
+        },
+        "provider_basis_proof": {
+          "policy": "complete_same_response_raw_basis_v1",
+          "sessions": 300,
+          "first_session": "2025-10-16",
+          "last_session": "2026-12-24",
+          "field_sha256": {
+            "date": "b45a425ed8853961f26db824e254c38b1cae0d25628ecde0f859e6dc06760788",
+            "close": "c49ccdb7eaeaf7bc1bf9e9029bea4f7a772f1ac8676a73f2242717d7b4aa23c9",
+            "high": "929186e298e88c7383cf8bd88ab88a9ad54fc639dfd550ee14e53e36947def83",
+            "low": "23bac0bd95c99ae04c0a806be5f3f8b334f0c4bc300bf7498109fd309e85a32c",
+            "volume": "d53ab2deab3c3c135ad41ce6cc5fd8d08142120f18405985a85f52b886602791",
+            "reported_adjusted_close": "c49ccdb7eaeaf7bc1bf9e9029bea4f7a772f1ac8676a73f2242717d7b4aa23c9",
+            "adjustment_ratio": "39f2c6764e2ab6aaaaa34fba94014954bd2045264ec0c31414a33f2d3f7497d0"
+          }
+        },
+        "directory_evidence": {
+          "policy": "nasdaq_trader_exact_common_stock_at_capture_v1",
+          "ticker": "RVMD",
+          "security_name": "Revolution Medicines, Inc. - Common Stock",
+          "security_class": "directory_declares_common_stock",
+          "exchange": "NMS",
+          "directory_non_test_non_etf": true,
+          "source": "nasdaqlisted.txt",
+          "source_sha256": "8f44ea58093421218a3e734e6dc01ee1186188303cfdc1fa8355ed17a8751db0",
+          "source_created_at": "2026-12-24T23:01:00+00:00"
+        },
+        "arm": "control",
+        "daily_partition": 4,
+        "displayed": false,
+        "capture_date": "2026-12-25",
+        "published_at": "2026-12-25T00:26:33.489279+00:00",
+        "source_commit": "6e93e2d9472ebc3c5b53d0343ed993a5f70babc0",
+        "chart_session_policy": "known_us_core_session_continuity_v1",
+        "unmatched_observational_control": true,
+        "anchor_status": "frozen_ohlcv_hash_mismatch",
+        "endpoint_listing_continuity_verified": false,
+        "selection_input_status": "unverified",
+        "provider_basis_comparison": {
+          "status": "raw_observations_changed",
+          "changed_fields": [
+            "high",
+            "low",
+            "volume"
+          ]
+        },
+        "outcomes": {
+          "5": {
+            "status": "unknown"
+          },
+          "10": {
+            "status": "unknown"
+          },
+          "20": {
+            "status": "unknown"
+          },
+          "60": {
+            "status": "unknown"
+          }
+        },
+        "changed_anchor_fields": [
+          "high",
+          "low",
+          "volume"
+        ]
+      },
+      {
+        "ticker": "PFLT",
+        "initial": {
+          "same_session_pivot_evidence": {
+            "state": "unverified",
+            "session": "2026-12-28"
+          },
+          "history_scope": "canonical_220_plus",
+          "history_sessions_available": 300,
+          "geometry_mode": "narrow_base",
+          "base_sessions": 150,
+          "pivot": 7.6955435611121885,
+          "close": 6.5,
+          "distance_pct": 18.393,
+          "base_width_pct": 29.705,
+          "recent_width_pct": 9.984,
+          "last_session": "2026-12-24",
+          "unbroken_recent_pivot": true,
+          "watch_base_evidence": {
+            "schema": "vestra_watch_pre_pivot_evidence_v1",
+            "state": "verified_pre_pivot",
+            "research_only": true,
+            "base_sessions": 150,
+            "base_start_session": "2026-05-22",
+            "observed_session": "2026-12-24",
+            "adjusted_close": 6.5,
+            "adjusted_pivot": 7.6955435611121885,
+            "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
+            "closed_bar_sha256": "8cf672ae93da9b1fddda73d8ad25947edd2234b7aad60907ddea2eb8f8fcbf25",
+            "history_sessions": 191,
             "reference_lookback_sessions": 40,
             "prior_breakout_history_complete": true,
             "confirmed_breakout_sessions": [],
@@ -1229,37 +1598,37 @@
             "ma50_rising": true,
             "ma150_rising": false,
             "ma150_improving": true,
-            "volatility_contracting": true,
+            "volatility_contracting": false,
             "accumulation": false,
-            "volume_drying_or_seller_asymmetry": true
+            "volume_drying_or_seller_asymmetry": false
           },
-          "ma150": 200.18627115885417,
-          "ma150_distance_pct": -0.4927,
-          "prior_ma150_distance_pct": -2.253,
-          "ma150_slope10_pct": -0.0479,
-          "prior_ma150_slope10_pct": -0.0798,
-          "ma50_slope5_pct": 0.323,
-          "prior_ma50_slope5_pct": 0.1056167991579482,
-          "sma150_cross_age_sessions": 4,
-          "heartbeat_turns": 10,
-          "atr_ratio": 0.822,
-          "realized_vol_ratio": 0.692,
-          "volume_ratio": 0.83,
-          "obv": -0.1605,
-          "cmf": 0.0026,
+          "ma150": 6.735499073664347,
+          "ma150_distance_pct": -3.4964,
+          "prior_ma150_distance_pct": -11.1358,
+          "ma150_slope10_pct": -1.4145,
+          "prior_ma150_slope10_pct": -1.7049,
+          "ma50_slope5_pct": 0.0969,
+          "prior_ma50_slope5_pct": -0.4718981469392647,
+          "sma150_cross_age_sessions": null,
+          "heartbeat_turns": 12,
+          "atr_ratio": 1.012,
+          "realized_vol_ratio": 0.906,
+          "volume_ratio": 1.322,
+          "obv": 0.0938,
+          "cmf": -0.1447,
           "directional_volume_evidence": {
             "policy": "directional_volume_9_40_v1",
-            "recent_up_count": 6,
+            "recent_up_count": 5,
             "recent_down_count": 3,
-            "prior_up_count": 16,
+            "prior_up_count": 17,
             "prior_down_count": 23,
-            "up_ratio": 0.7096,
-            "down_ratio": 1.0674
+            "up_ratio": 1.5197,
+            "down_ratio": 1.1583
           },
-          "ticker": "EGP",
-          "verified_at": "2026-12-31T08:59:18.541962+00:00",
-          "cap_group_index_units": "mid_large_caps",
-          "local_turnover20": 99267993.16581726,
+          "ticker": "PFLT",
+          "verified_at": "2026-12-28T07:12:23.728889+00:00",
+          "cap_group_index_units": "small_caps",
+          "local_turnover20": 6315069.541921616,
           "usd_turnover20": null,
           "liquidity_floor_met": null,
           "quote_identity_verified": false,
@@ -1271,74 +1640,74 @@
           }
         },
         "canonical_identity": {
-          "ticker": "EGP",
-          "name": "EastGroup Properties, Inc.",
+          "ticker": "PFLT",
+          "name": "PennantPark Floating Rate Capit",
           "currency": "USD",
           "quote_type": "EQUITY"
         },
         "provider_quote": {
-          "symbol": "EGP",
+          "symbol": "PFLT",
           "currency": "USD",
           "instrumentType": "EQUITY",
           "exchangeName": "NYQ"
         },
         "quote_verified": true,
-        "usd_turnover20": 99267993.17,
+        "usd_turnover20": 6315069.54,
         "liquidity_verified": true,
         "watch_qualified": false,
         "anchor_field_sha256": {
-          "date": "b586d966a7303cdec877435be47639cb3891b39359c4f9a15ba9a019ef10a8f6",
-          "close": "08dc7728006b042d51e32077e03da2dca028ce75d3aaf0b5671e00435ca9b9f4",
-          "high": "7be9b256a5a459c5ff5defbeee73cc850666753029e7be862b89a17d2d341556",
-          "low": "96bc08e4c770f787c8006e91791a1ccfd5d869d598bb92283c226621949a7314",
-          "volume": "bfa70abb7ae0964bf672fbe520fef05fa178992d20ccd5d84fddf83d7da61bd1"
+          "date": "4d157f500231c0220e5f45e6969daa0ecfaa369553f95266bbd075b5d16b82a2",
+          "close": "c9dcf3910184f83c3e13e1775e17659a6da88a3de8820c7469555f30c1c4b8ee",
+          "high": "bb28ec2eabb98f18f3721323ce771f938e8d9b9db0ea68b75b1de8bcedd976a1",
+          "low": "a5a3904c357964967e92fd43f36d4323f45b6de5b967edbc21447d21dd036ed7",
+          "volume": "17df3ca02d46c76fe668dcd9e43fc330450b9499d3a66dbf255d1031e17198eb"
         },
         "selection_input": {
           "policy": "complete_geometry_selection_input_v1",
           "sessions": 300,
-          "first_session": "2025-10-21",
-          "last_session": "2026-12-30",
+          "first_session": "2025-10-16",
+          "last_session": "2026-12-24",
           "field_sha256": {
-            "date": "68c64bd9efb9d6945711f87327f4cb7512a841ca4985b975cde680bed8b63ad6",
-            "close": "887b43bedde772846a6a4a6442e188c13a19be8d1405c1b7c5ee899fe3b1ae02",
-            "high": "cff58fd6874d41c3d01d2ef98e3207a742ec3c554e1c422fde2d6634d83ec3fe",
-            "low": "901dbfebda53b9bc1925a8d6eb8648b26ecc38d81a467c0d81aed0c6289f3785",
-            "volume": "720ff72772310757049dc0e24dddee8906c3fb0e62ba94cb76e71614c52a6d1d"
+            "date": "b45a425ed8853961f26db824e254c38b1cae0d25628ecde0f859e6dc06760788",
+            "close": "d2a93a5dbf4250eaec907607ab501f46b881f87fcf63fea954c68bb777c4b3a4",
+            "high": "13d0bbd4acbd4c39d51db02ab67b5fa32c0a8628caacbd8b2c92612d095e1d05",
+            "low": "7576edbb781f92f397a53d58d6996a0305cf609ed7a7fc7e83cc93d7764e968a",
+            "volume": "62e4814e67e4d61c3db9019768cbc1dd3456621eb10a246aa8486d2f7c9529fd"
           },
           "normalization_policy": "same_response_exact_endpoint_v1"
         },
         "provider_basis_proof": {
           "policy": "complete_same_response_raw_basis_v1",
           "sessions": 300,
-          "first_session": "2025-10-21",
-          "last_session": "2026-12-30",
+          "first_session": "2025-10-16",
+          "last_session": "2026-12-24",
           "field_sha256": {
-            "date": "68c64bd9efb9d6945711f87327f4cb7512a841ca4985b975cde680bed8b63ad6",
-            "close": "fdf056d39f4bd05a1f6e941c77ba23498602e4d2ecd964ea24eadb9bea827b8f",
-            "high": "5fb9a5a176d95dd230835ffd8d40128fc020a7a29765a533322560afe2088e90",
-            "low": "14d130ed2e59852b333b8bc6e3fba2e89574bf5ee39441ef306d309644056d6a",
-            "volume": "720ff72772310757049dc0e24dddee8906c3fb0e62ba94cb76e71614c52a6d1d",
-            "reported_adjusted_close": "887b43bedde772846a6a4a6442e188c13a19be8d1405c1b7c5ee899fe3b1ae02",
-            "adjustment_ratio": "d9bea152f063509ef04aa50b21ccdb57fef9d6c01ab483ea37e26f0c70c73b5a"
+            "date": "b45a425ed8853961f26db824e254c38b1cae0d25628ecde0f859e6dc06760788",
+            "close": "18fa312e2f08da08169e03cfe509e3262bcaa52a338f3bb2ca63e94808e96f17",
+            "high": "d877ae4a322659ea0d68073b7852f37cf2e05a51bf76e0ac5f7002bdba07ba7b",
+            "low": "41c714c5364160904ef28f44695bff83ec082c48c278c03ef9a92394a0677a49",
+            "volume": "62e4814e67e4d61c3db9019768cbc1dd3456621eb10a246aa8486d2f7c9529fd",
+            "reported_adjusted_close": "d2a93a5dbf4250eaec907607ab501f46b881f87fcf63fea954c68bb777c4b3a4",
+            "adjustment_ratio": "3380af17ad078469abd04ffff71f5cd2ac1ea4f99e61e0bd6eceb538ce409084"
           }
         },
         "directory_evidence": {
           "policy": "nasdaq_trader_exact_common_stock_at_capture_v1",
-          "ticker": "EGP",
-          "security_name": "EastGroup Properties, Inc. Common Stock",
+          "ticker": "PFLT",
+          "security_name": "PennantPark Floating Rate Capital Ltd. Common Stock",
           "security_class": "directory_declares_common_stock",
           "exchange": "NYQ",
           "directory_non_test_non_etf": true,
           "source": "otherlisted.txt",
-          "source_sha256": "16360041ffd5d0c9bd977ab903d5db9786d1bd367d0ab3620c18d0747fd73615",
-          "source_created_at": "2026-12-31T08:01:00+00:00"
+          "source_sha256": "6cae7893747a611933b13f4d659a2a362bee06e72f16b2d809cd827cfba316eb",
+          "source_created_at": "2026-12-28T02:31:00+00:00"
         },
         "arm": "control",
-        "daily_partition": 3,
+        "daily_partition": 4,
         "displayed": false,
-        "capture_date": "2026-12-31",
-        "published_at": "2026-12-31T09:01:44.172008+00:00",
-        "source_commit": "88cff94cb4b26c0be8453e45da0f5c94e21ebec0",
+        "capture_date": "2026-12-28",
+        "published_at": "2026-12-28T07:12:23.728889+00:00",
+        "source_commit": "3f742788f1043e2ba5c8f350da8d0d0fd5a16b95",
         "chart_session_policy": "known_us_core_session_continuity_v1",
         "unmatched_observational_control": true,
         "anchor_status": "missing_or_changed_ohlcv",
@@ -1367,215 +1736,34 @@
         }
       },
       {
-        "ticker": "UMH",
+        "ticker": "BIO",
         "initial": {
           "same_session_pivot_evidence": {
             "state": "unverified",
-            "session": "2027-01-01"
-          },
-          "history_scope": "canonical_220_plus",
-          "history_sessions_available": 300,
-          "geometry_mode": "narrow_base",
-          "base_sessions": 240,
-          "pivot": 16.510670484083033,
-          "close": 14.239999771118164,
-          "distance_pct": 15.946,
-          "base_width_pct": 23.891,
-          "recent_width_pct": 5.214,
-          "last_session": "2026-12-31",
-          "unbroken_recent_pivot": true,
-          "watch_base_evidence": {
-            "schema": "vestra_watch_pre_pivot_evidence_v1",
-            "state": "verified_pre_pivot",
-            "research_only": true,
-            "base_sessions": 240,
-            "base_start_session": "2026-01-20",
-            "observed_session": "2026-12-31",
-            "adjusted_close": 14.239999771118164,
-            "adjusted_pivot": 16.510670484083033,
-            "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-            "closed_bar_sha256": "aefa361637eeddd2af277de9def3d76892034d421f73b5a89768d7643c3275b6",
-            "history_sessions": 281,
-            "reference_lookback_sessions": 40,
-            "prior_breakout_history_complete": true,
-            "confirmed_breakout_sessions": [],
-            "initial_watch_lineage_policy": "no_recent_closed_range_break_v1",
-            "initial_watch_price_breakouts": [],
-            "corporate_action_adjustment_verified": false
-          },
-          "policy": "heartbeat_geometry_first_research_v1",
-          "research_only": true,
-          "probability": null,
-          "stage": "approaching_sma150",
-          "readiness_not_calibrated": true,
-          "maturity": {
-            "fresh_transition": true,
-            "ma50_rising": false,
-            "ma150_rising": false,
-            "ma150_improving": true,
-            "volatility_contracting": true,
-            "accumulation": false,
-            "volume_drying_or_seller_asymmetry": true
-          },
-          "ma150": 14.962341124216715,
-          "ma150_distance_pct": -4.8277,
-          "prior_ma150_distance_pct": -6.0293,
-          "ma150_slope10_pct": -0.2114,
-          "prior_ma150_slope10_pct": -0.3149,
-          "ma50_slope5_pct": -0.3309,
-          "prior_ma50_slope5_pct": -0.4189251959889284,
-          "sma150_cross_age_sessions": null,
-          "heartbeat_turns": 14,
-          "atr_ratio": 0.676,
-          "realized_vol_ratio": 0.618,
-          "volume_ratio": 0.547,
-          "obv": -0.1729,
-          "cmf": -0.0148,
-          "directional_volume_evidence": null,
-          "ticker": "UMH",
-          "verified_at": "2027-01-01T08:45:46.168646+00:00",
-          "cap_group_index_units": "small_caps",
-          "local_turnover20": 8035977.790999413,
-          "usd_turnover20": null,
-          "liquidity_floor_met": null,
-          "quote_identity_verified": false,
-          "source": "yahoo:daily_ohlcv",
-          "structural_cycle_context": {
-            "policy": "heartbeat_prior_cycle_v2",
-            "state": "unknown",
-            "reason": "cycle_check_budget_or_identity"
-          }
-        },
-        "canonical_identity": {
-          "ticker": "UMH",
-          "name": "UMH Properties, Inc.",
-          "currency": "USD",
-          "quote_type": "EQUITY"
-        },
-        "provider_quote": {
-          "symbol": "UMH",
-          "currency": "USD",
-          "instrumentType": "EQUITY",
-          "exchangeName": "NYQ"
-        },
-        "quote_verified": true,
-        "usd_turnover20": 8035977.79,
-        "liquidity_verified": true,
-        "watch_qualified": false,
-        "anchor_field_sha256": {
-          "date": "27f33a5ec5f1f1fd23080754f70873d66f688dd8241fe0018ae11b30ce929712",
-          "close": "84120c30989ee8c2c8f5b8f3b6088662611ebe19cf94544663bd319efb4f1b8d",
-          "high": "4675842f945ae5b25f130f157cbaa477ee3be1623caba84fc04cebf869400e57",
-          "low": "334a139f64477b3ee7410da8ecd687df97429298e0fa77d033356ea493ca8188",
-          "volume": "cd3457b646ea0fdbf614bc55ae4fa49518d2f3eaa9c568430174f25352b11b46"
-        },
-        "selection_input": {
-          "policy": "complete_geometry_selection_input_v1",
-          "sessions": 300,
-          "first_session": "2025-10-22",
-          "last_session": "2026-12-31",
-          "field_sha256": {
-            "date": "6c0e684c09a1afde7c4dfce3df1c8bf33972243bd35855ae6e9a430313b11c08",
-            "close": "624d2491e6355acea29aa491b2f5728a5e89180673bf79dc0ee59456b845b3cf",
-            "high": "13b5d2c0041f82185a109545cb038a9ef309d3dc303977474b8b5d0824069716",
-            "low": "fc17ed99927eb34039d1eefc8f1bfa837017b31fa0b77d0cf71c36c5a5c40d04",
-            "volume": "23eaa2765cb2791de1f255edfd3cc001bc6069e8bc87f9a25807c642d30f1f68"
-          },
-          "normalization_policy": "same_response_exact_endpoint_v1"
-        },
-        "provider_basis_proof": {
-          "policy": "complete_same_response_raw_basis_v1",
-          "sessions": 300,
-          "first_session": "2025-10-22",
-          "last_session": "2026-12-31",
-          "field_sha256": {
-            "date": "6c0e684c09a1afde7c4dfce3df1c8bf33972243bd35855ae6e9a430313b11c08",
-            "close": "d1e807b5e6f778ff3c3a15f707f859326f3e50d1183fcb5ab4ee1e30157faf5a",
-            "high": "aea4c7cc8d6858a4119584cec6669ddbf4671cf5da1dafe10dc883fb944ba994",
-            "low": "fc713088b0737c1513f5a1789cc04fc664a4081b33e6b82e3b5809938fe84d04",
-            "volume": "23eaa2765cb2791de1f255edfd3cc001bc6069e8bc87f9a25807c642d30f1f68",
-            "reported_adjusted_close": "624d2491e6355acea29aa491b2f5728a5e89180673bf79dc0ee59456b845b3cf",
-            "adjustment_ratio": "1ca47335713f94f7160571c29d58f09c9b2ac28ef1adc0549bcdf06a614da2b6"
-          }
-        },
-        "directory_evidence": {
-          "policy": "nasdaq_trader_exact_common_stock_at_capture_v1",
-          "ticker": "UMH",
-          "security_name": "UMH Properties, Inc. Common Stock",
-          "security_class": "directory_declares_common_stock",
-          "exchange": "NYQ",
-          "directory_non_test_non_etf": true,
-          "source": "otherlisted.txt",
-          "source_sha256": "8cfd438911b76522bc7196ede22c2402004520f3e33d9260e4b0e386698ba501",
-          "source_created_at": "2026-12-31T23:01:00+00:00"
-        },
-        "arm": "control",
-        "daily_partition": 3,
-        "displayed": false,
-        "capture_date": "2027-01-01",
-        "published_at": "2027-01-01T08:48:20.055180+00:00",
-        "source_commit": "6dced51b05482d8ce0991c0c8ec7e1e3edd1dbbb",
-        "chart_session_policy": "known_us_core_session_continuity_v1",
-        "unmatched_observational_control": true,
-        "anchor_status": "exact_frozen_ohlcv_reconciled",
-        "endpoint_listing_continuity_verified": false,
-        "selection_input_status": "frozen_selection_input_mismatch",
-        "provider_basis_comparison": {
-          "status": "raw_ohlcv_reconciled_reported_adjustment_changed",
-          "changed_fields": [
-            "reported_adjusted_close",
-            "adjustment_ratio"
-          ]
-        },
-        "outcomes": {
-          "5": {
-            "status": "unknown"
-          },
-          "10": {
-            "status": "unknown"
-          },
-          "20": {
-            "status": "unknown"
-          },
-          "60": {
-            "status": "unknown"
-          }
-        },
-        "changed_selection_input_fields": [
-          "close",
-          "high",
-          "low"
-        ]
-      },
-      {
-        "ticker": "ZBRA",
-        "initial": {
-          "same_session_pivot_evidence": {
-            "state": "unverified",
-            "session": "2027-01-01"
+            "session": "2026-12-29"
           },
           "history_scope": "canonical_220_plus",
           "history_sessions_available": 300,
           "geometry_mode": "narrow_base",
           "base_sessions": 100,
-          "pivot": 392.7799987792969,
-          "close": 323.29998779296875,
-          "distance_pct": 21.491,
-          "base_width_pct": 31.943,
-          "recent_width_pct": 13.177,
-          "last_session": "2026-12-31",
+          "pivot": 396.2300109863281,
+          "close": 355.8900146484375,
+          "distance_pct": 11.335,
+          "base_width_pct": 18.253,
+          "recent_width_pct": 11.917,
+          "last_session": "2026-12-28",
           "unbroken_recent_pivot": true,
           "watch_base_evidence": {
             "schema": "vestra_watch_pre_pivot_evidence_v1",
             "state": "verified_pre_pivot",
             "research_only": true,
             "base_sessions": 100,
-            "base_start_session": "2026-08-11",
-            "observed_session": "2026-12-31",
-            "adjusted_close": 323.29998779296875,
-            "adjusted_pivot": 392.7799987792969,
+            "base_start_session": "2026-08-06",
+            "observed_session": "2026-12-28",
+            "adjusted_close": 355.8900146484375,
+            "adjusted_pivot": 396.2300109863281,
             "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-            "closed_bar_sha256": "2ef022cdd0884ea7cfa15673219fec6647cb3c9fe9659a7423e7f2daebcfa38c",
+            "closed_bar_sha256": "d7c942d3e2e3114aca475b1b48b49680e645dc201e4b20c87dd82fd9f9ae9024",
             "history_sessions": 141,
             "reference_lookback_sessions": 40,
             "prior_breakout_history_complete": true,
@@ -1596,38 +1784,38 @@
             "ma150_improving": false,
             "volatility_contracting": true,
             "accumulation": true,
-            "volume_drying_or_seller_asymmetry": true
+            "volume_drying_or_seller_asymmetry": false
           },
-          "ma150": 321.80806620279947,
-          "ma150_distance_pct": 0.4636,
-          "prior_ma150_distance_pct": -1.9448,
-          "ma150_slope10_pct": 1.5772,
-          "prior_ma150_slope10_pct": 1.867,
-          "ma50_slope5_pct": -1.4333,
-          "prior_ma50_slope5_pct": -1.7689267677778786,
-          "sma150_cross_age_sessions": 9,
+          "ma150": 346.5911340332031,
+          "ma150_distance_pct": 2.683,
+          "prior_ma150_distance_pct": 2.4053,
+          "ma150_slope10_pct": 1.7043,
+          "prior_ma150_slope10_pct": 1.9321,
+          "ma50_slope5_pct": -0.2736,
+          "prior_ma50_slope5_pct": -0.5346780055479949,
+          "sma150_cross_age_sessions": 7,
           "heartbeat_turns": 10,
-          "atr_ratio": 0.695,
-          "realized_vol_ratio": 0.796,
-          "volume_ratio": 0.597,
-          "obv": 0.0034,
-          "cmf": 0.0778,
+          "atr_ratio": 0.793,
+          "realized_vol_ratio": 0.801,
+          "volume_ratio": 1.147,
+          "obv": 0.2028,
+          "cmf": -0.0437,
           "directional_volume_evidence": {
             "policy": "directional_volume_9_40_v1",
-            "recent_up_count": 5,
-            "recent_down_count": 4,
+            "recent_up_count": 6,
+            "recent_down_count": 3,
             "prior_up_count": 17,
             "prior_down_count": 23,
-            "up_ratio": 0.7179,
-            "down_ratio": 0.4975
+            "up_ratio": 1.073,
+            "down_ratio": 1.1512
           },
-          "ticker": "ZBRA",
-          "verified_at": "2027-01-01T08:44:59.811700+00:00",
+          "ticker": "BIO",
+          "verified_at": "2026-12-29T09:42:51.194603+00:00",
           "cap_group_index_units": "mid_large_caps",
-          "local_turnover20": 112263830.55618286,
-          "usd_turnover20": null,
-          "liquidity_floor_met": null,
-          "quote_identity_verified": false,
+          "local_turnover20": 77142904.54040527,
+          "usd_turnover20": 77142904.54,
+          "liquidity_floor_met": true,
+          "quote_identity_verified": true,
           "source": "yahoo:daily_ohlcv",
           "structural_cycle_context": {
             "policy": "heartbeat_prior_cycle_v2",
@@ -1636,74 +1824,74 @@
           }
         },
         "canonical_identity": {
-          "ticker": "ZBRA",
-          "name": "Zebra Technologies Corporation",
+          "ticker": "BIO",
+          "name": "Bio-Rad Laboratories, Inc.",
           "currency": "USD",
           "quote_type": "EQUITY"
         },
         "provider_quote": {
-          "symbol": "ZBRA",
+          "symbol": "BIO",
           "currency": "USD",
           "instrumentType": "EQUITY",
-          "exchangeName": "NMS"
+          "exchangeName": "NYQ"
         },
         "quote_verified": true,
-        "usd_turnover20": 112263830.56,
+        "usd_turnover20": 77142904.54,
         "liquidity_verified": true,
         "watch_qualified": false,
         "anchor_field_sha256": {
-          "date": "752774d3debd257aeeb3b8f01c8fa4a86740eb7d45313963ff8a9b9863aa2ca6",
-          "close": "4edbea225d27b5fb7f573758567134038b448d4c968a3a84077b44280c745282",
-          "high": "c090cb905a088efbf8355c0c33c5346464791f27e8806afa9d9d3f80c73f909f",
-          "low": "9847ddb24a86a38c78a40bb5f4213b299096ee7b8bcf549cb5e61459a16d1841",
-          "volume": "072cf9ba671913092d0a065cab55640e30cb7dc07e1cc1dfc034f32711e360bc"
+          "date": "801163b25a0dc3811f3bc280596be330388b1bb49aace279142fd3d9ed6f96a5",
+          "close": "e4130d07608b71f2c94916da4b393491cd1ea265448b21b137e4b1f2cee0f82b",
+          "high": "6b849f3b900b94dfd8723c31d4a8ac4a33637f224e9a608d43ca95e7f363d3b8",
+          "low": "b6e4d089ee3c6e7a7a80014571fdf861e7fbbdf34162f88122ba9ec7298e3d91",
+          "volume": "982852ac95a1a6092926c25e1d564ccc26e0cfb121e51716845662734411a3ea"
         },
         "selection_input": {
           "policy": "complete_geometry_selection_input_v1",
           "sessions": 300,
-          "first_session": "2025-10-22",
-          "last_session": "2026-12-31",
+          "first_session": "2025-10-17",
+          "last_session": "2026-12-28",
           "field_sha256": {
-            "date": "6c0e684c09a1afde7c4dfce3df1c8bf33972243bd35855ae6e9a430313b11c08",
-            "close": "13f767adb9224ac6dae6be1f6395994ef0fc4cade4ec9f9aeea0a21028ece60f",
-            "high": "c1e6f6ca7ccbfbf4c32c235aca47b1d39ba7f4d68a51873df18e75c25f98a28f",
-            "low": "b0bdbcbfc516de79388ef5f4c86455892209fab3c1fb8a2a90ad2a0750140466",
-            "volume": "ee20fa35a22c03bae0cd436e2148084b8f7ccafb0f7f41a74f7a7c323b85c0af"
+            "date": "051aa22bdf782cdc7990288cf6a784b2b22d8c17b5d254c845a4441bfd22d2ce",
+            "close": "0f2f7fe7a32c57975df3a332a614f16d99f17212777c4f651543fcf126e2278d",
+            "high": "e8aa578d470935849e17de6ab7ec4f22dca09c04d25816881126e763af8f6fde",
+            "low": "1243aefd661d62271e23ad7b10289b937a28842d74a8f02935e38b9a43c1ac16",
+            "volume": "65931bef7787411ec2285ea63a2f5fa42caecba4af741e400551ff8e5e016048"
           },
           "normalization_policy": "same_response_exact_endpoint_v1"
         },
         "provider_basis_proof": {
           "policy": "complete_same_response_raw_basis_v1",
           "sessions": 300,
-          "first_session": "2025-10-22",
-          "last_session": "2026-12-31",
+          "first_session": "2025-10-17",
+          "last_session": "2026-12-28",
           "field_sha256": {
-            "date": "6c0e684c09a1afde7c4dfce3df1c8bf33972243bd35855ae6e9a430313b11c08",
-            "close": "13f767adb9224ac6dae6be1f6395994ef0fc4cade4ec9f9aeea0a21028ece60f",
-            "high": "c1e6f6ca7ccbfbf4c32c235aca47b1d39ba7f4d68a51873df18e75c25f98a28f",
-            "low": "b0bdbcbfc516de79388ef5f4c86455892209fab3c1fb8a2a90ad2a0750140466",
-            "volume": "ee20fa35a22c03bae0cd436e2148084b8f7ccafb0f7f41a74f7a7c323b85c0af",
-            "reported_adjusted_close": "13f767adb9224ac6dae6be1f6395994ef0fc4cade4ec9f9aeea0a21028ece60f",
+            "date": "051aa22bdf782cdc7990288cf6a784b2b22d8c17b5d254c845a4441bfd22d2ce",
+            "close": "0f2f7fe7a32c57975df3a332a614f16d99f17212777c4f651543fcf126e2278d",
+            "high": "e8aa578d470935849e17de6ab7ec4f22dca09c04d25816881126e763af8f6fde",
+            "low": "1243aefd661d62271e23ad7b10289b937a28842d74a8f02935e38b9a43c1ac16",
+            "volume": "65931bef7787411ec2285ea63a2f5fa42caecba4af741e400551ff8e5e016048",
+            "reported_adjusted_close": "0f2f7fe7a32c57975df3a332a614f16d99f17212777c4f651543fcf126e2278d",
             "adjustment_ratio": "39f2c6764e2ab6aaaaa34fba94014954bd2045264ec0c31414a33f2d3f7497d0"
           }
         },
         "directory_evidence": {
           "policy": "nasdaq_trader_exact_common_stock_at_capture_v1",
-          "ticker": "ZBRA",
-          "security_name": "Zebra Technologies Corporation - Class A Common Stock",
+          "ticker": "BIO",
+          "security_name": "Bio-Rad Laboratories, Inc. Class A Common Stock",
           "security_class": "directory_declares_common_stock",
-          "exchange": "NMS",
+          "exchange": "NYQ",
           "directory_non_test_non_etf": true,
-          "source": "nasdaqlisted.txt",
-          "source_sha256": "4c88b035d801d8c19f6d83666983f2b3dd2b1eee43014544a501edccf0ed671a",
-          "source_created_at": "2026-12-31T23:01:00+00:00"
+          "source": "otherlisted.txt",
+          "source_sha256": "40a7ecdb542d3d2c1ef27a0b0a5caf67707f481302a383609ae1923885250644",
+          "source_created_at": "2026-12-29T08:01:00+00:00"
         },
         "arm": "control",
-        "daily_partition": 2,
+        "daily_partition": 0,
         "displayed": false,
-        "capture_date": "2027-01-01",
-        "published_at": "2027-01-01T08:48:20.055180+00:00",
-        "source_commit": "6dced51b05482d8ce0991c0c8ec7e1e3edd1dbbb",
+        "capture_date": "2026-12-29",
+        "published_at": "2026-12-29T09:46:33.451952+00:00",
+        "source_commit": "976f5f39d4597ae73a00a9d871eee2b071679c2e",
         "chart_session_policy": "known_us_core_session_continuity_v1",
         "unmatched_observational_control": true,
         "anchor_status": "exact_frozen_ohlcv_reconciled",
@@ -1718,215 +1906,71 @@
             "status": "observational_only",
             "event": {
               "status": "pending",
-              "observed_sessions": 0,
+              "horizon_matured": false,
+              "observed_sessions": 2,
               "event_date": null
             },
             "observed_windows_match_nyse_core_calendar": false,
-            "observed_session_dates": [],
+            "observed_session_dates": [
+              "2026-12-30",
+              "2026-12-31"
+            ],
             "identity_continuity_unverified": true
           },
           "10": {
             "status": "observational_only",
             "event": {
               "status": "pending",
-              "observed_sessions": 0,
+              "horizon_matured": false,
+              "observed_sessions": 2,
               "event_date": null
             },
             "observed_windows_match_nyse_core_calendar": false,
-            "observed_session_dates": [],
+            "observed_session_dates": [
+              "2026-12-30",
+              "2026-12-31"
+            ],
             "identity_continuity_unverified": true
           },
           "20": {
             "status": "observational_only",
             "event": {
               "status": "pending",
-              "observed_sessions": 0,
+              "horizon_matured": false,
+              "observed_sessions": 2,
               "event_date": null
             },
             "observed_windows_match_nyse_core_calendar": false,
-            "observed_session_dates": [],
+            "observed_session_dates": [
+              "2026-12-30",
+              "2026-12-31"
+            ],
             "identity_continuity_unverified": true
           },
           "60": {
             "status": "observational_only",
             "event": {
               "status": "pending",
-              "observed_sessions": 0,
+              "horizon_matured": false,
+              "observed_sessions": 2,
               "event_date": null
             },
             "observed_windows_match_nyse_core_calendar": false,
-            "observed_session_dates": [],
+            "observed_session_dates": [
+              "2026-12-30",
+              "2026-12-31"
+            ],
             "identity_continuity_unverified": true
-          }
-        }
-      },
-      {
-        "ticker": "PH",
-        "initial": {
-          "same_session_pivot_evidence": {
-            "state": "unverified",
-            "session": "2026-12-24"
-          },
-          "history_scope": "canonical_220_plus",
-          "history_sessions_available": 300,
-          "geometry_mode": "narrow_base",
-          "base_sessions": 240,
-          "pivot": 1095.4372900001651,
-          "close": 954.219970703125,
-          "distance_pct": 14.799,
-          "base_width_pct": 34.96,
-          "recent_width_pct": 11.97,
-          "last_session": "2026-12-23",
-          "unbroken_recent_pivot": true,
-          "watch_base_evidence": {
-            "schema": "vestra_watch_pre_pivot_evidence_v1",
-            "state": "verified_pre_pivot",
-            "research_only": true,
-            "base_sessions": 240,
-            "base_start_session": "2026-01-12",
-            "observed_session": "2026-12-23",
-            "adjusted_close": 954.219970703125,
-            "adjusted_pivot": 1095.4372900001651,
-            "basis": "yahoo_auto_adjusted_daily_ohlcv_at_capture",
-            "closed_bar_sha256": "bfed2026a42d212779a4515516ba7788ad2b2bcc0fdc137bb28021bf9e3553cd",
-            "history_sessions": 281,
-            "reference_lookback_sessions": 40,
-            "prior_breakout_history_complete": true,
-            "confirmed_breakout_sessions": [],
-            "initial_watch_lineage_policy": "no_recent_closed_range_break_v1",
-            "initial_watch_price_breakouts": [],
-            "corporate_action_adjustment_verified": false
-          },
-          "policy": "heartbeat_geometry_first_research_v1",
-          "research_only": true,
-          "probability": null,
-          "stage": "fresh_sma150_reclaim",
-          "readiness_not_calibrated": true,
-          "maturity": {
-            "fresh_transition": true,
-            "ma50_rising": false,
-            "ma150_rising": true,
-            "ma150_improving": true,
-            "volatility_contracting": true,
-            "accumulation": true,
-            "volume_drying_or_seller_asymmetry": false
-          },
-          "ma150": 947.5935868326823,
-          "ma150_distance_pct": 0.6993,
-          "prior_ma150_distance_pct": 2.3982,
-          "ma150_slope10_pct": 0.4575,
-          "prior_ma150_slope10_pct": 0.1544,
-          "ma50_slope5_pct": -0.1116,
-          "prior_ma50_slope5_pct": -0.4867623753411654,
-          "sma150_cross_age_sessions": 0,
-          "heartbeat_turns": 16,
-          "atr_ratio": 0.776,
-          "realized_vol_ratio": 0.862,
-          "volume_ratio": 1.012,
-          "obv": 0.1619,
-          "cmf": 0.1801,
-          "directional_volume_evidence": {
-            "policy": "directional_volume_9_40_v1",
-            "recent_up_count": 5,
-            "recent_down_count": 4,
-            "prior_up_count": 20,
-            "prior_down_count": 20,
-            "up_ratio": 1.2493,
-            "down_ratio": 0.788
-          },
-          "ticker": "PH",
-          "verified_at": "2026-12-24T11:43:40.057576+00:00",
-          "cap_group_index_units": "mid_large_caps",
-          "local_turnover20": 570338516.0726929,
-          "usd_turnover20": 570338516.07,
-          "liquidity_floor_met": true,
-          "quote_identity_verified": true,
-          "source": "yahoo:daily_ohlcv"
-        },
-        "canonical_identity": {
-          "ticker": "PH",
-          "name": "Parker-Hannifin Corporation",
-          "currency": "USD",
-          "quote_type": "EQUITY"
-        },
-        "provider_quote": {
-          "symbol": "PH",
-          "currency": "USD",
-          "instrumentType": "EQUITY",
-          "exchangeName": "NYQ"
-        },
-        "quote_verified": true,
-        "usd_turnover20": 570338516.07,
-        "liquidity_verified": true,
-        "watch_qualified": false,
-        "anchor_field_sha256": {
-          "date": "7081371c290babbefdf1db9f515ffeb1239f7cb541e023b923bcba57edc03c75",
-          "close": "8f0fe09d9fd0ece3c99b7a35a121df6cf69d958e5794ac57f22288c10c721afa",
-          "high": "a12d762218d90cbd87a550c496e38cf2dc0a14c402d4292b8f8a907400bd912d",
-          "low": "1726543f7946060249a26efb5166a350b5815cb427c732ab601231445929e632",
-          "volume": "8fe90a88d40302bbf988ad71f72521de451833901047b1f2c288a4b67fd383bc"
-        },
-        "selection_input": {
-          "policy": "complete_geometry_selection_input_v1",
-          "sessions": 300,
-          "first_session": "2025-10-15",
-          "last_session": "2026-12-23",
-          "field_sha256": {
-            "date": "a7e71e080360429e10b52d495947abe082136022413a06cf27d84368aaf0e93f",
-            "close": "30fc4cc325042be593ed2ffd65c0cc014840cd23be6bc123b40446dfd664c1d6",
-            "high": "7c51ec19b23f62aec0ae0b781fc3fe06296ebfab83be6feab6c23d573c84049a",
-            "low": "e684c7982618932340f7af62bb54fb630c03095459313048c598965619d09647",
-            "volume": "2152c0460c2aa0a26aca3d5233f60fd4434cfb1dd6c1e7fc41852feecb34069d"
-          }
-        },
-        "directory_evidence": {
-          "policy": "nasdaq_trader_exact_common_stock_at_capture_v1",
-          "ticker": "PH",
-          "security_name": "Parker-Hannifin Corporation Common Stock",
-          "security_class": "directory_declares_common_stock",
-          "exchange": "NYQ",
-          "directory_non_test_non_etf": true,
-          "source": "otherlisted.txt",
-          "source_sha256": "9aa045ce3dd9972c8aed9499949ea086fa898c5051e466a30b356a7fc8402941",
-          "source_created_at": "2026-12-24T11:00:00+00:00"
-        },
-        "arm": "control",
-        "daily_partition": 0,
-        "displayed": false,
-        "capture_date": "2026-12-24",
-        "published_at": "2026-12-24T11:45:57.543138+00:00",
-        "source_commit": "9def53b49822dff891639443cb93b285aba9ef63",
-        "chart_session_policy": "known_us_core_session_continuity_v1",
-        "unmatched_observational_control": true,
-        "anchor_status": "missing_or_changed_ohlcv",
-        "endpoint_listing_continuity_verified": false,
-        "selection_input_status": "unverified",
-        "provider_basis_comparison": {
-          "status": "not_captured",
-          "changed_fields": []
-        },
-        "outcomes": {
-          "5": {
-            "status": "unknown"
-          },
-          "10": {
-            "status": "unknown"
-          },
-          "20": {
-            "status": "unknown"
-          },
-          "60": {
-            "status": "unknown"
           }
         }
       }
     ],
     "provider_basis_diagnostic_only": true,
     "provider_basis_comparison_counts": {
-      "not_captured": 3,
-      "raw_observations_changed": 1,
+      "not_captured": 2,
+      "raw_observations_changed": 3,
       "exact_raw_and_reported_adjustment_reconciled": 2,
-      "raw_ohlcv_reconciled_reported_adjustment_changed": 2
+      "raw_ohlcv_reconciled_reported_adjustment_changed": 1
     },
     "download_failures": {},
     "raw_basis_diagnostics": {
@@ -1937,7 +1981,7 @@
       "not_predictive_validation": true,
       "price_budget": 8,
       "primary_request_slots": 8,
-      "available_additional_proofs": 12,
+      "available_additional_proofs": 11,
       "selected_additional_proofs": 0,
       "total_request_slots": 8,
       "comparison_counts": {},
