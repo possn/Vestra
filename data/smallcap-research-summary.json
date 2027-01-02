@@ -1,21 +1,21 @@
 {
   "schema": "vestra_smallcap_research_summary_v1",
-  "generated_at": "2027-01-02T03:31:57.654526+00:00",
+  "generated_at": "2027-01-02T11:49:36.045823+00:00",
   "universe": 2065,
   "fresh_attempts": 96,
   "fresh_attempt_status_counts": {
-    "evaluable_ohlcv": 45,
-    "insufficient_ohlcv": 2,
-    "invalid_ohlcv": 11,
-    "zero_volume_interrupted_history": 38
+    "evaluable_ohlcv": 32,
+    "insufficient_ohlcv": 4,
+    "invalid_ohlcv": 16,
+    "provider_error": 1,
+    "zero_volume_interrupted_history": 43
   },
   "chart_session_policy": "known_us_core_session_continuity_v1",
   "chart_session_integrity_counts": {
-    "calendar_not_verified": 2,
-    "chart_not_evaluable_before_calendar": 51,
-    "known_us_sessions_complete": 43
+    "chart_not_evaluable_before_calendar": 64,
+    "known_us_sessions_complete": 32
   },
-  "current_action_rows_excluded_missing_known_us_session": 612,
+  "current_action_rows_excluded_missing_known_us_session": 602,
   "quote_unit_allocation_audit": {
     "nominal_cap_roster": 2065,
     "eligible_for_provider_attempt": 1909,
@@ -30,24 +30,25 @@
     "fresh_attempts": 96,
     "provider_usd_quote_gate_unchanged": true
   },
-  "rolling_evaluable": 1022,
-  "rolling_coverage_pct": 49.49,
+  "rolling_evaluable": 1032,
+  "rolling_coverage_pct": 49.98,
   "verified_prebreakout_setups": 0,
   "heartbeat_sma150_transition": {
     "policy": "heartbeat_sma150_transition_v1",
-    "captured_at": "2027-01-02T03:31:57.654526+00:00",
+    "captured_at": "2027-01-02T11:49:36.045823+00:00",
     "probability_calibrated": false,
     "first_adjudication_counts": {
       "not_approaching_sma150": 3,
-      "outside_independent_heartbeat_lane": 42
+      "outside_independent_heartbeat_lane": 26,
+      "recent_sma150_touch_or_cross": 3
     },
     "rows": []
   },
   "technical_first_rejection_counts": {
-    "base_width": 72,
+    "base_width": 74,
     "below_1m_usd_turnover": 132,
-    "moving_average_structure": 812,
-    "prior_closed_range_break_in_base": 1,
+    "moving_average_structure": 819,
+    "prior_closed_range_break_in_base": 2,
     "prior_impulse_continuation": 1,
     "sequential_vcp_contractions": 4
   },
@@ -196,9 +197,9 @@
             "emerging_15_25": 0
           },
           "1.0": {
-            "near_0_8": 1,
-            "early_8_15": 1,
-            "emerging_15_25": 2
+            "near_0_8": 2,
+            "early_8_15": 3,
+            "emerging_15_25": 1
           }
         },
         "same_fresh_rows": 96,
@@ -206,32 +207,46 @@
         "research_only_not_signal": true,
         "incremental_examples": [
           {
-            "ticker": "CMPS",
+            "ticker": "MSDL",
             "last_session": "2026-12-31",
             "band": "early_8_15",
-            "atr_ratio": 0.888,
-            "distance_pct": 10.221
+            "atr_ratio": 0.876,
+            "distance_pct": 13.883
           },
           {
-            "ticker": "FLNC",
+            "ticker": "CERS",
             "last_session": "2026-12-31",
-            "band": "emerging_15_25",
-            "atr_ratio": 0.97,
-            "distance_pct": 17.212
+            "band": "early_8_15",
+            "atr_ratio": 0.802,
+            "distance_pct": 10.46
           },
           {
-            "ticker": "ORC",
+            "ticker": "PAHC",
+            "last_session": "2026-12-31",
+            "band": "early_8_15",
+            "atr_ratio": 0.836,
+            "distance_pct": 14.68
+          },
+          {
+            "ticker": "VISN",
             "last_session": "2026-12-31",
             "band": "near_0_8",
-            "atr_ratio": 0.94,
-            "distance_pct": 3.869
+            "atr_ratio": 0.86,
+            "distance_pct": 6.889
           },
           {
-            "ticker": "VITL",
+            "ticker": "BRSP",
             "last_session": "2026-12-31",
             "band": "emerging_15_25",
-            "atr_ratio": 0.818,
-            "distance_pct": 18.77
+            "atr_ratio": 0.952,
+            "distance_pct": 17.218
+          },
+          {
+            "ticker": "ACRE",
+            "last_session": "2026-12-31",
+            "band": "near_0_8",
+            "atr_ratio": 0.878,
+            "distance_pct": 4.844
           }
         ],
         "incremental_prospective": {
@@ -275,7 +290,7 @@
               }
             },
             "early_8_15": {
-              "episodes": 11,
+              "episodes": 12,
               "horizons": {
                 "5": {
                   "observed": 0,
@@ -350,7 +365,8 @@
             }
           },
           "anchor_dispositions": {
-            "existing_episode": 4
+            "new_episode": 1,
+            "existing_episode": 5
           },
           "research_only_not_signal": true,
           "no_predictive_validation": true,
@@ -482,22 +498,20 @@
         "not_matched_or_causal": true
       },
       "extended_distance_first_rejections": {
-        "prior_breakout_before_base": 13,
-        "atr_compression": 13,
-        "prebase_impulse": 1,
-        "obv_accumulation": 5,
-        "cmf_accumulation": 1,
+        "prior_breakout_before_base": 8,
+        "atr_compression": 11,
+        "obv_accumulation": 3,
         "relative_strength": 1
       },
       "research_only_not_signal": true,
       "no_forward_validation": true
     },
     "first_rejection_counts": {
-      "atr_compression": 1,
-      "below_pivot_but_too_distant": 34,
-      "liquidity_below_floor": 6,
-      "ohlcv_not_evaluable": 51,
-      "prebase_impulse": 1,
+      "atr_compression": 4,
+      "below_pivot_but_too_distant": 23,
+      "cmf_unknown": 1,
+      "liquidity_below_floor": 1,
+      "ohlcv_not_evaluable": 64,
       "prior_breakout_before_base": 1,
       "prior_breakout_in_base": 2
     },
@@ -698,5 +712,5 @@
   },
   "no_predictive_validation": true,
   "no_control_group_or_executable_entry": true,
-  "source_sha256": "bc9a356c0acfb1bab94acc1795698c3c20973625fd9a8c7f652ff9a105bd1acc"
+  "source_sha256": "c919776b28552121db1e88fab657468be45777576ae5b25411f3db1a303e968b"
 }
