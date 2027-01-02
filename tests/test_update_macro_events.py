@@ -213,6 +213,29 @@ class MacroCalendarTests(unittest.TestCase):
         ])
         self.assertIn('projeções', rows[-1]['title'])
 
+    def test_ecb_description_stays_with_its_own_date(self):
+        def row(day, description):
+            return f'<dt>\n{day}\n</dt>\n<dd>\n{description}\n</dd>\n'
+        policy = 'Governing Council of the ECB: monetary policy meeting '
+        page = '<dl>' + ''.join(row(d, desc) for d, desc in [
+            ('21/07/2027', policy + '(Day 1)'), ('22/07/2027', policy + '(Day 2)'),
+            ('08/09/2027', policy + '(Day 1)'), ('09/09/2027', policy + '(Day 2)'),
+            ('24/11/2027', 'Governing Council of the ECB: non-monetary policy meeting (Day 2)'),
+            ('25/11/2027', 'General Council meeting of the ECB'),
+            ('15/12/2027', policy + '(Day 1)'), ('16/12/2027', policy + '(Day 2)'),
+            ('02/02/2028', policy + '(Day 1)'), ('03/02/2028', policy + '(Day 2)'),
+            ('11/10/2028', policy + 'in Frankfurt'), ('12/10/2028', policy + '(Day 2)'),
+            ('07/12/2028', policy + '(Day 2)'),
+        ]) + '</dl>'
+        rows = mod.ecb_events(_Session(page))
+        self.assertEqual([(r['date'], r.get('date_end')) for r in rows], [
+            ('2027-07-21', '2027-07-22'), ('2027-09-08', '2027-09-09'),
+            ('2027-12-15', '2027-12-16'), ('2028-02-02', '2028-02-03'),
+            ('2028-10-11', '2028-10-12'), ('2028-12-07', None),
+        ])
+        self.assertNotIn('meeting_start', rows[-1])
+        self.assertEqual(rows[-1]['title'], 'BCE · decisão de política monetária')
+
     def test_validate_events_is_fail_closed_and_deduplicates(self):
         today = date(2026, 9, 6)
         event = {
@@ -307,6 +330,27 @@ class MacroCalendarStaticTests(unittest.TestCase):
         workflow = (ROOT / '.github' / 'workflows' / 'update-macro-events.yml').read_text(encoding='utf-8')
         self.assertIn("steps.fred_scope.outputs.scope == 'fed'", workflow)
         self.assertIn('PYTHONPATH=scripts python scripts/check_fed_calendar_live.py', workflow)
+
+    def test_ecb_scope_does_not_exempt_mixed_or_unknown_production_changes(self):
+        spec = importlib.util.spec_from_file_location('macro_pr_live_proof', ROOT / 'scripts' / 'macro_pr_live_proof.py')
+        scope = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(scope)
+        before = 'def fed_events(s):\n    return []\n\ndef ecb_events(s):\n    return []\n'
+        after = before.replace('def ecb_events(s):\n    return []', 'def ecb_events(s):\n    return [1]')
+        paths = [scope.PARSER, scope.ECB_PROOF, 'tests/test_update_macro_events.py',
+                 'scripts/macro_pr_live_proof.py', '.github/workflows/update-macro-events.yml']
+        self.assertEqual(scope.proof_scope(paths, before, after), 'ecb')
+        for changed in (after.replace('def fed_events(s):\n    return []', 'def fed_events(s):\n    return [2]'),
+                        'import os\n' + after, after.replace('def ecb_events(s):', 'def ecb_events(s=None):'),
+                        after + '\ninvalid(', before, None):
+            self.assertEqual(scope.proof_scope(paths, before, changed), 'fred')
+        for path in (scope.FED_PROOF, 'scripts/enrich_macro_results_fred.py', 'data/macro-events.json',
+                     'scripts/requirements-macro.txt', 'unrecognized/path'):
+            self.assertEqual(scope.proof_scope(paths + [path], before, after), 'fred')
+        self.assertEqual(scope.proof_scope([scope.ECB_PROOF], before, after), 'fred')
+        workflow = (ROOT / '.github' / 'workflows' / 'update-macro-events.yml').read_text(encoding='utf-8')
+        self.assertIn("steps.fred_scope.outputs.scope == 'ecb'", workflow)
+        self.assertIn('PYTHONPATH=scripts python scripts/check_ecb_calendar_live.py', workflow)
 
     def test_macro_workflow_is_single_owner_with_hourly_baseline_refresh(self):
         workflow = (ROOT / '.github' / 'workflows' / 'update-macro-events.yml').read_text(encoding='utf-8')
